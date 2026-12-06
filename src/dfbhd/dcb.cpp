@@ -628,7 +628,8 @@ void MsgStart(int from, char *msg)
 // 0x41b110: an order to an object (0xaa, 0xab, 0xad).
 // near: retail loads the flag byte with movsx; ours with xor and mov.
 // Tried: char, signed char and volatile char reads, a cast to unsigned
-// before the mask, >> then & 1, a char cast of the int field.
+// before the mask, >> then & 1, a char cast of the int field, / 32 in
+// place of >> 5, a char cast of the masked value.
 void MsgOrder(int from, char *msg)
 {
     char *p = msg;

@@ -858,164 +858,166 @@ void sys_DumpStack(FILE *f, DWORD *stack, int count, DWORD eip)
     }
 }
 
-/* near: the order of the locals in the frame (the code is the same). */
 /* 0x5694c0: writes the report of an exception (SYSDUMP.TXT): the
  * exception, the registers, the code bytes, the stack. */
 void sys_DumpException(EXCEPTION_POINTERS *info, char *file)
 {
-    unsigned char *code;
-    DWORD *stack;
-    unsigned int n;
-    char desc[128];
-    FILE *f;
-    int err;
-    SYSTEMTIME t;
-    unsigned int i;
-    unsigned int j;
+    /* The names of the locals set the order of their stack slots (in
+     * this function with __try, also the order of the arrays): these
+     * names give retail's order, the order of the declarations. */
+    unsigned char *v1;                          /* the code bytes */
+    DWORD *v2;                                  /* the stack */
+    unsigned int v3;                            /* the count of stack words */
+    char v4[128];                               /* the exception text */
+    FILE *v5;                                   /* the dump file */
+    int v6;                                     /* a read failed */
+    SYSTEMTIME v7;                              /* the time */
+    unsigned int v8;
+    unsigned int v9;
 
     if (!file)
         file = "SYSDUMP.TXT";
-    f = fopen(file, "w+");
-    if (!f) {
+    v5 = fopen(file, "w+");
+    if (!v5) {
         MessageBox(g_Sys.hWnd, "System Dump file could not be opened.",
                    "SysMgr sys_DumpException", MB_OK);
         return;
     }
-    GetSystemTime(&t);
+    GetSystemTime(&v7);
     switch (info->ExceptionRecord->ExceptionCode) {
     case EXCEPTION_BREAKPOINT:
-        strcpy(desc, "a breakpoint");
+        strcpy(v4, "a breakpoint");
         break;
     case EXCEPTION_DATATYPE_MISALIGNMENT:
-        strcpy(desc, "a datatype misalignment");
+        strcpy(v4, "a datatype misalignment");
         break;
     case EXCEPTION_SINGLE_STEP:
-        strcpy(desc, "a single step");
+        strcpy(v4, "a single step");
         break;
     case EXCEPTION_IN_PAGE_ERROR:
-        strcpy(desc, "an in page error");
+        strcpy(v4, "an in page error");
         break;
     case EXCEPTION_ACCESS_VIOLATION:
-        strcpy(desc, "an access violation");
+        strcpy(v4, "an access violation");
         break;
     case EXCEPTION_ILLEGAL_INSTRUCTION:
-        strcpy(desc, "an illegal instruction");
+        strcpy(v4, "an illegal instruction");
         break;
     case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
-        strcpy(desc, "an array bounds exceeded");
+        strcpy(v4, "an array bounds exceeded");
         break;
     case EXCEPTION_FLT_DENORMAL_OPERAND:
-        strcpy(desc, "a denormal float operand");
+        strcpy(v4, "a denormal float operand");
         break;
     case EXCEPTION_INVALID_DISPOSITION:
-        strcpy(desc, "an invalid dispostion");
+        strcpy(v4, "an invalid dispostion");
         break;
     case EXCEPTION_NONCONTINUABLE_EXCEPTION:
-        strcpy(desc, "a noncontinuable");
+        strcpy(v4, "a noncontinuable");
         break;
     case EXCEPTION_FLT_DIVIDE_BY_ZERO:
-        strcpy(desc, "a floating-point divide by zero");
+        strcpy(v4, "a floating-point divide by zero");
         break;
     case EXCEPTION_FLT_INEXACT_RESULT:
-        strcpy(desc, "a floating-point inexact result");
+        strcpy(v4, "a floating-point inexact result");
         break;
     case EXCEPTION_FLT_INVALID_OPERATION:
-        strcpy(desc, "a floating-point invalid operation");
+        strcpy(v4, "a floating-point invalid operation");
         break;
     case EXCEPTION_FLT_OVERFLOW:
-        strcpy(desc, "a floating-point overflow");
+        strcpy(v4, "a floating-point overflow");
         break;
     case EXCEPTION_FLT_STACK_CHECK:
-        strcpy(desc, "a floating-point stack check");
+        strcpy(v4, "a floating-point stack check");
         break;
     case EXCEPTION_FLT_UNDERFLOW:
-        strcpy(desc, "a floating-point underflow");
+        strcpy(v4, "a floating-point underflow");
         break;
     case EXCEPTION_INT_DIVIDE_BY_ZERO:
-        strcpy(desc, "an integer divide by zero");
+        strcpy(v4, "an integer divide by zero");
         break;
     case EXCEPTION_INT_OVERFLOW:
-        strcpy(desc, "an integer overflow");
+        strcpy(v4, "an integer overflow");
         break;
     case EXCEPTION_PRIV_INSTRUCTION:
-        strcpy(desc, "a priv instruction");
+        strcpy(v4, "a priv instruction");
         break;
     case EXCEPTION_STACK_OVERFLOW:
-        strcpy(desc, "a stack overflow");
+        strcpy(v4, "a stack overflow");
         break;
     default:
-        sprintf(desc, "an unknown exception: (%08xh)", info->ExceptionRecord->ExceptionCode);
+        sprintf(v4, "an unknown exception: (%08xh)", info->ExceptionRecord->ExceptionCode);
         break;
     }
-    fprintf(f, "Context dump of %s (%s) on %u/%u/%u \n", g_Sys.title, g_Sys.version,
-            t.wMonth, t.wDay, t.wYear);
-    fprintf(f, "Use map file %s.map \n\n", g_Sys.mapName);
-    fprintf(f, "This program has caused %s exception at %08xh\n", desc,
+    fprintf(v5, "Context dump of %s (%s) on %u/%u/%u \n", g_Sys.title, g_Sys.version,
+            v7.wMonth, v7.wDay, v7.wYear);
+    fprintf(v5, "Use map file %s.map \n\n", g_Sys.mapName);
+    fprintf(v5, "This program has caused %s exception at %08xh\n", v4,
             info->ExceptionRecord->ExceptionAddress);
     if (info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION)
-        fprintf(f, "Attempting to %s from %08xh\n\n",
+        fprintf(v5, "Attempting to %s from %08xh\n\n",
                 !info->ExceptionRecord->ExceptionInformation[0] ? "read" : "write",
                 info->ExceptionRecord->ExceptionInformation[1]);
     else
-        fprintf(f, "\n");
-    fprintf(f, "EAX: %08lxh\tEBX:%08lxh\n", info->ContextRecord->Eax, info->ContextRecord->Ebx);
-    fprintf(f, "ECX: %08lxh\tEDX:%08lxh\n", info->ContextRecord->Ecx, info->ContextRecord->Edx);
-    fprintf(f, "ESI: %08lxh\tEDI:%08lxh\n\n", info->ContextRecord->Esi, info->ContextRecord->Edi);
-    fprintf(f, "EBP: %08lxh\tESP:%08lxh\n", info->ContextRecord->Ebp, info->ContextRecord->Esp);
-    fprintf(f, "EIP: %08lxh\tEFlags:%08lxh\n", info->ContextRecord->Eip, info->ContextRecord->EFlags);
-    fprintf(f, "SegCS: %08lxh\nSegSs: %08lxh\n\n", info->ContextRecord->SegCs, info->ContextRecord->SegSs);
-    fprintf(f, "Message = \"%s\"\n\n", g_ErrorMsg);
-    n = (s_Esp - info->ContextRecord->Esp) >> 2;
-    code = (unsigned char *)info->ContextRecord->Eip - 0x80;
-    fprintf(f, "Code bytes before EIP:\n");
-    err = 0;
-    for (i = 1; !err && i <= 0x80; i++) {
+        fprintf(v5, "\n");
+    fprintf(v5, "EAX: %08lxh\tEBX:%08lxh\n", info->ContextRecord->Eax, info->ContextRecord->Ebx);
+    fprintf(v5, "ECX: %08lxh\tEDX:%08lxh\n", info->ContextRecord->Ecx, info->ContextRecord->Edx);
+    fprintf(v5, "ESI: %08lxh\tEDI:%08lxh\n\n", info->ContextRecord->Esi, info->ContextRecord->Edi);
+    fprintf(v5, "EBP: %08lxh\tESP:%08lxh\n", info->ContextRecord->Ebp, info->ContextRecord->Esp);
+    fprintf(v5, "EIP: %08lxh\tEFlags:%08lxh\n", info->ContextRecord->Eip, info->ContextRecord->EFlags);
+    fprintf(v5, "SegCS: %08lxh\nSegSs: %08lxh\n\n", info->ContextRecord->SegCs, info->ContextRecord->SegSs);
+    fprintf(v5, "Message = \"%s\"\n\n", g_ErrorMsg);
+    v3 = (s_Esp - info->ContextRecord->Esp) >> 2;
+    v1 = (unsigned char *)info->ContextRecord->Eip - 0x80;
+    fprintf(v5, "Code bytes before EIP:\n");
+    v6 = 0;
+    for (v8 = 1; !v6 && v8 <= 0x80; v8++) {
         __try {
-            if (!(i & 0xf))
-                fprintf(f, "%02x\n", *code++);
+            if (!(v8 & 0xf))
+                fprintf(v5, "%02x\n", *v1++);
             else
-                fprintf(f, "%02x ", *code++);
+                fprintf(v5, "%02x ", *v1++);
         } __except (1) {
-            fprintf(f, "<IP ERROR>");
-            err = 1;
+            fprintf(v5, "<IP ERROR>");
+            v6 = 1;
         }
     }
-    fprintf(f, "\n");
-    code = (unsigned char *)info->ContextRecord->Eip;
-    fprintf(f, "Code bytes at EIP:\n");
-    err = 0;
-    for (i = 1; !err && i <= 0x80; i++) {
+    fprintf(v5, "\n");
+    v1 = (unsigned char *)info->ContextRecord->Eip;
+    fprintf(v5, "Code bytes at EIP:\n");
+    v6 = 0;
+    for (v8 = 1; !v6 && v8 <= 0x80; v8++) {
         __try {
-            if (!(i & 0xf))
-                fprintf(f, "%02x\n", *code++);
+            if (!(v8 & 0xf))
+                fprintf(v5, "%02x\n", *v1++);
             else
-                fprintf(f, "%02x ", *code++);
+                fprintf(v5, "%02x ", *v1++);
         } __except (1) {
-            fprintf(f, "<IP ERROR>");
-            err = 1;
+            fprintf(v5, "<IP ERROR>");
+            v6 = 1;
         }
     }
-    fprintf(f, "\n\n");
-    stack = (DWORD *)info->ContextRecord->Esp;
-    fprintf(f, "Stack:");
-    for (i = 0, j = 0; i < n; i++, j++) {
-        if (!(j & 7))
-            fprintf(f, "\n");
+    fprintf(v5, "\n\n");
+    v2 = (DWORD *)info->ContextRecord->Esp;
+    fprintf(v5, "Stack:");
+    for (v8 = 0, v9 = 0; v8 < v3; v8++, v9++) {
+        if (!(v9 & 7))
+            fprintf(v5, "\n");
         __try {
-            fprintf(f, "%08lx ", *stack++);
-        } __except (fprintf(f, "\nSTACK ERROR\n"), 1) {
+            fprintf(v5, "%08lx ", *v2++);
+        } __except (fprintf(v5, "\nSTACK ERROR\n"), 1) {
             break;
         }
     }
-    fprintf(f, "\n\n");
+    fprintf(v5, "\n\n");
     if (g_TraceStack) {
         __try {
-            sys_DumpStack(f, (DWORD *)info->ContextRecord->Esp, n, info->ContextRecord->Eip);
-        } __except (fprintf(f, "\nTRACE STACK ERROR\n"), 1) {
+            sys_DumpStack(v5, (DWORD *)info->ContextRecord->Esp, v3, info->ContextRecord->Eip);
+        } __except (fprintf(v5, "\nTRACE STACK ERROR\n"), 1) {
         }
-        fprintf(f, "\n\n");
+        fprintf(v5, "\n\n");
     }
-    fclose(f);
+    fclose(v5);
 }
 
 /* 0x569e40: captures the mouse. */

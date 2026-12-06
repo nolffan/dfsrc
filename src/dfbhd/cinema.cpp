@@ -152,7 +152,11 @@ int g_Unknownb5b87c;                                         // 0xb5b87c
 // 0x4ef1e0: the scene over the picture of the game: its actors, the bars
 // (black, or with the alpha of the fade) and the colour over the picture.
 // near: retail puts the block of the fade after the return (and keeps a
-// second epilogue); ours keeps it in place.
+// second epilogue); ours keeps it in place. Retail jumps from the fade
+// block to the call of Ghw_SetColor in the other block (a merged tail).
+// Tried: the two blocks written out in full (VC6 merges the tails as
+// retail does, but keeps the order), if (!fade) {...} else {...}, the
+// fade block after the return with goto (VC6 moves it back).
 void DrawCinemaOver(void)
 {
     float uv[4];

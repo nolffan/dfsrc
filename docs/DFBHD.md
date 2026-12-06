@@ -384,6 +384,18 @@ file.
   0xff);`). When a block's buffer shares a slot that retail does not
   share, try other sizes for the buffer: the emote text of
   `DrawGameOverlays` (0x51cc20) is 0x80 bytes, not 0x100.
+* The names of the locals set the order of ALL the stack slots in a
+  function with `__try` (scalars and arrays together, not scalars
+  first): `sys_DumpException` (0x5694c0) is identical with the names
+  `v1`..`v9` (or `va`..`vi`) in the order of the declarations, and near
+  with `code`, `stack`, `n`, ... (the code is the same, the slots are
+  not). The order is not alphabetical and no simple hash of the name
+  was found (`xa`..`xi` moves the last one to the top). When only the
+  slots differ, try such a series of names.
+* A buffer of a block that retail does not share with the buffer of an
+  inlined function can be of a larger size in a block of its own: then
+  both start at the top of the frame. `PlayCinema` (0x4ed780): `char
+  pic[0x100]` in the else block, with LoadCinema's `path[0x80]`.
 * A float constant must have retail's exact bits: `0.99997f` is
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
