@@ -1130,10 +1130,10 @@ FILEENTRY *AddFile(CFileList *l, int seq, void *data, int len)
     if (!f)
         return 0;
     memset(f, 0, len + sizeof(FILEENTRY));
-    f->seq = seq;
     f->len = len;
     f->data = f + 1;
     f->owner = l;
+    f->seq = seq;
     memcpy(f->data, data, len);
     LIST_ADDTAIL(l->files, f)
     return f;

@@ -6272,10 +6272,9 @@ outside:        ;
 // at most 40 units, around him); none when the class of obj is blind
 // (OBJINFO flag 1). The triggers of the sight of one group or path by
 // another are set.
-// near: the schedule of the stores of scan (retail loads side after the
-// store of range1 and pushes esi before the load of obj).
 OBJECT *SoldierTarget(OBJECT *obj, int range)
 {
+    OBJINFO *info = obj->info;
     int close;
     OBJECT *t;
     SCAN scan;
@@ -6283,19 +6282,19 @@ OBJECT *SoldierTarget(OBJECT *obj, int range)
     close = range >> 1;
     if (close > 0x280000)
         close = 0x280000;
-    if (obj->info->flags & 2)
+    if (info->flags & 2)
         close = 0;
-    if (obj->info->flags & 1)
+    if (info->flags & 1)
         return 0;
-    scan.side = obj->side;
+    scan.place = &obj->place;
     scan.range1 = range;
     scan.range10 = close;
-    scan.place = &obj->place;
     scan.self = obj;
     scan.fov4 = 0x7fffff80;
     scan.range2 = 0;
     scan.fov2 = 0;
     scan.fov1 = 0x31c71c40;
+    scan.side = obj->side;
     scan.kind = (obj->def->flags & 0x400) ? 8 : 7;
     if (obj->attach)
         scan.kind = 9;

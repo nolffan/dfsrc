@@ -2250,7 +2250,6 @@ void SetupWeaponDefs(void)
 }
 
 // 0x4cce30: the aim angles of the definitions for the ranges 0..975 m.
-// near: the order of the lea of the definition and the store of range.
 void MakeDropTables(void)
 {
     int i;
@@ -2258,13 +2257,11 @@ void MakeDropTables(void)
 
     for (i = 0; i < NUMWEAPONDEFS; i++) {
         if (g_WeaponDefs[i].flags & 1) {
-            int range;
-            for (j = 0, range = 0; range < 1000 * 0x10000; j++, range += 25 * 0x10000)
-                g_WeaponDefs[i].drop[j] = DropAngle(&g_WeaponDefs[i], range, 0);
+            for (j = 0; j < 40; j++)
+                g_WeaponDefs[i].drop[j] = DropAngle(&g_WeaponDefs[i], j * 25 * 0x10000, 0);
         } else if ((g_WeaponDefs[i].flags & 2) && g_WeaponDefs[i].unknown30) {
-            int range;
-            for (j = 0, range = 0; range < 1000 * 0x10000; j++, range += 25 * 0x10000)
-                g_WeaponDefs[i].drop[j] = DropAngle(&g_WeaponDefs[i], range, 0);
+            for (j = 0; j < 40; j++)
+                g_WeaponDefs[i].drop[j] = DropAngle(&g_WeaponDefs[i], j * 25 * 0x10000, 0);
         } else
             memset(g_WeaponDefs[i].drop, 0, sizeof(g_WeaponDefs[i].drop));
     }
