@@ -1463,7 +1463,7 @@ static inline void SendUnitText(int team, char *text)
     b.cur = g_ServerMsg.data + 1;
     *b.start = 8;
     TextBufAdd(&b, text);
-    g_ServerMsg.len = b.cur - b.start;
+    g_ServerMsg.len = b.cur - ((volatile TEXTBUF &)b).start;
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
@@ -1481,14 +1481,15 @@ static inline void SendPlayerText(SVRPLAYER *pl, char *text)
     b.cur = g_ServerMsg.data + 1;
     *b.start = 8;
     TextBufAdd(&b, text);
-    g_ServerMsg.len = b.cur - b.start;
+    g_ServerMsg.len = b.cur - ((volatile TEXTBUF &)b).start;
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x4b1f70: the units of the team of the player pl and their members
 // (texts to pl).
-// near: retail loads b.start before b.cur for the length of the texts of
-// the members (as UnitDisband).
+// near (size exact): one register (retail loads b.start of the texts of
+// the members into edx, here ecx). The volatile read of b.start in
+// SendPlayerText gives retail's load of b.start before b.cur.
 void ListUnits(SVRPLAYER *pl)
 {
     char text[0x800];
@@ -1586,8 +1587,9 @@ void UnitCreate(SVRPLAYER *pl, char *name)
 
 // 0x4b2440: the player pl joins the unit (of its team; it leaves its
 // unit first).
-// near: retail loads b.start before b.cur for the lengths of the texts
-// (as UnitDisband).
+// near (size exact): registers. The volatile reads of b.start in the
+// inline senders give retail's loads; then retail loads b.start into ecx
+// (here edx), and the registers of the next pushes follow.
 void UnitJoin(SVRPLAYER *pl, UNIT *unit)
 {
     UNITNODE *node;
@@ -1628,14 +1630,16 @@ static inline void SendKeyText(int key, char *text)
     b.cur = g_ServerMsg.data + 1;
     *b.start = 8;
     TextBufAdd(&b, text);
-    g_ServerMsg.len = b.cur - b.start;
+    g_ServerMsg.len = b.cur - ((volatile TEXTBUF &)b).start;
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x4b2720: the player pl invites the player n into its unit (a text to
 // the unit and to n); n joins at once if it asked to join the unit.
 // near: retail loads b.start before b.cur for the lengths of the texts
-// (as UnitDisband).
+// (as UnitDisband): the volatile read in SendKeyText gives the load, but
+// in edx (retail ecx); the first text (ReaderInit) still subtracts from
+// memory.
 void UnitInvite(SVRPLAYER *pl, int n)
 {
     UNITNODE *node;
