@@ -1456,8 +1456,8 @@ void MsgSoundName(int from, char *msg)
 }
 
 // 0x421360: the state of a door of an object (0 closed, 2 open).
-// near: retail switches with a jump table of the cases 0 to 3; ours tests
-// the cases.
+// Retail switches with a jump table of the cases 0 to 3: the cases 1 and
+// 3 have a dead use (a branch that only the back end removes).
 void MsgDoor(int from, char *msg)
 {
     char *p = msg;
@@ -1473,14 +1473,17 @@ void MsgDoor(int from, char *msg)
         door = &g_Doors[i];
         door->state = state;
         switch (state) {
-        case 0:
-            OBJF(door, int, 4) = 0;
-            break;
         case 2:
             OBJF(door, int, 4) = 0x10000;
             break;
+        case 0:
+            OBJF(door, int, 4) = 0;
+            break;
         case 1:
+            MSGTRACE(door);
+            break;
         case 3:
+            MSGTRACE(door);
             break;
         }
         door->state = state;

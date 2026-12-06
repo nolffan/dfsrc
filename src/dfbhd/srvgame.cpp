@@ -1873,31 +1873,26 @@ void ObjectGone(OBJECT *obj)
     ScoreEvent(g_GameType, (OBJECT *)obj->explosion, 0xb, obj, 0);
 }
 
-// The player of the object obj, or 0.
-static inline SVRPLAYER *PlayerOf(OBJECT *obj)
+// 1 if the object obj is the object of a player.
+static inline int IsPlayerObj(OBJECT *obj)
 {
     SVRPLAYER *pl;
     int i;
 
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
         if (pl->used && pl->obj == obj)
-            return pl;
+            return 1;
     return 0;
 }
 
 // 0x4a60a0: a player killed a player (nothing is done with them).
 void PlayerKilledPlayer(int unused, OBJECT *killer, OBJECT *victim)
 {
-    SVRPLAYER *a;
-    SVRPLAYER *b;
-
     if (!g_Multiplayer || !g_Replay || !victim)
         return;
-    a = PlayerOf(killer);
-    if (!a)
+    if (!IsPlayerObj(killer))
         return;
-    b = PlayerOf(victim);
-    if (!b)
+    if (!IsPlayerObj(victim))
         return;
 }
 
