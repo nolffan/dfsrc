@@ -169,8 +169,12 @@ extern "C" OBJECT *AttachScan(OBJECT *obj);                  // 0x44ca30 (attach
 // 0x450e20: a mode of a vehicle: it attacks its target, as VehAttack,
 // and keeps away from the front of the target (it turns its speed back when
 // both face each other).
-// near: registers of the two differences of the positions, and the shape
-// of the limits of the speed (retail tests the sign with `test`).
+// near: registers of the two differences of the positions (retail's frame
+// is 4 bytes smaller), and the shape of the limits of the speed (retail
+// tests the sign with `test` in each arm and shares one neg and store).
+// Tried for the limits: two arms with their own "if (s < 0) v = -v;" (the
+// tests become two, but VC6 keeps a neg and store in each arm), the
+// ternary, "s >= 0" first, "0 - v", no local s.
 int VehAttack2(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -483,6 +487,8 @@ int VehMode4519a0(OBJECT *obj)
 
 // 0x451a40: near: retail keeps the speed in edi, not &ai->unknown38
 // (registers). A vehicle follows its path (slower near the end of a leg).
+// Tried: the speed with ?:, "(char *)ai + 0x38", "== -1" with a goto, the
+// two tests of the leg as one ?: (worse) and with a shared goto.
 void VehFollowPath(OBJECT *obj, VEHAI *ai)
 {
     int speed;

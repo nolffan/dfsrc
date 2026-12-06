@@ -176,6 +176,10 @@ void FreeNodeTree(KDNODE *tree)
 // 0x406990: splits a leaf of more than 32 nodes in two, across the longest
 // side of the box of its nodes, if that side is longer than 2.0. A node
 // within 4.0 of the split goes to both sides.
+// near: retail reads the first node before the test of first->next, keeps
+// link in edx and minx in edi and in a frame slot (its frame is 4 bytes
+// larger); here link is in a frame slot. "maxx = minx = ..." is closer
+// than "minx = maxx = ...". Tried: x, y, z read first, separate stores.
 int SplitNodeTree(KDNODE *tree)
 {
     int count;
@@ -191,9 +195,9 @@ int SplitNodeTree(KDNODE *tree)
     if (count > 32) {
         first = tree->nodes.head;
         node = &g_AINodes.data[first->node];
-        minx = maxx = node->x;
-        miny = maxy = node->y;
-        minz = maxz = node->z;
+        maxx = minx = node->x;
+        maxy = miny = node->y;
+        maxz = minz = node->z;
         for (link = first->next; link; link = link->next) {
             node = &g_AINodes.data[link->node];
             y = node->y;

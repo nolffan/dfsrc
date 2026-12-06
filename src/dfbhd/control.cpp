@@ -489,7 +489,8 @@ inline void AskControl(OBJECT *obj, OBJECT *veh, int seat, int kind)
 // 0x430950: a soldier takes a control of a vehicle (0: the controls, 1: a
 // seat, 2: a gun).
 // near: retail inlines MsgAskControl (0x4310e0) into each case; ours
-// calls it (485 bytes of 1159).
+// calls it (485 bytes of 1159). Tried: no auto_inline(off) around it, and
+// dead locals in UseControl: VC6 still calls it.
 void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
 {
     switch (kind) {

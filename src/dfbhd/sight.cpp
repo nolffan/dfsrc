@@ -426,6 +426,12 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
 
 // 0x41a490: the same test for a shot from from at a to b, against the
 // terrain along the line (TerrainRay), to at most 50 units.
+// near: retail keeps len (and the operand of ISqrt) in a new slot -0x4 and
+// a in ebx; here VC6 puts len into the slot of the parameter a (a is in
+// esi). A dead use of &len ("{ int t = 0; if (t) f(&len); }") gives
+// retail's frame and halves the difference, but len then stays in the slot
+// of a and the operand of ISqrt goes to -0x10. Tried: other names, len
+// declared last, the asm of ISqrt written on len, a local for the sum.
 int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
 {
     int len;

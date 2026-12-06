@@ -564,9 +564,9 @@ typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
 // 0x48eed0: the round r glances off the polygon of hit (+0x7c: the part,
 // +0x80: the polygon) of other. n is the normal of the polygon (without a
 // polygon: the reverse of the direction of r). The velocity of r turns
-// along the surface and keeps 0.35 of its horizontal speed.
-// near: retail keeps the zero in ebx up to the test of the part and the
-// matrix in eax (registers).
+// along the surface and keeps 0.35 of its horizontal speed. The part
+// (+0x7c of hit) is read again in each expression: with a local for it,
+// VC6 keeps the matrix in ebx and loses the zero of ebx.
 void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
 {
     int len;
@@ -582,7 +582,6 @@ void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
     char *mesh;
     char *poly;
     short *sn;
-    int part;
     VECTOR v;
 
     v.x = -r->vel.x;
@@ -607,10 +606,9 @@ void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
         || (mdl = (char *)other->model) != 0) {
         if (FIELD(mdl, 0x84, char *) && FIELD(mdl, 0x80, MATRIXFN3)) {
             m = FIELD(mdl, 0x80, MATRIXFN3)(FIELD(mdl, 0x84, char *), other, 0);
-            part = FIELD(hit, 0x7c, int);
-            if (part >= 0 && part < FIELD(FIELD(mdl, 0x84, char *), 0x48, int)
-                && (m += part) != 0
-                && (mesh = FIELD(FIELD(mdl, 0x84, char *), 0x4c, char *) + part * 0x80) != 0
+            if (FIELD(hit, 0x7c, int) >= 0 && FIELD(hit, 0x7c, int) < FIELD(FIELD(mdl, 0x84, char *), 0x48, int)
+                && (m += FIELD(hit, 0x7c, int)) != 0
+                && (mesh = FIELD(FIELD(mdl, 0x84, char *), 0x4c, char *) + FIELD(hit, 0x7c, int) * 0x80) != 0
                 && FIELD(hit, 0x80, int) >= 0 && FIELD(hit, 0x80, int) < FIELD(mesh, 0xc, int)
                 && (poly = FIELD(mesh, 0x10, char *) + FIELD(hit, 0x80, int) * 0x2c) != 0
                 && (sn = (short *)(FIELD(mesh, 0x18, char *) + FIELD(poly, 6, short) * 8)) != 0) {

@@ -1465,8 +1465,13 @@ extern int g_9f36dc;                                         // 0x9f36dc, the le
 int g_ChatScroll;                                            // 0xd0caa4
 
 // 0x51c3b0: the box of the chat (STROVER43): the 16 lines of the logs 2
-// and 3 side by side. near: retail stores the zeros of x and x2 as
-// immediates, and the order of the loads of the arguments.
+// and 3 side by side. "xa + 2" in the calls (VC6 moves it out of the
+// loop) and "k > -1" give retail's slots of the sums and its test of the
+// loop. near: retail keeps xb in -0x8, the slot of y (here xb is in the
+// slot of xb + 2); thus retail stores the zeros of x and x2 as
+// immediates and loads the arguments in another order. Tried: other
+// names of xb and y, "x = x2 = 0" and other orders, xb and y in two
+// blocks (worse).
 void DrawChatBox(VIEWPORT *view)
 {
     int h;
@@ -1494,12 +1499,10 @@ void DrawChatBox(VIEWPORT *view)
     top -= 0x20;
     bottom += 0x20;
     DrawTextBox3(&g_Viewport, 8, top, 0x3f8, bottom, MenuText("Overlays", "STROVER43"), 0xff);
-    xa += 2;
-    xb += 2;
     y = 0;
-    for (k = 15; k >= 0; k--) {
-        DrawMenuTextFlags(view, xa, y + g_9f36dc + c + b, 0, g_TextLogs[2].lines[k].text, &g_GameFonts[1], g_TextLogs[2].lines[k].color, 0, 0x100);
-        DrawMenuTextFlags(view, xb, y + g_9f36dc + c + b, 0, g_TextLogs[3].lines[k].text, &g_GameFonts[1], g_TextLogs[3].lines[k].color, 0, 0x100);
+    for (k = 15; k > -1; k--) {
+        DrawMenuTextFlags(view, xa + 2, y + g_9f36dc + c + b, 0, g_TextLogs[2].lines[k].text, &g_GameFonts[1], g_TextLogs[2].lines[k].color, 0, 0x100);
+        DrawMenuTextFlags(view, xb + 2, y + g_9f36dc + c + b, 0, g_TextLogs[3].lines[k].text, &g_GameFonts[1], g_TextLogs[3].lines[k].color, 0, 0x100);
         y += h;
     }
 }

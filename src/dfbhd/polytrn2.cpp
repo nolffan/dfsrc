@@ -1281,6 +1281,10 @@ TILEMATRIX g_TileMatrices[64];                               // 0xe73208, by the
 // 0x53c300: draws the shadows of the vehicles and of the static things
 // (only the kinds 0x1002, 0x1004..0x1007) that are over the tile (level,
 // key, ox, oy) into g_TerrainTarget, seen from the sun. 0: no object.
+// near: retail computes kx before ky, keeps x0 (not x1) in -0x30, and
+// computes size << 16 two times; its pass loop is in edi and tests pass
+// at the top (here a jmp into the loop). Tried: the order of ky and x0,
+// "ox + (key & 0x1ff)", "<< 16", "kx + oy".
 extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
 {
     IDirect3DDevice8 *dev;
@@ -1700,6 +1704,12 @@ struct MAPVERTEX {
 // screen (left, top, right, bottom), uv the place in the map. flags: 1
 // mirrors u, 2 mirrors v, 4 turns the quad. The coordinates move half a
 // texel to the inside.
+// near: retail keeps v[0].u0 in st(0) from the load of uv[0] to the end and
+// adds du to it there (fadds du); here VC6 loads du and adds st(1), then
+// pops st(0) (one more instruction), and du and t use the slot of flags,
+// not of rect. The order of the stores (rect, the chains) is retail's.
+// Tried: "du + v.u0", "v.u0 = v.u0 + du", "du *= g_ColorMapU", other
+// names of t, du and dv.
 void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
 {
     MAPVERTEX v[4];
@@ -1708,12 +1718,12 @@ void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
     float dv;
 
     v[0].x = rect[0];
-    v[0].y = rect[1];
-    v[1].x = rect[2];
-    v[1].y = rect[1];
     v[2].x = rect[0];
-    v[2].y = rect[3];
+    v[0].y = rect[1];
+    v[1].y = rect[1];
+    v[1].x = rect[2];
     v[3].x = rect[2];
+    v[2].y = rect[3];
     v[3].y = rect[3];
     v[0].u0 = uv[0];
     v[2].u0 = uv[0];
@@ -1761,22 +1771,10 @@ void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
         dv = 0.5f;
     du = g_ColorMapU * du;
     dv = g_ColorMapV * dv;
-    v[0].diffuse = color;
-    v[1].diffuse = color;
-    v[2].diffuse = color;
-    v[3].diffuse = color;
-    v[0].specular = 0xff000000;
-    v[1].specular = 0xff000000;
-    v[2].specular = 0xff000000;
-    v[3].specular = 0xff000000;
-    v[0].z = 0.5f;
-    v[1].z = 0.5f;
-    v[2].z = 0.5f;
-    v[3].z = 0.5f;
-    v[0].rhw = 1.0f;
-    v[1].rhw = 1.0f;
-    v[2].rhw = 1.0f;
-    v[3].rhw = 1.0f;
+    v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+    v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0xff000000;
+    v[0].z = v[1].z = v[2].z = v[3].z = 0.5f;
+    v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
     v[0].u0 += du;
     v[0].v0 += dv;
     v[1].u0 += du;
@@ -2610,7 +2608,10 @@ int g_HeightScale;                                           // 0xe6d9d0
 // 0x53ed20: the height map (1024x1024 bytes in the file g_PolyFiles.depthmap,
 // times g_HeightScale), smoothed in each quarter (1 2 1, 2 4 2, 1 2 1).
 // near: the strength reduction of the inner loops (retail tests y against
-// the end with another variable).
+// the end with another variable). Retail keeps y * 0x400 as the induction
+// of the store and adds x (a slot that the i loop increments) in each
+// iteration; ours puts x into the induction. Tried: the index as
+// "x + y * 0x400", "(y << 10) + x", "(qy + j) * 0x400 + x", "... + qx + i".
 extern "C" void LoadDepthMap(void)
 {
     unsigned char *buf;
@@ -2668,29 +2669,23 @@ extern "C" void LoadDepthMap(void)
 }
 
 // 0x53efb0: frees the render targets of the tiles inside the bounds.
-// near: the pointer of the loop points at key in retail, at oy here (the
-// other offsets follow). "* 0x10000" keeps the shift of the sum (with
-// "<< 16" VC6 folds it into one mask and add). x adds oy (+0x0c) and y
-// adds ox (+0x08), as in retail. Tried: "TERRAINTARGET *t = &...[i]" (the
-// pointer then points at key as in retail, but the registers change: key in
-// eax, the pointer in esi), the same with t->key read again in place of the
-// local key, "ox + (key & 0x1ff)", the test written as "if ((key = ...) !=
-// -1) {", a loop on the pointer (t < &g_TerrainTargets[72]; worse).
+// The field key is read again in each expression, not kept in a local:
+// with a local, the pointer of the loop points at oy, not at key.
+// "* 0x10000" keeps the shift of the sum (with "<< 16" VC6 folds it into
+// one mask and add).
 void InvalidateTargets(int *lo, int *hi)
 {
     int i;
-    int key;
     int size;
     int x;
     int y;
 
     for (i = 0; i < 72; i++) {
-        key = g_TerrainTargets[i].key;
-        if (key == -1)
+        if (g_TerrainTargets[i].key == -1)
             continue;
         size = 0x400 >> g_TerrainTargets[i].level;
-        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
-        y = -((key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
+        x = (((g_TerrainTargets[i].key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
+        y = -((g_TerrainTargets[i].key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
         if (lo[0] <= x + (size << 16) && lo[1] <= y && hi[0] >= x
             && hi[1] >= y - (size << 16)) {
             g_TerrainTargets[i].key = -1;
@@ -2701,14 +2696,12 @@ void InvalidateTargets(int *lo, int *hi)
 
 // 0x53f040: the loop of InvalidateTargets is written again here (retail
 // does not inline this function into its callers).
-// near: as InvalidateTargets (the pointer of the loop).
 void AddCrater(int kind, int x, int y, int w, int h)
 {
     CRATER *c;
     int *lo;
     int *hi;
     int i;
-    int key;
     int size;
 
     if (g_TerrainE75234 >= 0x1000)
@@ -2722,12 +2715,11 @@ void AddCrater(int kind, int x, int y, int w, int h)
     lo = &c->x0;
     hi = &c->x1;
     for (i = 0; i < 72; i++) {
-        key = g_TerrainTargets[i].key;
-        if (key == -1)
+        if (g_TerrainTargets[i].key == -1)
             continue;
         size = 0x400 >> g_TerrainTargets[i].level;
-        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
-        y = -((key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
+        x = (((g_TerrainTargets[i].key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
+        y = -((g_TerrainTargets[i].key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
         if (lo[0] <= x + (size << 16) && lo[1] <= y && hi[0] >= x
             && hi[1] >= y - (size << 16)) {
             g_TerrainTargets[i].key = -1;
