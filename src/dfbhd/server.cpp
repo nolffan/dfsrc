@@ -1254,7 +1254,8 @@ extern DOOR g_Doors[];                                       // 0x87a7d8
 // open door changes only for n == 3.
 // near: retail loads the state of the door as a dword and stores %ax; ours
 // loads a word (the source form of the store is not known: casts, a copy
-// in state and an inline function with an int argument do not change it).
+// in state, an inline function with an int argument and a volatile read do
+// not change it).
 void ServerDoorRequest(SVRPLAYER *pl, char *msg)
 {
     int id = MSGREAD(msg, short);
@@ -2472,11 +2473,20 @@ int BuildRecord(char *buf, int size, char *rec)
 // The statistics of a player (PLAYERSTATS at +0xada8c).
 #define PLSTATS(pl) ((PLAYERSTATS *)&(pl)->unknownada8c)
 
+// Writes the low word of the int v at p if it fits before end; moves p
+// past it.
+inline void PutShortInt(char *&p, char *end, int v)
+{
+    p += sizeof(short);
+    if (p < end)
+        ((short *)p)[-1] = v;
+}
+
 // 0x49e980: the statistics of the end of the game for the player pl: the
 // team that won, the two scores, the side, the place of pl in the list,
 // its names, its score and 28 values of its statistics, a rate (16.16).
-// near: retail loads each value of the statistics as a dword and stores
-// its low word; ours loads a word.
+// The values of the statistics are written through PutShortInt (retail
+// loads each as a dword and stores its low word).
 int BuildGameStats(char *buf, int size, SVRPLAYER *pl)
 {
     OBJECT *obj = pl->obj;
@@ -2509,38 +2519,43 @@ int BuildGameStats(char *buf, int size, SVRPLAYER *pl)
         PLSTATS(pl)->Get(g_GameType, pl->points);
     else
         ((short *)p)[-1] = PLSTATS(pl)->Get(g_GameType, pl->points);
-    PutShort(p, end, PLSTATS(pl)->stat[0]);
-    PutShort(p, end, PLSTATS(pl)->stat[1]);
-    PutShort(p, end, PLSTATS(pl)->stat[2]);
-    PutShort(p, end, PLSTATS(pl)->stat[3]);
-    PutShort(p, end, PLSTATS(pl)->stat[4]);
-    PutShort(p, end, PLSTATS(pl)->stat[5]);
-    PutShort(p, end, PLSTATS(pl)->stat[6]);
-    PutShort(p, end, PLSTATS(pl)->stat[7]);
-    PutShort(p, end, PLSTATS(pl)->stat[8]);
-    PutShort(p, end, PLSTATS(pl)->stat[9]);
-    PutShort(p, end, PLSTATS(pl)->stat[10]);
-    PutShort(p, end, PLSTATS(pl)->stat[11]);
-    PutShort(p, end, PLSTATS(pl)->stat[12]);
-    PutShort(p, end, PLSTATS(pl)->stat[13]);
-    PutShort(p, end, PLSTATS(pl)->stat[14]);
-    PutShort(p, end, PLSTATS(pl)->stat[15]);
-    PutShort(p, end, PLSTATS(pl)->stat[17]);
-    PutShort(p, end, PLSTATS(pl)->stat[18]);
-    PutShort(p, end, PLSTATS(pl)->stat[19]);
-    PutShort(p, end, PLSTATS(pl)->stat[20]);
-    PutShort(p, end, PLSTATS(pl)->stat[21]);
-    PutShort(p, end, PLSTATS(pl)->stat[22]);
-    PutShort(p, end, PLSTATS(pl)->stat[23]);
-    PutShort(p, end, PLSTATS(pl)->stat[24]);
-    PutShort(p, end, PLSTATS(pl)->stat[25]);
-    PutShort(p, end, PLSTATS(pl)->stat[26]);
-    PutShort(p, end, PLSTATS(pl)->stat[27]);
-    PutShort(p, end, PLSTATS(pl)->stat[28]);
-    if (PLSTATS(pl)->stat[2])
-        PutShort(p, end, FixedDiv(PLSTATS(pl)->stat[10], PLSTATS(pl)->stat[2]));
-    else
-        PutShort(p, end, -1);
+    PutShortInt(p, end, PLSTATS(pl)->stat[0]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[1]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[2]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[3]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[4]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[5]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[6]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[7]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[8]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[9]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[10]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[11]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[12]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[13]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[14]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[15]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[17]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[18]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[19]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[20]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[21]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[22]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[23]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[24]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[25]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[26]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[27]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[28]);
+    {
+        int rate;
+
+        if (PLSTATS(pl)->stat[2])
+            rate = FixedDiv(PLSTATS(pl)->stat[10], PLSTATS(pl)->stat[2]);
+        else
+            rate = -1;
+        PutShortInt(p, end, rate);
+    }
     return p - buf;
 }
 
@@ -4780,58 +4795,86 @@ int BuildPlayerInfo(char *buf, int size, SVRPLAYER *pl, int flags)
     return p - buf;
 }
 
+// The team of the player pl; 0 if the player has no soldier or the game
+// has no teams.
+inline SVRTEAM *PlayerTeam(SVRPLAYER *pl)
+{
+    if (!pl->obj || !g_GameType || g_GameType == 4 || g_GameType == 9)
+        return 0;
+    return &g_Teams[pl->obj->side];
+}
+
+// The writes of the message as macros, for a function that also has a
+// pointer local (BuildPlayerInfo2). PutInt, PutChar and PutText take p by
+// reference: p is then a local whose address is used, and when the function
+// assigns an address to a pointer local, VC6 keeps p in memory (a store
+// after each step and a load after each write). With the macros p stays in
+// a register.
+#define PUTINT(v) { p += sizeof(int); if (p < end) ((int *)p)[-1] = (v); }
+#define PUTCHAR(v) { if (++p < end) p[-1] = (v); }
+#define PUTTEXT(s) \
+    { \
+        char *s_ = (s); \
+        int n_ = end - p; \
+        if (n_ > 0) { \
+            if (s_) \
+                StrCopy(p, s_, n_); \
+            else \
+                *p = 0; \
+            p += strlen(p) + 1; \
+        } \
+    }
+
 // 0x49f630: the information of the player pl (when a is set): its id, its
 // names, its statistics and those of its team (when the game has teams).
-// near: retail keeps a pointer to the team (with a pointer local, VC6
-// changes the registers of the whole function).
 int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a)
 {
     char *p = buf;
     char *end = buf + size;
-    int side;
+    SVRTEAM *t;
 
     if (a) {
-        PutChar(p, end, pl->id);
-        PutText(p, end, pl->name);
-        PutText(p, end, pl->unknownad9cc);
-        PutInt(p, end, pl->unknownadaf4);
-        PutInt(p, end, pl->unknownadaf8);
-        PutInt(p, end, pl->unknownada8c);
-        PutInt(p, end, pl->unknownada90);
-        PutInt(p, end, pl->unknownada94);
-        PutInt(p, end, pl->unknownada98);
-        PutInt(p, end, pl->points);
-        PutInt(p, end, pl->unknownadaa8);
-        PutInt(p, end, pl->unknownadaac);
-        PutInt(p, end, pl->unknownadab0);
-        PutInt(p, end, pl->unknownadab4);
-        PutInt(p, end, pl->unknownadab8);
-        PutInt(p, end, pl->unknownadabc);
-        PutInt(p, end, pl->unknownadac0);
-        PutInt(p, end, pl->unknownadac4);
-        if (!pl->obj || !g_GameType || g_GameType == 4 || g_GameType == 9
-            || !&g_Teams[side = pl->obj->side])
-            PutChar(p, end, 0);
-        else {
-            PutChar(p, end, 1);
-            PutChar(p, end, pl->obj->side);
-            PutInt(p, end, g_Teams[side].values[35]);
-            PutInt(p, end, g_Teams[side].values[36]);
-            PutInt(p, end, g_Teams[side].values[9]);
-            PutInt(p, end, g_Teams[side].values[10]);
-            PutInt(p, end, g_Teams[side].values[11]);
-            PutInt(p, end, g_Teams[side].values[12]);
-            PutInt(p, end, g_Teams[side].unknowne4);
-            PutInt(p, end, g_Teams[side].values[16]);
-            PutInt(p, end, g_Teams[side].values[17]);
-            PutInt(p, end, g_Teams[side].values[18]);
-            PutInt(p, end, g_Teams[side].values[19]);
-            PutInt(p, end, g_Teams[side].values[20]);
-            PutInt(p, end, g_Teams[side].values[21]);
-            PutInt(p, end, g_Teams[side].values[22]);
-            PutInt(p, end, g_Teams[side].values[23]);
-            PutInt(p, end, g_Teams[side].count);
-            PutInt(p, end, g_Teams[side].unknowne4);
+        PUTCHAR(pl->id);
+        PUTTEXT(pl->name);
+        PUTTEXT(pl->unknownad9cc);
+        PUTINT(pl->unknownadaf4);
+        PUTINT(pl->unknownadaf8);
+        PUTINT(pl->unknownada8c);
+        PUTINT(pl->unknownada90);
+        PUTINT(pl->unknownada94);
+        PUTINT(pl->unknownada98);
+        PUTINT(pl->points);
+        PUTINT(pl->unknownadaa8);
+        PUTINT(pl->unknownadaac);
+        PUTINT(pl->unknownadab0);
+        PUTINT(pl->unknownadab4);
+        PUTINT(pl->unknownadab8);
+        PUTINT(pl->unknownadabc);
+        PUTINT(pl->unknownadac0);
+        PUTINT(pl->unknownadac4);
+        t = PlayerTeam(pl);
+        if (!t) {
+            PUTCHAR(0);
+        } else {
+            PUTCHAR(1);
+            PUTCHAR(pl->obj->side);
+            PUTINT(t->values[35]);
+            PUTINT(t->values[36]);
+            PUTINT(t->values[9]);
+            PUTINT(t->values[10]);
+            PUTINT(t->values[11]);
+            PUTINT(t->values[12]);
+            PUTINT(t->unknowne4);
+            PUTINT(t->values[16]);
+            PUTINT(t->values[17]);
+            PUTINT(t->values[18]);
+            PUTINT(t->values[19]);
+            PUTINT(t->values[20]);
+            PUTINT(t->values[21]);
+            PUTINT(t->values[22]);
+            PUTINT(t->values[23]);
+            PUTINT(t->count);
+            PUTINT(t->unknowne4);
         }
     }
     return p - buf;
