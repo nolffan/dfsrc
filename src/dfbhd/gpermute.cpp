@@ -541,15 +541,19 @@ void SelectBlend(GPERMDATA *perm)
     g_DestBlend = perm->color[2];
 }
 
-// 0x5b3090. near: the order of the stores to the descriptor (registers).
+// 0x5b3090. near (125/124 bytes): retail keeps 2 in eax and 1 in edx and
+// does the three stores of 2 before the push; ours does the reverse, and
+// the store of 1 to m_ForceStates is "mov %eax" (5 bytes). The load of
+// m_ForceStates after the first memset is correct. Tried: about ten orders
+// of the stores (2s first, reversed, retail's order, force first or last).
 // Sets all the states of the device again (after a reset).
 void GMaterial_ResetStates()
 {
     GPERMDATA p;
     int force;
 
-    force = g_Ghw.m_ForceStates;
     memset(g_StageTex, 0, sizeof(g_StageTex));
+    force = g_Ghw.m_ForceStates;
     memset(&p, 0, sizeof(p));
     p.color[0] = 1;
     p.color[1] = 2;

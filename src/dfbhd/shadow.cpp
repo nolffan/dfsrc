@@ -554,12 +554,16 @@ void RemoveShadow(OBJECT *obj)
 }
 
 // The size of an object for its shadow (OBJDEF +0xe8, +0xec).
-#define DEFSIZE1(d) (*(float *)((char *)(d) + 0xe8))
-#define DEFSIZE2(d) (*(float *)((char *)(d) + 0xec))
+// The two sizes of a definition (+0xe8, +0xec). Read through a local
+// pointer: then VC6 compares with "fcomp mem" as retail does (when each
+// operand reads obj->def again, it loads both and uses fcompp).
+struct DEFSIZES {
+    char pad[0xe8];
+    float size1, size2;
+};
 
 // 0x534c20: the shadow of obj (a new one if it has none); its id is the
 // index | 0x8000, 0 when all 256 are used.
-// near: our compilers load both sizes and use fcompp; retail uses fcomp.
 int AddShadow(OBJECT *obj, int kind)
 {
     SHADOW *s = 0;
@@ -586,7 +590,8 @@ int AddShadow(OBJECT *obj, int kind)
     s->unknown04 = 0;
     s->dir = g_ShadowSun;
     if (!kind) {
-        n = (int)(DEFSIZE1(obj->def) > DEFSIZE2(obj->def) ? DEFSIZE1(obj->def) : DEFSIZE2(obj->def)) + 7;
+        DEFSIZES *d = (DEFSIZES *)obj->def;
+        n = (int)(d->size1 > d->size2 ? d->size1 : d->size2) + 7;
         if (n < 2)
             n = 2;
         else if (n > 20)

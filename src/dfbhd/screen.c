@@ -139,7 +139,13 @@ void screen_DestroyAll(void)
     Print("[SCREEN] - %d primatives were destroyed.", prim_Destroy(&g_Screens));
 }
 
-/* near: retail keeps g_ScreenChanged in eax through the first two loops. */
+/* near (610/610 bytes): retail puts the block of BMS and CINE (the call of
+ * u.bms.fn) after the test of SCR_CINE; ours puts it at the end of the chain.
+ * "(BMS || CINE) && fn" in one test puts it in retail's place, but then the
+ * pointer goes in ecx (not eax) and a null fn goes on to the next tests.
+ * Tried: an empty "if (!fn) ;", "else continue". The p++ that only occurs
+ * when !g_ScreenChanged gives retail's registers and its jump past the
+ * add. */
 /* 0x5704b0: starts the items of the screen. */
 void screen_Open(char *name, int value)
 {
@@ -148,7 +154,8 @@ void screen_Open(char *name, int value)
     SCREENITEM *s;
 
     g_ScreenChanged = 0;
-    for (i = 0, p = g_Screens.items; i < g_Screens.count && !g_ScreenChanged; p++, i++) {
+    p = g_Screens.items;
+    for (i = 0; i < g_Screens.count && !g_ScreenChanged; i++) {
         s = p->data;
         if (s && !_stricmp(s->name, name)) {
             if (s->type == SCR_WND)
@@ -167,6 +174,8 @@ void screen_Open(char *name, int value)
             else if (s->type == SCR_RENDER)
                 screen_SetRender(s);
         }
+        if (!g_ScreenChanged)
+            p++;
     }
     for (i = 0, p = g_Screens.items; i < g_Screens.count; p++, i++) {
         if (g_ScreenChanged)
