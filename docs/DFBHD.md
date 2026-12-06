@@ -88,6 +88,21 @@ file.
   and `g_JoyState` the initialiser 0 (their place is not proven yet).
 * Locals: scalars first in declaration order, then aggregates. Locals of
   disjoint blocks share stack slots.
+* The NAMES of the locals can set the order of their stack slots; the
+  order of their declarations does not (`rounds.cpp`: `FireRound` and
+  `FireCone` are identical with the names `sn`, `cs`, `sn2`, `cs2` and
+  near with `a`, `b`, `c`, `d`). When two stack slots are exchanged and
+  no other thing is different, try other names.
+* VC6 makes `a * c + c` (one constant twice) into `(a + 1) * c`. A cast
+  of the product (`(double)(a * c) + c`) keeps the multiplication and
+  the addition (`cinema.cpp`: `CCameraMove::Update`).
+* A dead use of a value in a branch that only the back end removes
+  (`{ int t = 0; if (t) Trace(v); }`, as the dead pointer increments of
+  guide 10) stops VC6 from folding `p - (a - k)` into `p - a + k`
+  (`render.cpp`: `FindRenderItemAxis`).
+* A `volatile` store keeps its place before the loads that come after it
+  in the source (`powerup.cpp`: `PowerupObject`, the store of -1 before
+  the load of the model).
 * At `/Ob2` VC6 also inlines a function that is defined later in the
   file (`action.cpp`: `StartFade` 0x401230 and `SoundSetAction` 0x401290
   are inlined into `DefaultAction` 0x401100, which comes before them).

@@ -420,12 +420,12 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
 // circle of the radius +0x4c (the radius is cos of a random quarter turn
 // times it); then the flags of the ammunition go to owner (0x800, 0x1000,
 // 0x4000 when it is not silent, and 0x8000000).
-// near: the stack slots of a and b are exchanged (as in FireRound).
+// The names of the locals set the order of their stack slots.
 int FireCone(PLACE *place, OBJECT *owner, int type, short id)
 {
-    int c;
-    int b;
-    int a;
+    int sn2;
+    int sn;
+    int cs;
     float ang;
     float rad;
     int n;
@@ -434,7 +434,7 @@ int FireCone(PLACE *place, OBJECT *owner, int type, short id)
     AMMODEF *ammo;
     OBJECT *r;
     int i;
-    int d;
+    int cs2;
     int speed;
 
     ammo = &g_AmmoDefs[type];
@@ -450,14 +450,14 @@ int FireCone(PLACE *place, OBJECT *owner, int type, short id)
         r->unknown15e = id;
         rad = (float)(cos((float)Random() * 2.3968430468812585e-05f) * ammo->unknown4c);
         ang = (float)Random() * 9.587372187525034e-05f;
-        SinCos2((int)(cos(ang) * rad) + pitch, &b, &a);
-        SinCos2((int)(sin(ang) * rad) + yaw, &c, &d);
-        d = FixedMul22(d, a);
-        c = FixedMul22(c, a);
+        SinCos2((int)(cos(ang) * rad) + pitch, &sn, &cs);
+        SinCos2((int)(sin(ang) * rad) + yaw, &sn2, &cs2);
+        cs2 = FixedMul22(cs2, cs);
+        sn2 = FixedMul22(sn2, cs);
         speed = (ammo->unknown04 << 16) / 62;
-        r->vel.x = FixedMul22(d, speed);
-        r->vel.y = FixedMul22(c, speed);
-        r->vel.z = FixedMul22(b, speed);
+        r->vel.x = FixedMul22(cs2, speed);
+        r->vel.y = FixedMul22(sn2, speed);
+        r->vel.z = FixedMul22(sn, speed);
         FIELD(r, 0xd8, int) = ammo->unknown00;
         if (owner && (owner->flags & 0x10))
             FIELD(r, 0xd8, int) |= 0x200;
@@ -489,15 +489,15 @@ int FireCone(PLACE *place, OBJECT *owner, int type, short id)
 // 0x48ed90: a new round of the current ammunition (g_AmmoType) from
 // place, at speed (16.16, in the direction of place) and of owner. Its
 // number, or 0.
-// near: the stack slots of a and b are exchanged (5 instructions).
+// The names of the locals set the order of their stack slots.
 int FireRound(PLACE *place, OBJECT *owner, int speed)
 {
     AMMODEF *ammo;
     OBJECT *r;
-    int a;
-    int b;
-    int c;
-    int d;
+    int cs;
+    int sn;
+    int sn2;
+    int cs2;
     int yaw;
 
     ammo = &g_AmmoDefs[g_AmmoType];
@@ -505,14 +505,14 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
         return 0;
     r = NewRound();
     yaw = place->angle.x & 0xffff0000;
-    SinCos2(place->angle.y & 0xffff0000, &b, &a);
-    SinCos2(yaw, &c, &d);
-    d = FixedMul22(d, a);
-    c = FixedMul22(c, a);
+    SinCos2(place->angle.y & 0xffff0000, &sn, &cs);
+    SinCos2(yaw, &sn2, &cs2);
+    cs2 = FixedMul22(cs2, cs);
+    sn2 = FixedMul22(sn2, cs);
     speed >>= 6;
-    r->vel.x = FixedMul22(d, speed);
-    r->vel.y = FixedMul22(c, speed);
-    r->vel.z = FixedMul22(b, speed);
+    r->vel.x = FixedMul22(cs2, speed);
+    r->vel.y = FixedMul22(sn2, speed);
+    r->vel.z = FixedMul22(sn, speed);
     FIELD(r, 0xd8, int) = 0x10;
     r->angle.x = place->angle.x;
     r->angle.y = place->angle.y;

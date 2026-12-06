@@ -221,8 +221,8 @@ int GTarget::Select(DWORD color, float z)
 // 0x5b5500. Copies the pixels of the target (of rect, or all of it) to out
 // in 32 bits, at most count pixels, through a surface in system memory.
 // Only mode 1 converts the pixels.
-// near: the stack frame only (retail keeps sys and w in slots of their own;
-// ours puts them in the home slots of count and rect, 4 bytes less).
+// The loop counters y and x are locals of the function, not of the
+// blocks: this gives retail's stack frame.
 int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
 {
     IDirect3DSurface8 *sys;
@@ -233,6 +233,8 @@ int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
     D3DSURFACE_DESC desc;
     int h;
     int n;
+    int y;
+    int x;
 
     if (!out)
         return -1;
@@ -264,12 +266,8 @@ int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
     }
     if (mode == 1) {
         if (desc.Format == D3DFMT_X1R5G5B5 || desc.Format == D3DFMT_A1R5G5B5) {
-            int y;
-
             for (y = h; y > 0; y--) {
                 unsigned short *src = (unsigned short *)row;
-                int x;
-
                 for (x = w; x > 0; x--) {
                     unsigned short c = *src++;
 
@@ -280,12 +278,8 @@ int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
                 row += lr.Pitch >> 2;
             }
         } else if (desc.Format == D3DFMT_R5G6B5) {
-            int y;
-
             for (y = h; y > 0; y--) {
                 unsigned short *src = (unsigned short *)row;
-                int x;
-
                 for (x = w; x > 0; x--) {
                     unsigned short c = *src++;
 
@@ -296,12 +290,8 @@ int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
                 row += lr.Pitch >> 2;
             }
         } else if (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) {
-            int y;
-
             for (y = h; y > 0; y--) {
                 DWORD *src = row;
-                int x;
-
                 for (x = w; x > 0; x--) {
                     *out++ = *src++;
                     if (!--n)

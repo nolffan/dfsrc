@@ -779,7 +779,9 @@ extern float g_FogEnd;                                       // 0xb7fe58 (texcac
 
 // 0x4fedc0: the constants of the vertex shaders (the direction of the sun,
 // the place of the camera, the fog) and of the pixel shaders. near: the
-// schedule of the pushes around the fog and the last difference.
+// schedule of the pushes around the fog and the last difference (x87
+// instructions between the pushes). Tried without result: fog.z before
+// fog.w.
 void Unknown4fedc0(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();

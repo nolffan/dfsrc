@@ -322,7 +322,7 @@ void netsock_ReadCustId(NETPLAYERINFO *info)
     int n;
 
     memset(info->custid, 0, sizeof(info->custid));
-    f = fopen("CUST_ID.DAT", "r");
+    f = fopen("CUST_ID.DAT", "rt");
     if (f) {
         if (fgets(buf, 16, f)) {
             n = strlen(buf);
@@ -834,7 +834,7 @@ void netsock_LoadLosePackets(void)
 
     srand(time(0));
     g_NetSock.losepackets = 0;
-    f = fopen("LOSEPCKT.NFO", "r");
+    f = fopen("LOSEPCKT.NFO", "rt");
     if (f) {
         fgets(buf, 0xff, f);
         g_NetSock.losepackets = atoi(buf);
