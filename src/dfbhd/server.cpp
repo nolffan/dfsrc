@@ -2717,7 +2717,9 @@ int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int 
 // 0x49bca0: a text of a player with a place, to its team (id -1) or to
 // the player id of its team (message 0x30 to the players in the states 8,
 // 9 that do not mute it).
-// near: retail keeps text in edx and y in ebx (registers).
+// near: retail keeps text in edx and y in ebx (registers), and reads x, y
+// and z each with its own add. Tried: MSGREADU, MSGTRACE after each read,
+// no MSGTRACE after the id or the text, other names for text.
 void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
 {
     SVRPLAYER *to;
@@ -3431,7 +3433,8 @@ void ExplodeAt(int type, PLACE *place, int size)
 // The 0xff is written after the key, as in retail (it is stored last).
 // near (260 of 262 bytes): retail loads the key as an int (mov, then a
 // store of %ax); ours loads a short. Tried: a local int key, a volatile
-// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes.
+// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes,
+// a block-scoped unsigned int temp (guide 09).
 void ServerCheckKeys(void)
 {
     SVRPLAYER *pl;

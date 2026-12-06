@@ -1047,6 +1047,11 @@ int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all)
 }
 
 // 0x432b70: gives each message of a packet to the handler of its type.
+// near (210 of 197 bytes): retail keeps end in a stack slot (frame 0x10)
+// and compares p with it in memory, keeps flags & 0x100 in eax and the
+// result of the flag tests in edx, and computes f & 8 in cl. Tried: locals
+// for flags & 0x100 and f & 8 (closer, 203 bytes, but not retail's
+// order).
 void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC deflt,
                  int from, char *data, int len, unsigned int flags)
 {
