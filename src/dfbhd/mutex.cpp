@@ -69,7 +69,13 @@ void StrCopy(char *dst, char *src, int size)
     *dst = 0;
 }
 
-// 0x446f10: near: retail reads *src again for the copy (1 byte).
+// 0x446f10: near: retail reads *src again for the copy (1 byte). Retail
+// keeps dst in eax and has one shared exit: "char *StrCat(...) { if (dst)
+// { ... } return dst; }" gives both (a header change, not done), but the
+// copy still uses the value of the test. Tried for the reload: the loop
+// "while (*src) { if (size <= 1) break; ... }", a do-while after
+// "if (src && *src)", for (; *src; src++), subscripts, a const src, a
+// local count, "*dst = *src; dst++; src++;".
 // Appends src to dst (size bytes with the end).
 void StrCat(char *dst, char *src, int size)
 {

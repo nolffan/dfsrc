@@ -108,7 +108,8 @@ void SetLodDetail(float detail)
 
 // 0x538380: make the buffers of the stream i.
 // near: retail keeps the device in a stack slot and i and the counter in
-// ebx.
+// ebx. Tried: i as the counter (no n), dev assigned after the
+// declarations.
 void LODSTREAM::Reset(int i)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();

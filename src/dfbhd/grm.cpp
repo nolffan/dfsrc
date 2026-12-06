@@ -558,9 +558,13 @@ void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int fla
 }
 
 // 0x4f6fa0: the lines of a text that is broken at spaces to fit the
-// width (the next lines start with an indent of two spaces). near:
-// registers (font in ecx), and retail tests the first character from
-// memory.
+// width (the next lines start with an indent of two spaces). near (220
+// of 219 bytes): retail tests the first character from memory (cmpb) and
+// loads it again (xor eax; mov al) at the top of the loop; ours loads it
+// once before the test (the same in StrCat, mutex.cpp). Tried: a char
+// local, casts to unsigned char in the test of the space and in the
+// call, a for loop. The stores of space and lines before f = font->font
+// give retail's registers.
 int CountLines(GAMEFONT *font, char *text, int width, int indent)
 {
     GFont *f;
@@ -569,9 +573,9 @@ int CountLines(GAMEFONT *font, char *text, int width, int indent)
     int size[2];
     int w;
 
-    f = font->font;
     space = 0;
     lines = 0;
+    f = font->font;
     if (!f)
         return 0;
     f->GetTextSize((unsigned char *)text, size, 0);

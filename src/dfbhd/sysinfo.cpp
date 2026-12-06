@@ -305,7 +305,10 @@ void Decode(char *p, int n, unsigned int key)
 }
 
 // near: retail reads *s again for each test, and pushes ebx after the
-// first test.
+// first test. Retail's first ISDIGIT of the loop reads *s from memory;
+// ours uses the value of the test of the loop (as StrCat, CountLines).
+// Tried: while (*s) { ... s++; } (push ebx at the top, but one shared
+// exit), for (; *s; s++), *s != 0, s[0].
 // 0x4c6e20: the value of a hexadecimal number (no "0x"); it stops at the
 // first character that is not a hexadecimal digit.
 int HexNumber(char *s)

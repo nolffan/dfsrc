@@ -217,6 +217,30 @@ file.
   in the source: use this to move a store that an inline function makes
   (`CmapWeapons`, 0x42d530).
 
+* `x -= 0x400` on a local gives `sub $0x400`. `obj->f -= 0x400` on a
+  field gives `add $0xfffffc00` (load, add, store), also when VC6 keeps
+  the value in a register after it (`Ele1Update`, 0x467470;
+  `SinkObject`, 0x46d520).
+* VC6 can change the order of the operands of a float product. Through
+  a pointer local (`float *a = m->m; a[5] * a[10]`) it loads `a[10]`
+  first; through the parameter (`m->m[5] * m->m[10]`) it keeps the source
+  order (`FMatrixInvert`, 0x55d920).
+* A loop that fills `array[n]` (n counts the entries written) is not
+  the same as a pointer `l = array; ...; l++`: VC6 gives the pointer that
+  it makes from `array[n].field` another bias (the first field, not +8)
+  and tests it against the end in place of `n >= max`. When retail's
+  pointer has another bias, write `array[n].field` (`Unknown4e34e0`,
+  0x4e34e0, identical; `LoadKeyDefs`, 0x4e45c0).
+* Retail can store a value in a stack slot and load it again at once
+  (`mov %eax,-0xc(%ebp); mov -0xc(%ebp),%eax`) before an inline call:
+  the source copies the value into a local that VC6 keeps in memory, and
+  gives that local to the inline function (`k = v.y; v.y = FixedDiv(k,
+  dist);`, `RenderItemForce`, 0x526d20).
+* A field in the wrong place gives a function that is identical in
+  try.sh and near in the linked score. `SetGameOptions` (0x4dcbd0)
+  copies `AltLockType` to `g_9f210c`; `out/progress/datarefs.csv` showed
+  the swapped operands.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

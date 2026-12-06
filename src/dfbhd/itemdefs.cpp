@@ -925,7 +925,8 @@ int ParseItemDef(TOKENS *t, int line)
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.
 // near: retail returns for t == 0 before it saves ebx and edi
-// (shrink-wrapping).
+// (shrink-wrapping). "if (!t) return 0;" first gives the same code as the
+// nested if (also GRMMESH::ParseLine, eyes.cpp).
 int ParseItemHealth(TOKENS *t, int line)
 {
     int id;
@@ -1245,16 +1246,21 @@ void Ele0Update(OBJECT *obj, int event, int arg)
 
 // 0x467470: the update of an elevator ("ele1"): it moves by its speed
 // and plays its sound when it starts.
-// near: retail adds -0x400 (add, not sub) and keeps wantyaw in edi.
+// near (205 of 205 bytes): retail keeps wantyaw in edi and pos.z in esi;
+// ours the other way. The "add -0x400" comes from "-=" on the field
+// motion[2]. Tried: the order and the operand order of the two adds, a
+// local for wantyaw or pos.z, five names for d.
 void Ele1Update(OBJECT *obj, int event, int arg)
 {
     int d;
 
-    d = (obj->speed << 10) - 0x400;
+    d = obj->speed << 10;
     *(PLACE *)&obj->aim = obj->place;
+    obj->motion[2] = d;
+    obj->motion[2] -= 0x400;
+    d = obj->motion[2];
     obj->pos.z += d;
     obj->wantyaw += d;
-    obj->motion[2] = d;
     obj->speed = 1;
     if (obj->wantyaw > 0)
         obj->speed = 0;

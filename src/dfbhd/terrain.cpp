@@ -1380,7 +1380,9 @@ void FloatOnCarrier(OBJECT *obj)
 // OBJECT+0x170; its speed goes to the wanted speed (+0x16c) by OBJDEF+0x790
 // (twice that when the flag 4 is set).
 // near: retail moves down with an add to memory and keeps -(speed >> 6) in
-// edx (source shape not found).
+// edx (source shape not found). Tried: d = -(speed >> 6) for both stores,
+// "pos.y -= d", the store as the operand of the +=, the up arm as
+// "vel.y = speed >> 6; pos.y += vel.y", "step + speed".
 void LiftUpdate(OBJECT *obj, int event, int arg)
 {
     int up;

@@ -235,30 +235,34 @@ FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b)
 // 0x55d920: the inverse of a matrix (its last column is 0, 0, 0, 1), in a
 // static matrix.
 // near: retail stores d and multiplies c0 by it from memory (fstps,
-// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping).
+// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping). Also,
+// retail loads m[1] before m[10] (r.m[1]) and m[1], m[2] before m[6],
+// m[5] (r.m[2]); ours the other way. VC6 ignores the source order of
+// these operands. m->m[i] (not a pointer local a) gives retail's order in
+// c0 and d. Tried: c0 * d, a volatile d, d assigned after its
+// declaration.
 FMATRIX *FMatrixInvert(FMATRIX *m)
 {
     static FMATRIX r;
-    float *a = m->m;
-    float c0 = a[5] * a[10] - a[9] * a[6];
-    float d = 1.0f / (c0 * a[0] - (a[4] * a[10] - a[8] * a[6]) * a[1]
-        + (a[9] * a[4] - a[8] * a[5]) * a[2]);
+    float c0 = m->m[5] * m->m[10] - m->m[9] * m->m[6];
+    float d = 1.0f / (c0 * m->m[0] - (m->m[4] * m->m[10] - m->m[8] * m->m[6]) * m->m[1]
+        + (m->m[9] * m->m[4] - m->m[8] * m->m[5]) * m->m[2]);
 
     r.m[0] = d * c0;
-    r.m[1] = -((a[1] * a[10] - a[9] * a[2]) * d);
-    r.m[2] = (a[1] * a[6] - a[2] * a[5]) * d;
+    r.m[1] = -((m->m[1] * m->m[10] - m->m[9] * m->m[2]) * d);
+    r.m[2] = (m->m[1] * m->m[6] - m->m[2] * m->m[5]) * d;
     r.m[3] = 0.0f;
-    r.m[4] = -((a[4] * a[10] - a[8] * a[6]) * d);
-    r.m[5] = (a[0] * a[10] - a[8] * a[2]) * d;
-    r.m[6] = -((a[0] * a[6] - a[4] * a[2]) * d);
+    r.m[4] = -((m->m[4] * m->m[10] - m->m[8] * m->m[6]) * d);
+    r.m[5] = (m->m[0] * m->m[10] - m->m[8] * m->m[2]) * d;
+    r.m[6] = -((m->m[0] * m->m[6] - m->m[4] * m->m[2]) * d);
     r.m[7] = 0.0f;
-    r.m[8] = (a[9] * a[4] - a[8] * a[5]) * d;
-    r.m[9] = -((a[9] * a[0] - a[8] * a[1]) * d);
-    r.m[10] = (a[5] * a[0] - a[4] * a[1]) * d;
+    r.m[8] = (m->m[9] * m->m[4] - m->m[8] * m->m[5]) * d;
+    r.m[9] = -((m->m[9] * m->m[0] - m->m[8] * m->m[1]) * d);
+    r.m[10] = (m->m[5] * m->m[0] - m->m[4] * m->m[1]) * d;
     r.m[11] = 0.0f;
-    r.m[12] = -(r.m[0] * a[12] + r.m[8] * a[14] + r.m[4] * a[13]);
-    r.m[13] = -(r.m[1] * a[12] + r.m[9] * a[14] + r.m[5] * a[13]);
-    r.m[14] = -(r.m[2] * a[12] + r.m[10] * a[14] + r.m[6] * a[13]);
+    r.m[12] = -(r.m[0] * m->m[12] + r.m[8] * m->m[14] + r.m[4] * m->m[13]);
+    r.m[13] = -(r.m[1] * m->m[12] + r.m[9] * m->m[14] + r.m[5] * m->m[13]);
+    r.m[14] = -(r.m[2] * m->m[12] + r.m[10] * m->m[14] + r.m[6] * m->m[13]);
     r.m[15] = 1.0f;
     return &r;
 }
@@ -1359,7 +1363,10 @@ void MatrixToQuat3(MATRIX3F *m, float *q)
 }
 
 // 0x5606d0: the spherical interpolation of two quaternions.
-// near: the order of the terms on the FPU stack.
+// near: the order of the terms on the FPU stack. Retail adds the products
+// of cosom as to[3], to[2], from[1], from[0] (first operand loaded); VC6
+// gives the same order for each source order of the terms and of the
+// operands (tried: reversed terms; scale0 * from[i] + scale1 * to1[i]).
 void QuatSlerp(float *from, float *to, float t, float *res)
 {
     float to1[4];
@@ -1450,35 +1457,38 @@ void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z)
 // 0x560a80: the angles x, y, z (degrees) of a rotation; each output may be
 // 0.
 // near: the operands of the products (retail loads m.. and multiplies by c,
-// s in memory; this loads c, s).
+// s in memory; this loads c, s), and retail loads r[2][1] for the second
+// atan2 after its second argument. The array r gives retail's frame (0x2c)
+// and stack slots (six floats were 12 bytes short). Tried: the operand
+// orders of the products, r[1][0] * c in place of t * c.
 void Matrix3ToAngles(MATRIX3F *m, float *x, float *y, float *z)
 {
-    float m10, m11, m12, m20, m21, m22;
+    float r[3][3];
     double a;
     float c, s, t;
 
-    m10 = m->m[1][0];
-    m11 = m->m[1][1];
-    m12 = m->m[1][2];
-    m20 = m->m[2][0];
-    m21 = m->m[2][1];
-    m22 = m->m[2][2];
-    a = atan2(m20, m22);
+    r[1][0] = m->m[1][0];
+    r[1][1] = m->m[1][1];
+    r[1][2] = m->m[1][2];
+    r[2][0] = m->m[2][0];
+    r[2][1] = m->m[2][1];
+    r[2][2] = m->m[2][2];
+    a = atan2(r[2][0], r[2][2]);
     if (x)
         *x = (float)(a * 57.29577951308232);
     if (!y && !z)
         return;
     FSINCOS(a, s, c);
-    t = m10;
-    m10 = t * c - m12 * s;
-    m12 = m12 * c + t * s;
-    a = atan2(m21, m20 * s + m22 * c);
+    t = r[1][0];
+    r[1][0] = t * c - r[1][2] * s;
+    r[1][2] = r[1][2] * c + t * s;
+    a = atan2(r[2][1], r[2][0] * s + r[2][2] * c);
     if (y)
         *y = (float)(a * 57.29577951308232);
     if (!z)
         return;
     FSINCOS(a, s, c);
-    *z = (float)(atan2(m10, m11 * c - m12 * s) * 57.29577951308232);
+    *z = (float)(atan2(r[1][0], r[1][1] * c - r[1][2] * s) * 57.29577951308232);
 }
 
 // 0x560b70

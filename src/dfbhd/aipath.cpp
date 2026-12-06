@@ -336,7 +336,9 @@ static int NodeCost(unsigned short node, unsigned short rec, int cost, int h, in
 // Retail bug: it takes the node of index rec (a record of the search) as
 // the node that the move comes from (docs/RETAIL_BUGS.md).
 // near: retail returns g - d from its own exit; ours subtracts d from g in
-// its stack slot before the one exit.
+// its stack slot before the one exit. Tried: "return g - d" in the if
+// (and the if inverted, an else, a goto, ?:): two exits, but then VC6
+// adds the three products in another order (10 blocks).
 static int CoverCost(unsigned short node, unsigned short rec, int cost, VECTOR *threat)
 {
     int g;
