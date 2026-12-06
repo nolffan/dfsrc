@@ -728,7 +728,9 @@ void SendLoadout(char id, char *list)
 
 // 0x426490
 // near: retail loads the mark byte with xor %ecx,%ecx; mov ...,%cl; mov
-// %ecx,%eax (8 forms of the bit read give mov ...,%al).
+// %ecx,%eax (8 forms of the bit read give mov ...,%al). Also tried: a MARK
+// pointer, an int or unsigned local, an inline helper, ?:, a volatile
+// read, a positive if. Only a signed % 2 gives the xor form.
 int IsMarked2(OBJECT *obj)
 {
     if (!obj)
@@ -758,7 +760,9 @@ void ClearMark(OBJECT *obj)
 
 // 0x426510: asks the server to use the door door (1..) of obj.
 // near: retail loads the state of the door as a dword and stores it before
-// the index of the object.
+// the index of the object. Tried (no change): int locals for the state and
+// the index, the state written first, a DOOR pointer, a short pointer,
+// MSGTRACE after the state.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;

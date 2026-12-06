@@ -629,7 +629,7 @@ void MsgAskControl(int from, void *data)
     }
     if (ok) {
         g_SendFlags = 0xc;
-        ServerSend(0x47, 1, -1, m, sizeof(*m));
+        ServerSend(0x47, 1, -1, data, sizeof(*m));
         return;
     }
 refuse:
@@ -706,7 +706,9 @@ struct LINKMSG {
 // asks for the objects that it does not know, and for the next linked
 // object of g_ObjectsB.
 // near: retail keeps id in the upper half of the slot of m (16-bit
-// stores); ours stores 32 bits.
+// stores); ours stores 32 bits. Tried: unsigned short (no change); a
+// short pair (16-bit stores, but a new slot). Retail also keeps 0xffff in
+// %ebx for the masks of g_NextLink.i and its last store.
 void MsgObjLinks(int from, LINKMSG *m)
 {
     OBJECT *obj, *carrier, *attach, *link, *p;
