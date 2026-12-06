@@ -778,7 +778,8 @@ int Ghw_DrawPrimitive(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned count)
 // near: the block order of the checks of the two locks (retail puts the
 // two unlocks and then the UP fallback after the test of p and q, and the
 // copy last). Tried: "if (p && q)" with the unlocks after it, the tests
-// of p and q the other way.
+// of p and q the other way; `if (p && q) goto draw` with the copy at the
+// end of the function; an else-if chain of the three cases.
 int Ghw_DrawIndexed(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned nverts,
                     WORD *idx, unsigned nidx)
 {

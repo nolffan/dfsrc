@@ -132,7 +132,10 @@ _ParticleManager::_ParticleManager()
 // 0x54b6c0: frees the heap of the particles, the definitions, the effects,
 // the textures, the references to the texture files, the tables and the
 // factories.
-
+// near: registers, and retail copies the test of n->data to the end of
+// each loop. A do-while loop (`if (n && p) do { ... } while (n && p)`)
+// gives that copy, but then VC6 inlines Head and the last First and
+// NextNode (the inline budget). Tried: for/while with a break on !p.
 _ParticleManager::~_ParticleManager()
 {
     PtrNode *n;
@@ -1714,36 +1717,28 @@ int _PtlEffectDef::Save(void *file)
 // Four values (a rectangle, -1: none).
 struct PTL4 {
     int a, b, c, d;
-
-    void Clear()
-    {
-        a = -1;
-        b = -1;
-        c = -1;
-        d = -1;
-    }
 };
 
 
 // 0x551910: the textures of the parts (a part of more than one frame has
 // the files name_01.tga, name_02.tga, ...); frees the textures that they
 // had before when nothing else uses them.
-// near: retail keeps the address of the frames of the part in ebx and
-// loads mgr before the decrement (registers).
+// near (size exact): the two stack slots of the inductions j + 1 and
+// &tex[j] are exchanged. `d->parts[i]` in each place (not a pointer p)
+// gives retail's registers; `j + 1 <= 9` gives its compare. Tried: other
+// names of all locals, a local n = j + 1, ++j, `tex + j`, no local d.
 void _PtlParticleDef::LoadPartTextures()
 {
     char file[0x100];
     char num[0x20];
-    PTLPARTDEF *p;
     PTLTEXREF *r;
     _ParticleManager *m;
     PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;
     int i, j;
 
     for (i = 0; i < d->numparts; i++) {
-        p = &d->parts[i];
-        for (j = 0; j < p->frames; j++) {
-            r = p->tex[j];
+        for (j = 0; j < d->parts[i].frames; j++) {
+            r = d->parts[i].tex[j];
             if (r) {
                 m = mgr;
                 if (--r->refs == 0) {
@@ -1751,25 +1746,27 @@ void _PtlParticleDef::LoadPartTextures()
                     delete r;
                 }
             }
-            strcpy(file, p->texname);
-            if (p->frames > 1) {
+            strcpy(file, d->parts[i].texname);
+            if (d->parts[i].frames > 1) {
                 _strlwr(file);
                 *strstr(file, ".tga") = 0;
-                if (j + 1 < 10)
+                if (j + 1 <= 9)
                     sprintf(num, "_0%d.tga", j + 1);
                 else
                     sprintf(num, "_%d.tga", j + 1);
                 strcat(file, num);
             }
-            p->tex[j] = mgr->AddTexture(file, p->format);
+            d->parts[i].tex[j] = mgr->AddTexture(file, d->parts[i].format);
         }
     }
 }
 
 // 0x551aa0: the default values of the data of a particle definition; its
 // four parts get the shared values.
-// near: retail stores the -1s through a copy of the pointer to them, and
-// keeps 1.0 and 10.0 in two registers.
+// near (size exact): retail keeps 1.0 and 10.0 in two registers (eax,
+// ecx) and pushes ebx before the xor. memset(r, -1, 16) gives retail's
+// stores of the -1s through a copy of r. Tried: chains of the stores, the
+// 1.0 stores first.
 void PtlDefaults(PTLPARTICLEDATA *d)
 {
     PTL4 *r;
@@ -1778,7 +1775,7 @@ void PtlDefaults(PTLPARTICLEDATA *d)
 
     memset(d, 0, 0x123c);
     r = &PDF(d, PTL4, 0xe08);
-    r->Clear();
+    memset(r, -1, sizeof(PTL4));
     PDF(d, float, 0xe1c) = 10.0f;
     PDF(d, float, 0xf28) = 10.0f;
     PDF(d, float, 0xce4) = 1.0f;
@@ -2139,7 +2136,12 @@ void _ParticleEffect::Free()
 
 // 0x5535a0: moves the emitters to pos.
 // near: retail calls the copy of the constructor D3DXVECTOR3(x, y, z)
-// (0x5536a0) for the first sum; here every operator is inlined.
+// (0x5536a0) for the first sum; here every operator is inlined. Retail's
+// sums are d + e0 and d + d4 (fld d first). Tried: dead blocks of D3DX
+// operators (`{ int t = 0; if (t) { ... } }`) in each place of the loop:
+// the inline budget then refuses the LAST constructor or operator first,
+// never only the first constructor. inline_depth(1) does not stop the
+// __forceinline constructor.
 void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
 {
     PtrNode *n;
@@ -3278,7 +3280,10 @@ PtlTexture::~PtlTexture()
 // coordinates in the atlas, and the free space of its columns goes up.
 // The test of the fit keeps the lowest height of all the columns that it
 // looked at, not of the columns under r (a retail bug).
-// near: the registers (retail keeps this in ebx and r in edx).
+// near: the registers (retail keeps this in ebx, r in edx and best in ecx
+// with r's stack slot as its home; here best stays in the slot). Tried:
+// `kind == r->format` and `top >= heights[j]` (retail's compare forms,
+// but the same registers), other orders of the set-up assignments.
 int PtlTexture::Place(PTLTEXREF *r)
 {
     int room;

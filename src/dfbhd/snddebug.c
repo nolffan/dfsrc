@@ -69,7 +69,9 @@ void MonoPrint(char *s, unsigned int x, int y, char attr);
  * program and shows it, in the list box of the debugger or on the
  * monochrome screen.
  * near: retail keeps vm, the code pointer, dbg and best in ebx, ebp, esi and
- * edi (four saved registers, 241 bytes); this gives three (237 bytes). */
+ * edi (four saved registers, 241 bytes); this gives three (237 bytes).
+ * Retail also pushes the value of best->line (edi) for LB_SETCURSEL.
+ * Tried: a local code = prog->code; best->line as the argument. */
 void ScriptTrace(unsigned char *pc, VM *vm)
 {
     PROGRAM *prog = vm->prog;

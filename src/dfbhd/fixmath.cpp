@@ -1402,7 +1402,9 @@ void QuatSlerp(float *from, float *to, float t, float *res)
 }
 
 // 0x5607e0: out = a * b.
-// near: the order of the terms (a and b in other registers).
+// near: the order of the terms (a and b in other registers). The literal
+// order of retail's terms (fld x; fmul y as x * y) does not give it: VC6
+// reorders the sums.
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 {
     out->m[0][0] = b->m[1][0] * a->m[0][1] + b->m[2][0] * a->m[0][2] + a->m[0][0] * b->m[0][0];
@@ -1423,7 +1425,10 @@ void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 
 // 0x5608d0: the rotation of the angles x, y, z (degrees): about z, then y,
 // then x.
-// near: the schedule of the first lines (push edi) and one fxch more.
+// near (size exact): the schedule of push edi, of the first fmull and
+// fstpl, and of pop edi. Tried: a before and after the memset and each
+// store of 1.0, a chain of the three stores. The local t gives retail's
+// v0 * c first (with `v0 * c + u0 * s` VC6 computes u0 * s first).
 void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z)
 {
     double a;
@@ -1445,7 +1450,8 @@ void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z)
     {
         float u0 = m->m[2][1], v0 = m->m[2][2];
         m->m[2][1] = u0 * c - v0 * s;
-        m->m[2][2] = v0 * c + u0 * s;
+        float t = v0 * c;
+        m->m[2][2] = t + u0 * s;
     }
     a = -x * 0.017453292519943295;
     FSINCOS(a, s, c);

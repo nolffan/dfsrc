@@ -502,6 +502,31 @@ file.
   agrees by position in try.sh can make wrong votes in the linked score
   (a function then seems identical only through these votes).
 
+* The order of the initialised locals in one declaration
+  (`unsigned char bs = ..., gs = ..., rs = ...;`), together with the order
+  of the terms that use them, sets which values VC6 keeps in registers
+  (`pcx_Make16` 0x56dc90: only `bs, gs, rs` with `B | G | R` is
+  identical).
+* In a loop over a global array of structures, the bias of the pointer
+  that VC6 makes follows the first field that the body reads: in
+  `DrawScrollBars` (0x4297a0) `x1 = tx1` must come first. Retail also
+  changed the coordinates in place (`x1++; x2--;` after the first draw).
+* `memset(r, -1, 16)` stores the four -1s through a copy of the pointer
+  (`mov %ebx,%ecx; mov %eax,(%ecx)`); four member stores use the base
+  register with the offsets (`PtlDefaults` 0x551aa0).
+* Locals whose addresses go to a function (`GetIdList(&list, &count)`) are
+  kept in registers in the loop after the call; retail reads them again
+  in each pass: `volatile` reads (`MsgIdList` 0x428610).
+* VC6 reorders the terms of a float sum and the operands of its products:
+  retail's literal order (`fld x; fmul y` as `x * y`) does not stay
+  (`MulMatrix3` 0x5607e0). A float local for one product
+  (`float t = v0 * c; m = t + u0 * s;`) gives retail's order of the two
+  products (`AnglesToMatrix3` 0x5608d0).
+* The inline budget refuses the LAST inline calls first: dead blocks of
+  D3DX operators (`{ int t = 0; if (t) { ... } }`) in a loop never make
+  VC6 refuse only the first constructor while it inlines a later one
+  (`SetPos` 0x5535a0).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

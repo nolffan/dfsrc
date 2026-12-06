@@ -494,6 +494,9 @@ void FindStreamTiles(int i, int *ids, int n)
 // (retail: s in eax, k in ecx, the count in edx; it addresses the tile as
 // offset + s, ours with a lea). Tried: other names for k, no s local, a
 // tile pointer local, numtiles > k, a count local, k = 0 before s.
+// `int n = g_StreamPool[i].numtiles;` (not s->numtiles) gives retail's
+// registers (count edx, s eax, k ecx), but then VC6 makes the address of
+// s with shl and the tile with a lea (191 bytes).
 int GetStreamTile(int i, int id, int unused, RTILEINFO *out)
 {
     RSTREAM *s;

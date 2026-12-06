@@ -568,7 +568,8 @@ int BuildStateMsg(int *buf, int size)
 }
 
 // 0x428610: the server asks for the ids of the list, from the index in
-// the message; the answer has up to 50 of them.
+// the message; the answer has up to 50 of them. Retail reads count and
+// list again in each pass of the loop: volatile reads.
 void MsgIdList(int from, unsigned int *msg)
 {
     unsigned int first = *msg;
@@ -579,15 +580,14 @@ void MsgIdList(int from, unsigned int *msg)
     int *end;
 
     GetIdList(&list, &count);
-    *(int *)g_Msg.data = first;
     p = (int *)g_Msg.data + 1;
+    *(int *)g_Msg.data = first;
     end = (int *)(g_Msg.data + 0x400);
     if (first < count)
-        for (i = 0; i < 50; i++) {
-            if (first >= count)
+        for (i = 0; i < 50; i++, first++) {
+            if (first >= *(volatile unsigned int *)&count)
                 break;
-            PUTINT(p, end, list[first]);
-            first++;
+            PUTINT(p, end, (*(int * volatile *)&list)[first]);
         }
     g_Msg.len = (char *)p - g_Msg.data;
     g_Net.Send(0x40, 1, 0, g_Msg.data, g_Msg.len);
@@ -1424,32 +1424,37 @@ void PlaceThumb(SCROLLBAR *s)
 // 0x4297a0
 void DrawScrollBars(VIEWPORT *v)
 {
-    SCROLLBAR *s;
     int i;
     int x1;
-    int ty1;
+    int y1;
     int x2;
-    int ty2;
-    int top;
+    int y2;
+    int h;
     int range;
     int off;
+    int a;
     int b;
 
-    for (i = 0, s = g_ScrollBars; i < g_NumScrollBars; i++, s++) {
-        ty1 = s->ty1;
-        x2 = s->tx2;
-        ty2 = s->ty2;
-        x1 = s->tx1;
-        DrawFrame(v, x1, ty1 + 2, x2 - 1, ty2 + 1, 0, 0x9600);
-        top = ty1 + 3;
-        range = s->max - s->min;
+    for (i = 0; i < g_NumScrollBars; i++) {
+        x1 = g_ScrollBars[i].tx1;
+        y1 = g_ScrollBars[i].ty1 + 2;
+        x2 = g_ScrollBars[i].tx2 - 1;
+        y2 = g_ScrollBars[i].ty2 + 1;
+        DrawFrame(v, x1, y1, x2, y2, 0, 0x9600);
+        x1++;
+        x2--;
+        y1++;
+        y2--;
+        h = y2 - y1;
+        range = g_ScrollBars[i].max - g_ScrollBars[i].min;
         if (!range)
             range = 1;
-        off = s->pos - s->min;
-        b = (s->page + off) * (ty2 - top) / range + top;
-        if (b > ty2)
-            b = ty2;
-        FillFrame(v, x1 + 1, off * (ty2 - top) / range + top, x2 - 2, b, 0, 0x9600, 0x4b00);
+        off = g_ScrollBars[i].pos - g_ScrollBars[i].min;
+        a = off * h / range + y1;
+        b = (g_ScrollBars[i].page + off) * h / range + y1;
+        if (b > y2)
+            b = y2;
+        FillFrame(v, x1, a, x2, b, 0, 0x9600, 0x4b00);
     }
 }
 
