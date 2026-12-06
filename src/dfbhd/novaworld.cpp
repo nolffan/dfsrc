@@ -966,9 +966,8 @@ NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 // characters); *next is the start of the next line. The count of the
 // characters that were read (with the end of the line), -2 at the end of
 // the text, -1 for bad arguments.
-// near: registers, and retail tests size at the top of the loop and jumps
-// back to it (the loop is not rotated). Tried: for (;;) with the tests
-// as breaks, a continue at the end, a loop of gotos: VC6 rotates them all.
+// The loop is `while (1)` with each test as a break: then VC6 does not
+// rotate it, as in retail.
 int ReadTextLine(char *text, char **next, char *line, int size)
 {
     char *p;
@@ -988,7 +987,12 @@ int ReadTextLine(char *text, char **next, char *line, int size)
         return -2;
     }
     n = 0;
-    while (size > 1 && (c = *p) != 0) {
+    while (1) {
+        if (size <= 1)
+            break;
+        c = *p;
+        if (!c)
+            break;
         if (c == '\n') {
             n++;
             break;

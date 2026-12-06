@@ -347,7 +347,9 @@ int FindBlendMode(char *name)
 
 // 0x4f63a0: the eyes of the model into its two render targets (A: the
 // first pass, B: the second), each fourth frame when it is far. near:
-// retail keeps 0 in ebx for the tests and the rectangle.
+// retail keeps 0 in ebx for the tests and the rectangle, and 0x808080
+// in edi from the start (ours pushes the constants). inet_Receive
+// (inet.cpp) has the same difference.
 void GRMINST::Unknown4f63a0()
 {
     float t;

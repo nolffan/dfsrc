@@ -238,7 +238,11 @@ GMaterial *g_HudScanMat;                                     // 0xbf6d08
 GMaterial *g_Unknownbea820;                                  // 0xbea820
 GMaterial *g_Unknownbf5d14;                                  // 0xbf5d14
 
-// 0x501020 (near: the inlined LoadHudTex and the loops): the textures,
+// 0x501020 (near: in the loop of the scan lines retail keeps x in ebx and
+// y & 1 in edi; ours the reverse. The ternary for the pixel gives
+// retail's single store. Tried in wave 2: the orders of the declarations,
+// x up from 0, x > 0, a block local for y & 1 or for x, the arms of the
+// ternary swapped): the textures,
 // the pictures and the font of the HUD; the
 // noise (HudNz) and the scan lines (HudScn) are made here.
 void LoadHudTextures(void)
@@ -288,10 +292,7 @@ void LoadHudTextures(void)
     p = pixels;
     for (y = 0; y < 0x20; y++) {
         for (x = 0x20; x; x--) {
-            if (y & 1)
-                *p++ = (rand() & 0x3f) * 0x10101 - 0x3f3f40;
-            else
-                *p++ = 0xff000000;
+            *p++ = (y & 1) ? (rand() & 0x3f) * 0x10101 - 0x3f3f40 : 0xff000000;
         }
     }
     g_HudScan = Ghw_CreateTexture("HudScn", pixels, 0x20, 0x20, 0, 0x40000);
@@ -450,7 +451,9 @@ int g_HudFocal;                                              // 0xbf6ee8
 // plane (x is the depth); n > 0 gives its alpha (n * 255). 1 when it is
 // drawn. near: retail keeps az in the home slot of a and bz in a slot of
 // its own; ours the reverse (also x1). Tried: the swaps in the order x,
-// y, z (6 bytes more) and z, y, x (no better).
+// y, z (6 bytes more) and z, y, x (no better); in wave 2: four orders of
+// the declarations, an other temporary for the swap of z, the operands of
+// the sum of bz swapped.
 int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n)
 {
     VECTOR pa, pb;
@@ -785,8 +788,10 @@ void DrawTargetMarks(OBJECT *player)
 }
 
 // 0x503c80: the rounds (and the clips) of the weapon as text, and the
-// name of the weapon. near: retail compares the mode with the zero of
-// none (esi) and has esi and edi swapped.
+// name of the weapon. near: retail keeps none in esi and clips in edi;
+// ours the reverse. The name in a local gives retail's call before the
+// pushes. Tried in wave 2: five orders of the three initialised locals,
+// other names for none, clips and rounds.
 void DrawAmmoText(void)
 {
     int y, x, w, h;
@@ -795,6 +800,7 @@ void DrawAmmoText(void)
     int none = 0;
     int clips = g_HudClips;
     int single, mode;
+    char *name;
 
     if (!g_HudIcon)
         return;
@@ -818,7 +824,8 @@ void DrawAmmoText(void)
     x = g_WeaponNameX;
     y = g_WeaponNameY;
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText(&g_SmallFont, x, y, MenuText("WepDes", g_HudIcon->name), g_HudColor, 1);
+    name = MenuText("WepDes", g_HudIcon->name);
+    DrawFontText(&g_SmallFont, x, y, name, g_HudColor, 1);
 }
 
 extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
