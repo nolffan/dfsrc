@@ -290,7 +290,8 @@ void SetCamera(VIEW *v, VIEWSPEC *c)
 
 // 0x4187e0: the clip flags of a sphere against the planes of the view (1:
 // outside); a sphere that is not outside is projected to the screen.
-// near: stack slots (retail keeps x in the slot of p and clip at -4).
+// The store of 0 to clip comes first: it gives clip the slot -4 and x the
+// slot of p, as in retail.
 int ClipSphere(VIEW *v, VECTOR *p, int r)
 {
     int y;
@@ -301,10 +302,10 @@ int ClipSphere(VIEW *v, VECTOR *p, int r)
     int s;
     int x;
 
+    clip = 0;
     x = p->x;
     y = p->y;
     z = p->z;
-    clip = 0;
     v->clip = 1;
     d = FixedMul22(x, v->planes[0].x) - v->planes[0].d;
     if (d < -r)
@@ -341,8 +342,9 @@ int ClipSphere(VIEW *v, VECTOR *p, int r)
     }
     s = FixedDiv(0x10000, x);
     s = FixedMul(s, v->focal << 16);
+    n = FixedMul(s, r);
     v->clip = clip;
-    v->scale = FixedMul(s, r);
+    v->scale = n;
     p->x = v->cx - FixedMul(y, s);
     p->y = v->cy - FixedMul(z, s);
     p->z = x;
@@ -569,6 +571,11 @@ int CharAttrCheck(char id, int crc)
 }
 
 // 0x419180
+// near: the order of the loads and stores of unknown10 and unknown14
+// around the inline strcpy (retail loads unknown14 before the first
+// rep movsb and stores it before the second rep movsl). Tried without
+// result: the other order of the two stores, the stores before the first
+// strcpy, volatile stores.
 void ReadPlayerRec(char *name)
 {
     PLAYERREC rec;
