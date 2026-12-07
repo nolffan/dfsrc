@@ -670,6 +670,71 @@ file.
   (`gameloop.cpp` `FindNameId` 0x4bd0d0): the comma form, a `for` with
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
+* (wave 3, q1) `abs(abs(x))` in retail is the inner `abs` in a local
+  and the outer one in the argument: `dx = abs(px - bx); d =
+  Distance(abs(dx), abs(dy), 0);`. The locals also set the order of the
+  subtractions (`NearestFlagBase`, `NearestBase` in `player.cpp`).
+* (wave 3, q1) A loop on a global array through the index (`b =
+  g_S.objects[i]`), with the element read again through the index for a
+  later store (`g_S.found = (int)g_S.objects[i]`), keeps the counter and
+  the reduced pointer in stack slots, and sets the pointer after the
+  guard of the loop. `best = d;` before the store of the global gives
+  retail's order of the two stores (`NearestFlagBase`).
+* (wave 3, q1) In a message reader, the index forms `g_GameStats.cols[i]`,
+  `.players[i]`, `.values[j]`, `.teams[i][j]` give retail's loops; a
+  pointer that steps gives a different bias and a different place of
+  the preheader (`MsgGameOverStats`).
+* (wave 3, q1) A value that selects between two constants, computed
+  before the writes of a message (`code = g_Multiplayer ? 0x2b98 :
+  0x9150;` ... `PutInt(p, end, code);`), gives `neg; sbb; and; add` at
+  that place and the value in a callee-saved register. The flag in a
+  local with the ternary at the write gives `setne` and a stack slot
+  (`BuildShot` 0x423190). A shift of an `int` parameter for a byte of a
+  message is signed there (`sar $0x18`).
+* (wave 3, q1) A function whose first part is another function, inlined
+  on a member (`BlendAnim` = `SetAnimChannel(s, &s->b, ...)`), explains
+  fields that are loaded again and a register that holds zero.
+* (wave 3, q1) An inline search that returns 1 or 0 and fills a pointer
+  (`static int ObjDefFind(int id, OBJDEF **out)`) leaves a stack slot
+  that no code uses. Use the frame size to find it: `char text[256]`
+  and two slots, not `char text[260]` and one (`MakeWeaponPowerup`).
+* (wave 3, q1) A dead use of a float local (`{ int t = 0; if (t)
+  Trace(f); }`) keeps the store of the local before a test that follows
+  (`AnimBones`). In a search of keys, `sum += *times; j++;` in the body
+  gives other registers than a local `next` with the increment in the
+  `for` (`AnimBones`, the inline `FindBoneKey`).
+* (wave 3, q1) The parameter itself as the loop pointer (`for (i = n;
+  i; i--, objs++)`) removes the bias that a local copy of it gets
+  (`AddObjects` in `render.cpp`).
+* (wave 3, q1) A pointer local that the first argument of the first call
+  reads (`VECTOR *pl = &obj->pos; GroundHeight(obj->pos.x, pl->y)`)
+  stays in a callee-saved register for the whole function
+  (`DeathShipFire`).
+* (wave 3, q1) `goto` to a label after the last `return` puts a block at
+  the end of the function, as retail has for the call of `Clear` in
+  `BuildNearList` (0x4235b0); VC6 then also keeps a copy of the block in
+  line (open). A label for `return 0` puts that exit last.
+* (wave 3, q1) A loop written with the index, where each field of the
+  element gets its own pointer and the index comes from a division of
+  the pointer of the first field, has an inline function that takes
+  `&all[i]` and computes `s - all` (`UpdateSplashes` 0x4eb670, with the
+  inline `SplashRemove`). The field read at each use (`all[i].time++;
+  if (all[i].time < 12)`), not a local `t`, gives retail's order of the
+  stores and of the reloads.
+* (wave 3, q1) An assignment of the result of a call in each arm (`if (k
+  == 4) p->target = Pick(.., 3, ..); else if (k == 6) p->target = t;
+  else p->target = Pick(.., 8, ..);`), with the same statement after it
+  in each arm, keeps the two calls apart, loads the first argument
+  before the pushes, and puts the last arm after the common tail. One
+  variable `t` for the results merges the calls (`HeliNextTarget`
+  0x43aa70).
+* (wave 3, q1) A local that retail keeps in the stack slot of a
+  parameter: the source uses the parameter as that local (`OBJECT *self
+  = obj; obj = player->info->target;`), and the first copy stays in a
+  register from the start of the function (`HeliNextTarget`).
+* (wave 3, q1) Open, more forms that do not stop the down counter of
+  `while (end - p > 0)`: a dead branch that sets `p` or `end` from a
+  call, and reads through inline functions with a `char *&` parameter.
 
 ## The translation units
 

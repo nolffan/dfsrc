@@ -34,32 +34,38 @@ GTexture *g_WakeTex;                                         // 0xb19858
 GTexture *g_WakeGrad;                                        // 0xb1a468
 int g_NumWakes;                                              // 0xb19860
 
-// 0x4eb670: the splashes grow for 12 frames and shrink for 20; then they
-// are removed (the later ones move down). near: retail keeps a pointer for
-// each field and computes the index from the pointer of `used`.
-static const float s_PhaseStep = 0.6032639741897583f;
-static const float s_PhaseAdd = 2.0f;
-static const float s_PhaseScale = 0.00390625f;
 
+// Removes the splash s: the later ones move down.
+inline void SplashRemove(SPLASH *s)
+{
+    int n;
+    int j;
+
+    s->used = 0;
+    n = s - SPLASH::all;
+    if (n < 127) {
+        for (j = n; j < 127; j++)
+            SPLASH::all[j] = SPLASH::all[j + 1];
+    }
+}
+
+// 0x4eb670: the splashes grow for 12 frames and shrink for 20; then they
+// are removed (SplashRemove, inline).
 void UpdateSplashes(void)
 {
-    int i, j, t;
+    int i;
 
-    g_WakePhase += (sin(++g_WakeFrame * s_PhaseStep) + s_PhaseAdd) * s_PhaseScale;
+    g_WakePhase += ((float)sin(++g_WakeFrame * 0.6032639741897583f) + 2.0f) * 0.00390625f;
     for (i = 0; i < 128; i++) {
         if (!SPLASH::all[i].used)
             continue;
-        t = ++SPLASH::all[i].time;
-        if (t < 12) {
-            SPLASH::all[i].scale = t * 0.0833333358168602f * SPLASH::all[i].size;
-        } else if (t < 32) {
-            SPLASH::all[i].scale = (32 - t) * 0.05f * SPLASH::all[i].size;
+        SPLASH::all[i].time++;
+        if (SPLASH::all[i].time < 12) {
+            SPLASH::all[i].scale = SPLASH::all[i].size * (SPLASH::all[i].time * 0.0833333358168602f);
+        } else if (SPLASH::all[i].time < 32) {
+            SPLASH::all[i].scale = SPLASH::all[i].size * ((32 - SPLASH::all[i].time) * 0.05f);
         } else {
-            SPLASH::all[i].used = 0;
-            if (i < 127) {
-                for (j = i; j < 127; j++)
-                    SPLASH::all[j] = SPLASH::all[j + 1];
-            }
+            SplashRemove(&SPLASH::all[i]);
             i--;
         }
     }

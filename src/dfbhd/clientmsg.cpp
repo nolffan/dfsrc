@@ -2026,7 +2026,9 @@ void MsgPingTime(int from, char *msg)
 // MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
 // Tried in wave 2: (int)end - (int)p, MSGTRACE of left, of &left (left in
 // memory, still a counter) and of end, the step of p in unsigned numbers
-// (worse). ClientRecv (0x422a80) has the same loop.
+// (worse). ClientRecv (0x422a80) has the same loop. Wave 3: a dead branch
+// that sets p or end from a call (still a counter), reads through inline
+// functions with a `char *&` parameter (more counters).
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
