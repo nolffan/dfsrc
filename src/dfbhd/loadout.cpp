@@ -148,10 +148,7 @@ static inline unsigned int ClassMask(void)
 // 0x45eb10: the primary, the secondary and the accessory of a loadout
 // (names, each ended by a 0, then a 0); the first that the pilot can
 // choose of each class, or else the next one.
-// near: retail does not keep 0 in a register for the stores to the
-// three choices (12 bytes shorter), and saves ebx, esi and edi after the
-// mask. Tried: a chained store of 0, "!= 0", a bool found, found in a
-// block, the mask in a static function (inlined).
+// The loops test found before the name (`!found && *names`).
 void SetLoadout(char *loadout)
 {
     unsigned int mask;
@@ -176,7 +173,7 @@ void SetLoadout(char *loadout)
     g_LoadoutSecondary = 0;
     g_LoadoutAccessory = 0;
     found = 0;
-    while (*names && !found) {
+    while (!found && *names) {
         i = FindLoadout(names);
         if (i != -1 && g_Loadouts[i].wclass == 1 && g_Loadouts[i].selectable
             && (g_Loadouts[i].classes & mask)) {
@@ -186,7 +183,7 @@ void SetLoadout(char *loadout)
         names += strlen(names) + 1;
     }
     found = 0;
-    while (*names && !found) {
+    while (!found && *names) {
         i = FindLoadout(names);
         if (i != -1 && g_Loadouts[i].wclass == 2 && g_Loadouts[i].selectable
             && (g_Loadouts[i].classes & mask)) {
@@ -196,7 +193,7 @@ void SetLoadout(char *loadout)
         names += strlen(names) + 1;
     }
     found = 0;
-    while (*names && !found) {
+    while (!found && *names) {
         i = FindLoadout(names);
         if (i != -1 && g_Loadouts[i].wclass == 0 && g_Loadouts[i].selectable
             && (g_Loadouts[i].classes & mask)) {
@@ -252,8 +249,11 @@ void LoadoutTexts(char *names)
 
 // 0x45ef90: the names of the chosen weapons and of their sub classes, and
 // the grenades and the knife, each ended by a 0, then a 0.
-// near: retail keeps the offset of the weapon in ebx and the counter in
-// the home slot of out.
+// near: retail keeps the offset of the weapon (i * 0x78) in ebx, the
+// address of the name in edx and in the slot -4 (the loop loads it from
+// there), p in edx and the counter in the home slot of out. Tried:
+// g_Loadouts[i].name in the strcpy and the strlen (w set before, between
+// or after them), w->subclasses for the count.
 void LoadoutNames(char *out)
 {
     LOADOUT *w;
