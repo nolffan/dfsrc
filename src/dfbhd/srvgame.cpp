@@ -3345,14 +3345,17 @@ void ServerRemovePlayer(SVRPLAYER *pl)
 // respawns; by g_BotMode it turns (1), turns to its nearest enemy (2) or
 // also fires at it (3).
 // near: retail keeps 0 in ebx for all the compares and the pushes of 0;
-// ours uses immediates.
+// ours uses immediates. The differences dx, dy are locals of each block
+// (retail has their slots in the opposite order in the two blocks).
+// Tried for the zero register: a local with the value 0 for the argument
+// of Distance or of ServerRespawn, a dead `e = 0` in the last else, the
+// wait time set in an if and else.
 void UpdateBots(void)
 {
     int wait;
     int n;
     SVRPLAYER *pl;
     OBJECT *obj, *e;
-    int dx, dy;
 
     if ((unsigned)g_9dae04 > 0 || g_9f3710)
         return;
@@ -3384,6 +3387,8 @@ void UpdateBots(void)
         } else if (g_BotMode == 2) {
             e = NearestEnemy(pl);
             if (e) {
+                int dx, dy;
+
                 dx = e->pos.x - obj->pos.x;
                 dy = e->pos.y - obj->pos.y;
                 if ((Distance(dx, dy, 0) >> 16) < 500)
@@ -3394,6 +3399,8 @@ void UpdateBots(void)
         } else if (g_BotMode == 3) {
             e = NearestEnemy(pl);
             if (e) {
+                int dx, dy;
+
                 dx = e->pos.x - obj->pos.x;
                 dy = e->pos.y - obj->pos.y;
                 if ((Distance(dx, dy, 0) >> 16) < 500)

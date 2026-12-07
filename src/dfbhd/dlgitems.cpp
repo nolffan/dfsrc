@@ -2161,9 +2161,9 @@ int AttachPoint(VECTOR *out, OBJECT *obj)
     return 1;
 }
 
-// 0x441c60: near: retail keeps some of the limits in registers and
-// walks a pointer to OBJECT+0x08. Finds the marks of the map (the vehicles and the things with
-// the flag 0x40000) and the rectangle around them.
+// 0x441c60: finds the marks of the map (the vehicles and the things with
+// the flag 0x40000) and the rectangle around them. The object is
+// `&g_Objects2[i]` in the loop: this gives retail's pointer to OBJECT+0x08.
 void FindMarks(void)
 {
     OBJECT *o;
@@ -2176,7 +2176,8 @@ void FindMarks(void)
     g_CameraAngle.x = -0x40000000;
     g_CameraAngle.y = -0x40000000;
     g_CameraAngle.z = 0;
-    for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+    for (i = 0; i < g_NumObjects2; i++) {
+        o = &g_Objects2[i];
         if (o->def && (o->def->flags & 0x40000)) {
             g_Marks[g_NumMarks++] = (int)o;
             if (o->pos.x < g_CameraPos.x)
@@ -2189,7 +2190,8 @@ void FindMarks(void)
                 g_CameraAngle.y = o->pos.y;
         }
     }
-    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+    for (i = 0; i < g_NumObjectsB; i++) {
+        o = &g_ObjectsB[i];
         if (o->def && (o->def->flags & 0x40000)) {
             g_Marks[g_NumMarks++] = (int)o;
             if (o->pos.x < g_CameraPos.x)

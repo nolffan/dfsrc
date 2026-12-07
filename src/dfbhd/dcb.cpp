@@ -483,10 +483,16 @@ void MsgClearCharValues(int from, char *msg)
 // 0x41a9e0: the start of the player in the map: its place and its
 // ammunition, the list of the objects of the map, then the first
 // requests to the server.
-// near: 9 small differences. Retail reloads g_PlayerState.player and
-// g_PlayerState.unknownc4 after each store to g_PlayerState.bases[]: thus
-// the globals 0x96c290..0x96c4d4 are one structure (with separate globals:
-// 25 differences).
+// near (1836 of 1838 bytes): one difference is left. In the loop of the
+// waypoint names retail reads the identifier, adds 2 to the pointer, reads
+// the name from (%esi) and adds 2 later; ours reads the name from 2(%esi).
+// Tried: `*(*(short **)&p)++`, `*(short *)(p += 2)`, the second add after
+// the store of the object, the name read in the sprintf call. The text of
+// the name is a local before the strncpy call (retail pushes 15 after the
+// call of GameText2 and has one `add $0x20,%esp`).
+// Retail reloads g_PlayerState.player and g_PlayerState.unknownc4 after
+// each store to g_PlayerState.bases[]: thus the globals 0x96c290..0x96c4d4
+// are one structure.
 void MsgStart(int from, char *msg)
 {
     char *p;
@@ -541,7 +547,8 @@ void MsgStart(int from, char *msg)
             p += sizeof(short);
             g_PlayerState.objects[i] = &g_PathObjects[id];
             sprintf(key, "STRWPNAME%03i", name);
-            strncpy(&OBJF(&g_PathObjects[id], char, 0xc8), GameText2("WPNames", key), 15);
+            q = GameText2("WPNames", key);
+            strncpy(&OBJF(&g_PathObjects[id], char, 0xc8), q, 15);
             OBJF(&g_PathObjects[id], char, 0xd7) = 0;
         }
     } else {

@@ -723,25 +723,17 @@ void pumpPreGame(void)
     }
 }
 
-// The text of a string of the menus, else its name.
-inline char *MenuString(char *name)
-{
-    MNUSTRING *s = (MNUSTRING *)string_Find(name);
-
-    if (s)
-        return s->text;
-    return name;
-}
-
 // 0x4e9040: the start of the screen before the game: the title (hosting
 // or joining), the status and the windows of the passwords.
 void initPreGame(void)
 {
     char *t;
+    MNUSTRING *m;
 
-    // near: retail tests the name of the title again when string_Find
-    // finds nothing (mov $name,%ecx; test %ecx,%ecx); ours knows that it is
-    // not 0.
+    // The title: the test of the text and the store are written for the
+    // string that string_Find finds and again for the name (retail tests
+    // the constant name: mov $name,%ecx; test %ecx,%ecx). An inline
+    // function with the two returns does not give this.
 
     if (g_aa7a48 != 1) {
         g_aa7a48 = 1;
@@ -756,18 +748,34 @@ void initPreGame(void)
         g_a34718 = g_Menus.top;
         txt_SetBuffer("tGameStatus", 0, 0x80, menus_TextDone, menus_TextDone);
         if (g_Replay) {
-            if ((t = MenuString("HOSTING_GAME_TITLE")) != 0) {
-                g_aa7a70 = t;
-                txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+            m = (MNUSTRING *)string_Find("HOSTING_GAME_TITLE");
+            if (m) {
+                if ((t = m->text) != 0) {
+                    g_aa7a70 = t;
+                    txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+                }
+            } else {
+                if ((t = "HOSTING_GAME_TITLE") != 0) {
+                    g_aa7a70 = t;
+                    txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+                }
             }
             if ((t = *GetText(g_ErrText, "Generic Strings", "PRE_STARTINGSESSION")) != 0) {
                 g_GameStatus = t;
                 txt_SetBuffer("tGameStatus", t, 0x80, menus_TextDone, menus_TextDone);
             }
         } else {
-            if ((t = MenuString("JOINING_GAME_TITLE")) != 0) {
-                g_aa7a70 = t;
-                txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+            m = (MNUSTRING *)string_Find("JOINING_GAME_TITLE");
+            if (m) {
+                if ((t = m->text) != 0) {
+                    g_aa7a70 = t;
+                    txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+                }
+            } else {
+                if ((t = "JOINING_GAME_TITLE") != 0) {
+                    g_aa7a70 = t;
+                    txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
+                }
             }
             if ((t = *GetText(g_ErrText, "Generic Strings", "PRE_JOININGSESSION")) != 0) {
                 g_GameStatus = t;
