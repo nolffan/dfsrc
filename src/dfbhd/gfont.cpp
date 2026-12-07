@@ -209,9 +209,11 @@ void GFont::Filter(DWORD *pix)
 // 1024x1024 picture, a cell after the other; each full picture is made a
 // page (see Filter). The cells are larger for the italic (2), the thicker
 // (4) and the shadowed (8) characters.
-// near: registers and the order of the stores of the cell sizes. Retail's
-// frame is 4 bytes larger (0x18c): one more scalar slot (bits at 0x18,
-// sz at 0x28, dc at 0x50, against 0x20, 0x24 and 0x4c here).
+// near (retail's size; cw and ch are int). Left: retail's frame is 4
+// bytes larger (0x18c): a slot at 0x98 between bi and tname that the code
+// does not use. In the glyph loop retail's pointer is at &g->u0 (ours at
+// &g->page) and retail sets the pixel pointer before the glyph pointer.
+// Tried: the orders of the statements of the flag-8 block.
 int GFont::Create(const char *name, int height, DWORD flags)
 {
     HDC dc;

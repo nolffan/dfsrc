@@ -300,11 +300,17 @@ struct MDTLIGHT {
     DWORD ambientsrc;                           // +0x4c
     DWORD ambient;                              // +0x50
 };
-#define COLORBYTE(v) ((v) >= 1.0f ? 0xff : (v) > 0.0f ? (int)((v) * 255.0f + 0.5f) : 0)
+#define COLORBYTE(v) ((v) >= 1.0f ? 0xff : (v) <= 0.0f ? 0 : (int)((v) * 255.0f + 0.5f))
 
-// 0x4fcec0 (near: the schedule of the colour copies): the material of a
-// stage from the tables of colours and alphas,
+// 0x4fcec0: the material of a stage from the tables of colours and alphas,
 // and the light states.
+// near (retail's size, 14 lines): the sum of the emissive colours. Retail
+// loads the index +0x22 into ecx, then +0x23 into eax, and adds with
+// `flds (%eax); fadds (%ecx)` (as for the ambient colours, which agree);
+// ours has `flds (%ecx); fadds (%eax)`, and stores the blue of the ambient
+// copy before the green. Tried: the operands in the other order (the
+// indices are then loaded in the other order), D3DXColorAdd into a local,
+// int locals and pointer locals for the two indices, two D3DXCOLOR locals.
 void SetStageLight(MDTMAT *mat, MDTSTAGE *s)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -330,12 +336,9 @@ void SetStageLight(MDTMAT *mat, MDTSTAGE *s)
         l.unknown44 = s->unknown2a;
         l.ambientsrc = s->ambientsrc;
         l.emissivesrc = s->emissivesrc;
-        l.mat.Ambient = g_MatColors[s->ambient[1]] + g_MatColors[s->ambient[0]];
-        l.mat.Emissive = g_MatColors[s->emissive[1]] + g_MatColors[s->emissive[0]];
-        c = &g_MatColors[s->diffuse];
-        l.mat.Diffuse.r = c->r;
-        l.mat.Diffuse.g = c->g;
-        l.mat.Diffuse.b = c->b;
+        l.mat.Ambient = g_MatColors[s->ambient[0]] + g_MatColors[s->ambient[1]];
+        l.mat.Emissive = g_MatColors[s->emissive[0]] + g_MatColors[s->emissive[1]];
+        l.mat.Diffuse = g_MatColors[s->diffuse];
         l.mat.Diffuse.a = g_MatAlphas[s->alpha[1]] * g_MatAlphas[s->alpha[0]] * *(float *)&g_Unknownb7fefc;
         c = &g_MatColors[s->light];
         r = COLORBYTE(c->r);
@@ -1169,8 +1172,14 @@ static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer
 // two lists. A stage with the flag 1 is drawn again for each light that
 // is found. A retail bug: a list of triangles is drawn with one vertex
 // less than a strip (p->count, not p->count + 1).
-// near: the stack slots (retail keeps pass and the light count in the
-// slots of the parameters b and a).
+// near (retail's size and slots; i, j and reg are locals of their blocks).
+// Left: (1) retail's zero register after SetMaterialStage (`xor %edx,%edx`
+// for the tests of stage and g_NumFound, i = 0, j = 0); tried: i = 0 before
+// the test, `j = i`, `g_NumFound > 0`. (2) The two copies of the draw code
+// are exchanged (retail loads the vtable before the `jne` of p->strip in
+// the copy after the else); the else first and `continue` do not change
+// it. (3) The bone loop: retail's pointer is at _44. (4) Case 2: retail
+// loads the vtable after the stores of the identity.
 void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1182,7 +1191,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
     MDTSKIN *p;
     MDTSTAGE *stage;
     DWORD shader;
-    int list, pass, n, i, j, reg, r, g;
+    int list, pass, n, r, g;
 
     if (!vb)
         return;
@@ -1212,8 +1221,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
         {
             D3DXMATRIX id;
 
-            D3DXMatrixIdentity(&id);
-            dev->SetTransform(D3DTS_WORLD, &id);
+            dev->SetTransform(D3DTS_WORLD, D3DXMatrixIdentity(&id));
         }
         break;
     }
@@ -1234,10 +1242,10 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
                         shader = stage->shader;
                         if ((stage->flags2 & 2) && g_NumFound) {
                             float pos[4], color[4], atten[4];
+                            int i = 0;
+                            int reg = 0x16;
 
-                            i = 0;
-                            reg = 0x16;
-                            for (j = 0; j < g_NumFound; j++) {
+                            for (int j = 0; j < g_NumFound; j++) {
                                 if (LightVisible(g_FoundLights[j]) && !GetLightConsts(g_FoundLights[j], pos, color, atten)) {
                                     dev->SetVertexShaderConstant(reg - 1, pos, 1);
                                     dev->SetVertexShaderConstant(reg, color, 1);
@@ -1264,7 +1272,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
                         break;
                     }
                     if (stage->flags2 & 1) {
-                        for (j = 0; j < g_NumFound; j++) {
+                        for (int j = 0; j < g_NumFound; j++) {
                             float pos[4], color[4], atten[4];
 
                             if (LightVisible(g_FoundLights[j]) && !GetLightConsts(g_FoundLights[j], pos, color, atten)) {
@@ -1272,7 +1280,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
                                 dev->SetVertexShaderConstant(0x16, color, 1);
                                 dev->SetVertexShaderConstant(0x17, atten, 1);
                                 if (mode == 1) {
-                                    for (i = 0; i < p->numbones; i++) {
+                                    for (int i = 0; i < p->numbones; i++) {
                                         D3DXVec3TransformCoord((D3DXVECTOR3 *)&g_ShaderBones[i]._41, (D3DXVECTOR3 *)pos, (D3DXMATRIX *)&g_ShaderBones[i + 16]);
                                         g_ShaderBones[i]._44 = 1.0f;
                                     }
@@ -1558,19 +1566,13 @@ void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist); // 0x4
 // primitives of the second list go into the queue (g_Draws) with the
 // depth of the part, or with the flag 1 of c (or the state +0x2c) they
 // are drawn now with the first stage.
-// near (1 byte less): the registers and the stack slots. Retail keeps the
-// part in esi (saved in -0x10, the slot that pass uses later) and qm in
-// ebx; ebx is also bufs in the loop of the primitives, and retail loads
-// it again from the slot of qm only at the end of the loop body (after
-// `add $0x18,%ebx`). Ours keeps the part in ebx and loads bufs at the top
-// of the body. Retail also loads lists->n0 into a register for the test
-// of j. Tried: `bufs = &qm->fixed` before the pass loop and at the end of
-// the body (retail's registers at the start, but the part is not saved
-// and the size is 5 bytes less), the part written as m->parts[i] at each
-// use (worse), locals of the second loop in its block (no change of the
-// registers). Done in wave 4: the device of each block is a local of the
-// block, the test of the pass is `pass > 0`, the vertex format is read
-// through bufs in each branch.
+// near (1 byte less): retail keeps the part in esi (saved in -0x10) and
+// qm in ebx; ebx is also bufs in the loop of the primitives, loaded again
+// from the slot of qm at the end of the body only. Ours keeps the part in
+// ebx. Retail loads lists->n0 into a register for the test of j. Tried:
+// `bufs = &qm->fixed` before the pass loop and at the end of the body
+// (retail's registers at the start, part not saved, 5 bytes less),
+// m->parts[i] at each use (worse), locals of the second loop in its block.
 void Unknown4ff0c0(int mesh, int a, int b, int c)
 {
     MDTMESH *m = (MDTMESH *)mesh;
