@@ -714,6 +714,24 @@ file.
   (`cinema.cpp` `ShowCinemaImage`, 0x4f0d70). Dead plain statements do
   not change the budget, and a larger callee changes all its callers.
 
+* When retail tests a constant address (`mov $name,%ecx; test
+  %ecx,%ecx`) after a search that found nothing, the source has the test
+  and its body two times: for the found value and for the constant. An
+  inline function with two returns, or a `?:` expression, lets VC6 remove
+  the test of the constant (`mnupost.cpp` `initPreGame`, 0x4e9040).
+* `o = &array[i];` as the first statement of the loop body gives an
+  induction pointer whose base is the lowest offset that the loop reads
+  (`lea -0x8(%eax)` for the object). The form `for (i = 0, o = array; ...;
+  i++, o++)` gives a pointer to the start of the element (`dlgitems.cpp`
+  `FindMarks`, 0x441c60).
+* When the slots of two locals are in the opposite order in two blocks
+  of the same code, the locals are declared in each block (`srvgame.cpp`
+  `UpdateBots`, 0x4a7e00).
+* When retail pushes a constant argument after the call that gives
+  another argument, and has one `add $n,%esp` for the calls, the result
+  of the inner call is a local of an earlier statement (`dcb.cpp`
+  `MsgStart`, 0x41a9e0).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
