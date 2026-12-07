@@ -2111,17 +2111,33 @@ done:
     ServerSendLoadout(pl);
 }
 
+// Sets the mark +0x24 of a list of kept packets.
+inline void MarkFiles(CFileList *f)
+{
+    f->unknown24 = 1;
+}
+
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the
 // number that the player acknowledges; sequence 0 lists the numbers that
 // the player has lost. A packet that comes too early is kept in the files
 // of the player. 1: the packet is handled.
-// near: retail keeps found in ebx and reads end from its stack slot in the
-// loop; ours keeps end - p as a counter and found in a stack slot.
+// The end of the packet is a field (+8) of a local structure with a dead
+// use of its address (as BuildObjectRange 0x49f560): retail reads it from
+// its slot in each pass of the loop.
+// near: registers and the order of loads (13 blocks). Retail stores
+// net.time before it loads ack (a volatile store gives the order, but ack
+// in edx, not eax); it loads g_9ed61c and g_9ed620 at other places in the
+// two calls of NetDispatch.
 int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
 {
     char *p;
-    char *end;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     unsigned int seq;
     int ack;
     int lost;
@@ -2130,14 +2146,15 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
 
     if (!msg || len < 8)
         return 0;
-    end = msg + len;
+    w.end = msg + len;
     p = msg;
     seq = MSGREADU(p, unsigned int);
     ack = MSGREADU(p, int);
+    MSGTRACE(&w);
     if (!seq && !(flags & 2)) {
         pl->acks++;
         found = 0;
-        while (end - p > 0) {
+        while (w.end - p > 0) {
             v = MSGREADU(p, unsigned int);
             if (!v)
                 v = pl->net.unknown1c + 1;
@@ -2156,10 +2173,10 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
         if (seq > (unsigned int)pl->net.unknown20 + 1) {
             if (!FindFile((CFileList *)pl->files, seq))
                 AddFile((CFileList *)pl->files, seq, msg, len);
-            ((CFileList *)pl->files)->unknown24 = 1;
-            if (seq > (unsigned int)pl->net.unknown24) {
+            MarkFiles((CFileList *)pl->files);
+            if ((unsigned int)pl->net.unknown24 < seq) {
                 NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p,
-                            end - p, flags | 0x100);
+                            w.end - p, flags | 0x100);
                 pl->net.unknown24 = seq;
             }
             return 0;
@@ -2174,11 +2191,11 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
             CountReceived(&g_7c6500, len);
     }
     pl->idle = 0;
-    if (seq > (unsigned int)pl->net.unknown24)
-        pl->net.unknown24 = seq;
-    else
+    if ((unsigned int)pl->net.unknown24 >= seq)
         flags |= 0x200;
-    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, end - p, flags);
+    else
+        pl->net.unknown24 = seq;
+    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, w.end - p, flags);
     ServerCheckSpeed(pl);
     return 1;
 }
@@ -2227,8 +2244,12 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 // count, then for each object its kind (0: none), its place, its yaw and
 // pitch (16 bits), its flags with the state of its doors (bit n: the door
 // n is opening or open), its side and four other bytes.
-// near: retail keeps the count in a stack slot and in edi, and the index of
-// the loop in the slot of size (other registers).
+// near: retail keeps the count in a stack slot (-4) and in edi, the index
+// of the loop in the slot of size, and loads buf again at the end; ours
+// keeps buf in edi and the index in a local slot (a frame of 0x1c, retail
+// 0x18). The end is in the local structure of 0x10 bytes (retail's slot
+// -0x10), as in BuildObjectRange 0x49f560; a dead use of its address and a
+// local for pl->unknown68f4 do not change the registers.
 int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
 {
     int n;
@@ -2237,7 +2258,12 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
     int nd;
     unsigned int flags;
     char *p;
-    char *end;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     OBJECT *obj;
     DOOR *d;
 
@@ -2245,18 +2271,18 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
     if (n > 8)
         n = 8;
     p = buf;
-    end = buf + size;
-    PutShort(p, end, pl->unknown68f4);
-    PutShort(p, end, n);
+    w.end = buf + size;
+    PutShort(p, w.end, pl->unknown68f4);
+    PutShort(p, w.end, n);
     for (i = 0; i < n; i++) {
         obj = &g_Objects2[pl->unknown68f4 + i];
         if (obj->used && obj->def) {
-            PutShort(p, end, obj->def->kind);
-            PutInt(p, end, obj->pos.x);
-            PutInt(p, end, obj->pos.y);
-            PutInt(p, end, obj->pos.z);
-            PutShort(p, end, (unsigned int)obj->yaw >> 16);
-            PutShort(p, end, (unsigned int)obj->pitch >> 16);
+            PutShort(p, w.end, obj->def->kind);
+            PutInt(p, w.end, obj->pos.x);
+            PutInt(p, w.end, obj->pos.y);
+            PutInt(p, w.end, obj->pos.z);
+            PutShort(p, w.end, (unsigned int)obj->yaw >> 16);
+            PutShort(p, w.end, (unsigned int)obj->pitch >> 16);
             flags = OBJ_FIELD(obj, unsigned int, 0x104);
             if (obj->def->flags & 0x80) {
                 nd = obj->def->numdoors;
@@ -2268,14 +2294,14 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
                         flags &= ~(1 << j);
                 }
             }
-            PutInt(p, end, flags);
-            PutChar(p, end, obj->side);
-            PutChar(p, end, obj->flags);
-            PutChar(p, end, OBJ_FIELD(obj, char, 0xe6));
-            PutChar(p, end, OBJ_FIELD(obj, char, 0x285));
-            PutChar(p, end, OBJ_FIELD(obj, char, 0x284));
+            PutInt(p, w.end, flags);
+            PutChar(p, w.end, obj->side);
+            PutChar(p, w.end, obj->flags);
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0xe6));
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0x285));
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0x284));
         } else
-            PutShort(p, end, 0);
+            PutShort(p, w.end, 0);
     }
     pl->unknown68f4 += n;
     return p - buf;
@@ -2699,33 +2725,47 @@ int BuildSettings(char *buf, int size)
 // 0x49f560: the numbers of the objects (at most 33) from i whose value
 // +0x294 is in lo..hi and that are destroyed; the first short is the
 // number after the last one.
+// Retail has a frame of 0x10 bytes and uses only the slot at -8 (the end
+// of the buffer, which it loads again in each pass although ebx is free):
+// the end is a field of a local structure of 0x10 bytes (its other fields
+// are not known).
 int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int i)
 {
-    char *p = buf;
-    char *end = buf + size;
+    char *p;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     OBJECT *obj;
     unsigned int v;
     int n;
+    int cur = i;
 
     if (i < 0)
         return 0;
     if (i > 0xa5f)
         return 0;
+    p = buf;
+    w.end = buf + size;
     p += 2;
-    for (n = 0; i <= 0xa5f; i++) {
-        obj = &g_Objects[i];
+    n = 0;
+    while (cur <= 0xa5f) {
+        obj = &g_Objects[cur];
         v = OBJ_FIELD(obj, unsigned int, 0x294);
-        if (v < lo || v > hi || !obj->used || !obj->def || (obj->flags & 1))
+        if (v < lo || v > hi || !obj->used || !obj->def || (obj->flags & 1)
+            || (!(obj->flags & 0xc) && obj->health > 0)) {
+            cur++;
             continue;
-        if (!(obj->flags & 0xc) && obj->health > 0)
-            continue;
-        PutShort(p, end, i);
-        if (++n > 0x20) {
-            i++;
-            break;
         }
+        PutShort(p, w.end, cur);
+        n++;
+        cur++;
+        if (n > 0x20)
+            break;
     }
-    *(short *)buf = i;
+    *(short *)buf = cur;
     return p - buf;
 }
 
@@ -4385,33 +4425,39 @@ int BuildPlayerState(char *buf, int size, SVRPLAYER *pl)
     return p - buf;
 }
 
-// The player whose soldier is obj (as srvgame.cpp's FindPlayerIn and
-// units.cpp's FindPlayer 0x4b1650).
-static inline SVRPLAYER *FindPlayerOf(OBJECT *obj)
-{
-    SVRPLAYER *pl;
-    int n;
-
-    if (obj && g_Server)
-        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
-            if (pl->used && pl->obj == obj)
-                return pl;
-    return 0;
-}
-
 #define INFOCHAR(obj, off) OBJ_FIELD((obj)->info, char, off)
 
 // 0x49d8c0: the message of an object: its number, its category (0: the
 // end), its kind, its name, its flags, its place and yaw and other bytes
 // (those of its info only when it is not the soldier of a player) and the
 // number + 1 of the object that it is attached to (0: none).
-// near: retail keeps 0 in edx for the compares with 0 (source not found).
+// near: retail keeps 0 in edx for all the compares with 0 and for the last
+// PutShort of 0, and makes it again after the mul and the call. The search
+// of the player written here, with `pl = 0` in the else branches, gives
+// retail's code up to the store of pl; after it ours has `test` and
+// immediates. Tried without result: the search as an inline function, `pl
+// = 0` at the declaration, a local for the last value with its 0 in an else
+// branch.
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj)
 {
-    SVRPLAYER *pl = FindPlayerOf(obj);
-    char *p = buf;
-    char *end = buf + size;
+    SVRPLAYER *pl;
+    SVRPLAYER *o;
+    int n;
+    char *p;
+    char *end;
 
+    if (obj && g_Server) {
+        for (n = g_Server->count, o = g_Server->players; n > 0; n--, o++)
+            if (o->used && o->obj == obj) {
+                pl = o;
+                goto done;
+            }
+        pl = 0;
+    } else
+        pl = 0;
+done:
+    p = buf;
+    end = buf + size;
     PutShort(p, end, OBJINDEX(obj));
     if (!obj->def->category) {
         PutChar(p, end, 0);
