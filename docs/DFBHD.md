@@ -1147,6 +1147,16 @@ file.
   order of the source. When the bodies of retail are not in the order
   of the case numbers, the source had this order (`player.cpp`
   `TroopCommand` 0x489cc0).
+* (wave 4) A result local that is 1 (`taken = 1; switch (cmd) { ...
+  break; default: return 0; } return taken;`) stays in a register
+  (`mov $1,%ebx` at the start, `mov %ebx,%eax` at each exit), and VC6
+  uses this register for each constant 1 of the function (`xor
+  %ebx,%eax`, `push %ebx`). With `return taken` in each case, VC6 puts
+  the constant in each return and there is no register. With `break`,
+  VC6 merges the equal ends of the cases (`TroopCommand`, open).
+* (wave 4) A line of a near note must not start with `// 0x` and an
+  address: `build/try.sh` then finds no address comment for the
+  function.
 
 ## The translation units
 
