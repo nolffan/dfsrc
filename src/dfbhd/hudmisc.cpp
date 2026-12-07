@@ -340,8 +340,10 @@ void DrawObjMark(OBJECT *obj, int x1, int y1, int x2, int y2, int angle, int alp
 // 0x506c20: the colour of a flag or a base of the game types 7 and 8 on
 // the map (kind 2: the flags 0xffb..0xfff, kind 6: the bases
 // 0x1002..0x1007).
-// near: retail keeps the two equal last blocks of the bases apart; VC6
-// merges ours.
+// near: retail keeps the last block of the flags (0xfff) and the equal
+// block of the base 0x1006 apart; VC6 merges ours. Tried: a dead HudTrace
+// after each of the returns and before the last one, a switch for the
+// flags (smaller), an else-if chain.
 int FlagColor(OBJECT *obj, int *kind, DWORD *color)
 {
     int type;
@@ -476,7 +478,11 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 
 // 0x507480: the mark of an object on the map, in the colour of its kind
 // and of its side. near: VC6 makes the colour of side 2 or the rest
-// without a jump (setne); retail keeps the jumps.
+// without a jump (setne); retail keeps the jumps. Tried (the setne
+// stays): if/else chains, goto to the call, a switch (other code), an
+// inline function with the last colour as a parameter, dead locals and
+// a dead HudTrace in the branches. `kind = 0;` in each branch removes the
+// setne of category 5, but gives two stores of kind from a zero register.
 void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
 {
     int kind;

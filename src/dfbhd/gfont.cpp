@@ -380,15 +380,14 @@ int GFont::SetTab(int tab)
     return 0;
 }
 
-// 0x5ada90. near (199 of 199 bytes): retail loads u0 first and keeps it
-// on the FPU stack (fsub st(1); a fstp st(0) after the floor), and makes
-// the glyph address without its offset (a dead lea). Tried: "-u0 + u1".
-// (The copy ch of c gives retail's store of c to its slot.)
-// The width of a character and the height of the font.
+// 0x5ada90: the width of a character and the height of the font.
+// (The copy ch of c gives retail's store of c to its slot. The local u0
+// and the glyph written through m_Glyphs each time give retail's load of
+// u0 that stays on the FPU stack and its lea without the offset.)
 int GFont::GetCharSize(unsigned char c, int *size)
 {
-    GGLYPH *g;
     unsigned char ch;
+    float u0;
 
     if (!size)
         return -1;
@@ -404,16 +403,14 @@ int GFont::GetCharSize(unsigned char c, int *size)
         size[1] = 0;
         return -1;
     }
-    g = &m_Glyphs[ch - 0x20];
-    size[0] = (int)floor(((g->u1 - g->u0) * 256.0f + m_Spacing - 1.0f) * m_Scale + 0.5f);
+    u0 = m_Glyphs[ch - 0x20].u0;
+    size[0] = (int)floor(((m_Glyphs[ch - 0x20].u1 - u0) * 256.0f + m_Spacing - 1.0f) * m_Scale + 0.5f);
 height:
     size[1] = (int)((m_Glyphs[0].v1 - m_Glyphs[0].v0) * m_Scale * 256.0f);
     return 0;
 }
 
-// 0x5adb60. near: retail computes the glyph address without its offset
-// (as in GetCharSize).
-// The size of a text: its widest line and its lines.
+// 0x5adb60: the size of a text: its widest line and its lines.
 int GFont::GetTextSize(const unsigned char *text, int *size, GTEXTSTATE *state)
 {
     GTEXTSTATE st;

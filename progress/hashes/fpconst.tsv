@@ -140,6 +140,10 @@ dfbhd.exe	cheats.obj	?UpdateServerMI@@YAXXZ	438	4	d88c86f15bbea365d658ad95a81d45
 dfbhd.exe	cheats.obj	?UpdateServerMI@@YAXXZ	453	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
 dfbhd.exe	cheats.obj	?UpdateServerMI@@YAXXZ	459	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 dfbhd.exe	cheats.obj	?UpdateServerMI@@YAXXZ	465	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+dfbhd.exe	gameloop.obj	_DrawTextBox	68	4	e57757d77905051f3f19101e6ec169966e20f44690270501c2846ad48dcbcad8
+dfbhd.exe	gameloop.obj	_DrawTextBox	202	4	d9fc8a51763953481a1808af3156bcb8144c2f925e96dec623c886f6d9d975b2
+dfbhd.exe	gameloop.obj	_DrawTextBox2	68	4	e57757d77905051f3f19101e6ec169966e20f44690270501c2846ad48dcbcad8
+dfbhd.exe	gameloop.obj	_DrawTextBox2	197	4	e4d11efbb477a76acb589cc3c6d78f8067d35f26293029ec6dc2bda8df62bff4
 dfbhd.exe	dbf.obj	_PlayRadio	153	8	7fb616d2205af2746f6b507636ee62ecc3cc35e40b18fb11a055869916f5429e
 dfbhd.exe	dbf.obj	_PlaySoundAt	300	8	7fb616d2205af2746f6b507636ee62ecc3cc35e40b18fb11a055869916f5429e
 dfbhd.exe	dbf.obj	_FixInterp	68	4	2315b29abb1ce2659de7ecf4ff48bdaf193dc9b04f3695ce0c53cc99cd7fc079
@@ -956,6 +960,10 @@ dfbhd.exe	gimage.obj	?Draw@GImage@@QAEHPAHUGColor@@@Z	348	4	d99e58435243d9fef9c8
 dfbhd.exe	gimage.obj	?DrawFrame@GImage@@QAEHPAHUGColor@@H@Z	452	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
 dfbhd.exe	gimage.obj	?DrawFrame@GImage@@QAEHPAHUGColor@@H@Z	462	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
 dfbhd.exe	gfont.obj	?Load@GFont@@QAEHPAUGFONTFILE@@@Z	99	4	be0509d0f49ca3a633ca83e11c8d460987acd18e2d32834592a2631fb28f0b0b
+dfbhd.exe	gfont.obj	?GetCharSize@GFont@@QAEHEPAH@Z	87	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
+dfbhd.exe	gfont.obj	?GetCharSize@GFont@@QAEHEPAH@Z	99	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	gfont.obj	?GetCharSize@GFont@@QAEHEPAH@Z	111	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+dfbhd.exe	gfont.obj	?GetCharSize@GFont@@QAEHEPAH@Z	155	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
 dfbhd.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	132	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
 dfbhd.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	264	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	270	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119

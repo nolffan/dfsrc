@@ -1202,14 +1202,14 @@ void LoadGameFonts(int width)
     LoadFont(impact38, &g_GameFonts[3], scale);
 }
 
-// near: retail stores the copies of y, x2 and y2 back to their own
-// argument slots, and keeps the image in ebx earlier (source shape not
-// found).
+// (Retail copies x, y, x2 and y2 into locals: the copies of y, x2 and y2
+// get the slots of their arguments. The two tests of the text are two
+// ifs with the same body: this gives retail's place of the merged block.)
 // 0x4b5930: draws a box ("stdbox") from (x, y) to (x2, y2) with a text
 // in it.
 void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color)
 {
-    int px;
+    int px, py, qx, qy;
     int tx, ty;
     int box[4];
     int image;
@@ -1218,18 +1218,25 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     unsigned int margin;
 
     px = x;
+    py = y;
+    qx = x2;
+    qy = y2;
     tx = x + 15;
     ty = y + 2;
     image = FindImage("stdbox");
     scale = g_Viewport.width * 0.000625f;
-    ViewPoint(view, &px, &y);
-    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &px, &py);
+    ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
     box[0] = px;
-    box[1] = y;
-    box[2] = x2;
-    box[3] = y2;
-    if (!text || !*text) {
+    box[1] = py;
+    box[2] = qx;
+    box[3] = qy;
+    if (!text) {
+        DrawBox(image, box, 0, scale, color);
+        return;
+    }
+    if (!*text) {
         DrawBox(image, box, 0, scale, color);
         return;
     }
@@ -1241,11 +1248,10 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     DrawFontText(&g_GameFonts[1], tx, ty, text, -1, 1);
 }
 
-// near: as DrawTextBox.
 // 0x4b5a50: the same with a wider margin and a fixed color.
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
 {
-    int px;
+    int px, py, qx, qy;
     int tx, ty;
     int box[4];
     int image;
@@ -1254,17 +1260,20 @@ void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
     unsigned int margin;
 
     px = x;
+    py = y;
+    qx = x2;
+    qy = y2;
     tx = x + 20;
     ty = y + 2;
     image = FindImage("stdbox");
     scale = g_Viewport.width * 0.000625f;
-    ViewPoint(view, &px, &y);
-    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &px, &py);
+    ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
     box[0] = px;
-    box[1] = y;
-    box[2] = x2;
-    box[3] = y2;
+    box[1] = py;
+    box[2] = qx;
+    box[3] = qy;
     if (!text) {
         DrawBox(image, box, 0, scale, 0xff);
         return;
@@ -2249,8 +2258,8 @@ void SetUnknown63fc38(int value)
 inline void SnapTGA(char *name)
 {
     int rect[4];
-    int w;
-    int h;
+    unsigned short w;
+    unsigned short h;
     int size;
     void *buffer;
 
@@ -2266,7 +2275,6 @@ inline void SnapTGA(char *name)
     }
 }
 
-// near: registers (retail keeps the size in edi and the buffer in ebx).
 // 0x4b8360: saves a screenshot: SS<n>.tga (or <dir>SS<n>.tga, numbered
 // from g_ShotNumber) or SS<n>.pcx, in the first free number.
 void Screenshot(void)
@@ -2278,7 +2286,7 @@ void Screenshot(void)
         if (!g_ShotDir[0]) {
             for (i = 0; i < 99999; i++) {
                 sprintf(name, "SS%0.5d.tga", i);
-                if (!file_ExistsEx(name))
+                if (!file_Exists(name))
                     break;
             }
             if (i < 99999) {
@@ -2292,7 +2300,7 @@ void Screenshot(void)
     } else {
         for (i = 0; i < 99999; i++) {
             sprintf(name, "SS%0.5d.pcx", i);
-            if (!file_ExistsEx(name))
+            if (!file_Exists(name))
                 break;
         }
         if (i < 99999)
@@ -2453,17 +2461,13 @@ struct TGAHEADER {
 // 0x4b8910: saves pixels (w x h, 32 bits, from the top) to name (as .tga):
 // 24 bits from the bottom, in packets of run lengths (at most 128 pixels).
 // A packet can continue on the next line (up).
-// near: registers (retail keeps the count in the slot of name).
 void SaveTGA(char *name, void *pixels, int w, int h)
 {
     char path[256];
     unsigned char raw[128 * 3];
     TGAHEADER hdr;
     DWORD *p;
-    DWORD *row;
     DWORD c;
-    DWORD first;
-    DWORD packet;
     unsigned char count;
     FILE *f;
     int x, y, k;
@@ -2489,13 +2493,11 @@ void SaveTGA(char *name, void *pixels, int w, int h)
     for (y = h - 1; y >= 0; y--) {
         p = (DWORD *)pixels + y * w;
         for (x = 0; x < w; x++, p++) {
-            first = *p;
-            c = first & 0xffffff;
             count = 0;
+            c = *p & 0xffffff;
             if (c == (p[1] & 0xffffff)) {
-                row = (DWORD *)pixels + y * w;
-                do {
-                    if (count > 126)
+                while (1) {
+                    if (count >= 127)
                         break;
                     count++;
                     x++;
@@ -2503,23 +2505,23 @@ void SaveTGA(char *name, void *pixels, int w, int h)
                     if (x == w) {
                         x = 0;
                         y--;
-                        row -= w;
-                        p = row;
+                        p = (DWORD *)pixels + y * w;
                     }
-                } while (c == (p[1] & 0xffffff));
+                    if (c != (p[1] & 0xffffff))
+                        break;
+                }
                 if (count) {
-                    packet = first << 8 | count | 0x80;
-                    fwrite(&packet, 4, 1, f);
+                    c = c << 8 | count | 0x80;
+                    fwrite(&c, 4, 1, f);
                     continue;
                 }
             }
-            raw[0] = (unsigned char)c;
             raw[1] = (unsigned char)(c >> 8);
             raw[2] = (unsigned char)(c >> 16);
+            raw[0] = (unsigned char)c;
             if (c != (p[1] & 0xffffff)) {
-                row = (DWORD *)pixels + y * w;
-                do {
-                    if (!((p[2] ^ p[1]) & 0xffffff) || count > 126)
+                while (1) {
+                    if (!((p[2] ^ p[1]) & 0xffffff) || count >= 127)
                         break;
                     count++;
                     x++;
@@ -2527,15 +2529,16 @@ void SaveTGA(char *name, void *pixels, int w, int h)
                     if (x == w) {
                         x = 0;
                         y--;
-                        row -= w;
-                        p = row;
+                        p = (DWORD *)pixels + y * w;
                     }
                     c = *p & 0xffffff;
                     k = count * 3;
                     raw[k] = (unsigned char)c;
                     raw[k + 1] = (unsigned char)(c >> 8);
                     raw[k + 2] = (unsigned char)(c >> 16);
-                } while (c != (p[1] & 0xffffff));
+                    if (c == (p[1] & 0xffffff))
+                        break;
+                }
             }
             fwrite(&count, 1, 1, f);
             fwrite(raw, count + 1, 3, f);
@@ -3916,7 +3919,8 @@ IDNAME *FindIdName(IDNAME *list, int id)
 // longer; source shape not found). Retail: lea 4(esi),eax next to the
 // test of list->name, then the call reads (eax). Tried: "while (*(p =
 // &list->name))" (a second load, no lea), "p = &list->name" in the body,
-// the comma form, (&list->name)[0].
+// the comma form, (&list->name)[0]. Wave 3: the comma form and a for loop
+// with a volatile read through p (the load moves into the body, no lea).
 // 0x4bd0d0: the entry of name (any case) in the same list.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {

@@ -71,7 +71,8 @@ int cfg_IsNumber(char *s)
 
 /* near: scheduling (the pushes of esi and edi). Tried: while and for
  * loops, the order of the first two stores, an early return, cl 8799 and
- * other /G flags. */
+ * other /G flags, an initialiser for p (wave 3). The trim starts at the
+ * end 0 of the name, as cfg_TrimRight (wave 3: this was `- 1`). */
 /* 0x565320: adds the size of the key names of a label to keyStrSize. */
 void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
 {
@@ -89,7 +90,7 @@ void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
             while (*p == ' ' && *p)
                 p++;
             strcpy(name, p);
-            p = name + strlen(name) - 1;
+            p = name + strlen(name);
             while (p > name) {
                 if (*p == ' ')
                     *p = 0;
@@ -125,7 +126,7 @@ void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l)
             while (*p == ' ' && *p)
                 p++;
             strcpy(name, p);
-            p = name + strlen(name) - 1;
+            p = name + strlen(name);
             while (p > name) {
                 if (*p == ' ')
                     *p = 0;
@@ -642,7 +643,14 @@ static __inline CFGLABEL *cfg_Search(char *name, CFGLABEL *l, unsigned int n)
     return 0;
 }
 
-/* near: retail has a dead loop (cmp eax,eax) in the search of the labels that are not sorted. */
+/* near: retail has a dead loop (cmp eax,eax) in the search of the labels
+ * that are not sorted. Retail's shape: i = 0; if the labels are 0, no
+ * label; a first loop `for (; i < n; i++) if (p == p) break;` (when it
+ * ends without the break: no label); then `if (n > 0)` and the search
+ * loop, which continues with the same i and a new pointer (ebx). Retail
+ * also tests f after the pushes and returns through the shared exit.
+ * Tried (wave 3): a second pointer p = l with `if (p == l) break;` and
+ * `if (i >= n) return 0;`: VC6 removes the loop. */
 /* 0x5663e0: finds a label. A parsed file makes it the current label (1);
  * otherwise the current line is the line after it. */
 int CfgFindSection(char *name, CFGFILE *f)
@@ -975,7 +983,8 @@ int cfg_GetNext(char *key, char *buf, int size, void *num, int type, int index)
 /* near: registers (edi for the limit of the copy). Retail takes edi (l)
  * for size - 1 in the default case and loads l again from its spill slot
  * after the copy; ours takes ebx (v, dead there). Tried: s = v->v.s in a
- * block, a break after the default case. */
+ * block, a break after the default case, `if (!buf) break;`, a local
+ * copy of size, a dead use of v or of l after the switch. */
 /* 0x566f00: finds the next line of a key of the current label of a parsed
  * file and reads its value index (from 1), as cfg_GetParsed. */
 int cfg_FirstParsed(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f)
