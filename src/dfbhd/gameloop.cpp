@@ -1202,14 +1202,14 @@ void LoadGameFonts(int width)
     LoadFont(impact38, &g_GameFonts[3], scale);
 }
 
-// near: retail stores the copies of y, x2 and y2 back to their own
-// argument slots, and keeps the image in ebx earlier (source shape not
-// found).
+// (Retail copies x, y, x2 and y2 into locals: the copies of y, x2 and y2
+// get the slots of their arguments. The two tests of the text are two
+// ifs with the same body: this gives retail's place of the merged block.)
 // 0x4b5930: draws a box ("stdbox") from (x, y) to (x2, y2) with a text
 // in it.
 void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color)
 {
-    int px;
+    int px, py, qx, qy;
     int tx, ty;
     int box[4];
     int image;
@@ -1218,18 +1218,25 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     unsigned int margin;
 
     px = x;
+    py = y;
+    qx = x2;
+    qy = y2;
     tx = x + 15;
     ty = y + 2;
     image = FindImage("stdbox");
     scale = g_Viewport.width * 0.000625f;
-    ViewPoint(view, &px, &y);
-    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &px, &py);
+    ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
     box[0] = px;
-    box[1] = y;
-    box[2] = x2;
-    box[3] = y2;
-    if (!text || !*text) {
+    box[1] = py;
+    box[2] = qx;
+    box[3] = qy;
+    if (!text) {
+        DrawBox(image, box, 0, scale, color);
+        return;
+    }
+    if (!*text) {
         DrawBox(image, box, 0, scale, color);
         return;
     }
@@ -1241,11 +1248,10 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     DrawFontText(&g_GameFonts[1], tx, ty, text, -1, 1);
 }
 
-// near: as DrawTextBox.
 // 0x4b5a50: the same with a wider margin and a fixed color.
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
 {
-    int px;
+    int px, py, qx, qy;
     int tx, ty;
     int box[4];
     int image;
@@ -1254,17 +1260,20 @@ void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
     unsigned int margin;
 
     px = x;
+    py = y;
+    qx = x2;
+    qy = y2;
     tx = x + 20;
     ty = y + 2;
     image = FindImage("stdbox");
     scale = g_Viewport.width * 0.000625f;
-    ViewPoint(view, &px, &y);
-    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &px, &py);
+    ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
     box[0] = px;
-    box[1] = y;
-    box[2] = x2;
-    box[3] = y2;
+    box[1] = py;
+    box[2] = qx;
+    box[3] = qy;
     if (!text) {
         DrawBox(image, box, 0, scale, 0xff);
         return;
@@ -3910,7 +3919,8 @@ IDNAME *FindIdName(IDNAME *list, int id)
 // longer; source shape not found). Retail: lea 4(esi),eax next to the
 // test of list->name, then the call reads (eax). Tried: "while (*(p =
 // &list->name))" (a second load, no lea), "p = &list->name" in the body,
-// the comma form, (&list->name)[0].
+// the comma form, (&list->name)[0]. Wave 3: the comma form and a for loop
+// with a volatile read through p (the load moves into the body, no lea).
 // 0x4bd0d0: the entry of name (any case) in the same list.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {

@@ -708,17 +708,14 @@ void AttackPendingRoom(void)
 }
 
 // 0x40ec60
-// near (127 of 129 bytes): retail loads team->task into ecx (the this of
-// GetName) for its test; ours loads eax and copies it to ecx. Tried: a
-// task local (in the test and in an inner block), early returns, an
-// inline function for the compare.
+// (The ?: on team->task gives retail's load of the task into ecx.)
 int PlayerTeamFollows(void)
 {
     CAITeam *team = GetTeam(PlayerTeam());
 
-    if (team && team->task)
-        return _stricmp(team->task->GetName(), "_AITeamTaskFollowLeader") != 0;
-    return 0;
+    if (!team)
+        return 0;
+    return team->task ? _stricmp(team->task->GetName(), "_AITeamTaskFollowLeader") != 0 : 0;
 }
 
 // 0x40ece0

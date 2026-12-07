@@ -515,7 +515,8 @@ done:
 // (block order). Tried: if (i == start) return; a do-while with a goto to
 // the select; the select and a return in the loop. All jump to the last
 // epilogue. Also tried: early returns for the tests of the weapon, a
-// do-while with both tests (worse).
+// do-while with both tests (worse). Wave 3: a dead trace after the last
+// statement, before and after the return of the loop (no change).
 void CycleWeapon(int dir)
 {
     WEAPONDEF *def;

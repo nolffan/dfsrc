@@ -1503,7 +1503,9 @@ void GflrInit(OBJECT *obj, int event, int arg)
 // rounds.cpp): it slows, falls, smokes, fades and bounces on the ground
 // at most 8 times.
 // near: retail adds and shifts most fields in a register and stores them
-// (ours: add and sar on the memory).
+// (ours: add and sar on the memory), and loads vel.z again after the
+// store of vel.y. Tried: all fields through vel, a pointer to pos, `x =
+// x + y` forms, the stores of pos.y or vel.y through a cast of obj.
 void RoundUpdate(OBJECT *obj)
 {
     AMMODEF *a;

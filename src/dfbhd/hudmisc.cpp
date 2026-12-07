@@ -478,7 +478,11 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 
 // 0x507480: the mark of an object on the map, in the colour of its kind
 // and of its side. near: VC6 makes the colour of side 2 or the rest
-// without a jump (setne); retail keeps the jumps.
+// without a jump (setne); retail keeps the jumps. Tried (the setne
+// stays): if/else chains, goto to the call, a switch (other code), an
+// inline function with the last colour as a parameter, dead locals and
+// a dead HudTrace in the branches. `kind = 0;` in each branch removes the
+// setne of category 5, but gives two stores of kind from a zero register.
 void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
 {
     int kind;

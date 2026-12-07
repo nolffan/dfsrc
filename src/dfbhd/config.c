@@ -71,7 +71,8 @@ int cfg_IsNumber(char *s)
 
 /* near: scheduling (the pushes of esi and edi). Tried: while and for
  * loops, the order of the first two stores, an early return, cl 8799 and
- * other /G flags. */
+ * other /G flags, an initialiser for p (wave 3). The trim starts at the
+ * end 0 of the name, as cfg_TrimRight (wave 3: this was `- 1`). */
 /* 0x565320: adds the size of the key names of a label to keyStrSize. */
 void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
 {
@@ -89,7 +90,7 @@ void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
             while (*p == ' ' && *p)
                 p++;
             strcpy(name, p);
-            p = name + strlen(name) - 1;
+            p = name + strlen(name);
             while (p > name) {
                 if (*p == ' ')
                     *p = 0;
@@ -125,7 +126,7 @@ void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l)
             while (*p == ' ' && *p)
                 p++;
             strcpy(name, p);
-            p = name + strlen(name) - 1;
+            p = name + strlen(name);
             while (p > name) {
                 if (*p == ' ')
                     *p = 0;
