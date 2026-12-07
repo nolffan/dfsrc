@@ -687,21 +687,28 @@ int PackColor(float r, float g, float b)
 
 
 // 0x4fc350: the value at the time, of 255 (1.0 without a kind). near:
-// retail keeps the kind in cl and shares the tail of 0x18 and the wave.
+// same size and branches; retail keeps the kind in cl and the value in eax
+// and stores the value to the slot in the shared tail; ours has the kind in
+// al, the value in ecx, and stores it before the test of 0x18. Found: one
+// int for the low value and the result, the kind 0x71 returns in the
+// block, the tail of 0x18 and of the wave is one statement, a 32-bit
+// product with `& 0xffff`. Tried: a second local for the low value, a
+// return in the block for the tail, the product of the wave in a
+// statement of its own.
 float CtrlValue(CTRLSPEC *c, int time)
 {
     float r = 1.0f;
-    int lo, range;
+    int v, range;
 
     if (c->kind & 0xf0) {
-        lo = c->lo;
-        range = c->hi - lo;
-        if (c->kind == 0x18)
-            r = lo * (1.0f / 255.0f);
-        else if (c->kind == 0x71)
-            r = (((g_CtrlRegs[c->reg] * range) >> 16) + lo) * (1.0f / 255.0f);
-        else
-            r = (((g_WaveTables.Value(c->kind, (unsigned short)(c->rate * time) + (c->reg << 8)) * range) >> 16) + c->lo) * (1.0f / 255.0f);
+        v = c->lo;
+        range = c->hi - v;
+        if (c->kind != 0x18) {
+            if (c->kind == 0x71)
+                return (((g_CtrlRegs[c->reg] * range) >> 16) + v) * (1.0f / 255.0f);
+            v = ((g_WaveTables.Value(c->kind, (c->rate * time & 0xffff) + (c->reg << 8)) * range) >> 16) + c->lo;
+        }
+        r = v * (1.0f / 255.0f);
     }
     return r;
 }
