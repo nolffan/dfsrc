@@ -1095,6 +1095,49 @@ file.
   `ServerUpdatePlayers`): `sizeof` for one of the lengths removes it
   but makes the length an immediate.
 
+* (wave 4, r7) The order of statements that do not depend on each other
+  sets the order of the first loads and their registers, and the order
+  of the stores. `RayFaces` (0x48ff40): retail's five loads at the start
+  come only from `minx; maxx; miny; maxy; ray->hit = 0; ray->t =
+  ray->len;` (24 orders of the first four give six different load
+  orders). The stores of the hit come only from the order flags,
+  material, t, index, hit, part, face: VC6 moves the store of a byte
+  that it extends (`xor; mov 0x28(%eax),%dl`) to three or four stores
+  later, thus the source has it earlier than retail's store.
+* (wave 4, r7) `call *%eax` with the first argument loaded before the
+  function pointer (`mov 0x84(%ebx),%ecx; mov 0x80(%ebx),%eax`) is the
+  pointer in a local: `fn = model->matrix; m = fn(model->mesh, objs,
+  0);`. `model->matrix(model->mesh, ...)` gives `call *0x80(%ebx)`
+  (`RayFaces`, `RayModels`).
+* (wave 4, r7) `c ? A : B` without branches is `set(not c); dec; and
+  $(A - B); add $B`. Retail's `setle; dec; and $0x80000000; add
+  $0x80000400` is thus `x > 5 ? 0x400 : 0x80000400`; `x <= 5 ?
+  0x80000400 : 0x400` gives `setg` and `add $0x400` (`NadeMove`,
+  `RockMove`, `ClymMove`, `SchlMove`). nearcheck shows this as an IMM
+  finding.
+* (wave 4, r7) `x * k1 * k2` with two float constants is one
+  multiplication (VC6 folds k1 * k2). Retail's two multiplications are
+  `k2 * (x * k1)`, or a float local for `x * k1` (`FindLitShadows`
+  0x535990: `-5.0f * (radius * (1.0f / 65536.0f))`). nearcheck shows
+  this as a CONST finding.
+* (wave 4, r7) In `1.0f / (...) * (a * k1 + b * k2 + c * k3)` VC6 loads
+  the terms of the sum in the reverse order of the source (c first).
+  nearcheck shows the wrong order as two CONST findings with exchanged
+  values (`UpdateShadow` 0x535110, `CWaveTables` 0x536b20: a product of
+  two sines).
+* (wave 4, r7) A loop `for (i = 0; i < 256; i += 2)` that uses `(i - 1)
+  & 0xff` and `(i + 1) & 0xff` counts i + 1 in the register and tests
+  `lea -0x1(%eax),%edx; cmp $0x100,%edx`. The same loop from 1 with
+  `i - 2` and `i` tests the register itself (`CWaveTables`).
+* (wave 4, r7) VC6 inlines a function that the file defines AFTER its
+  caller too (`ReadSaveGame` 0x46e4a0 and the three section readers
+  behind it): `#pragma auto_inline(off)` around the callees.
+* (wave 4, r7) The names of two address-taken vectors exchange their
+  stack slots (`RayFaces`: v and w), but a test function with only
+  address-taken locals has them in the order of the declarations with
+  any names: the effect needs the other locals of the real function.
+  The order of the declarations changes nothing in `RayFaces`.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

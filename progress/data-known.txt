@@ -10,15 +10,6 @@ TrnGen.exe	retail	WINMM.dll
 TrnGen.exe	retail	texfmt.txt
 
 # dfbhd.exe is scored from its link (build/link.sh) since step 6: the text of the functions that are not written yet (stubs) is only in retail; the import tables of our import libraries (src/dfbhd/implib) and of dsound.lib/wsock32.lib (by ordinal) differ; the MN2 parse messages (Starting/Ending MN2 Parse, the parse errors) are only in ours: to examine (docs/DFBHD.md)
-dfbhd.exe	ours	Client halted parsing at line %d
-dfbhd.exe	ours	Ending MN2 Parse
-dfbhd.exe	ours	Expected ';' got '%c' at line %d
-dfbhd.exe	ours	Expected '{' got '%c' at line %d
-dfbhd.exe	ours	Illegal character '%c' at line %d
-dfbhd.exe	ours	Illegal quote at line %d
-dfbhd.exe	ours	Starting MN2 Parse
-dfbhd.exe	ours	Unexpected end of file at line %d
-dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
 dfbhd.exe	retail	Attached
@@ -29,7 +20,6 @@ dfbhd.exe	retail	CMAP_WEAPON_PRIMARY
 dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	Chapter Mark
-dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	Default Application Id
@@ -37,9 +27,6 @@ dfbhd.exe	retail	Dnw;lkjnsbdsfg
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
-dfbhd.exe	retail	Ending MN2 Parse\n
-dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
-dfbhd.exe	retail	Expected '{' got '%c' at line %d\n
 dfbhd.exe	retail	FACEANIM_AGGRESSIVE
 dfbhd.exe	retail	FACEANIM_ANGRY
 dfbhd.exe	retail	FACEANIM_DISGUST
@@ -56,8 +43,6 @@ dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
-dfbhd.exe	retail	Illegal character '%c' at line %d\n
-dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
@@ -80,12 +65,9 @@ dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
 dfbhd.exe	retail	SquareLaw
-dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	Unexpected end of file at line %d\n
-dfbhd.exe	retail	Unexpected new line in quoted string at line %d\n
 dfbhd.exe	retail	Unnamed Application
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	comdlg32.dll
@@ -101,5 +83,3 @@ dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	mcia0AC
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)

@@ -380,8 +380,15 @@ found:
 // statistics, the script, the radio, the music, the variables of the
 // nodes, the HUD, the sky, the lights, the teams and the brains. The
 // result is 1 when all of them load.
-// near: retail keeps ReadFile, SetFilePointer and 0 in registers (ours is
-// 370 bytes larger).
+// near: ours is 76 bytes larger. Wave 4: retail calls the three section
+// readers at the end (0x46ebb0, 0x46ea90, 0x46eb20); `#pragma
+// auto_inline(off)` around them gives the calls (295 bytes less). Left:
+// retail has 0 in esi from the start (`xor %esi,%esi` at 0x46e4af) and
+// one shared exit for the failures (`je 0x46ea7d`); ours has a `ret` after
+// each failure (0x47, 0x2ad). Retail has ReadFile in esi and
+// SetFilePointer in edi; ours loads SetFilePointer into edi later. The
+// loop at 0x46e7d7 walks two pointers (`mov $0x87a7d8,%eax; lea
+// -0xbfec(%ebp),%ecx; inc %ecx; dec %edx`); ours counts an index.
 int ReadSaveGame(char *name)
 {
     int result;
@@ -537,6 +544,9 @@ done:
     return result;
 }
 
+// Retail calls the next three functions from ReadSaveGame: it does not
+// inline them (the inline budget, docs/DFBHD.md).
+#pragma auto_inline(off)
 // 0x46ea90: the section of the teams of a saved map (the header gives its
 // offset at +0x2f8, the size of a record at +0x2fc and their count at
 // +0x300).
@@ -600,6 +610,7 @@ int ReadLightsSection(HANDLE f, char *header)
     SetLightScales(scales);
     return 1;
 }
+#pragma auto_inline(on)
 
 // A round that is made again (0x2c bytes; client.h's SHOTREQ).
 struct ROUNDREQ {
