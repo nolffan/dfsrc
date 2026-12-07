@@ -108,7 +108,6 @@ GMaterial *g_GlowMat3;                                       // 0xe049bc
 // targets (ps2), of the green night view (ps3) and of the glow (ps4);
 // else the stages of a dot product when the card can do it (and no fog
 // in the shaders when it cannot).
-// near: the registers and the order of the stores of the stages.
 void InitShaderMaterials(void)
 {
     IDirect3DDevice8 *dev;
@@ -243,9 +242,9 @@ void InitShaderMaterials(void)
             desc.stage0.state[4] = 0x18;
             desc.stage0.state[0] = 0x18;
             desc.color[0] = 3;
-            desc.stage0.state[6] = 0;
+            desc.stage0.state[6] = 2;
             desc.stage0.state[7] = 3;
-            desc.stage0.state[2] = 0;
+            desc.stage0.state[2] = 2;
             desc.stage0.state[3] = 3;
             desc.stage1.state[4] = 4;
             desc.stage1.state[6] = 1;
@@ -260,15 +259,15 @@ void InitShaderMaterials(void)
             desc.stage2.state[2] = 0;
             desc.stage2.state[3] = 1;
             desc.color[3] = 1;
-            desc.color[1] = 0;
-            desc.color[2] = 0;
+            desc.color[1] = 2;
+            desc.color[2] = 2;
         } else if (caps.TextureOpCaps & D3DTEXOPCAPS_DOTPRODUCT3) {
             desc.stage0.state[4] = 0x18;
             desc.stage0.state[0] = 0x18;
-            desc.color[0] = 0;
-            desc.stage0.state[6] = 0;
+            desc.color[0] = 2;
+            desc.stage0.state[6] = 2;
             desc.stage0.state[7] = 3;
-            desc.stage0.state[2] = 0;
+            desc.stage0.state[2] = 2;
             desc.stage0.state[3] = 3;
             desc.stage1.state[4] = 6;
             desc.stage1.state[6] = 0;
@@ -278,14 +277,14 @@ void InitShaderMaterials(void)
             desc.stage1.state[3] = 1;
             desc.color[3] = 1;
             desc.color[1] = 5;
-            desc.color[2] = 0;
+            desc.color[2] = 2;
         } else {
-            desc.color[0] = 0;
+            desc.color[0] = 2;
             desc.stage0.state[4] = 4;
-            desc.stage0.state[6] = 0;
-            desc.stage0.state[7] = 0;
+            desc.stage0.state[6] = 2;
+            desc.stage0.state[7] = 2;
             desc.stage0.state[0] = 3;
-            desc.stage0.state[2] = 0;
+            desc.stage0.state[2] = 2;
             desc.stage0.state[3] = 0;
             desc.stage1.state[4] = 6;
             desc.stage1.state[6] = 0;
@@ -294,8 +293,8 @@ void InitShaderMaterials(void)
             desc.stage1.state[2] = 0;
             desc.stage1.state[3] = 1;
             desc.color[3] = 1;
-            desc.color[1] = 0;
-            desc.color[2] = 0;
+            desc.color[1] = 2;
+            desc.color[2] = 2;
             g_NoShaderFog = 1;
         }
         g_GlowMat = Ghw_NewStageMaterial2(0, 0, &desc, 0x400000);
