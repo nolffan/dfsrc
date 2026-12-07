@@ -1395,7 +1395,7 @@ void FlyHeli(OBJECT *obj)
     else if (!obj->def->model)
         h->clearance = 0x20000;
     else
-        h->clearance = abs(obj->def->model->mesh->maxy);
+        h->clearance = abs(*(int *)((char *)obj->def->model->mesh + 0x28)) /* +0x28: the field after maxy (retail 0x438291) */;
     keys = g_872360;
     keys2 = g_872364;
     h->oldthrottle = h->throttle;
@@ -1723,7 +1723,7 @@ void FlyHeli(OBJECT *obj)
             lead = (OBJ_FIELD(obj, short, 0xf4) == 6) | (OBJ_FIELD(obj, short, 0xf4) == 3);
             clamped = 0;
             m = *HMATRIX(obj);
-            pl = *HeliAimPoint(obj, 0, 1);
+            pl = *HeliAimPoint(obj, 0, 0);
             m.m[3] = g_HeliMatrix.m[3];
             m.m[7] = g_HeliMatrix.m[7];
             m.m[11] = g_HeliMatrix.m[11];

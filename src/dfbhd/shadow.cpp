@@ -767,8 +767,13 @@ void PrepareShadows(void)
 #define OBJINT(o, off) (*(int *)((char *)(o) + (off)))
 extern OBJECT *g_Objects2;                                   // 0x715908
 
-// 0x535110 (near: VC6 keeps the squared length for the sqrt; retail
-// computes it again, with only x * x kept): the shadow id follows obj: its place, the direction of its
+// 0x535110 (near: retail keeps only d.x * d.x in a slot (0x5352d3) and
+// computes z * z + y * y again for the length (0x535324); ours keeps
+// z * z + y * y in a second slot. With D3DXVec3LengthSq in the first
+// expression VC6 keeps the whole sum and computes the colours before the
+// division. Tried: the colours as the first factor, D3DXVec3Dot, the
+// sqrt of the same sum by hand. Wave 4: the colours are in the order 0,
+// 1, 2 in the source (VC6 loads them in the reverse order)): the shadow id follows obj: its place, the direction of its
 // light (the sun, or the strongest light near the object that is not
 // too weak: the light then gives the shadow) and the place on the
 // ground where the shadow falls.
@@ -829,8 +834,7 @@ void UpdateShadow(int id, OBJECT *obj)
         d.x = p.x - lpos[0];
         d.y = p.y - lpos[1];
         d.z = p.z - lpos[2];
-        f = 1.0f / (D3DXVec3LengthSq(&d) * atten[2] + atten[0])
-            * (color[2] * 0.1f + color[1] * 0.6f + color[0] * 0.3f);
+        f = 1.0f / ((d.x * d.x + (d.y * d.y + d.z * d.z)) * atten[2] + atten[0]) * (color[0] * 0.3f + color[1] * 0.6f + color[2] * 0.1f);
         if (f > best) {
             len = D3DXVec3Length(&d);
             if (len != 0.0f) {
@@ -1027,7 +1031,12 @@ int g_NumLitShadows;                                         // 0xe14268
 // The planes of the view of the camera (four D3DXPLANE, g_Camera + 0x13c).
 #define CAMPLANE(i) ((float *)(g_Camera + 0x13c + (i) * 16))
 
-// 0x535990 (near: the float order of the planes): the shadows that a
+// 0x535990 (near: retail stores r + 16.0f in the slot of range (`fstps
+// 0xc(%ebp)` at 0x535a6c) and compares each fabs with it in memory
+// (`fcomps 0xc(%ebp); test $0x41,%ah; je`); ours keeps it on the FPU stack
+// (`fld %st(1); fcompp; test $0x1,%ah; jne`). Also the float order of the
+// planes. Wave 4: -5.0f is a second multiplication in retail (the constant
+// first in the source); `x * (1.0f / 65536.0f) * -5.0f` folds the two): the shadows that a
 // light at pos with the range range (16.16) touches and that the camera
 // sees (g_LitShadows, 48 at most); not 0 if there are some.
 int FindLitShadows(VECTOR *pos, int range)
@@ -1062,7 +1071,7 @@ int FindLitShadows(VECTOR *pos, int range)
         b = dir.y * d.y + dir.z * d.z + dir.x * d.x;
         if (b * b - (d.y * d.y + d.z * d.z + d.x * d.x - rr * rr) < 0.0f)
             continue;
-        *(float *)&range = sh->obj->radius * (1.0f / 65536.0f) * -5.0f;
+        *(float *)&range = -5.0f * (sh->obj->radius * (1.0f / 65536.0f));
         if (c.y * CAMPLANE(0)[1] + c.z * CAMPLANE(0)[2] + CAMPLANE(0)[0] * c.x + CAMPLANE(0)[3] < *(float *)&range)
             continue;
         if (CAMPLANE(1)[1] * c.y + c.z * CAMPLANE(1)[2] + CAMPLANE(1)[0] * c.x + CAMPLANE(1)[3] < *(float *)&range)

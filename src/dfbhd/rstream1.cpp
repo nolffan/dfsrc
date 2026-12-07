@@ -45,8 +45,15 @@ struct SUN {
 
 SUN g_Sun;
 
-// 0x536b20 (near: VC6 makes an induction variable of (0xff - i) * 2;
-// retail computes it in each step): the tables of the waves of 256 steps: 0 square, 1 sine,
+// 0x536b20 (near: VC6 makes an induction variable of (0xff - i) * 2 (one
+// more slot, and the tests of i < 0x80 on it); retail computes `mov $0xff,
+// %eax; sub %ebx,%eax; shl $1,%eax` in the else arm at 0x536c00. All other
+// instructions agree. `(int)(unsigned char)(0xff - i) * 2` stops the
+// induction variable (then only `xor; or $0xff,%al; sub %bl,%al; and` in
+// place of retail's three instructions differ), but retail has no byte
+// arithmetic there. Tried, all with the induction variable: `<< 1`, 0xffu,
+// `* 2u`, a cast of the whole `?:`, a local n in if/else, n -= i; n <<= 1.
+// A cast of the two arms to unsigned char gives `imul %cl`): the tables of the waves of 256 steps: 0 square, 1 sine,
 // 2 cosine, 3 triangle, 4 and 5 saws, 6 smoothed noise, 7 half sine, 8 a
 // short pulse, 9 a sine modulated by a sine.
 CWaveTables::CWaveTables()
@@ -67,12 +74,12 @@ CWaveTables::CWaveTables()
         table[5][i] = 0xff - i;
         table[7][i] = i < 0x80 ? (unsigned char)(int)(s * 255.0) : 0;
         table[8][i] = i < 0x40 ? (unsigned char)(int)(sin(i * 0.04908738521234375) * 255.0) : 0;
-        table[9][i] = (int)((sin(i * 0.012271846303085938) * sin(i * 0.17180584824320314) + 1.0) * 127.5);
+        table[9][i] = (int)((sin(i * 0.17180584824320314) * sin(i * 0.012271846303085938) + 1.0) * 127.5);
     }
     for (i = 0; i < 256; i++)
         r[i] = rand() & 0xfff;
-    for (i = 1; i < 256; i += 2)
-        r[i - 1] = (r[(i - 2) & 0xff] + r[i & 0xff]) >> 1;
+    for (i = 0; i < 256; i += 2)
+        r[i] = (r[(i - 1) & 0xff] + r[(i + 1) & 0xff]) >> 1;
     for (i = 0; i < 256; i++)
         t[i] = r[(i - 1) & 0xff] + r[i & 0xff] * 2 + r[(i + 1) & 0xff];
     for (i = 0; i < 256; i++)

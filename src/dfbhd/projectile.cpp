@@ -44,7 +44,8 @@ int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (ro
 VECTOR *RoundRicochet(VECTOR *out, OBJECT *obj, HITRAY2 *ray, OBJECT *model); // 0x48eed0 (rounds.cpp)
 void InitObject(OBJECT *obj);                                // 0x466ee0
 void SetupObject(OBJECT *obj);                             // 0x415740 (items.cpp)
-void RideCarrier2(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
+void RideCarrier2(OBJECT *obj);                             // 0x46d010 (terrain.cpp): one argument
+#define RIDECARRIER2 ((void (*)(OBJECT *, int, int))RideCarrier2) // as the function of an object (+0x224)
 void MsgRound(int from, struct MSGROUND *msg);
 int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50 (dlgitems.cpp)
 }
@@ -320,7 +321,7 @@ void NadeMove(OBJECT *obj, int event, int arg)
         }
     }
     if (obj->carrier)
-        RideCarrier2(obj, 0, 0);
+        RideCarrier2(obj);
     v.x = obj->aim.x;
     v.y = obj->aim.y;
     v.z = obj->aim.z + 0x2000;
@@ -404,7 +405,7 @@ nohit:
     imp.unknown00 = 0;
     imp.unknown04 = (int)hit;
     imp.pos = obj->pos;
-    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
     imp.unknown18 = (int)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
@@ -525,7 +526,7 @@ void RockMove(OBJECT *obj, int event, int arg)
         }
     }
     if (obj->carrier)
-        RideCarrier2(obj, 0, 0);
+        RideCarrier2(obj);
     v.x = obj->aim.x;
     v.y = obj->aim.y;
     v.z = obj->aim.z + 0x2000;
@@ -615,7 +616,7 @@ nohit:
     imp.unknown00 = 0;
     imp.unknown04 = (int)hit;
     imp.pos = obj->pos;
-    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
     imp.unknown18 = (int)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
@@ -862,7 +863,7 @@ void ClymMove(OBJECT *obj, int event, int arg)
         }
     }
     if (obj->carrier)
-        RideCarrier2(obj, 0, 0);
+        RideCarrier2(obj);
     if (!speed) {
 nohit:
         if (!bounce)
@@ -934,7 +935,7 @@ nohit:
     imp.unknown00 = 0;
     imp.unknown04 = (int)hit;
     imp.pos = obj->pos;
-    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
     imp.unknown18 = (int)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
@@ -954,7 +955,7 @@ rest:
     d = obj->pos.z - z0;
     if (d >= 0 && d < 0x100 && (g == z0 || !speed || obj->vel.z <= 0)) {
         if (obj->carrier)
-            obj->func224 = RideCarrier2;
+            obj->func224 = RIDECARRIER2;
         else if (obj->pos.z == g) {
             obj->pos.z += 0x1000;
             obj->func224 = 0;
@@ -977,7 +978,7 @@ rest:
                 obj->delay = 1;
                 OBJFIELD(obj, 0xd8) &= ~0x10000;
                 if (o->carrier)
-                    o->func224 = RideCarrier2;
+                    o->func224 = RIDECARRIER2;
                 else
                     o->func224 = 0;
                 m.used = (unsigned short)o->used;
@@ -1028,8 +1029,11 @@ rest:
 
 // 0x4d0f70: message 86. A round of the same type (or of the same owner and
 // type2) takes the new place; else obj is made.
-// near: retail reloads m before type after the matrix (one swap).
-// "found = 1" after SetRoundPlace is worse (other stores).
+// near: one swap at 0x4d1154: after the matrix of SetRoundPlace retail
+// reloads m (`mov 0xc(%ebp),%edx`) and then type (`mov -0x20(%ebp),%edi`),
+// ours type and then m. All other instructions agree. "found = 1" after
+// SetRoundPlace is worse (other stores). Wave 4: the bit 0x10000 is of
+// +0xd8, not of the flags (+0x20).
 void MsgRound(int from, MSGROUND *m)
 {
     OBJECT *obj;
@@ -1064,9 +1068,9 @@ void MsgRound(int from, MSGROUND *m)
                 SetupObject(obj);
             }
             r->delay = 1;
-            r->flags &= ~0x10000;
+            OBJFIELD(r, 0xd8) &= ~0x10000;
             if (obj->carrier)
-                obj->func224 = RideCarrier2;
+                obj->func224 = RIDECARRIER2;
             else
                 obj->func224 = 0;
             found = 1;
@@ -1091,7 +1095,7 @@ void MsgRound(int from, MSGROUND *m)
     obj->holder = 0;
     obj->carrier = holder;
     if (holder)
-        obj->func224 = RideCarrier2;
+        obj->func224 = RIDECARRIER2;
     else
         obj->func224 = 0;
     SetRoundPlace(obj, m);
@@ -1173,7 +1177,12 @@ int SlideOnCarrier(OBJECT *obj, int turn)
 // turns to the normal there). When it rests, a thrown charge is made a
 // fixed object (message 86 in a network game); a player has 8 of them
 // at most (the oldest goes).
-// near: written from the Ghidra draft, not compared in detail.
+// near: written from the Ghidra draft. Wave 4 compared the start (to
+// 0x4d16a8, now as retail but for the stack slots: the frame is 0xe8 in
+// retail, 0x110 in ours) and made RideCarrier2 a call with one argument.
+// Not compared yet: from 0x4d16a8 on (118 blocks: the switch at 0x4d1adb
+// is `cmp $0x3,%edi; ja` in retail, a chain of `sub; je` in ours; the
+// message at 0x4d1cd1..0x4d1d2a stores its fields in another order).
 void SchlMove(OBJECT *obj, int event, int arg)
 {
     AMMODEF *a;
@@ -1225,19 +1234,21 @@ void SchlMove(OBJECT *obj, int event, int arg)
     }
     if (obj->carrier)
         SlideOnCarrier(obj, 1);
-    if (obj->pos.z > g_Sky.water)
-        dz = obj->vel.z - 0x37;
+    if (obj->pos.z <= g_Sky.water)
+        obj->vel.z -= 0xa7;
     else
-        dz = obj->vel.z - 0xa7;
-    obj->pos.z += dz;
+        obj->vel.z -= 0x37;
+    obj->pos.z += obj->vel.z;
     obj->yaw -= obj->motion[3];
-    obj->vel.z = dz;
     obj->pitch -= obj->motion[4];
-    if (dz < 1) {
-        from = obj->aim;
-        to.x = from.x;
-        to.y = from.y;
-        to.z = from.z - 0x50000;
+    if (obj->vel.z <= 0) {
+        from.x = obj->aim.x;
+        from.y = obj->aim.y;
+        from.z = obj->aim.z;
+        to.x = obj->aim.x;
+        to.y = obj->aim.y;
+        to.z = obj->aim.z;
+        to.z -= 0x50000;
         RayEnd(obj, &from, &to);
         floor = to.z;
     }
@@ -1280,7 +1291,7 @@ void SchlMove(OBJECT *obj, int event, int arg)
         }
     }
     if (obj->carrier)
-        RideCarrier2(obj, 0, 0);
+        RideCarrier2(obj);
     if (!speed) {
 nohit:
         if (!bounce)
@@ -1355,7 +1366,7 @@ nohit:
     imp.unknown00 = 0;
     imp.unknown04 = (int)hit;
     imp.pos = obj->pos;
-    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
     imp.unknown18 = (int)obj;
     if (ray.unknown58)
         AmmoEffect(a, ray.unknown58 + 4, &imp);
@@ -1375,7 +1386,7 @@ rest:
     d = obj->pos.z - z0;
     if (d >= 0 && d < 0x100 && (g == z0 || !speed || obj->vel.z <= 0)) {
         if (obj->carrier)
-            obj->func224 = RideCarrier2;
+            obj->func224 = RIDECARRIER2;
         else if (obj->pos.z == g) {
             obj->pos.z += 0x1000;
             obj->pitch = 0xc0000040;
@@ -1398,7 +1409,7 @@ rest:
                 obj->delay = 1;
                 OBJFIELD(obj, 0xd8) &= ~0x10000;
                 if (o->carrier)
-                    o->func224 = RideCarrier2;
+                    o->func224 = RIDECARRIER2;
                 else
                     o->func224 = 0;
                 m.used = (unsigned short)o->used;
