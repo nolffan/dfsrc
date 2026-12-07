@@ -170,6 +170,14 @@ if bad or two:
     sys.exit(1)
 print("PASS: no symbol defined twice that progress/dups-known.txt does not list, and one type and linkage for each global")
 PY
+# ... and the operands of the NEAR functions (ext/tools/nearcheck.py): a
+# wrong field, constant, string or callee hides in the noise of a near
+# function (the scorer and fndiff blank them). A worklist, not a gate:
+# out/progress/nearcheck.csv.
+echo
+python3 ext/tools/nearcheck.py --label=dfbhd.exe --retail=out/reference/dfbhd.exe \
+    --ours=src/built/Release/dfbhd-link/dfbhd.exe --map=src/built/Release/dfbhd-link/dfbhd.map \
+    | head -1 || true
 # ... and what all of it rested on, kept with the baseline when one is
 # recorded
 echo
