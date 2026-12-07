@@ -155,6 +155,9 @@ public:
     int SendRaw(void *data, int size, int to, short port); // 0x5bb260
 };
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
+// SendRaw with the port as an int: retail pushes a 32-bit load of
+// g_StatusPort (the call of a prototype with `int port`).
+typedef int (NetAPI::*SENDRAWINT)(void *data, int size, int to, int port);
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f218c;                                         // 0x9f218c, 1: the server
 extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
@@ -206,10 +209,8 @@ static inline void GameTypeText(char *tmp, int t)
 // 0x4985a0: the status of the player pl (a block "PLAYER": the times in
 // each state, the versions and the ids) to the address of the reports,
 // scrambled.
-// near: the port: retail pushes a 32-bit load of g_StatusPort; our
-// conversion to the short argument loads 16 bits after a xor (also with
-// (short), (unsigned short) and *(short *)&g_StatusPort). The time of the
-// call in a local t gives retail's load of the start time.
+// SendRaw is called through SENDRAWINT (the port as an int). The time of
+// the call in a local t gives retail's load of the start time.
 void PlayerStatusReport(SVRPLAYER *pl)
 {
     char buf[0x4000];
@@ -243,19 +244,21 @@ void PlayerStatusReport(SVRPLAYER *pl)
     sprintf(buf + strlen(buf), "ENDBLOCK\r\n");
     n = strlen(buf);
     Scramble((unsigned char *)buf, n, "1010101");
-    g_NetAPI.SendRaw(buf, n, g_StatusAddr, g_StatusPort);
+    (g_NetAPI.*(SENDRAWINT)&NetAPI::SendRaw)(buf, n, g_StatusAddr, g_StatusPort);
 }
 
 // 0x498a80: the status of the server (a block "SERVER": the times in each
 // state, the version and the players) to the address of the reports,
 // scrambled.
-// near: retail loads the start time into a register before the
-// difference.
+// The time of the call is in the local t, as in PlayerStatusReport: with
+// it VC6 also inlines GameTypeText here, as retail does (without the local
+// it calls a copy of it).
 void ServerStatusReport(void)
 {
     char buf[0x4000];
     char tmp[0x200];
     int n;
+    DWORD t;
 
     if (!g_Multiplayer || g_9f218c != 1 || !g_StatusAddr)
         return;
@@ -267,7 +270,8 @@ void ServerStatusReport(void)
     sprintf(buf + strlen(buf), "\tLOBBY \"%s\"\r\n", tmp);
     GameTypeText(tmp, g_GameType);
     sprintf(buf + strlen(buf), "\tGAMETYPE \"%s\"\r\n", tmp);
-    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (GetTickCount() - g_ServerStatus.start) / 1000);
+    t = GetTickCount();
+    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (t - g_ServerStatus.start) / 1000);
     sprintf(buf + strlen(buf), "\tLOADINGMISSION %ld\r\n", (unsigned int)g_ServerStatus.times[0] / 1000);
     sprintf(buf + strlen(buf), "\tWAITINGTOBEGIN %ld\r\n", (unsigned int)g_ServerStatus.times[1] / 1000);
     sprintf(buf + strlen(buf), "\tPLAYING %ld\r\n", (unsigned int)g_ServerStatus.times[2] / 1000);
@@ -281,7 +285,7 @@ void ServerStatusReport(void)
     sprintf(buf + strlen(buf), "ENDBLOCK\r\n");
     n = strlen(buf);
     Scramble((unsigned char *)buf, n, "1010101");
-    g_NetAPI.SendRaw(buf, n, g_StatusAddr, g_StatusPort);
+    (g_NetAPI.*(SENDRAWINT)&NetAPI::SendRaw)(buf, n, g_StatusAddr, g_StatusPort);
 }
 
 extern "C" void ReadCCBin(char *out, int size);              // 0x469d80 (main.cpp)

@@ -869,7 +869,9 @@ void ServerObjectRequest(SVRPLAYER *pl, short *msg)
 // the compares with 0 and the store of the 0 answer, and does the
 // decrement of g_StrikesLeft in esi. Tried: a local zero (int and char)
 // for the answer and the compares, one shared answer with break, a store
-// of 0 before the loop. None sets the zero register.
+// of 0 before the loop, a local for the answer with its 0 in an else
+// branch (char and int; VC6 folds the constant), the search as an inline
+// function that returns 1 or 0. None sets the zero register.
 void ServerArtyRequest(SVRPLAYER *pl)
 {
     char *p;

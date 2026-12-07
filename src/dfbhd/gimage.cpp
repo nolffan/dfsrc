@@ -487,7 +487,9 @@ int GImage_Delete(GImage *img)
 // 0x5ace10
 // near: retail keeps the NULL test of the delete in the loop (two tests
 // of the head). Tried: a local p ("while ((p = g_ImageList) != 0)",
-// "p = g_ImageList; delete p;", for (;;) with a break), a cast.
+// "p = g_ImageList; delete p;", for (;;) with a break), a cast, an inline
+// function for the delete (also with its own test of the pointer), an
+// inline function that returns the head.
 int GImage_DestroyAll()
 {
     while (g_ImageList)

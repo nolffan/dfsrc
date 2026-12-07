@@ -304,23 +304,21 @@ void Decode(char *p, int n, unsigned int key)
     }
 }
 
-// near: retail reads *s again for each test, and pushes ebx after the
-// first test. Retail's first ISDIGIT of the loop reads *s from memory;
-// ours uses the value of the test of the loop (as StrCat, CountLines).
-// Tried: while (*s) { ... s++; } (push ebx at the top, but one shared
-// exit), for (; *s; s++), *s != 0, s[0].
 // 0x4c6e20: the value of a hexadecimal number (no "0x"); it stops at the
-// first character that is not a hexadecimal digit.
-// near: retail pushes ebx before the test of the first character, and
-// loads *s again (movsbl (%esi)) for the first ISDIGIT; we keep it in al.
-// Tried: for (; *s; s++), while (*s) with and without the early return
-// (without it, ebx is pushed first, but the return 0 copy is lost).
+// first character that is not a hexadecimal digit. The tests of the loop
+// read the character through a short: retail reads *s again for the first
+// ISDIGIT (as grm.cpp CountLines).
+// near: retail pushes ebx (the constant 1 of the ctype tests) at the entry
+// and pops it in the `return 0`; ours pushes it after the first test (4
+// bytes). Tried: for (; *s; s++), while (*s) with and without the early
+// return (without it ebx is pushed first, but the return 0 copy is lost),
+// `return v` in the first test, the loop in an `if` with `return 0` after.
 int HexNumber(char *s)
 {
     int v;
 
     v = 0;
-    if (!*s)
+    if (!(*(short *)s & 0xff))
         return 0;
     do {
         if (!ISDIGIT(*s) && (*s < 'A' || *s > 'F') && (*s < 'a' || *s > 'f'))
@@ -331,7 +329,7 @@ int HexNumber(char *s)
             v = v * 16 + *s - 'A' + 10;
         else
             v = v * 16 + *s - 'a' + 10;
-    } while (*++s);
+    } while (*(short *)++s & 0xff);
     return v;
 }
 

@@ -167,8 +167,13 @@ void DrawViewLine(VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2
 // server does not allow grayed), the instruction, the accept option with
 // its hot key underlined and the counts of the weapons. 0 when it is not
 // open or has no model.
-// near: retail keeps g_FarpHighlight in ebx in the loop of the hard
-// points, and the order of the tests of the options.
+// near: the place of two merged blocks in the tests of the options (4
+// blocks, 7 bytes): retail keeps the `test; jne; color = g_FarpGrayed` of
+// option 4 and of option 5 and jumps to them from options 1 and 2; ours
+// keeps those of options 1 and 2 (not tried: other forms of the chain).
+// In the loop of the hard points the volatile read of g_FarpGrayed makes
+// VC6 keep g_FarpHighlight in ebx, as retail (without it VC6 keeps
+// g_FarpGrayed in ebx).
 int FarpDrawMenu(void)
 {
     int x0;
@@ -258,17 +263,26 @@ int FarpDrawMenu(void)
     DrawHudQuad(x, y, m[1], m[2], dw, dh, m[0], color);
     for (i = 0; i < n; i++) {
         switch (g_FarpHardPoints[i]) {
-        case 1:
-            m = g_FarpModels[3];
-            color = g_817450[2] ? g_FarpHighlight : g_FarpGrayed;
+        case 5:
+            m = g_FarpModels[4];
+            if (g_817450[3])
+                color = g_FarpHighlight;
+            else
+                color = *(volatile unsigned int *)&g_FarpGrayed;
             break;
         case 3:
             m = g_FarpModels[2];
-            color = g_817450[1] ? g_FarpHighlight : g_FarpGrayed;
+            if (g_817450[1])
+                color = g_FarpHighlight;
+            else
+                color = *(volatile unsigned int *)&g_FarpGrayed;
             break;
-        case 5:
-            m = g_FarpModels[4];
-            color = g_817450[3] ? g_FarpHighlight : g_FarpGrayed;
+        case 1:
+            m = g_FarpModels[3];
+            if (g_817450[2])
+                color = g_FarpHighlight;
+            else
+                color = *(volatile unsigned int *)&g_FarpGrayed;
             break;
         default:
             continue;
