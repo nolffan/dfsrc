@@ -323,30 +323,42 @@ struct SOCKHDR {
     short unused;
 };
 
-// 0x5c0040 (near: as socket_Send): sends a datagram with a header of 12
-// bytes.
+// 0x5c0040: sends a datagram with a header of 12 bytes. The header is a
+// local of 12 bytes of which only the last four are set (retail's frame).
+// near (16 bytes more), as socket_Send: retail counts n down in ebp (it
+// also holds the size for the first tests: n = size comes first), reads
+// size from its argument slot after the loop, and keeps c in cl with the
+// source in edi and the destination in esi (`lea 0xc(%ecx),%esi`); ours
+// keeps size in ebx, the destination in ecx and c in the dead slot of
+// data. Tried: a dead use of &size (size stays in memory, n in edi), c as
+// int, unsigned long and char with `(c & 0xff)` (char: 291 bytes, one
+// `and`; retail has two), the loop as an inline function CopyCrc.
 int socket_SendPacket(void *data, int size, int to, int compressed)
 {
     struct sockaddr_in sa;
-    SOCKHDR hdr;
+    struct {
+        unsigned long zero;
+        unsigned long crc;
+        SOCKHDR h;
+    } hdr;
     unsigned char *src;
     unsigned char *dst;
     unsigned long crc;
     unsigned long bits;
-    unsigned char c;
     int n;
     int i;
 
-    if (!size)
+    n = size;
+    if (!n)
         return 0;
-    if (size > g_SocketBufSize - 4)
+    if (n > g_SocketBufSize - 4)
         return WSAEMSGSIZE;
     src = (unsigned char *)data;
     dst = (unsigned char *)g_SocketBuffer + 12;
     crc = 0xffffffff;
-    n = size;
     do {
-        c = *src;
+        unsigned char c = *src;
+
         *dst = c;
         crc = (crc << 8) ^ g_CrcTable[((crc >> 24) ^ c) & 0xff];
         dst++;
@@ -358,18 +370,19 @@ int socket_SendPacket(void *data, int size, int to, int compressed)
         bits = 0;
         dst = (unsigned char *)g_SocketBuffer + 12;
         for (i = 0; i < 32; i++) {
-            c = *dst;
+            unsigned char c = *dst;
+
             bits |= (c & 1) << i;
             *dst = ((c ^ (unsigned char)crc) & 1) ^ c;
             crc >>= 1;
             dst++;
         }
     }
-    hdr.size = 12;
-    hdr.compressed = compressed != 0;
+    hdr.h.size = 12;
+    hdr.h.compressed = compressed != 0;
     ((unsigned long *)g_SocketBuffer)[0] = 0;
     ((unsigned long *)g_SocketBuffer)[1] = bits;
-    ((SOCKHDR *)g_SocketBuffer)[2] = hdr;
+    ((SOCKHDR *)g_SocketBuffer)[2] = hdr.h;
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = to;
     sa.sin_port = htons(g_SendPort);

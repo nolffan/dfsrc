@@ -36,8 +36,14 @@ inline int SameText(char *a, char *b)
 
 // 0x4865a0: the ban list of the file (0 when the file cannot be read or
 // is not of the version 1).
-// near: registers of the file and the size; retail tests the size read
-// before the free of the error path.
+// near (3 bytes less): 1. retail has the file in esi and the size in ebx
+// (ours the reverse), and tests the size read after the jump of the error
+// path. 2. retail has the free and `return 0` of a wrong version in its
+// place (the test of list jumps back to it); ours puts it at the end.
+// 3. the two inline copies of SameText have each other's form. Tried: one
+// test with `||` (the block goes to the end), `if (version == 1) goto ok;`
+// (worse), `else if (n == size) goto read;` (worse); two full blocks give
+// two copies (12 bytes more).
 NAMELIST *NameListLoad(char *file)
 {
     HFILE f;
@@ -94,14 +100,13 @@ read:
             version = atoi(words[1]);
     }
     if (version != 1) {
+bad:
         free(text);
         return 0;
     }
     list = (NAMELIST *)malloc(sizeof(NAMELIST));
-    if (!list) {
-        free(text);
-        return 0;
-    }
+    if (!list)
+        goto bad;
     memset(list, 0, sizeof(NAMELIST));
     list->head = 0;
     list->tail = 0;
