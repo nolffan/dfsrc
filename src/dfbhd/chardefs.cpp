@@ -416,7 +416,12 @@ int LoadCharAttrs(void)
 }
 
 // 0x418d80: the attributes that the server turns off (the bits of its
-// options). near: retail repeats the "and 0xff" of the byte for each bit.
+// options). near: retail repeats the "and 0xff" of the byte for each bit
+// (also `and $0xff; and $1` for the bit 0); VC6 here computes the byte one
+// time. Tried: an inline function with an unsigned char parameter, an
+// unsigned char or char local, a volatile local (a load from the stack
+// for each bit), `(mask & 0xff) >> n`, a pointer cast of &mask, bit-field
+// structures (as the parameter and through a cast).
 void SetAttrMask(unsigned int mask)
 {
     g_AttrOff[13] = (unsigned char)mask & 1;
@@ -559,22 +564,16 @@ int SetCharValue(char id, char attr, float value)
     return 0;
 }
 
-// near (77/65 bytes): retail computes &g_CharAttrs[i] in ecx before the
-// test of used, and loads used into esi (pushed and popped around the
-// test only, as a local of an inline function would be). Tried: c set
-// before the test, a local "used", c initialised at its declaration.
 // 0x419130: the checksum of the class id, xor crc (0: the same class).
 int CharAttrCheck(char id, int crc)
 {
     char i = CHARINDEX(id);
-    CHARATTR *c;
 
     if (!g_CharAttrs[i].used)
         return 0;
-    c = &g_CharAttrs[i];
-    if (c->id != id)
+    if (g_CharAttrs[i].id != id)
         return 0;
-    return Crc32(c, sizeof(CHARATTR)) ^ crc;
+    return Crc32(&g_CharAttrs[i], sizeof(CHARATTR)) ^ crc;
 }
 
 // 0x419180

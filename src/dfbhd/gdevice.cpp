@@ -574,8 +574,29 @@ int GHW::Shutdown()
     return 0;
 }
 
-// 0x5b0780. near: retail does not merge the stack adjustments of the
-// last fprintf and fclose, and pushes ebx later.
+// The line of GHW::Log: retail saves the register of msg after the tests
+// of the file, as for an inline function. The GUID branch goes to the
+// fclose with a goto: VC6 makes a copy of the tail there, and does not
+// merge the stack adjustments of fprintf and fclose.
+inline int LogLine(FILE *f, const char *msg, GUID &m_Guid)
+{
+    if (!_stricmp(msg, "<GUID>")) {
+        fprintf(f, "GUID:       %08X-%04X-%04X-%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X\n",
+                m_Guid.Data1, m_Guid.Data2, m_Guid.Data3, m_Guid.Data4[0],
+                m_Guid.Data4[1], m_Guid.Data4[2], m_Guid.Data4[3], m_Guid.Data4[4],
+                m_Guid.Data4[5], m_Guid.Data4[6], m_Guid.Data4[7]);
+        goto done;
+    }
+    if (!_stricmp(msg, "<BREAK>"))
+        fprintf(f, "----------------------------------------------------------------\n");
+    else
+        fprintf(f, msg);
+done:
+    fclose(f);
+    return 0;
+}
+
+// 0x5b0780.
 // Adds a line to GHW.TXT; the first call writes its header.
 // "<GUID>" writes the GUID of the adapter, "<BREAK>" a line of dashes.
 int GHW::Log(const char *msg)
@@ -621,21 +642,8 @@ int GHW::Log(const char *msg)
     } else {
         f = fopen("ghw.txt", "a");
     }
-    if (!f)
-        return 0;
-    if (!_stricmp(msg, "<GUID>")) {
-        fprintf(f, "GUID:       %08X-%04X-%04X-%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X\n",
-                m_Guid.Data1, m_Guid.Data2, m_Guid.Data3, m_Guid.Data4[0],
-                m_Guid.Data4[1], m_Guid.Data4[2], m_Guid.Data4[3], m_Guid.Data4[4],
-                m_Guid.Data4[5], m_Guid.Data4[6], m_Guid.Data4[7]);
-        fclose(f);
-        return 0;
-    }
-    if (!_stricmp(msg, "<BREAK>"))
-        fprintf(f, "----------------------------------------------------------------\n");
-    else
-        fprintf(f, msg);
-    fclose(f);
+    if (f)
+        return LogLine(f, msg, m_Guid);
     return 0;
 }
 
@@ -658,8 +666,10 @@ inline int GuidEqual(const GUID &a, const GUID &b)
 // 0x5b09b0. Finds the texture memory, the DXT3 textures and the driver
 // of the adapter of the device (g_DriverId), then sets the workarounds
 // of the known cards and drivers (by vendor, device and driver build).
-// near: retail pushes ebp after the early return and keeps 0 in ebx and 1
-// in ebp (ours: 1 in ebx, the build in a stack slot).
+// near (3 instructions): retail saves ebp (subsys) after the early
+// return -1; ours saves it at the entry, thus the stack offsets before
+// that point differ. Tried: the code after the return as an inline
+// function (VC6 does not inline it: too large).
 int GHW::SetWorkarounds()
 {
     DWORD vendor, device, subsys;
@@ -1051,7 +1061,9 @@ void GHW::GetCurrentCaps(GHWCAPS *caps)
 // buffer) and the fog colour.
 // near: registers: in the four blocks of m_TexClamp retail reads the
 // member into ebp (the register of f) and compares it there; ours reads
-// it into eax. Tried: f = m_TexClamp[i] before the test.
+// it into eax. Tried: f = m_TexClamp[i] before the test (also in the
+// test, and with a second local), `? 2 : 1`, `!!x + 1`, an if/else, an
+// inline function for the three calls.
 int GHW::Flush()
 {
     int f;

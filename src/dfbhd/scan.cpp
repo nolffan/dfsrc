@@ -541,7 +541,11 @@ int TestTarget(OBJECT *obj, SCAN *scan, BEARING *bearing, MATRIX *m, PLACE *eye,
 // Tried for the late push: len declared at its first use or in a block,
 // an inline function for the read of ray.len, an inline function for the
 // code after MakeRay, `return hit` for the first return, a second
-// variable for the debug path.
+// variable for the debug path. An inline function for the code after
+// MakeRay that gets ray and found by reference (len is its local) gives
+// the late push, but then the ray.dir operands of FixedMul are copied to
+// a stack slot (retail reads them in place); the whole body as an inline
+// function gives no late push.
 // 0x4c3700: the first object on the line from a to b (the line starts at
 // from); b becomes the point where the line is blocked.
 OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags)
