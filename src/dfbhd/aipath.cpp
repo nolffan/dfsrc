@@ -138,11 +138,9 @@ void FreePaths(void)
 // 0x408620: the path of obj from the node start to the node goal. The
 // nodes that other soldiers use cost more, if the brain of obj has
 // unknown10 clear.
-// near (ours 1034, retail 1035 bytes): only the end of the search loop: retail
-// tests cur != goal and jumps back (jne top; jmp out), ours je out; jmp
-// top. Tried: if (cur != goal) continue; break;, a goto to the code after
-// the loop, else continue, for (;;) and do-while (worse). The rec of the
-// loop in the block of the loop (and r after it) gives retail's slots.
+// The search loop is `while (cur != goal)` with the test of the open list
+// as its first break (retail ends it with jne top; jmp out). The rec of
+// the loop in the block of the loop (and r after it) gives retail's slots.
 int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
 {
     int found = 0;
@@ -173,7 +171,7 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
             crowd = 0;
         cur = start;
         PushRecord(start, 0, 0, 0);
-        while (1) {
+        while (cur != goal) {
             if (g_Search.open.count <= 0)
                 break;
             unsigned short rec;
@@ -193,8 +191,6 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
                     }
                 }
             }
-            if (cur == goal)
-                break;
         }
         if (cur == goal) {
             for (r = g_Search.records.count - 1; r; r = g_Search.records.data[r].parent)

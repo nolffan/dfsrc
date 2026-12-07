@@ -671,6 +671,51 @@ file.
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
 
+* The arguments of a call read into locals (or into dead parameters) in
+  the order of retail's loads restart the scratch registers at eax:
+  `y = q->y; x = q->x; GroundZ(x, y)` gives `mov 4(%esi),%eax; mov
+  (%esi),%ecx`, where `GroundZ(q->x, q->y)` after another call gives edx
+  and eax (`scan.cpp` TERRAIN_TEST: `Visible` 0x4c3e30, `VisibleParts`,
+  `VisibleParts2`; `glass.cpp` `RoundHitWater` 0x490d60).
+* The parameters of an inline function with `__asm` are stored in the
+  order of the arguments. When retail loads the three values in the other
+  order into the same slots, the inline function has its parameters in
+  the other order: `FixedLength(int z, int y, int x)` called with
+  `(vel.z, vel.y, vel.x)` (`RoundHitWater`).
+* Fields of an object read through a macro `((SOLDIER *)((char *)obj +
+  0x18c))->f` and through a local `s` with the same value do not give the
+  same code: with `s`, VC6 does not know that a store through `s` leaves
+  `obj->yaw`, thus it reads the yaw again after a structure copy to
+  `s->home`, needs no third scratch register, and keeps `def` in ebx
+  (`bms.cpp` `SoldierStart` 0x4809f0). A copy through a pointer local
+  (`VECTOR *t = &...; *t = obj->aim;`) stores each int before the next
+  load.
+* A loop `while (!found && *names)` after `found = 0` tests only the
+  name at its entry, and at its end tests found and then jumps to the
+  test of the name at the top. `while (*names && !found)` tests the name
+  two times (`loadout.cpp` `SetLoadout` 0x45eb10).
+* A loop that ends with `jne top; jmp out` on a value of the body:
+  `while (cur != goal) { if (count <= 0) break; ... }` (the first test is
+  removed when the compiler knows it; `aipath.cpp` `FindNodePath`
+  0x408620). `while (1)` with `if (cur == goal) break;` at the end gives
+  `je out; jmp top`.
+* A branch that leaves with `goto done;` to the last statements of the
+  function (`done: fclose(f); return 0;`) gets its own copy of those
+  statements, and VC6 does not merge the stack adjustment of the call
+  before the goto with that of the copy (`gdevice.cpp` `GHW::Log`
+  0x5b0780). There too, the late `push ebx` of the parameter msg comes
+  from an inline function for the code after `if (f)`; `if (f) return
+  LogLine(f, msg, m_Guid); return 0;` gives one shared early return at
+  the end of the function.
+* `g_CharAttrs[i]` written in each use (no pointer local) loads the first
+  field into a saved register and keeps the address in ecx
+  (`chardefs.cpp` `CharAttrCheck` 0x419130).
+* Open (wave 3): the late save of a register (`push esi` after the first
+  return) in a function whose tail cannot be an inline function:
+  `scan.cpp` `RayHit` (an inline tail with `found` by reference gives the
+  push, but copies the `ray.dir` operands of FixedMul), `gdevice.cpp`
+  `GHW::SetWorkarounds` (the tail is too large to be inlined).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

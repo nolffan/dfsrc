@@ -2047,8 +2047,15 @@ void FindStaticHit(VECTOR *pos, int *plane, int *hit)
 // (OBJECT+0x234; a static object takes its own, +0x190) and the flag 0x10
 // of obj when the hit has the flag 2. For the player, the flags of the hit
 // also go into 0x9f371c.
-// near: obj and o are in the other registers (esi/edi), and retail loads
-// the first int of the plane before the address of the copy.
+// near: retail has obj in edi and o in esi (ours: the reverse, and edi
+// saved late), and the scratch registers after the test of the category
+// are one step earlier (eax for unknown190; ecx, edx for the two lea).
+// Found: `r.pos = obj->pos` gives retail's esi/edi but a lea for the
+// copy. Tried (no change): the null test as a block, the order of the
+// declarations, the loop as while / with an index / with o in the for,
+// continue forms, the player in a local, a pointer to flags, r as two
+// locals or an int array, memcpy for the plane, the last if/else the
+// other way round.
 void FindObjectPlane(OBJECT *obj)
 {
     int i;
@@ -6738,47 +6745,48 @@ void SkipAnimation(OBJECT *obj)
 // of its model (+0x599, +0x5a9, +0x5b9), its first animation (OBJECT+0x164)
 // from its state and its path, the steps of the animation that the flags
 // of +0x4c give, and the point that it aims at (3 m before it).
-// near: retail keeps def in ebx and info in its slot.
+// The soldier data is read through the local s: VC6 then reads the yaw
+// again after the copy of the home, and keeps def in ebx. The names s1 and
+// c1 give retail's order of the two stack slots.
 void SoldierStart(OBJECT *obj)
 {
+    SOLDIER *s;
     OBJINFO *info;
     OBJDEF *def;
     int *tbl;
     MODEL *model;
     USERPOINT *p;
     int i;
-    int sn;
-    int cs;
-    int state[7];
+    int state[5];
 
+    s = SOLDIERDATA(obj);
     info = obj->info;
     def = obj->def;
     tbl = 0;
     if (FIELD(obj, 0x27c, int))
         tbl = FIELD(FIELD(obj, 0x27c, int), 0x48, int *);
     model = obj->model;
-    obj->wantyaw = obj->yaw;
-    SOLDIERDATA(obj)->unknown1a4 = obj->yaw;
-    SOLDIERDATA(obj)->unknown19c = obj->yaw;
-    SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
-    SOLDIERDATA(obj)->unknown190 = obj->yaw;
-    SOLDIERDATA(obj)->unknown198 = 0;
-    SOLDIERDATA(obj)->unknown194 = obj->yaw;
-    SOLDIERDATA(obj)->unknown217 = 0;
+    s->unknown1a4 = obj->wantyaw = obj->yaw;
+    s->unknown19c = obj->yaw;
+    s->unknown1a0 = obj->yaw;
+    s->unknown190 = obj->yaw;
+    s->unknown194 = obj->yaw;
+    s->unknown198 = 0;
+    s->unknown217 = 0;
     FIELD(obj, 0x84, int) = 0;
     obj->roll = 0;
     obj->spin = 0;
     obj->pitch = 0;
     FIELD(obj, 0x64, int) = 0;
-    SOLDIERDATA(obj)->unknown200 = 0;
+    s->unknown200 = 0;
     FIELD(obj, 0x209, char) = 0;
-    SOLDIERDATA(obj)->unknown215 = 0;
+    s->unknown215 = 0;
     FIELD(obj, 0x60, int) = obj->yaw;
-    SOLDIERDATA(obj)->unknown1ec = 0;
+    s->unknown1ec = 0;
     FIELD(obj, 0x1e4, int) = 0;
     FIELD(obj, 0x1e8, int) = 0;
-    SOLDIERDATA(obj)->home = obj->pos;
-    SOLDIERDATA(obj)->homeyaw = obj->yaw;
+    s->home = obj->pos;
+    s->homeyaw = obj->yaw;
     if (info)
         FIELD(obj, 0x206, short) = FIELD(info, 0xb0, int) >> 6;
     FIELD(obj, 0x1bc, int) = obj->pos.z;
@@ -6842,10 +6850,16 @@ void SoldierStart(OBJECT *obj)
     }
     if (!obj->attached)
         AnimMove(obj);
-    FIELD(obj, 0x1c0, VECTOR) = obj->aim;
-    SinCos2(obj->yaw, &sn, &cs);
-    FIELD(obj, 0x1c0, int) += FixedMul22(cs, 0x30000);
-    FIELD(obj, 0x1c4, int) += FixedMul22(sn, 0x30000);
+    {
+        VECTOR *t = &FIELD(obj, 0x1c0, VECTOR);
+        int s1;
+        int c1;
+
+        *t = obj->aim;
+        SinCos2(obj->yaw, &s1, &c1);
+        FIELD(obj, 0x1c0, int) += FixedMul22(c1, 0x30000);
+        FIELD(obj, 0x1c4, int) += FixedMul22(s1, 0x30000);
+    }
 }
 
 // 0x480eb0: the start of a player soldier (the function 1 of the type
