@@ -671,6 +671,49 @@ file.
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
 
+* The stack slots of spilled locals that do not have their address
+  taken can come from the number of uses of each local (most uses first),
+  then from the order of the declarations. One sum expression in place of
+  three statements, and new locals for later values, changed the order
+  (`srvgame.cpp` `EventPriority`, 0x4a33d0). The names of these locals
+  did not change it; the names of the address-taken locals did (their
+  slots, and which of them get the dead parameter slots).
+* A local of an inline function does not get a dead parameter slot of
+  the caller. When retail keeps an out value in its own slot and another
+  local in the parameter slot, the first one is a local of an inline
+  function (`dlgitems.cpp` `LoadItem`, 0x43d6a0, `ModelFns`).
+* VC6 keeps a byte value that has three or more stores in a register
+  (al, then cl, dl). The stores of one value that are not together in the
+  source are moved to the front. When retail keeps a value in dl that
+  ours puts in al, the stores of the first value come after the first
+  store of the second value in the source (`script.cpp` `ScriptInit`,
+  0x496b20).
+* The order of loads and stores of globals is hidden by the masked
+  relocations: a function can be identical in try.sh and near in the
+  linked score (`ScriptInit`: three copies of globals in the reverse
+  order). out/progress/datarefs.csv shows the row as a contradiction.
+* A local that has no first value on one path, and that a loop keeps in
+  a register, is loaded from its home slot before the loop. The home slot
+  can be the slot of a dead parameter: retail then looks as if the
+  parameter is used again (`script.cpp` `ScriptRun`, 0x497f90).
+* Float parameters of an inline function that are not on the FPU stack
+  are stored to stack slots and copied with integer moves (`cinema.cpp`
+  `SetLetterbox`, 0x4f07f0, `SetFRect`). Direct assignments of a float
+  local to two globals give two `fst` instructions.
+* Three byte loads `p[x * 4 + 2]`, `p[x * 4 + 1]`, `p[x * 4]` with a row
+  pointer `p += step` give an induction pointer with the base `p + 1`.
+  The row pointer computed in each row (`q = data + y * w * 4; ...; q +=
+  4` in the `for` increment) gives the base `p` and the stride in a slot
+  (`dxt.cpp` `SaveImage`, 0x4ec4a0).
+* An expression that is written again in each place (`bpl * 3`) is kept
+  in one slot and loaded into a register for a compare; a local with the
+  value gives `cmp` with the slot (`SaveImage`).
+* Dead calls of an inline function (`{ int t = 0; if (t) { F(a); F(b); }
+  }`) later in the caller use up the inline budget: an earlier, deeper
+  function (a destructor in an inline function) is then called
+  (`cinema.cpp` `ShowCinemaImage`, 0x4f0d70). Dead plain statements do
+  not change the budget, and a larger callee changes all its callers.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

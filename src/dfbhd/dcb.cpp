@@ -1266,7 +1266,13 @@ void MsgText(int from, char *msg)
 // 0x41c1d0: a shot of another player: flags 1 a round of the ammunition
 // definition id (with its sound and its effect), 2 a weapon (with the
 // actions of its fire mode).
-// near: one register (retail adds the third speed in %ebx).
+// near: retail adds the third speed in ebx (it loads params.vel.z, adds and
+// stores it; ours adds to memory), and it keeps id in the slot -0x4 (with
+// the item of the weapon), x and y in -0x8 and -0xc and z in -0x18; ours
+// keeps x, y, z in the first three and id in -0x18. The names z1..z4 give
+// the slots of the four angle values. Tried: other orders of the
+// declarations (no change), id = def->item (id then goes to -0x14),
+// params.vel.z = params.vel.z + ...
 void MsgShot(int from, char *msg)
 {
     WEAPON *w = 0;
@@ -1308,7 +1314,7 @@ void MsgShot(int from, char *msg)
     if (flags & 1) {
         AMMODEF *ammo;
         EFFECTARGS params;
-        int sy, cy, sp, cp;
+        int z2, z1, z3, z4;                     // sin, cos of the yaw; sin, cos of the pitch
 
         g_RoundId = key;
         memset(&req, 0, sizeof(req));
@@ -1329,11 +1335,11 @@ void MsgShot(int from, char *msg)
             PlaySoundDelayed(ammo->unknown50, &place.pos, obj);
         if (ammo->unknown54) {
             memset(&params, 0, sizeof(params));
-            SinCos2(place.angle.x, &sy, &cy);
-            SinCos2(place.angle.y, &sp, &cp);
-            params.vel.x += FixedMul22(FixedMul22(cy, cp), 0x10000);
-            params.vel.y += FixedMul22(FixedMul22(sy, cp), 0x10000);
-            params.vel.z += FixedMul22(sp, 0x10000);
+            SinCos2(place.angle.x, &z2, &z1);
+            SinCos2(place.angle.y, &z3, &z4);
+            params.vel.x += FixedMul22(FixedMul22(z1, z4), 0x10000);
+            params.vel.y += FixedMul22(FixedMul22(z2, z4), 0x10000);
+            params.vel.z = params.vel.z + FixedMul22(z3, 0x10000);
             SpawnEffect(obj, &params, &place.pos, ammo->unknown54);
         }
     } else if (flags & 2) {

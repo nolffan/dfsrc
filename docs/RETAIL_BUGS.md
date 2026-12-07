@@ -691,6 +691,11 @@ Sources: `src/dfbhd/`.
   `unsigned int`, but it has no return statement: it returns what is in
   eax (the quotient of the size, `g_NumObjects` or the last task). Its
   only caller (`mapfile.cpp`) does not use the value (harmless).
+* `ScriptRun` (0x497f90, `script.cpp`) calls an operation with the
+  number of arguments that its code word gives (0 to 6). For a larger
+  number it calls nothing, and uses a result variable that has no value:
+  the value of the last operation, or for the first operation the pointer
+  to the code. The script compiler does not write such a word (harmless).
 
 ### Calls with other arguments than the function takes
 

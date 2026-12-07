@@ -2444,10 +2444,7 @@ CActor::CActor()
 }
 
 #pragma auto_inline(off)
-// 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
-// inlines ~CActor into the delete loop of ClearCinema, retail calls it
-// here (as in StartEpilogue). Thus ours is 73 bytes larger and the score
-// places it at another address.
+// 0x4f0d70: a scene of one picture (a fade out of the file).
 void ShowCinemaImage(char *file)
 {
     CActor *a;
@@ -2459,6 +2456,17 @@ void ShowCinemaImage(char *file)
     f->scene = 1;
     g_Unknownb5ab40 = g_CinemaCamera;
     g_Unknownb5b394 = 0;
+    // Dead inline calls: they use up the inline budget, thus ~CActor is
+    // called (not inlined) in the delete loop of ClearCinema, as in retail.
+    {
+        int t = 0;
+
+        if (t) {
+            FreeCinemaFont(&g_CinemaFonts[1]);
+            FreeCinemaFont(&g_CinemaFonts[2]);
+            FreeCinemaFont(&g_CinemaFonts[3]);
+        }
+    }
     for (a = g_Actors; a; a = a->next)
         a->Load();
 }
