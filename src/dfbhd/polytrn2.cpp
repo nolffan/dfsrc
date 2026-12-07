@@ -2516,11 +2516,28 @@ extern "C" void MakeDepthMips(void)
     g_DepthMipLevel = 0;
 }
 
+// The index in the height map of the point x, y (16.16).
+inline int ShadowIndex(int x, int y)
+{
+    int ix = (x >> 16) & 0x3ff;
+    int iy = (y >> 16) & 0x3ff;
+    return (ix << 10) + iy;
+}
+
 // 0x53e9f0: the shadow map of the terrain (1024x1024
 // heights): the file .smp of the map, else made from the height map (the
 // sun is low in y), and saved when g_MakeShadows is set.
-// near: registers of the loops (retail keeps y in esi, and the row of x
-// shifted 16 bits left and right).
+// near: same size; in the loop of k retail loads the row to ebx and loads
+// g_HeightMap after the add, ours loads the row to ecx and g_HeightMap
+// before the add (3 instructions). Found: the index comes from an inline
+// function with the two 16.16 coordinates (then VC6 does not fold the
+// shifts of x); `v = y << 16` in the initialiser of the loop of x stops
+// the strength reduction of y; the loop of the file reads 32-bit pixels
+// with one index. Tried for the rest: the terms of the index in the other
+// order, compound operators in the inline, the height read before or after
+// `h -= 0x10000`, the height in the test, an unsigned index, `p +=` in the
+// argument, a local pointer to the height map; the index written two times
+// gives retail's registers but a common `idx * 2`.
 extern "C" void LoadShadowMap(void)
 {
     char path[0x104];
@@ -2542,23 +2559,21 @@ extern "C" void LoadShadowMap(void)
     if (file_ExistsEx(path) && !g_MakeShadows) {
         InitImage(&img);
         if (!LoadPicture(&img, path))
-            for (i = 0, k = 0; i < 0x400000; i += 4, k++)
-                g_TerrainE75e54[k] = ((char *)img.data)[i] & 0xff;
+            for (i = 0; i < 0x100000; i++)
+                g_TerrainE75e54[i] = ((int *)img.data)[i] & 0xff;
         FreeImage(&img);
         return;
     }
     for (y = 0; y < 0x400; y++) {
         LoadProgressNow();
-        v = (y << 16) - 0xb33300;
-        for (x = 0; x < 0x400; x++) {
-            p = v;
-            lim = x << 16;
-            row = ((lim >> 16) & 0x3ff) << 10;
+        for (x = 0, v = y << 16; x < 0x400; x++) {
+            p = v - 0xb33300;
+            row = x << 16;
             h = 0x1000000;
             lit = 0;
             for (k = 0; k < 0x100; k++) {
                 p += 0xb333;
-                idx = ((p >> 16) & 0x3ff) + row;
+                idx = ShadowIndex(row, p);
                 hh = g_HeightMap[idx];
                 h -= 0x10000;
                 lim = h >> 8;
