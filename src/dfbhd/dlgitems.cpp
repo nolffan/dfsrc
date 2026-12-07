@@ -154,12 +154,14 @@ int LoadModel(char *file);                                   // 0x4f66d0 (grm.cp
 #define MDL_INT(m, off) (*(int *)((m) + (off)))
 
 // The functions of the parts of a loaded model from its tags (+0x40..).
-inline void ModelFns(char *m, char *scratch)
+inline void ModelFns(char *m)
 {
-    GetModelFns(MDL_INT(m, 0x40), m + 0x70, scratch);
-    GetModelFns(MDL_INT(m, 0x44), m + 0x74, scratch);
-    GetModelFns(MDL_INT(m, 0x48), m + 0x78, scratch);
-    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, scratch);
+    int scratch;
+
+    GetModelFns(MDL_INT(m, 0x40), m + 0x70, &scratch);
+    GetModelFns(MDL_INT(m, 0x44), m + 0x74, &scratch);
+    GetModelFns(MDL_INT(m, 0x48), m + 0x78, &scratch);
+    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, &scratch);
     MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
 }
 
@@ -169,8 +171,8 @@ inline void ModelFns(char *m, char *scratch)
 // 0x43d6a0: loads the models of an object type (the model, the model of
 // the far view, the damaged one, the "xb" of an "xa", the shadow and the
 // model of the cockpit); a missing model is told.
-// near: retail keeps loaded in the slot of item, and reads the first
-// name into a register.
+// The scratch word is a local of the inline ModelFns (thus loaded gets the
+// slot of item).
 void LoadItem(int item)
 {
     int tag;
@@ -179,7 +181,6 @@ void LoadItem(int item)
     int i;
     char *m;
     int loaded;
-    char scratch[4];
     char name[16];
     char text[128];
 
@@ -191,14 +192,14 @@ void LoadItem(int item)
     def = &g_ObjDefs[i];
     if (DEF_PTR(i, 0xbc))
         return;
-    if (*((char *)def + 0x3c)) {
-        if (OBJ_FIELD(def, int, 0x38) == 3)
+    if (*DEF_STR(i, 0x3c)) {
+        if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 3)
             SetNoShadowMask(1);
         DEF_PTR(i, 0xbc) = LoadGpmModel(DEF_STR(i, 0x3c), &loaded);
         SetNoShadowMask(0);
         if (loaded) {
             m = DEF_PTR(i, 0xbc);
-            ModelFns(m, scratch);
+            ModelFns(m);
             tag = MDL_INT(m, 0x40);
         }
         if (!DEF_PTR(i, 0xbc))
@@ -207,7 +208,7 @@ void LoadItem(int item)
     if (*DEF_STR(i, 0x4c)) {
         DEF_PTR(i, 0xc0) = LoadGpmModel(DEF_STR(i, 0x4c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc0), scratch);
+            ModelFns(DEF_PTR(i, 0xc0));
         if (!DEF_PTR(i, 0xc0) && *(short *)DEF_STR(i, 0x15c))
             missing++;
         sprintf(name, "%s", DEF_STR(i, 0x4c));
@@ -216,28 +217,30 @@ void LoadItem(int item)
             name[strlen(name) - 1] = 'b';
             DEF_PTR(i, 0xc4) = LoadGpmModel(name, &loaded);
             if (loaded)
-                ModelFns(DEF_PTR(i, 0xc4), scratch);
+                ModelFns(DEF_PTR(i, 0xc4));
         }
     }
     if (!DEF_PTR(i, 0xc4) && *DEF_STR(i, 0x5c)) {
         DEF_PTR(i, 0xc4) = LoadGpmModel(DEF_STR(i, 0x5c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc4), scratch);
+            ModelFns(DEF_PTR(i, 0xc4));
     }
     if (*DEF_STR(i, 0x6c)) {
         DEF_PTR(i, 0xc8) = LoadGpmModel(DEF_STR(i, 0x6c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc8), scratch);
+            ModelFns(DEF_PTR(i, 0xc8));
     }
     if (*DEF_STR(i, 0x8c)) {
         DEF_PTR(i, 0xe4) = LoadGpmModel(DEF_STR(i, 0x8c), &loaded);
         if (loaded) {
+            int scratch;
+
             m = DEF_PTR(i, 0xe4);
             tag = tag == 'org0' ? 'shd2' : 'shdw';
-            GetModelFns(tag, m + 0x70, scratch);
-            GetModelFns(tag, m + 0x74, scratch);
-            GetModelFns(tag, m + 0x78, scratch);
-            GetModelFns(tag, m + 0x7c, scratch);
+            GetModelFns(tag, m + 0x70, &scratch);
+            GetModelFns(tag, m + 0x74, &scratch);
+            GetModelFns(tag, m + 0x78, &scratch);
+            GetModelFns(tag, m + 0x7c, &scratch);
             MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
         }
     }
@@ -1143,11 +1146,17 @@ int FindAmmoDef(char *name);                                 // 0x40f520 (ammode
 // 0x43fb40: the function of a squib: when it starts (4), it takes the
 // place of the object of its path identifier (OBJECT+0x164) as its
 // target, and a copy of it flies on a curve to it.
-// near: retail repeats the end of the function in the loop of the free
-// object, and the order of the sums of the middle point.
+// near (990 of 1005 bytes): retail has the end of the function (the
+// store of the delay and the return) a third time, after the loop that
+// finds a free object; ours jumps to the end there. Tried: the return in
+// the loop written as `if (i >= 0x4b0) { ...; return; }`, a do-while loop
+// with a goto to the code after it, a dead trace call after the return,
+// the search in an inline function (the saved registers then come late).
+// The start of the squib is in an `if (event == 4)` block that ends with
+// its own return: this gives retail's second copy of the end.
 void SquibUpdate(OBJECT *obj, int event, int arg)
 {
-    SQUIB *s = (SQUIB *)&obj->doormask;
+    SQUIB *s;
     OBJECT *o;
     int id;
     int i;
@@ -1158,88 +1167,92 @@ void SquibUpdate(OBJECT *obj, int event, int arg)
     VECTOR step;
     MATRIX m;
 
-    if (event != 4) {
-        obj->delay = 0x7ffffff;
-        return;
-    }
-    s->target = 0;
-    if (g_Multiplayer && g_Replay)
-        Destroyed(obj, 0);
-    id = OBJ_FIELD(obj, int, 0x164);
-    if (id) {
-        for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
-            if (o->used && o->pathid == id) {
-                if (OBJ_FIELD(o->def, char, 0x539))
-                    s->target = id;
-                else
-                    s->target = OBJ_FIELD(o, int, 0x164);
-                break;
+    if (event == 4) {
+        s = (SQUIB *)&obj->doormask;
+        s->target = 0;
+        if (g_Multiplayer && g_Replay)
+            Destroyed(obj, 0);
+        id = OBJ_FIELD(obj, int, 0x164);
+        if (id) {
+            for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+                if (o->used && o->pathid == id) {
+                    if (OBJ_FIELD(o->def, char, 0x539))
+                        s->target = id;
+                    else
+                        s->target = OBJ_FIELD(o, int, 0x164);
+                    break;
+                }
             }
-        }
-        s->dir.x = o->pos.x - obj->pos.x;
-        s->dir.y = o->pos.y - obj->pos.y;
-        s->dir.z = o->pos.z - obj->pos.z;
-        d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
-        if (d < OBJ_FIELD(obj->def, int, 0x794)) {
-            step.x = 0;
-            step.y = 0;
-            step.z = 0;
-            s->steps = 1;
-        } else {
-            n = d / OBJ_FIELD(obj->def, int, 0x794);
-            step.x = s->dir.x / n;
-            s->steps = n;
-            step.y = s->dir.y / n;
-            step.z = s->dir.z / n;
-        }
-        s->start = g_Frame;
-        s->speed = OBJ_FIELD(obj->def, int, 0x790);
-        s->from = obj->pos;
-        s->step = step;
-        IdentityMatrix(&m);
-        if (d) {
-            s->dir.x = FixedDiv(s->dir.x, d);
-            s->dir.y = FixedDiv(s->dir.y, d);
-            s->dir.z = FixedDiv(s->dir.z, d);
-            x = s->dir.x;
-            angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
-            if (x <= 0) {
-                angle += 0x7fffff80;
-                RotateMatrix(&m, 0, 0x3fffffc0, 0);
-            } else
-                RotateMatrix(&m, 0, 0xc0000040, 0);
-        } else {
-            s->dir.x = 0;
-            s->dir.y = 0x10000;
-            s->dir.z = 0;
-        }
-        RotateMatrix(&m, -(obj->yaw + angle), 0, 0);
-        TransformPoint(&m, &s->dir, &s->dir);
-        s->mid.x = (o->pos.x + obj->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
-        s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
-        s->mid.z = (obj->pos.z + o->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
-        if (OBJ_FIELD(obj->def, char, 0x539))
-            OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
-        if (OBJ_FIELD(obj, int, 0x178))
-            s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
-        else
-            s->weapon = 0;
-        if (OBJ_FIELD(obj, short, 0xf4)) {
-            for (i = 0, o = g_ObjectsB; o->used || OBJ_FIELD(o, int, 0x298); ) {
-                i++;
-                o++;
-                if (i < 0x4b0)
-                    continue;
+            s->dir.x = o->pos.x - obj->pos.x;
+            s->dir.y = o->pos.y - obj->pos.y;
+            s->dir.z = o->pos.z - obj->pos.z;
+            d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
+            if (d < OBJ_FIELD(obj->def, int, 0x794)) {
+                step.x = 0;
+                step.y = 0;
+                step.z = 0;
+                s->steps = 1;
+            } else {
+                n = d / OBJ_FIELD(obj->def, int, 0x794);
+                step.x = s->dir.x / n;
+                s->steps = n;
+                step.y = s->dir.y / n;
+                step.z = s->dir.z / n;
+            }
+            s->start = g_Frame;
+            s->speed = OBJ_FIELD(obj->def, int, 0x790);
+            s->from = obj->pos;
+            s->step = step;
+            IdentityMatrix(&m);
+            if (d) {
+                s->dir.x = FixedDiv(s->dir.x, d);
+                s->dir.y = FixedDiv(s->dir.y, d);
+                s->dir.z = FixedDiv(s->dir.z, d);
+                x = s->dir.x;
+                angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
+                if (x <= 0) {
+                    angle += 0x7fffff80;
+                    RotateMatrix(&m, 0, 0x3fffffc0, 0);
+                } else
+                    RotateMatrix(&m, 0, 0xc0000040, 0);
+            } else {
+                s->dir.x = 0;
+                s->dir.y = 0x10000;
+                s->dir.z = 0;
+            }
+            RotateMatrix(&m, -(obj->pitch + angle), 0, 0);
+            TransformPoint(&m, &s->dir, &s->dir);
+            s->mid.x = (obj->pos.x + o->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
+            s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
+            s->mid.z = (o->pos.z + obj->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
+            if (OBJ_FIELD(obj->def, char, 0x539))
+                OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
+            if (OBJ_FIELD(obj, int, 0x178))
+                s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
+            else
+                s->weapon = 0;
+            if (OBJ_FIELD(obj, short, 0xf4)) {
+                i = 0;
+                o = g_ObjectsB;
+                do {
+                    if (!o->used && !OBJ_FIELD(o, int, 0x298))
+                        goto found;
+                    i++;
+                    o++;
+                } while (i < 0x4b0);
                 obj->delay = 0x7ffffff;
                 return;
-            }
-            if (i + 1 > g_NumObjectsB)
-                g_NumObjectsB = i + 1;
-            if (o) {
-                *o = *obj;
-                OBJ_FIELD(o, int, 0x150) = g_Frame;
+            found:
+                if (i + 1 > g_NumObjectsB)
+                    g_NumObjectsB = i + 1;
+                if (o) {
+                    *o = *obj;
+                    OBJ_FIELD(o, int, 0x150) = g_Frame;
+                }
             }
         }
+        obj->delay = 0x7ffffff;
+        return;
     }
     obj->delay = 0x7ffffff;
 }
@@ -2148,9 +2161,9 @@ int AttachPoint(VECTOR *out, OBJECT *obj)
     return 1;
 }
 
-// 0x441c60: near: retail keeps some of the limits in registers and
-// walks a pointer to OBJECT+0x08. Finds the marks of the map (the vehicles and the things with
-// the flag 0x40000) and the rectangle around them.
+// 0x441c60: finds the marks of the map (the vehicles and the things with
+// the flag 0x40000) and the rectangle around them. The object is
+// `&g_Objects2[i]` in the loop: this gives retail's pointer to OBJECT+0x08.
 void FindMarks(void)
 {
     OBJECT *o;
@@ -2163,7 +2176,8 @@ void FindMarks(void)
     g_CameraAngle.x = -0x40000000;
     g_CameraAngle.y = -0x40000000;
     g_CameraAngle.z = 0;
-    for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+    for (i = 0; i < g_NumObjects2; i++) {
+        o = &g_Objects2[i];
         if (o->def && (o->def->flags & 0x40000)) {
             g_Marks[g_NumMarks++] = (int)o;
             if (o->pos.x < g_CameraPos.x)
@@ -2176,7 +2190,8 @@ void FindMarks(void)
                 g_CameraAngle.y = o->pos.y;
         }
     }
-    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+    for (i = 0; i < g_NumObjectsB; i++) {
+        o = &g_ObjectsB[i];
         if (o->def && (o->def->flags & 0x40000)) {
             g_Marks[g_NumMarks++] = (int)o;
             if (o->pos.x < g_CameraPos.x)
