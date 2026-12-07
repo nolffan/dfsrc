@@ -972,6 +972,7 @@ dfbhd.exe	sub_446e60
 dfbhd.exe	sub_446e80
 dfbhd.exe	sub_446eb0
 dfbhd.exe	sub_446ed0
+dfbhd.exe	sub_446f10
 dfbhd.exe	sub_446f60
 dfbhd.exe	sub_446f90
 dfbhd.exe	sub_447c10
@@ -1517,6 +1518,8 @@ dfbhd.exe	sub_498390
 dfbhd.exe	sub_4983f0
 dfbhd.exe	sub_498410
 dfbhd.exe	sub_498510
+dfbhd.exe	sub_4985a0
+dfbhd.exe	sub_498a80
 dfbhd.exe	sub_499010
 dfbhd.exe	sub_499080
 dfbhd.exe	sub_4991a0
@@ -1542,6 +1545,7 @@ dfbhd.exe	sub_49b750
 dfbhd.exe	sub_49ba00
 dfbhd.exe	sub_49bbf0
 dfbhd.exe	sub_49bd90
+dfbhd.exe	sub_49be50
 dfbhd.exe	sub_49bf30
 dfbhd.exe	sub_49c020
 dfbhd.exe	sub_49c0a0
@@ -1569,6 +1573,7 @@ dfbhd.exe	sub_49e2e0
 dfbhd.exe	sub_49e380
 dfbhd.exe	sub_49e460
 dfbhd.exe	sub_49e7a0
+dfbhd.exe	sub_49e980
 dfbhd.exe	sub_49ed10
 dfbhd.exe	sub_49ed70
 dfbhd.exe	sub_49ee10
@@ -1576,6 +1581,8 @@ dfbhd.exe	sub_49eef0
 dfbhd.exe	sub_49efd0
 dfbhd.exe	sub_49f100
 dfbhd.exe	sub_49f1a0
+dfbhd.exe	sub_49f560
+dfbhd.exe	sub_49f630
 dfbhd.exe	sub_49f920
 dfbhd.exe	sub_49f990
 dfbhd.exe	sub_49fa60
@@ -4923,6 +4930,7 @@ dfbhdlc.exe	sub_446b90
 dfbhdlc.exe	sub_446bd0
 dfbhdlc.exe	sub_446c00
 dfbhdlc.exe	sub_446c20
+dfbhdlc.exe	sub_446c60
 dfbhdlc.exe	sub_446cb0
 dfbhdlc.exe	sub_446ce0
 dfbhdlc.exe	sub_447960
@@ -5445,6 +5453,8 @@ dfbhdlc.exe	sub_497b40
 dfbhdlc.exe	sub_497bb0
 dfbhdlc.exe	sub_497c30
 dfbhdlc.exe	sub_497d30
+dfbhdlc.exe	sub_497dc0
+dfbhdlc.exe	sub_4982a0
 dfbhdlc.exe	sub_498830
 dfbhdlc.exe	sub_4988a0
 dfbhdlc.exe	sub_4989c0
@@ -5469,6 +5479,7 @@ dfbhdlc.exe	sub_49af00
 dfbhdlc.exe	sub_49b1b0
 dfbhdlc.exe	sub_49b3a0
 dfbhdlc.exe	sub_49b540
+dfbhdlc.exe	sub_49b600
 dfbhdlc.exe	sub_49b6e0
 dfbhdlc.exe	sub_49b7d0
 dfbhdlc.exe	sub_49b850
@@ -5496,6 +5507,7 @@ dfbhdlc.exe	sub_49da90
 dfbhdlc.exe	sub_49db30
 dfbhdlc.exe	sub_49dc10
 dfbhdlc.exe	sub_49df50
+dfbhdlc.exe	sub_49e130
 dfbhdlc.exe	sub_49e4c0
 dfbhdlc.exe	sub_49e520
 dfbhdlc.exe	sub_49e5c0
@@ -5503,6 +5515,8 @@ dfbhdlc.exe	sub_49e6a0
 dfbhdlc.exe	sub_49e780
 dfbhdlc.exe	sub_49e8b0
 dfbhdlc.exe	sub_49e950
+dfbhdlc.exe	sub_49ed10
+dfbhdlc.exe	sub_49ede0
 dfbhdlc.exe	sub_49f0d0
 dfbhdlc.exe	sub_49f140
 dfbhdlc.exe	sub_49f210

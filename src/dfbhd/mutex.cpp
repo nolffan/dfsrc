@@ -69,27 +69,22 @@ void StrCopy(char *dst, char *src, int size)
     *dst = 0;
 }
 
-// 0x446f10: near: retail reads *src again for the copy (1 byte). Retail
-// keeps dst in eax and has one shared exit: "char *StrCat(...) { if (dst)
-// { ... } return dst; }" gives both (a header change, not done), but the
-// copy still uses the value of the test. Tried for the reload: the loop
-// "while (*src) { if (size <= 1) break; ... }", a do-while after
-// "if (src && *src)", for (; *src; src++), subscripts, a const src, a
-// local count, "*dst = *src; dst++; src++;".
-// Appends src to dst (size bytes with the end).
+// 0x446f10: appends src to dst (size bytes with the end). The test of the
+// loop reads the character through a short (`*(short *)src & 0xff`): retail
+// reads *src again for the copy (as grm.cpp CountLines).
 void StrCat(char *dst, char *src, int size)
 {
-    if (!dst)
-        return;
-    while (*dst) {
-        dst++;
-        size--;
-    }
-    if (src) {
-        while (*src && size > 1) {
-            *dst++ = *src++;
+    if (dst) {
+        while (*dst) {
+            dst++;
             size--;
         }
+        if (src) {
+            while ((*(short *)src & 0xff) && size > 1) {
+                *dst++ = *src++;
+                size--;
+            }
+        }
+        *dst = 0;
     }
-    *dst = 0;
 }

@@ -944,7 +944,10 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
 // near: retail puts the block of the failure after the tests, copies the
 // header through another register and gives add -4. Tried: the success
 // as the if body (with and without else, and as a goto ok), size += -4
-// (sub), n = size - 4 (lea), an int *h for the header (VC6 joins it to p).
+// (sub), n = size - 4 (lea), an int *h for the header (VC6 joins it to p),
+// the header through an inline function with an int pointer (no change),
+// the part after the tests as an inline function with buf + 4 and
+// size - 4 as arguments (lea, and the failure goes to the end).
 int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len)
 {
     short i;
@@ -1286,6 +1289,9 @@ extern "C" void LoadPolytrn(char *trn, char *env)
 // edi after the test (shrink-wrapping); ours pushes edi first and jumps to
 // the last exit. Tried: return i, i = 0 after the test, if (!t) i = 0;
 // else switch, if (t) switch.
+// The name of a setting is token[0] and its values start at token[1]
+// (retail reads t + 4, t + 8, t + 12). fndiff hides displacements, thus
+// it did not show an earlier version that read one token too far.
 extern "C" int PolytrnLine(TOKENS *t)
 {
     int i;
@@ -1297,144 +1303,144 @@ extern "C" int PolytrnLine(TOKENS *t)
     case 1:
         if (g_PolytrnCount >= 4)
             break;
-        if (!_stricmp(t->token[1], "end")) {
+        if (!_stricmp(t->token[0], "end")) {
             g_PolytrnState = 0;
             g_PolytrnCount++;
             return 0;
         }
-        if (!_stricmp(t->token[1], "graphic")) {
-            strcpy(g_Polytrn.foliage[g_PolytrnCount].graphic, t->token[2]);
+        if (!_stricmp(t->token[0], "graphic")) {
+            strcpy(g_Polytrn.foliage[g_PolytrnCount].graphic, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "stampdown_file")) {
-            strcpy(g_Polytrn.foliage[g_PolytrnCount].file, t->token[2]);
+        if (!_stricmp(t->token[0], "stampdown_file")) {
+            strcpy(g_Polytrn.foliage[g_PolytrnCount].file, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "stampdown_color")) {
-            g_Polytrn.foliage[g_PolytrnCount].color = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "stampdown_color")) {
+            g_Polytrn.foliage[g_PolytrnCount].color = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "stampdown_radius")) {
-            g_Polytrn.foliage[g_PolytrnCount].radius = (int)(atof(t->token[2]) * 65536.0);
+        if (!_stricmp(t->token[0], "stampdown_radius")) {
+            g_Polytrn.foliage[g_PolytrnCount].radius = (int)(atof(t->token[1]) * 65536.0);
             return 0;
         }
-        if (!_stricmp(t->token[1], "color_lower")) {
-            g_Polytrn.foliage[g_PolytrnCount].lower = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "color_lower")) {
+            g_Polytrn.foliage[g_PolytrnCount].lower = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "color_upper")) {
-            g_Polytrn.foliage[g_PolytrnCount].upper = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "color_upper")) {
+            g_Polytrn.foliage[g_PolytrnCount].upper = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "match")) {
+        if (!_stricmp(t->token[0], "match")) {
             for (i = 1; i < t->count; i++) {
                 if (i >= 8)
                     break;
-                g_Polytrn.foliage[g_PolytrnCount].match[i - 1] = (char)atoi(t->token[i + 1]);
+                g_Polytrn.foliage[g_PolytrnCount].match[i - 1] = (char)atoi(t->token[i]);
             }
-        } else if (!_stricmp(t->token[1], "attrib")) {
+        } else if (!_stricmp(t->token[0], "attrib")) {
             for (i = 1; i < t->count; i++) {
                 if (i >= 8)
                     break;
-                if (!_stricmp(t->token[i + 1], "forceon"))
+                if (!_stricmp(t->token[i], "forceon"))
                     *(char *)&g_Polytrn.foliage[g_PolytrnCount].attrib |= 1; // a byte (orb)
             }
         }
         break;
     case 0:
-        if (!_stricmp(t->token[1], "foliage")) {
+        if (!_stricmp(t->token[0], "foliage")) {
             g_PolytrnState = 1;
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_colormap")) {
-            strcpy(g_Polytrn.colormap, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_colormap")) {
+            strcpy(g_Polytrn.colormap, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_detailmap")) {
-            strcpy(g_Polytrn.detailmap, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_detailmap")) {
+            strcpy(g_Polytrn.detailmap, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_charmap")) {
-            strcpy(g_Polytrn.charmap, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_charmap")) {
+            strcpy(g_Polytrn.charmap, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_depthmap")) {
-            strcpy(g_Polytrn.unknown000, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_depthmap")) {
+            strcpy(g_Polytrn.unknown000, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_polydata")) {
-            strcpy(g_Polytrn.polydata, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_polydata")) {
+            strcpy(g_Polytrn.polydata, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_tilestrip")) {
-            strcpy(g_Polytrn.tga, t->token[2]);
-            strcpy(g_Polytrn.tsd, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_tilestrip")) {
+            strcpy(g_Polytrn.tga, t->token[1]);
+            strcpy(g_Polytrn.tsd, t->token[1]);
             SetExtension(g_Polytrn.tsd, "TSD");
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_foliagemap")) {
-            strcpy(g_Polytrn.foliagemap, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_foliagemap")) {
+            strcpy(g_Polytrn.foliagemap, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_tileinfo")) {
-            strcpy(g_Polytrn.til, t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_tileinfo")) {
+            strcpy(g_Polytrn.til, t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_wrapx")) {
-            g_Polytrn.left = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_wrapx")) {
+            g_Polytrn.left = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_wrapy")) {
-            g_Polytrn.up = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_wrapy")) {
+            g_Polytrn.up = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_detaildensity")) {
-            g_Polytrn.unknown1034 = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_detaildensity")) {
+            g_Polytrn.unknown1034 = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_sectorcount")) {
-            g_Polytrn.shiftx = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_sectorcount")) {
+            g_Polytrn.shiftx = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_sectors")) {
+        if (!_stricmp(t->token[0], "polytrn_sectors")) {
             if (g_UnknownE90a08 < 16) {
                 for (i = 0; i < g_Polytrn.shiftx; i++) {
                     if (i >= 16)
                         break;
-                    g_Polytrn.cells[g_UnknownE90a08][i] = atoi(t->token[i + 2]);
+                    g_Polytrn.cells[g_UnknownE90a08][i] = atoi(t->token[i + 1]);
                 }
             }
             g_UnknownE90a08++;
             g_Polytrn.shifty = g_UnknownE90a08;
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_origin")) {
-            g_Polytrn.unknown1008[0] = atoi(t->token[2]);
-            g_Polytrn.unknown1008[1] = atoi(t->token[3]);
+        if (!_stricmp(t->token[0], "polytrn_origin")) {
+            g_Polytrn.unknown1008[0] = atoi(t->token[1]);
+            g_Polytrn.unknown1008[1] = atoi(t->token[2]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "polytrn_scale")) {
-            g_Polytrn.unknown1010 = atoi(t->token[2]);
+        if (!_stricmp(t->token[0], "polytrn_scale")) {
+            g_Polytrn.unknown1010 = atoi(t->token[1]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "lock_topleft")) {
-            g_Polytrn.unknown1014[0] = atoi(t->token[2]);
-            g_Polytrn.unknown1014[1] = atoi(t->token[3]);
+        if (!_stricmp(t->token[0], "lock_topleft")) {
+            g_Polytrn.unknown1014[0] = atoi(t->token[1]);
+            g_Polytrn.unknown1014[1] = atoi(t->token[2]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "lock_topright")) {
-            g_Polytrn.unknown1014[2] = atoi(t->token[2]);
-            g_Polytrn.unknown1014[3] = atoi(t->token[3]);
+        if (!_stricmp(t->token[0], "lock_topright")) {
+            g_Polytrn.unknown1014[2] = atoi(t->token[1]);
+            g_Polytrn.unknown1014[3] = atoi(t->token[2]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "lock_bottomleft")) {
-            g_Polytrn.unknown1014[4] = atoi(t->token[2]);
-            g_Polytrn.unknown1014[5] = atoi(t->token[3]);
+        if (!_stricmp(t->token[0], "lock_bottomleft")) {
+            g_Polytrn.unknown1014[4] = atoi(t->token[1]);
+            g_Polytrn.unknown1014[5] = atoi(t->token[2]);
             return 0;
         }
-        if (!_stricmp(t->token[1], "lock_bottomright")) {
-            g_Polytrn.unknown1014[6] = atoi(t->token[2]);
-            g_Polytrn.unknown1014[7] = atoi(t->token[3]);
+        if (!_stricmp(t->token[0], "lock_bottomright")) {
+            g_Polytrn.unknown1014[6] = atoi(t->token[1]);
+            g_Polytrn.unknown1014[7] = atoi(t->token[2]);
         }
         break;
     }

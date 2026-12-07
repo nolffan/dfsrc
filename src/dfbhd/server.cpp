@@ -869,7 +869,9 @@ void ServerObjectRequest(SVRPLAYER *pl, short *msg)
 // the compares with 0 and the store of the 0 answer, and does the
 // decrement of g_StrikesLeft in esi. Tried: a local zero (int and char)
 // for the answer and the compares, one shared answer with break, a store
-// of 0 before the loop. None sets the zero register.
+// of 0 before the loop, a local for the answer with its 0 in an else
+// branch (char and int; VC6 folds the constant), the search as an inline
+// function that returns 1 or 0. None sets the zero register.
 void ServerArtyRequest(SVRPLAYER *pl)
 {
     char *p;
@@ -1116,7 +1118,10 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
 // extends it (movswl %ax,%ecx), keeps pl in edx and loads g_Objects
 // before the subtraction; ours uses movswl from memory. Tried: an int
 // anim, a short temp in a block, MSGREAD with MSGTRACE, an inline reader,
-// volatile short and unsigned short reads.
+// volatile short and unsigned short reads, a dead use (MSGTRACE) of the
+// value of an int anim or of a short temp. A dead use of the ADDRESS of a
+// short temp (`a = *(short *)msg; MSGTRACE(&a); anim = a;`) gives retail's
+// load and movswl, but also a store of the temp (109 bytes).
 void ServerPlayerAnim(SVRPLAYER *pl, char *msg)
 {
     short *p;
@@ -1252,9 +1257,8 @@ extern DOOR g_Doors[];                                       // 0x87a7d8
 // (message 0x34 to the players in the game: the object, the state of the
 // door and n). A closed or closing door only opens (state 1); an opening or
 // open door changes only for n == 3.
-// near: retail loads the state of the door as a dword and stores %ax; ours
-// loads a word (the source form of the store is not known: casts, a copy
-// in state and an inline function with an int argument do not change it).
+// The state of the door is read into an int local that has a dead use
+// (MSGTRACE): VC6 then loads it as a dword and stores %ax, as retail does.
 void ServerDoorRequest(SVRPLAYER *pl, char *msg)
 {
     int id = MSGREAD(msg, short);
@@ -1286,7 +1290,12 @@ void ServerDoorRequest(SVRPLAYER *pl, char *msg)
     }
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     p = g_ServerMsg.data;
-    ((short *)p)[1] = d->state;
+    {
+        int st = d->state;
+
+        MSGTRACE((void *)st);
+        ((short *)p)[1] = st;
+    }
     *(short *)p = id;
     p[4] = n;
     p += 5;
@@ -1517,7 +1526,9 @@ void ServerScoreRequest(SVRPLAYER *pl)
 // near (118 of 109 bytes): retail loads g_Objects and g_NumObjects again in
 // each iteration (as after a store through an unknown pointer); ours keeps
 // them in registers. Tried: an inline builder with buf and size
-// parameters, a short pointer for the store.
+// parameters, a short pointer for the store, the store through an unsigned
+// address, volatile reads of the two globals (116 bytes, but `cmp mem` in
+// the test and the other roles of base and index).
 void ServerFreeObjects(SVRPLAYER *pl)
 {
     char *p = g_ServerMsg.data;
@@ -1618,7 +1629,9 @@ extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg
 // (add 4, the read of v at +4, then add 8); ours drops the add 8 and reads
 // v before the add 4. The local m (not msg) gives the rest of retail's
 // code. Tried: MSGTRACE before and after GetTickCount, MSGREADU for some
-// or all reads, m += 4 and ((int *)m)[1] for the skipped int.
+// or all reads, m += 4 and ((int *)m)[1] for the skipped int, a trace
+// after the first read, `v = ((int *)m)[1]; m += 8;` with a trace before
+// or after it (442 bytes: all increments go).
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len)
 {
     char *m = msg;
@@ -2110,17 +2123,33 @@ done:
     ServerSendLoadout(pl);
 }
 
+// Sets the mark +0x24 of a list of kept packets.
+inline void MarkFiles(CFileList *f)
+{
+    f->unknown24 = 1;
+}
+
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the
 // number that the player acknowledges; sequence 0 lists the numbers that
 // the player has lost. A packet that comes too early is kept in the files
 // of the player. 1: the packet is handled.
-// near: retail keeps found in ebx and reads end from its stack slot in the
-// loop; ours keeps end - p as a counter and found in a stack slot.
+// The end of the packet is a field (+8) of a local structure with a dead
+// use of its address (as BuildObjectRange 0x49f560): retail reads it from
+// its slot in each pass of the loop.
+// near: registers and the order of loads (13 blocks). Retail stores
+// net.time before it loads ack (a volatile store gives the order, but ack
+// in edx, not eax); it loads g_9ed61c and g_9ed620 at other places in the
+// two calls of NetDispatch.
 int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
 {
     char *p;
-    char *end;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     unsigned int seq;
     int ack;
     int lost;
@@ -2129,14 +2158,15 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
 
     if (!msg || len < 8)
         return 0;
-    end = msg + len;
+    w.end = msg + len;
     p = msg;
     seq = MSGREADU(p, unsigned int);
     ack = MSGREADU(p, int);
+    MSGTRACE(&w);
     if (!seq && !(flags & 2)) {
         pl->acks++;
         found = 0;
-        while (end - p > 0) {
+        while (w.end - p > 0) {
             v = MSGREADU(p, unsigned int);
             if (!v)
                 v = pl->net.unknown1c + 1;
@@ -2155,10 +2185,10 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
         if (seq > (unsigned int)pl->net.unknown20 + 1) {
             if (!FindFile((CFileList *)pl->files, seq))
                 AddFile((CFileList *)pl->files, seq, msg, len);
-            ((CFileList *)pl->files)->unknown24 = 1;
-            if (seq > (unsigned int)pl->net.unknown24) {
+            MarkFiles((CFileList *)pl->files);
+            if ((unsigned int)pl->net.unknown24 < seq) {
                 NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p,
-                            end - p, flags | 0x100);
+                            w.end - p, flags | 0x100);
                 pl->net.unknown24 = seq;
             }
             return 0;
@@ -2173,11 +2203,11 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
             CountReceived(&g_7c6500, len);
     }
     pl->idle = 0;
-    if (seq > (unsigned int)pl->net.unknown24)
-        pl->net.unknown24 = seq;
-    else
+    if ((unsigned int)pl->net.unknown24 >= seq)
         flags |= 0x200;
-    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, end - p, flags);
+    else
+        pl->net.unknown24 = seq;
+    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, w.end - p, flags);
     ServerCheckSpeed(pl);
     return 1;
 }
@@ -2226,8 +2256,12 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 // count, then for each object its kind (0: none), its place, its yaw and
 // pitch (16 bits), its flags with the state of its doors (bit n: the door
 // n is opening or open), its side and four other bytes.
-// near: retail keeps the count in a stack slot and in edi, and the index of
-// the loop in the slot of size (other registers).
+// near: retail keeps the count in a stack slot (-4) and in edi, the index
+// of the loop in the slot of size, and loads buf again at the end; ours
+// keeps buf in edi and the index in a local slot (a frame of 0x1c, retail
+// 0x18). The end is in the local structure of 0x10 bytes (retail's slot
+// -0x10), as in BuildObjectRange 0x49f560; a dead use of its address and a
+// local for pl->unknown68f4 do not change the registers.
 int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
 {
     int n;
@@ -2236,7 +2270,12 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
     int nd;
     unsigned int flags;
     char *p;
-    char *end;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     OBJECT *obj;
     DOOR *d;
 
@@ -2244,18 +2283,18 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
     if (n > 8)
         n = 8;
     p = buf;
-    end = buf + size;
-    PutShort(p, end, pl->unknown68f4);
-    PutShort(p, end, n);
+    w.end = buf + size;
+    PutShort(p, w.end, pl->unknown68f4);
+    PutShort(p, w.end, n);
     for (i = 0; i < n; i++) {
         obj = &g_Objects2[pl->unknown68f4 + i];
         if (obj->used && obj->def) {
-            PutShort(p, end, obj->def->kind);
-            PutInt(p, end, obj->pos.x);
-            PutInt(p, end, obj->pos.y);
-            PutInt(p, end, obj->pos.z);
-            PutShort(p, end, (unsigned int)obj->yaw >> 16);
-            PutShort(p, end, (unsigned int)obj->pitch >> 16);
+            PutShort(p, w.end, obj->def->kind);
+            PutInt(p, w.end, obj->pos.x);
+            PutInt(p, w.end, obj->pos.y);
+            PutInt(p, w.end, obj->pos.z);
+            PutShort(p, w.end, (unsigned int)obj->yaw >> 16);
+            PutShort(p, w.end, (unsigned int)obj->pitch >> 16);
             flags = OBJ_FIELD(obj, unsigned int, 0x104);
             if (obj->def->flags & 0x80) {
                 nd = obj->def->numdoors;
@@ -2267,14 +2306,14 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
                         flags &= ~(1 << j);
                 }
             }
-            PutInt(p, end, flags);
-            PutChar(p, end, obj->side);
-            PutChar(p, end, obj->flags);
-            PutChar(p, end, OBJ_FIELD(obj, char, 0xe6));
-            PutChar(p, end, OBJ_FIELD(obj, char, 0x285));
-            PutChar(p, end, OBJ_FIELD(obj, char, 0x284));
+            PutInt(p, w.end, flags);
+            PutChar(p, w.end, obj->side);
+            PutChar(p, w.end, obj->flags);
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0xe6));
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0x285));
+            PutChar(p, w.end, OBJ_FIELD(obj, char, 0x284));
         } else
-            PutShort(p, end, 0);
+            PutShort(p, w.end, 0);
     }
     pl->unknown68f4 += n;
     return p - buf;
@@ -2472,11 +2511,20 @@ int BuildRecord(char *buf, int size, char *rec)
 // The statistics of a player (PLAYERSTATS at +0xada8c).
 #define PLSTATS(pl) ((PLAYERSTATS *)&(pl)->unknownada8c)
 
+// Writes the low word of the int v at p if it fits before end; moves p
+// past it.
+inline void PutShortInt(char *&p, char *end, int v)
+{
+    p += sizeof(short);
+    if (p < end)
+        ((short *)p)[-1] = v;
+}
+
 // 0x49e980: the statistics of the end of the game for the player pl: the
 // team that won, the two scores, the side, the place of pl in the list,
 // its names, its score and 28 values of its statistics, a rate (16.16).
-// near: retail loads each value of the statistics as a dword and stores
-// its low word; ours loads a word.
+// The values of the statistics are written through PutShortInt (retail
+// loads each as a dword and stores its low word).
 int BuildGameStats(char *buf, int size, SVRPLAYER *pl)
 {
     OBJECT *obj = pl->obj;
@@ -2509,38 +2557,43 @@ int BuildGameStats(char *buf, int size, SVRPLAYER *pl)
         PLSTATS(pl)->Get(g_GameType, pl->points);
     else
         ((short *)p)[-1] = PLSTATS(pl)->Get(g_GameType, pl->points);
-    PutShort(p, end, PLSTATS(pl)->stat[0]);
-    PutShort(p, end, PLSTATS(pl)->stat[1]);
-    PutShort(p, end, PLSTATS(pl)->stat[2]);
-    PutShort(p, end, PLSTATS(pl)->stat[3]);
-    PutShort(p, end, PLSTATS(pl)->stat[4]);
-    PutShort(p, end, PLSTATS(pl)->stat[5]);
-    PutShort(p, end, PLSTATS(pl)->stat[6]);
-    PutShort(p, end, PLSTATS(pl)->stat[7]);
-    PutShort(p, end, PLSTATS(pl)->stat[8]);
-    PutShort(p, end, PLSTATS(pl)->stat[9]);
-    PutShort(p, end, PLSTATS(pl)->stat[10]);
-    PutShort(p, end, PLSTATS(pl)->stat[11]);
-    PutShort(p, end, PLSTATS(pl)->stat[12]);
-    PutShort(p, end, PLSTATS(pl)->stat[13]);
-    PutShort(p, end, PLSTATS(pl)->stat[14]);
-    PutShort(p, end, PLSTATS(pl)->stat[15]);
-    PutShort(p, end, PLSTATS(pl)->stat[17]);
-    PutShort(p, end, PLSTATS(pl)->stat[18]);
-    PutShort(p, end, PLSTATS(pl)->stat[19]);
-    PutShort(p, end, PLSTATS(pl)->stat[20]);
-    PutShort(p, end, PLSTATS(pl)->stat[21]);
-    PutShort(p, end, PLSTATS(pl)->stat[22]);
-    PutShort(p, end, PLSTATS(pl)->stat[23]);
-    PutShort(p, end, PLSTATS(pl)->stat[24]);
-    PutShort(p, end, PLSTATS(pl)->stat[25]);
-    PutShort(p, end, PLSTATS(pl)->stat[26]);
-    PutShort(p, end, PLSTATS(pl)->stat[27]);
-    PutShort(p, end, PLSTATS(pl)->stat[28]);
-    if (PLSTATS(pl)->stat[2])
-        PutShort(p, end, FixedDiv(PLSTATS(pl)->stat[10], PLSTATS(pl)->stat[2]));
-    else
-        PutShort(p, end, -1);
+    PutShortInt(p, end, PLSTATS(pl)->stat[0]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[1]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[2]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[3]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[4]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[5]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[6]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[7]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[8]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[9]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[10]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[11]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[12]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[13]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[14]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[15]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[17]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[18]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[19]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[20]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[21]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[22]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[23]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[24]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[25]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[26]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[27]);
+    PutShortInt(p, end, PLSTATS(pl)->stat[28]);
+    {
+        int rate;
+
+        if (PLSTATS(pl)->stat[2])
+            rate = FixedDiv(PLSTATS(pl)->stat[10], PLSTATS(pl)->stat[2]);
+        else
+            rate = -1;
+        PutShortInt(p, end, rate);
+    }
     return p - buf;
 }
 
@@ -2684,33 +2737,47 @@ int BuildSettings(char *buf, int size)
 // 0x49f560: the numbers of the objects (at most 33) from i whose value
 // +0x294 is in lo..hi and that are destroyed; the first short is the
 // number after the last one.
+// Retail has a frame of 0x10 bytes and uses only the slot at -8 (the end
+// of the buffer, which it loads again in each pass although ebx is free):
+// the end is a field of a local structure of 0x10 bytes (its other fields
+// are not known).
 int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int i)
 {
-    char *p = buf;
-    char *end = buf + size;
+    char *p;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     OBJECT *obj;
     unsigned int v;
     int n;
+    int cur = i;
 
     if (i < 0)
         return 0;
     if (i > 0xa5f)
         return 0;
+    p = buf;
+    w.end = buf + size;
     p += 2;
-    for (n = 0; i <= 0xa5f; i++) {
-        obj = &g_Objects[i];
+    n = 0;
+    while (cur <= 0xa5f) {
+        obj = &g_Objects[cur];
         v = OBJ_FIELD(obj, unsigned int, 0x294);
-        if (v < lo || v > hi || !obj->used || !obj->def || (obj->flags & 1))
+        if (v < lo || v > hi || !obj->used || !obj->def || (obj->flags & 1)
+            || (!(obj->flags & 0xc) && obj->health > 0)) {
+            cur++;
             continue;
-        if (!(obj->flags & 0xc) && obj->health > 0)
-            continue;
-        PutShort(p, end, i);
-        if (++n > 0x20) {
-            i++;
-            break;
         }
+        PutShort(p, w.end, cur);
+        n++;
+        cur++;
+        if (n > 0x20)
+            break;
     }
-    *(short *)buf = i;
+    *(short *)buf = cur;
     return p - buf;
 }
 
@@ -3431,16 +3498,18 @@ void ExplodeAt(int type, PLACE *place, int size)
 // the check (message 0x2c: 0xff and the key), or a random key of his
 // weapon.
 // The 0xff is written after the key, as in retail (it is stored last).
-// near (260 of 262 bytes): retail loads the key as an int (mov, then a
-// store of %ax); ours loads a short. Tried: a local int key, a volatile
-// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes,
-// a block-scoped unsigned int temp (guide 09).
+// The key is read into an int local that has a dead use (MSGTRACE): VC6
+// then loads it as a dword and stores %ax, as retail does.
+// near (260 of 261 bytes): in the test at the end of the loop retail loads
+// g_Server into eax and the count into ecx; ours ecx and eax. Tried: the
+// order of the steps, `g_Server->count > i`, the local in a block.
 void ServerCheckKeys(void)
 {
     SVRPLAYER *pl;
     int i;
     char *p;
     char *end;
+    int key;
 
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
         if (pl->used && !pl->bot && pl->state == 8 && pl->obj && !(pl->obj->flags & 4)) {
@@ -3451,7 +3520,9 @@ void ServerCheckKeys(void)
                 g_SendPlayer = pl;
                 p = g_ServerMsg.data + 1;
                 end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
-                PutShort(p, end, pl->checkkey);
+                key = pl->checkkey;
+                MSGTRACE((void *)key);
+                PutShort(p, end, key);
                 g_ServerMsg.data[0] = (char)0xff;
                 g_ServerMsg.len = p - g_ServerMsg.data;
                 ServerSend(0x2c, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
@@ -4370,33 +4441,39 @@ int BuildPlayerState(char *buf, int size, SVRPLAYER *pl)
     return p - buf;
 }
 
-// The player whose soldier is obj (as srvgame.cpp's FindPlayerIn and
-// units.cpp's FindPlayer 0x4b1650).
-static inline SVRPLAYER *FindPlayerOf(OBJECT *obj)
-{
-    SVRPLAYER *pl;
-    int n;
-
-    if (obj && g_Server)
-        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
-            if (pl->used && pl->obj == obj)
-                return pl;
-    return 0;
-}
-
 #define INFOCHAR(obj, off) OBJ_FIELD((obj)->info, char, off)
 
 // 0x49d8c0: the message of an object: its number, its category (0: the
 // end), its kind, its name, its flags, its place and yaw and other bytes
 // (those of its info only when it is not the soldier of a player) and the
 // number + 1 of the object that it is attached to (0: none).
-// near: retail keeps 0 in edx for the compares with 0 (source not found).
+// near: retail keeps 0 in edx for all the compares with 0 and for the last
+// PutShort of 0, and makes it again after the mul and the call. The search
+// of the player written here, with `pl = 0` in the else branches, gives
+// retail's code up to the store of pl; after it ours has `test` and
+// immediates. Tried without result: the search as an inline function, `pl
+// = 0` at the declaration, a local for the last value with its 0 in an else
+// branch.
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj)
 {
-    SVRPLAYER *pl = FindPlayerOf(obj);
-    char *p = buf;
-    char *end = buf + size;
+    SVRPLAYER *pl;
+    SVRPLAYER *o;
+    int n;
+    char *p;
+    char *end;
 
+    if (obj && g_Server) {
+        for (n = g_Server->count, o = g_Server->players; n > 0; n--, o++)
+            if (o->used && o->obj == obj) {
+                pl = o;
+                goto done;
+            }
+        pl = 0;
+    } else
+        pl = 0;
+done:
+    p = buf;
+    end = buf + size;
     PutShort(p, end, OBJINDEX(obj));
     if (!obj->def->category) {
         PutChar(p, end, 0);
@@ -4780,58 +4857,86 @@ int BuildPlayerInfo(char *buf, int size, SVRPLAYER *pl, int flags)
     return p - buf;
 }
 
+// The team of the player pl; 0 if the player has no soldier or the game
+// has no teams.
+inline SVRTEAM *PlayerTeam(SVRPLAYER *pl)
+{
+    if (!pl->obj || !g_GameType || g_GameType == 4 || g_GameType == 9)
+        return 0;
+    return &g_Teams[pl->obj->side];
+}
+
+// The writes of the message as macros, for a function that also has a
+// pointer local (BuildPlayerInfo2). PutInt, PutChar and PutText take p by
+// reference: p is then a local whose address is used, and when the function
+// assigns an address to a pointer local, VC6 keeps p in memory (a store
+// after each step and a load after each write). With the macros p stays in
+// a register.
+#define PUTINT(v) { p += sizeof(int); if (p < end) ((int *)p)[-1] = (v); }
+#define PUTCHAR(v) { if (++p < end) p[-1] = (v); }
+#define PUTTEXT(s) \
+    { \
+        char *s_ = (s); \
+        int n_ = end - p; \
+        if (n_ > 0) { \
+            if (s_) \
+                StrCopy(p, s_, n_); \
+            else \
+                *p = 0; \
+            p += strlen(p) + 1; \
+        } \
+    }
+
 // 0x49f630: the information of the player pl (when a is set): its id, its
 // names, its statistics and those of its team (when the game has teams).
-// near: retail keeps a pointer to the team (with a pointer local, VC6
-// changes the registers of the whole function).
 int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a)
 {
     char *p = buf;
     char *end = buf + size;
-    int side;
+    SVRTEAM *t;
 
     if (a) {
-        PutChar(p, end, pl->id);
-        PutText(p, end, pl->name);
-        PutText(p, end, pl->unknownad9cc);
-        PutInt(p, end, pl->unknownadaf4);
-        PutInt(p, end, pl->unknownadaf8);
-        PutInt(p, end, pl->unknownada8c);
-        PutInt(p, end, pl->unknownada90);
-        PutInt(p, end, pl->unknownada94);
-        PutInt(p, end, pl->unknownada98);
-        PutInt(p, end, pl->points);
-        PutInt(p, end, pl->unknownadaa8);
-        PutInt(p, end, pl->unknownadaac);
-        PutInt(p, end, pl->unknownadab0);
-        PutInt(p, end, pl->unknownadab4);
-        PutInt(p, end, pl->unknownadab8);
-        PutInt(p, end, pl->unknownadabc);
-        PutInt(p, end, pl->unknownadac0);
-        PutInt(p, end, pl->unknownadac4);
-        if (!pl->obj || !g_GameType || g_GameType == 4 || g_GameType == 9
-            || !&g_Teams[side = pl->obj->side])
-            PutChar(p, end, 0);
-        else {
-            PutChar(p, end, 1);
-            PutChar(p, end, pl->obj->side);
-            PutInt(p, end, g_Teams[side].values[35]);
-            PutInt(p, end, g_Teams[side].values[36]);
-            PutInt(p, end, g_Teams[side].values[9]);
-            PutInt(p, end, g_Teams[side].values[10]);
-            PutInt(p, end, g_Teams[side].values[11]);
-            PutInt(p, end, g_Teams[side].values[12]);
-            PutInt(p, end, g_Teams[side].unknowne4);
-            PutInt(p, end, g_Teams[side].values[16]);
-            PutInt(p, end, g_Teams[side].values[17]);
-            PutInt(p, end, g_Teams[side].values[18]);
-            PutInt(p, end, g_Teams[side].values[19]);
-            PutInt(p, end, g_Teams[side].values[20]);
-            PutInt(p, end, g_Teams[side].values[21]);
-            PutInt(p, end, g_Teams[side].values[22]);
-            PutInt(p, end, g_Teams[side].values[23]);
-            PutInt(p, end, g_Teams[side].count);
-            PutInt(p, end, g_Teams[side].unknowne4);
+        PUTCHAR(pl->id);
+        PUTTEXT(pl->name);
+        PUTTEXT(pl->unknownad9cc);
+        PUTINT(pl->unknownadaf4);
+        PUTINT(pl->unknownadaf8);
+        PUTINT(pl->unknownada8c);
+        PUTINT(pl->unknownada90);
+        PUTINT(pl->unknownada94);
+        PUTINT(pl->unknownada98);
+        PUTINT(pl->points);
+        PUTINT(pl->unknownadaa8);
+        PUTINT(pl->unknownadaac);
+        PUTINT(pl->unknownadab0);
+        PUTINT(pl->unknownadab4);
+        PUTINT(pl->unknownadab8);
+        PUTINT(pl->unknownadabc);
+        PUTINT(pl->unknownadac0);
+        PUTINT(pl->unknownadac4);
+        t = PlayerTeam(pl);
+        if (!t) {
+            PUTCHAR(0);
+        } else {
+            PUTCHAR(1);
+            PUTCHAR(pl->obj->side);
+            PUTINT(t->values[35]);
+            PUTINT(t->values[36]);
+            PUTINT(t->values[9]);
+            PUTINT(t->values[10]);
+            PUTINT(t->values[11]);
+            PUTINT(t->values[12]);
+            PUTINT(t->unknowne4);
+            PUTINT(t->values[16]);
+            PUTINT(t->values[17]);
+            PUTINT(t->values[18]);
+            PUTINT(t->values[19]);
+            PUTINT(t->values[20]);
+            PUTINT(t->values[21]);
+            PUTINT(t->values[22]);
+            PUTINT(t->values[23]);
+            PUTINT(t->count);
+            PUTINT(t->unknowne4);
         }
     }
     return p - buf;
