@@ -1533,6 +1533,13 @@ void Unknown46d670(OBJECT *obj)
 // near: registers and the order of the loads of the moves (retail adds
 // state to z in eax; it loads motion[0] before pos.x). Tried: the moves
 // as x = m + x and x = x + m, motion[0] in a local, a pointer to pos.
+// Wave 4: the first different instruction is 0x46d72b (retail `add
+// %ecx,%eax`, ours `lea (%ecx,%eax),%edx`): a local for z (`d = pos.z;
+// d += state; pos.z = d;`) gives the same lea. All six orders of the
+// two moves and of `speed = obj->speed` in the flight part, with the two
+// orders of `speed + counter`, give 34 to 36 different instructions (35
+// here): the y move before the x move stores x first, as retail, but y
+// then is in ebx (retail: edx, loaded after the add of x).
 void GullFly(OBJECT *obj)
 {
     int g;
