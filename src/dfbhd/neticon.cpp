@@ -1357,10 +1357,12 @@ void HoverButtons(int x, int y)
 
 // 0x429470: a scroll bar of five buttons: the arrows, the track above
 // and below the thumb, and the thumb.
-// near: in the block of the down button ours does the "and" of the flags
-// two instructions earlier, and at the end ours makes the address for
-// g_CurScroll in ecx (retail eax). Tried: g_CurScroll =
-// &g_ScrollBars[g_NumScrollBars++].
+// near: the last two stores are exchanged (retail stores g_CurScroll, then
+// g_NumScrollBars). The local s with the increment before the store gives
+// the rest. Tried: g_CurScroll = &g_ScrollBars[g_NumScrollBars++], the
+// store before the increment (with and without s; the "and" of the flags
+// of the down button moves), s also for changed, a local for the count,
+// the index g_NumScrollBars - 1 after the increment.
 void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN changed)
 {
     BUTTON *b;
@@ -1405,8 +1407,12 @@ void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN change
     b->scroll = &g_ScrollBars[g_NumScrollBars];
     g_ScrollBars[g_NumScrollBars].down = b;
     g_ScrollBars[g_NumScrollBars].changed = changed;
-    g_CurScroll = &g_ScrollBars[g_NumScrollBars];
-    g_NumScrollBars++;
+    {
+        SCROLLBAR *s = &g_ScrollBars[g_NumScrollBars];
+
+        g_NumScrollBars++;
+        g_CurScroll = s;
+    }
 }
 
 // 0x4296e0: places the thumb and the track buttons at the position.

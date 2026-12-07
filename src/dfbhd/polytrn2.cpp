@@ -1905,8 +1905,15 @@ FCOLOR g_FogWhite[7];                                        // 0xe70f78
 
 // 0x53d3d0: the colours of the terrain for the fog colour fog and the
 // ambient colour; g_TerrainColor0 is the ambient part of them.
-// near: retail keeps r, g and b on the FPU stack in the loop (here they are
-// copied with integer moves).
+// near: retail stores the three sums to scratch slots (the slots of the
+// parameters and -0x4) with fsts before the loop, and copies g and b from
+// there to c after the loop; ours stores them to c before the loop. The
+// rest is the same (the sums stay on the FPU stack in the loop, the frame
+// of 0x34 bytes with the three D3DXCOLOR f, a, c; s uses the slots of f).
+// Tried: scalars r, g, b before the loop with c(r, g, b) after it (VC6
+// removes c), c from the sums after the loop (only the last sum stays on
+// the FPU stack), operators of D3DXCOLOR (all the products first), an
+// inline function with r, g, b by value for the end (no copies).
 void SetTerrainFog(CColor fog, GColor ambient)
 {
     D3DXCOLOR f(((unsigned char *)&fog)[2] * (1.0f / 255.0f),
@@ -1915,35 +1922,31 @@ void SetTerrainFog(CColor fog, GColor ambient)
     D3DXCOLOR a(((unsigned char *)&ambient)[2] * (1.0f / 255.0f),
                 ((unsigned char *)&ambient)[1] * (1.0f / 255.0f),
                 ((unsigned char *)&ambient)[0] * (1.0f / 255.0f), 1.0f);
-    float sr, sg, sb;
-    float r, g, b;
     int i;
+    D3DXCOLOR c(f.r * 0.707f + a.r, f.g * 0.707f + a.g, f.b * 0.707f + a.b, 1.0f);
 
-    r = f.r * 0.707f + a.r;
-    g = f.g * 0.707f + a.g;
-    b = f.b * 0.707f + a.b;
     for (i = 0; i < 7; i++) {
         g_FogWhite[i].r = 1.0f;
-        g_FogColors[i].r = r;
+        g_FogColors[i].r = f.r * 0.707f + a.r;
         g_FogWhite[i].g = 1.0f;
         g_FogWhite[i].b = 1.0f;
-        g_FogColors[i].g = g;
+        g_FogColors[i].g = f.g * 0.707f + a.g;
         g_FogWhite[i].a = 1.0f;
-        g_FogColors[i].b = b;
+        g_FogColors[i].b = f.b * 0.707f + a.b;
         g_FogColors[i].a = 1.0f;
     }
-    sr = 1.0f;
-    sg = 1.0f;
-    sb = 1.0f;
-    if (r != 0.0f)
-        sr = a.r / r;
-    if (g != 0.0f)
-        sg = a.g / g;
-    if (b != 0.0f)
-        sb = a.b / b;
-    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(sr * 255.0f);
-    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(sg * 255.0f);
-    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(sb * 255.0f);
+
+    D3DXCOLOR s(1.0f, 1.0f, 1.0f, 1.0f);
+
+    if (c.r != 0.0f)
+        s.r = a.r / c.r;
+    if (c.g != 0.0f)
+        s.g = a.g / c.g;
+    if (c.b != 0.0f)
+        s.b = a.b / c.b;
+    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(s.r * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(s.g * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(s.b * 255.0f);
     ((unsigned char *)&g_TerrainColor0)[3] = 0xff;
 }
 

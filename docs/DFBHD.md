@@ -670,6 +670,86 @@ file.
   (`gameloop.cpp` `FindNameId` 0x4bd0d0): the comma form, a `for` with
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
+* A Cohen-Sutherland line clipper (`vshaders.cpp` `DrawViewLine`
+  0x52d600 and its variants A to D): write `(c0 ^ c1) & 8` in each test
+  (no local for `c0 ^ c1`; VC6 makes the common value) and `c0 = 0; c1
+  = 0;` together before the tests of the second pass. Then `c1` is in
+  the scratch register, `c0` in its slot, and the temporaries of the
+  clip rectangle are in retail's slots. With a constant clip rectangle
+  (`DrawViewLineB`) the order `c1 = 0; c0 = 0;` gives retail's `test
+  %esi,%esi`.
+* A float matrix read through the parameter (`#define M ((float *)v)`,
+  `x * M[0] + z * M[8] + y * M[4] + M[12]`) keeps the source order of
+  the terms of a sum. Through a local pointer (`float *m = (float
+  *)v;`) VC6 puts the terms in its own order (`polytrn2.cpp`
+  `QUADNODE::Draw` 0x53a530). In the same function: a value that
+  retail keeps on the FPU stack across some tests is the expression in
+  each test (`-radius`), not a local; a point that retail stores in
+  adjacent slots is an array (`float tv[3]`); `split = 0;` before `ez =
+  (float)by; z = ez + cz;` gives `fsts` and no reload; a loop with an
+  index (`for (j = 0; j < cnt; j++) if (g_LodIds[lvl][j] == key)`)
+  gives the `test; jle` guard before the address.
+* `(float)x0` written in each place where it is used, also after
+  stores through a pointer parameter, makes VC6 copy the int global to
+  a stack slot before the first conversion (`ocean.cpp` `ClipToMap`
+  0x51ebb0). A float local `fx0 = (float)x0;` gives `fildl` from the
+  global.
+* An array of structures filled with one index and a multiply
+  (`pal[i].rgbRed = g_Pal[i * 3];` for `i < 0x100`) gives two pointers
+  with a bias and a signed compare of the source pointer with its end
+  (`jl`). Two counters (`i += 3, q++`) give an index and `cmp $0x300`
+  (`ocean.cpp` `InitOceanMaterials` 0x51e650). In the same function,
+  the order of the declarations with initialisers in a block
+  (`IDirect3DDevice8 *dev = Ghw_GetDevice(); GSTAGEDESC desc;
+  memset(&desc, 0, sizeof(desc)); char ps[] = "...";`) is the order of
+  the code. `GSTAGEDESC desc = { 0 };` gives a store of the first
+  member and a `rep stos` of the rest.
+* An inline function for a map index from two 16.16 coordinates
+  (`int ix = (x >> 16) & 0x3ff; int iy = (y >> 16) & 0x3ff; return (ix
+  << 10) + iy;`) called with `x << 16` keeps `shl 16; sar 16; and; shl
+  10`. Written in the function, VC6 folds the shifts. `for (x = 0, v =
+  y << 16; ...)` in the loop of y, with `p = v - 0xb33300;` in the
+  body, stops the strength reduction of y (`polytrn2.cpp`
+  `LoadShadowMap` 0x53e9f0).
+* A range that the two arms of an `if` use is made of locals that are
+  read before the test, in retail's load order (`y2 = s->ty2; dy =
+  g_CmapMouseY - g_PressY; y1 = s->ty1 + 3;` then `/ (y2 - y1)` in
+  each arm; `neticon.cpp` `ScrollClick` 0x429890). The compare is
+  written with the operands in retail's order (`s->pos > s->min`, `count
+  > 0 && count < 10`).
+* Globals that a function uses directly over a copy loop stay in
+  registers (`g_PolyLeft = pt->left; ... g_BlockXMask = g_PolyLeft ? 0
+  : -0x10;`); a counter in a local is stored one time to its global
+  (`x = 0; for (...) x++; g_TileTypeShift = x;`) (`polytrn2.cpp`
+  `InitPolytrn` 0x53f1b0).
+* A multi-character constant has its first character in the high byte:
+  retail's `cmp $0x74696c30` is `'til0'`.
+* VC6 can do two stores to members in the other order than the source:
+  `b->state = g != 0; b->flags |= 0x220;` gives "load g; load flags;
+  or; store flags; store state". `b->flags |= 0x220;` first gives `orl
+  $0x220,mem` (`cmap.cpp` `CmapMapPage` 0x42a220). In the same
+  function, eight dead locals with initialisers in the caller (`int d1
+  = (int)v * 2, ...`) change the inline budget: VC6 then also expands
+  the last call of an inline function, as retail does.
+* A store through a pointer local to the member (`int *c =
+  &pl->count; f(i); *c = 0x1f;`) stays directly after the call, before
+  the next load (`units.cpp` `ServerUpdatePlayers` 0x4b09c0). A node
+  that is removed through a local (`(node = (UNITNODE *)pl->node) != 0
+  && node->unit == unit`) stays in a register (`UnitDisband`
+  0x4b29d0).
+* When a function becomes identical, `make progress` can show wrong
+  calls that the relocation mask hid before (`InitOceanMaterials`
+  called `Ghw_NewMaterial` where retail calls `Ghw_CreateMaterial`,
+  two functions with the same parameters).
+* Open, with what was tried (wave 3): three float sums that retail
+  stores with `fsts` to scratch slots, keeps on the FPU stack in a
+  loop, and copies to a D3DXCOLOR after the loop (`polytrn2.cpp`
+  `SetTerrainFog` 0x53d3d0): a D3DXCOLOR from the sums before the
+  loop, with the sums written again in the loop, gives the FPU stack
+  but stores to the D3DXCOLOR directly. A zero register that retail
+  does not have (`neticon.cpp` `BuildStateMsg` 0x428330, `units.cpp`
+  `ServerUpdatePlayers`): `sizeof` for one of the lengths removes it
+  but makes the length an immediate.
 
 ## The translation units
 
