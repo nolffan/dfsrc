@@ -478,30 +478,35 @@ FRECT g_CinemaInner;                                         // 0xb5b3e8
 FRECT g_CinemaTop;                                           // 0xb5b378
 FRECT g_CinemaBottom;                                        // 0xb5b868
 
+// The four sides of a rectangle.
+static inline void SetFRect(FRECT *r, float left, float top, float right, float bottom)
+{
+    r->left = left;
+    r->top = top;
+    r->right = right;
+    r->bottom = bottom;
+}
+
 #pragma auto_inline(off)
-// 0x4f07f0: the bars make the picture 16:9. near: retail keeps four of
-// the values in stack slots and copies them with integer moves (the
-// parameters of an inline function?).
+// 0x4f07f0: the bars make the picture 16:9. The two bars get their sides
+// from the inline SetFRect: its float parameters that are not on the FPU
+// stack are copied with integer moves from stack slots.
 void SetLetterbox(void)
 {
     int h;
-    float right, bottom, top, ibottom;
+    float left, y1, fh, top, right, bottom, ibottom;
 
     Ghw_GetViewport((RECT *)g_CinemaRect);
-    g_CinemaInner.left = (float)g_CinemaRect[0];
+    g_CinemaInner.left = left = (float)g_CinemaRect[0];
+    y1 = (float)g_CinemaRect[1];
     h = ((g_CinemaRect[0] - g_CinemaRect[2]) * 9 / 16 - g_CinemaRect[1] + g_CinemaRect[3]) >> 1;
-    g_CinemaInner.top = top = h + (float)g_CinemaRect[1];
-    g_CinemaTop.bottom = top;
+    fh = (float)h;
+    g_CinemaInner.top = top = fh + y1;
     g_CinemaInner.right = right = (float)g_CinemaRect[2];
-    g_CinemaTop.right = right;
-    g_CinemaBottom.right = right;
     bottom = (float)g_CinemaRect[3];
-    g_CinemaBottom.bottom = bottom;
-    g_CinemaInner.bottom = ibottom = bottom - h;
-    g_CinemaBottom.top = ibottom;
-    g_CinemaTop.left = g_CinemaInner.left;
-    g_CinemaTop.top = (float)g_CinemaRect[1];
-    g_CinemaBottom.left = g_CinemaInner.left;
+    g_CinemaInner.bottom = ibottom = bottom - fh;
+    SetFRect(&g_CinemaTop, left, y1, right, top);
+    SetFRect(&g_CinemaBottom, left, ibottom, right, bottom);
 }
 #pragma auto_inline(on)
 

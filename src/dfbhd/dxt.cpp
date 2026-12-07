@@ -78,7 +78,10 @@ FMATRIX *FMatrixFromDir(D3DVECTOR *dir);                     // 0x55dfe0 (fixmat
 // the matrix of the object and the matrix of its part (and its direction
 // in dir); the place of the object when it has no definition. near:
 // retail keeps the part in ebx and the copy pointer of the loop in a
-// stack slot; ours the reverse.
+// stack slot (the slot of obj), with inst in esi and i in edx; ours keeps
+// inst in ebx and the part in the slot. Tried: inst->model in each place
+// (no change), a pointer local for the copy, the part from one ?:
+// expression.
 void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, OBJECT *obj, PARTPOINT *pt, GMODELINST *inst)
 {
     FMATRIX mats[64];

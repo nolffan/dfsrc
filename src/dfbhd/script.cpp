@@ -2127,8 +2127,8 @@ static inline void LoadScriptFile(char *name, unsigned int **code, unsigned int 
     fmem_TempFree(text);
 }
 
-// near: the order of the stores of the token classes (VC6 groups the
-// stores of 5 after those of 7).
+// The stores of 7 come after the first store of 5 in the source: VC6 moves
+// them to the front (the value in al), and thus keeps 5 in dl.
 // 0x496b20: loads the scripts of the mission: game.wac, then the .wac
 // file of the mission; and runs them one time.
 int ScriptInit(void)
@@ -2148,6 +2148,10 @@ int ScriptInit(void)
     if (g_ScriptCode)
         fmem_Free(g_ScriptCode);
     memset(g_TokenClass, 0, sizeof(g_TokenClass));
+    g_ScriptCode = 0;
+    g_TokenClass[0x0e] = 8;
+    g_TokenClass[0x0d] = 8;
+    g_TokenClass[0x72] = 5;
     g_TokenClass[0x73] = 7;
     g_TokenClass[0x17] = 7;
     g_TokenClass[0x76] = 7;
@@ -2160,10 +2164,6 @@ int ScriptInit(void)
     g_TokenClass[0x4e] = 7;
     g_TokenClass[0x4f] = 7;
     g_TokenClass[0x50] = 7;
-    g_ScriptCode = 0;
-    g_TokenClass[0x0e] = 8;
-    g_TokenClass[0x0d] = 8;
-    g_TokenClass[0x72] = 5;
     g_TokenClass[0x15] = 3;
     g_TokenClass[0x16] = 8;
     g_TokenClass[0x18] = 8;
@@ -2198,21 +2198,21 @@ int ScriptInit(void)
     g_ScriptError[0] = 0;
     g_ScriptCode = (unsigned int *)fmem_AllocNamed(0x4000, 0x10, 0, "WacScript");
     code = g_ScriptCode;
-    data = g_ScriptCode ? g_ScriptCode + 0xff4 : 0;
-    g_ScriptData = data;
+    g_ScriptData = g_ScriptCode ? g_ScriptCode + 0xff4 : 0;
     g_ScriptLine = 0;
     g_ScriptStrLen = 0;
     g_ScriptNums[0] = 0;
     g_ScriptNumCount = 1;
+    data = g_ScriptData;
     LoadScriptFile("game.wac", &code, data);
     strcpy(name, g_MissionName);
     SetExtension(name, "wac");
     LoadScriptFile(name, &code, g_ScriptData);
     *code++ = 0x78787878;
     g_ScriptEnd = code;
-    g_Unknown9d7b68 = g_ScriptStrLen;
-    g_Unknown9d9d94 = g_ScriptNumCount;
     g_Unknown9d7b48 = g_ScriptLine;
+    g_Unknown9d9d94 = g_ScriptNumCount;
+    g_Unknown9d7b68 = g_ScriptStrLen;
     memset(g_ScriptState.vars, 0, sizeof(g_ScriptState.vars));
     memset(g_ScriptState.times, -1, sizeof(g_ScriptState.times));
     if (g_GameState != 8)
@@ -2627,7 +2627,8 @@ extern "C" int Distance(int dx, int dy, int dz);             // 0x55e6a0
 // nearest dead soldier, the nearest enemy and the nearest soldier in the
 // range g_b63584 (their distances in units of 0x10000), and the values
 // of the nearest soldier.
-// near: registers (retail keeps the player in ecx and 0 in ebx).
+// near: registers (retail keeps the player in ecx and 0 in ebx; ours the
+// player in ebx and 0 in esi). Tried: a local for the player in the loop.
 void ScriptVars(void)
 {
     OBJECT *obj;
@@ -2774,21 +2775,25 @@ int ScriptTick(void)
     return ScriptRun((int)g_ScriptCode);
 }
 
-// near: registers (retail keeps the result of a call in eax and the kind
-// in ebx; ours keeps the result in ebx and the kind in a stack slot).
+// The result r of an operation is a local of its own that has no first
+// value (retail loads it from the slot of the parameter before the loop: an
+// operation with more than six arguments would use the value that is
+// there).
 // 0x497f90: runs the compiled script: each word is an operation (the
 // high byte: 'E' a jump, 'I' the number of a line, 'T' a jump when the
 // condition is false, else a condition or a command, combined with 'A',
 // 'O', 'X'), the arguments follow it; "xxxx" ends it.
 int ScriptRun(int code)
 {
-    unsigned int *p = (unsigned int *)code;
+    unsigned int *p;
     unsigned int op;
     SCRIPTFN fn;
     int kind;
     int i;
+    int r;
 
     ScriptVars();
+    p = (unsigned int *)code;
     g_ScriptResult = 0;
     g_ScriptLine = 0;
     for (op = *p; op != 0x78787878; op = *++p) {
@@ -2813,47 +2818,47 @@ int ScriptRun(int code)
                 fn = g_ScriptConds[op & 0x7fff].fn;
             switch (((int)op >> 16) & 0xff) {
             case 0:
-                code = ((int (*)(void))fn)();
+                r = ((int (*)(void))fn)();
                 break;
             case 1:
-                code = ((int (*)(int))fn)(p[1]);
+                r = ((int (*)(int))fn)(p[1]);
                 p += 1;
                 break;
             case 2:
-                code = ((int (*)(int, int))fn)(p[1], p[2]);
+                r = ((int (*)(int, int))fn)(p[1], p[2]);
                 p += 2;
                 break;
             case 3:
-                code = ((int (*)(int, int, int))fn)(p[1], p[2], p[3]);
+                r = ((int (*)(int, int, int))fn)(p[1], p[2], p[3]);
                 p += 3;
                 break;
             case 4:
-                code = ((int (*)(int, int, int, int))fn)(p[1], p[2], p[3], p[4]);
+                r = ((int (*)(int, int, int, int))fn)(p[1], p[2], p[3], p[4]);
                 p += 4;
                 break;
             case 5:
-                code = ((int (*)(int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5]);
+                r = ((int (*)(int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5]);
                 p += 5;
                 break;
             case 6:
-                code = ((int (*)(int, int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5], p[6]);
+                r = ((int (*)(int, int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5], p[6]);
                 p += 6;
                 break;
             }
             if (op & 0x80000000)
-                code = !code;
+                r = !r;
             switch (kind & 0x7f) {
             case 'A':
-                g_ScriptResult &= code;
+                g_ScriptResult &= r;
                 break;
             case 'O':
-                g_ScriptResult |= code;
+                g_ScriptResult |= r;
                 break;
             case 'X':
-                g_ScriptResult ^= code;
+                g_ScriptResult ^= r;
                 break;
             default:
-                g_ScriptResult = code;
+                g_ScriptResult = r;
                 break;
             }
             break;
