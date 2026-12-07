@@ -1118,7 +1118,10 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
 // extends it (movswl %ax,%ecx), keeps pl in edx and loads g_Objects
 // before the subtraction; ours uses movswl from memory. Tried: an int
 // anim, a short temp in a block, MSGREAD with MSGTRACE, an inline reader,
-// volatile short and unsigned short reads.
+// volatile short and unsigned short reads, a dead use (MSGTRACE) of the
+// value of an int anim or of a short temp. A dead use of the ADDRESS of a
+// short temp (`a = *(short *)msg; MSGTRACE(&a); anim = a;`) gives retail's
+// load and movswl, but also a store of the temp (109 bytes).
 void ServerPlayerAnim(SVRPLAYER *pl, char *msg)
 {
     short *p;
@@ -1254,10 +1257,8 @@ extern DOOR g_Doors[];                                       // 0x87a7d8
 // (message 0x34 to the players in the game: the object, the state of the
 // door and n). A closed or closing door only opens (state 1); an opening or
 // open door changes only for n == 3.
-// near: retail loads the state of the door as a dword and stores %ax; ours
-// loads a word (the source form of the store is not known: casts, a copy
-// in state, an inline function with an int argument and a volatile read do
-// not change it).
+// The state of the door is read into an int local that has a dead use
+// (MSGTRACE): VC6 then loads it as a dword and stores %ax, as retail does.
 void ServerDoorRequest(SVRPLAYER *pl, char *msg)
 {
     int id = MSGREAD(msg, short);
@@ -1289,7 +1290,12 @@ void ServerDoorRequest(SVRPLAYER *pl, char *msg)
     }
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     p = g_ServerMsg.data;
-    ((short *)p)[1] = d->state;
+    {
+        int st = d->state;
+
+        MSGTRACE((void *)st);
+        ((short *)p)[1] = st;
+    }
     *(short *)p = id;
     p[4] = n;
     p += 5;
@@ -1520,7 +1526,9 @@ void ServerScoreRequest(SVRPLAYER *pl)
 // near (118 of 109 bytes): retail loads g_Objects and g_NumObjects again in
 // each iteration (as after a store through an unknown pointer); ours keeps
 // them in registers. Tried: an inline builder with buf and size
-// parameters, a short pointer for the store.
+// parameters, a short pointer for the store, the store through an unsigned
+// address, volatile reads of the two globals (116 bytes, but `cmp mem` in
+// the test and the other roles of base and index).
 void ServerFreeObjects(SVRPLAYER *pl)
 {
     char *p = g_ServerMsg.data;
@@ -3488,16 +3496,18 @@ void ExplodeAt(int type, PLACE *place, int size)
 // the check (message 0x2c: 0xff and the key), or a random key of his
 // weapon.
 // The 0xff is written after the key, as in retail (it is stored last).
-// near (260 of 262 bytes): retail loads the key as an int (mov, then a
-// store of %ax); ours loads a short. Tried: a local int key, a volatile
-// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes,
-// a block-scoped unsigned int temp (guide 09).
+// The key is read into an int local that has a dead use (MSGTRACE): VC6
+// then loads it as a dword and stores %ax, as retail does.
+// near (260 of 261 bytes): in the test at the end of the loop retail loads
+// g_Server into eax and the count into ecx; ours ecx and eax. Tried: the
+// order of the steps, `g_Server->count > i`, the local in a block.
 void ServerCheckKeys(void)
 {
     SVRPLAYER *pl;
     int i;
     char *p;
     char *end;
+    int key;
 
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
         if (pl->used && !pl->bot && pl->state == 8 && pl->obj && !(pl->obj->flags & 4)) {
@@ -3508,7 +3518,9 @@ void ServerCheckKeys(void)
                 g_SendPlayer = pl;
                 p = g_ServerMsg.data + 1;
                 end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
-                PutShort(p, end, pl->checkkey);
+                key = pl->checkkey;
+                MSGTRACE((void *)key);
+                PutShort(p, end, key);
                 g_ServerMsg.data[0] = (char)0xff;
                 g_ServerMsg.len = p - g_ServerMsg.data;
                 ServerSend(0x2c, 0, 0, g_ServerMsg.data, g_ServerMsg.len);

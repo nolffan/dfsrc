@@ -671,6 +671,62 @@ file.
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
 
+* A local whose address is used (the `char *&p` of the inline `PutInt`,
+  `PutChar`, `PutText`) stays in a register only while the function does
+  not assign an address to a pointer local. With `t = &g_Teams[side];`
+  (also as an int, a reference or the result of an inline function) VC6
+  keeps p in memory: a store after each step and a load after each write.
+  When retail has such a pointer and p in a register, write the puts as
+  macros in that function (`server.cpp` `BuildPlayerInfo2` 0x49f630; the
+  team there comes from the inline `PlayerTeam`, which returns 0 or the
+  address: retail tests the address).
+* An inline put with an `int` argument (`PutShortInt(p, end, int v)`)
+  that stores `(short)v` in its bound test loads the field as a dword and
+  stores the low word (`mov mem,%eax; mov %ax,-2(%esi)`); with a `short`
+  argument VC6 loads a word (`BuildGameStats` 0x49e980). When the store has
+  no test (the bound is a constant), VC6 loads a word again: there, read
+  the field into an int local that has a dead use, `int st = d->state;
+  MSGTRACE((void *)st); ((short *)p)[1] = st;` (`ServerDoorRequest`
+  0x49be50, `ServerCheckKeys` 0x4a1f90).
+* A frame that is 0x10 bytes larger than the locals in use, where the end
+  of a message buffer is at +8 of that block and retail loads it again in
+  each pass of a loop (also with a free register): the end is a field of a
+  local structure of 0x10 bytes (`struct { int a; int b; char *end; int c;
+  } w;`; the other fields are not known). `BuildObjectRange` 0x49f560 is
+  identical with it. A dead use of the address of the structure
+  (`MSGTRACE(&w)`) makes VC6 compute `w.end - p` again in each pass in
+  place of a counter (`ServerPacket` 0x49d500). `BuildObjectStates`
+  (0x49df60) has the same frame.
+* A copy of a parameter in a local with an initialiser (`int cur = i;`),
+  used for the loop while the parameter is used for the first tests, gives
+  `mov 0x18(%ebp),%edx; test %edx,%edx; mov %edx,%edi` and leaves the home
+  slot of the parameter free for another local (`BuildObjectRange`).
+* A short argument: `f(..., g_Port)` with an `int` global loads 16 bits
+  (`xor %eax,%eax; mov g,%ax`). When retail pushes a 32-bit load, the
+  prototype that retail's caller saw has an `int`. For a member function
+  whose name must stay, call it through a member pointer type with the
+  `int`: `(g_NetAPI.*(SENDRAWINT)&NetAPI::SendRaw)(buf, n, addr, port)`;
+  VC6 makes a direct call (`serverlog.cpp` `PlayerStatusReport` 0x4985a0).
+* A local for a call result (`t = GetTickCount();` before the `sprintf`
+  that uses it) changed the inline budget: with it VC6 inlines the second
+  use of `GameTypeText` (`ServerStatusReport` 0x498a80).
+* Two locals with the value of one global (`int replay = g_Replay; int
+  client = g_Replay;`), one for each of two tests in an if / else-if
+  chain, keep the second test that VC6 removes with one local
+  (`farp.cpp` `FarpLand` 0x447e00, `FarpRefuel`: retail's size; the target
+  of the first jump is still different).
+* In a loop with a switch where each case sets `color = opt ? g_A : g_B`,
+  VC6 keeps g_B (the value of the merged tail) in a register. A volatile
+  read of g_B makes it keep g_A, as retail (`FarpDrawMenu` 0x446fc0).
+* A char loop test that reads through a short (`*(short *)src &
+  0xff`) also gives the second load of `StrCat` (0x446f10, with one exit:
+  `if (dst) { ... }`) and of `HexNumber` (0x4c6e20).
+* A search loop with `found = 0` in the else branches (`if (obj &&
+  g_Server) { for (...) if (...) { pl = o; goto done; } pl = 0; } else pl
+  = 0; done:`) gives the zero register up to the store of the result
+  only; retail's `BuildObjectInfo` (0x49d8c0) keeps the zero for the whole
+  function (open).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
