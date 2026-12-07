@@ -1405,6 +1405,14 @@ void QuatSlerp(float *from, float *to, float t, float *res)
 // near: the order of the terms (a and b in other registers). The literal
 // order of retail's terms (fld x; fmul y as x * y) does not give it: VC6
 // reorders the sums.
+// Wave 4: the order that VC6 gives to one statement depends on the other
+// statements (not on names or on the count of declarations). A random
+// search and a hill-climb search on the order of the terms, the order of
+// the operands and the parentheses of each statement gave retail's code
+// for 4 of the 9 statements at most (statements 1, 2 and 5 almost
+// never). Parameters as float pointers, as references, as flat arrays
+// and as float[3][3] gave no better result. The source is probably of
+// another form (a macro or loops that VC6 unrolls).
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 {
     out->m[0][0] = b->m[1][0] * a->m[0][1] + b->m[2][0] * a->m[0][2] + a->m[0][0] * b->m[0][0];

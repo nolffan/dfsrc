@@ -1895,9 +1895,9 @@ void DrawGameFrame(void)
     cam.bottom = VIEWPORTF(5);
     if (PS_SHAKE) {
         t = PS_SHAKE >> 2;
-        cam.pos[0] += (int)(sin(PS_SHAKE * 0.3f) * t);
+        cam.pos[0] += (int)(sin(PS_SHAKE * 0.6666667f) * t);
         cam.pos[1] += (int)(cos(PS_SHAKE * 0.5f) * t);
-        cam.pos[2] += (int)(sin(PS_SHAKE * 0.7f) * t);
+        cam.pos[2] += (int)(sin(PS_SHAKE * 0.35714287f) * t);
     }
     sway = (unsigned char)g_PlayerState.unknown220;
     if (sway) {
@@ -1911,7 +1911,7 @@ void DrawGameFrame(void)
     } else {
         veh = (OBJECT *)OBJFIELD(g_PlayerState.player, 0xdc);
         if (mode2)
-            cam.fov = (int)(g_b635a0 * 0.75f);
+            cam.fov = (int)(g_b635a0 * 0.8f);
         else if (mode1) {
             t = ClampZoom();
             cam.fov = (int)(1.0f / t * g_b635a0);
@@ -1964,7 +1964,7 @@ void DrawGameFrame(void)
         DisableAllLights();
         if (g_PlayerState.unknown22c && !g_CamMode) {
             Ghw_SetClearColor(GCOLOR(0));
-            Ghw_SetClearZ(0.99999f);
+            Ghw_SetClearZ(0.99996948f);
             Ghw_Clear(0, 3);
             LightingOff();
             if (g_PlayerState.unknown220) {
@@ -1989,7 +1989,7 @@ void DrawGameFrame(void)
             goto flashes;
         }
         Ghw_SetClearColor(GCOLOR(g_b63444));
-        Ghw_SetClearZ(0.99999f);
+        Ghw_SetClearZ(0.99996948f);
         Ghw_Clear(0, 3);
         if (g_Unknown9f36c0 != 2) {
             if (lit)

@@ -494,15 +494,14 @@ void NearestBase(void);                                      // 0x489200 (player
 // the text of the kind with the names of the objects and plays the sounds
 // of the flags and of the PSP bases. Each case has its own text local:
 // then VC6 merges only the ends of the cases, as in retail.
-// near: three things are left (wave 4).
+// near: two things are left (wave 4).
 // 1. The start: retail stores pos.x (`shl $0x10,%ecx; mov %ecx,-0x14(%ebp)`)
 //    before it reads the second short; ours does the shift and the store
-//    after that read. A volatile store of pos.x changes all the reads.
-// 2. The cases 1 to 3: retail puts `color = -1; jmp` after the first arm of
-//    the name copy (a jump back to the text); ours has it in line with a
-//    jump around it. Tried: the arms the other way round, `goto` to a label
-//    before the text, two `if`s, `?:` (that gives a setcc).
-// 3. The cases 41 and 42: retail keeps the PlayMenuSound(THREAT_T) block
+//    after that read. Tried: a volatile store of pos.x (changes all the
+//    reads), `pos.x = ...; pos.x <<= 16;`, a store through a pointer, a
+//    dead use of &pos after the store or at the end, `pos.z = 0` first or
+//    after pos.y (gives a zero register).
+// 2. The cases 41 and 42: retail keeps the PlayMenuSound(THREAT_T) block
 //    in the case 42 and the case 41 jumps to its `jne`; ours keeps it in
 //    the case 41. The cases 43 and 44 (the same source form) agree with
 //    retail. Tried: `break` or `return` in each arm, the arms the other
@@ -518,7 +517,9 @@ void NearestBase(void);                                      // 0x489200 (player
 // name a buffer, as retail. `color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf`
 // (a setne), a local for the result of ExpandAB before Report (the cases
 // 24 and 46), and `snd = g_Snd_FLAG_DO_T;` before the second switch of the
-// case 19.
+// case 19. In the cases 1 to 3 the test for `break` and the choice of the
+// colour are two `if`s (`if (obj1 == PLAYEROBJ) color = -1; else ...`):
+// VC6 joins the tests and puts `color = -1` after the next jump, as retail.
 void MsgCanned(int from, char *msg)
 {
     char *p;
@@ -576,12 +577,12 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 1: {
-            if (obj1 != PLAYEROBJ) {
-                if (!g_9f21c4)
-                    break;
-                color = 0xffafafaf;
-            } else
+            if (obj1 != PLAYEROBJ && !g_9f21c4)
+                break;
+            if (obj1 == PLAYEROBJ)
                 color = -1;
+            else
+                color = 0xffafafaf;
             char *text = CANNEDTEXT("STRCND01");
             char name1[0x200];
             char name2[0x200];
@@ -591,12 +592,12 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 2: {
-            if (obj1 != PLAYEROBJ) {
-                if (!g_9f21c4)
-                    break;
-                color = 0xffafafaf;
-            } else
+            if (obj1 != PLAYEROBJ && !g_9f21c4)
+                break;
+            if (obj1 == PLAYEROBJ)
                 color = -1;
+            else
+                color = 0xffafafaf;
             char *text = CANNEDTEXT("STRCND02");
             char name1[0x200];
             char name2[0x200];
@@ -606,12 +607,12 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 3: {
-            if (obj1 != PLAYEROBJ) {
-                if (!g_9f21c4)
-                    break;
-                color = 0xffafafaf;
-            } else
+            if (obj1 != PLAYEROBJ && !g_9f21c4)
+                break;
+            if (obj1 == PLAYEROBJ)
                 color = -1;
+            else
+                color = 0xffafafaf;
             char *text = CANNEDTEXT("STRCND03");
             char name1[0x200];
             char name2[0x200];

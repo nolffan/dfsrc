@@ -68,8 +68,8 @@ struct DLGCHANNEL {
     int pos[3];                                 // +0x08
     int vel[3];                                 // +0x14
     int volume;                                 // +0x20
-    short unknown24;                            // +0x24
-    short unknown26;                            // +0x26
+    unsigned short unknown24;                   // +0x24
+    unsigned short unknown26;                   // +0x26
     signed char channel;                        // +0x28
     char unknown29;                             // +0x29
     unsigned char part;                         // +0x2a
@@ -184,8 +184,15 @@ int g_HaveBank2;                                             // 0x9fbac8
 int g_SoundSpeed;                                            // 0x9fbacc, 16.16
 MISSIONSOUND *g_MissionSounds;                               // 0x9fbad4
 int g_NumMissionSounds;                                      // 0x9fbad8
-int g_SoundIds[6];                                           // 0x9fbae0, the id of the AMBPLAY of each voice
-int g_Sounds[6];                                             // 0x9fbaf8
+// The voices of the dialog channels (0x9fbae0): UpdateDialogSounds reads
+// the two arrays from one pointer.
+struct DLGVOICES {
+    int ids[6];                                 // +0x00, the id of the AMBPLAY of each voice
+    int sounds[6];                              // +0x18 (0x9fbaf8)
+};
+DLGVOICES g_DlgVoices;                                       // 0x9fbae0
+#define g_SoundIds g_DlgVoices.ids
+#define g_Sounds g_DlgVoices.sounds
 DLGCHANNEL g_DialogChannels[511];                            // 0x9fbb10
 DELAYSOUND g_DelaySounds[128];                               // 0xa012e4
 TIMEDSOUND g_TimedSounds[32];                                // 0xa01ee4
@@ -803,11 +810,35 @@ inline int DbfLength(int x, int y, int z)
     return x;
 }
 
+// The voices get int arguments here (nlib.h declares them char).
+#define SND_SET ((int (*)(void *, int, int, int, int))snd_Unknown56bad0)
+#define SND_PLAY ((int (*)(void *, int, int, int, int, int))snd_Unknown56baa0)
+
 // 0x4bdbf0: the frame of the dialog channels at the time time: each
 // channel that the listener hears (by its range, the user point of its
 // part and the lines of sight) is a candidate; the 6 loudest play on the
 // voices of the dialogs (with the Doppler shift and their direction).
-// near: written from the Ghidra draft, not compared in detail.
+// near: wave 4 compared it with retail and corrected the source (index
+// loops, the unsigned fields +0x24 and +0x26, the two tests of the lines
+// of sight as `? 2 : 3` and `? 0 : 1`, the three forms of the SoundVolume
+// call, the signed object index, int arguments of the voices, the count
+// m, the voices as one structure). The size is 1502 bytes (retail 1498);
+// the code after the first loop differs only in stack slots. Left, in
+// the first loop:
+// 1. 0x4bdc7e: retail loads +0x26 with `xor %eax,%eax; mov (%ebx),%ax`
+//    for the compare and subtracts with `sub %cx,(%ebx)`; ours loads it
+//    one time (`mov; and $0xffff`) and stores the difference. A volatile
+//    read gives retail's `sub` but not the load. Tried: `<`, `<=`, casts
+//    of dt and of the field, goto.
+// 2. 0x4bdd0d: retail has range in ecx and its slot -0x14, min in edi,
+//    adx in esi, ady in a slot; ours has range in edi and min in a slot.
+//    Tried: the order of the two assignments, `<<= 16` as statements,
+//    adx for d, a local r for `range - min` (worse).
+// 3. 0x4bde66: retail computes the pan (a) before `je`; ours computes it
+//    after the test of b. Tried: the order of a and b, `>>= 8` as
+//    statements.
+// 4. the stack slots: retail has n -0x4, snd -0x8, i -0xc (freq uses it
+//    later), ady -0x10, range -0x14, the candidate pointer -0x18.
 void UpdateDialogSounds(int time)
 {
     int dt;
@@ -826,28 +857,40 @@ void UpdateDialogSounds(int time)
     int lo, hi;
     int a, b;
     int dx, dy;
-    int freq;
     AMBCAND tmp;
+    OBJECT *obj;
+    unsigned int vis;
+    int m;
+    int ang;
 
     dt = time - g_Unknowna01fe8;
     g_Unknowna01fe8 = time;
     n = 0;
-    cand = g_AmbCands;
-    for (i = 0, c = g_DialogChannels; i < 511; i++, c++) {
-        if (!c->data)
+#define CH g_DialogChannels[i]
+#define usnd ((unsigned int *)snd)
+    for (i = 0; i < 511; i++) {
+        if (!CH.data)
             continue;
-        if (g_Clock7c72bc || !c->sound || !*(int *)c->sound) {
-            memset(c, 0, sizeof(*c));
+        if (g_Clock7c72bc) {
+            memset(&CH, 0, sizeof(CH));
             continue;
         }
-        if (!(c->unknown29 & 0x80) && c->unknown26) {
-            c->unknown29 |= 0x80;
-            if (c->unknown26 < dt)
-                c->unknown26 = 0;
+        if (!CH.sound) {
+            memset(&CH, 0, sizeof(CH));
+            continue;
+        }
+        if (!*(int *)CH.sound) {
+            memset(&CH, 0, sizeof(CH));
+            continue;
+        }
+        if (!(CH.unknown29 & 0x80) && CH.unknown26) {
+            CH.unknown29 |= 0x80;
+            if (dt > CH.unknown26)
+                CH.unknown26 = 0;
             else
-                c->unknown26 -= dt;
+                CH.unknown26 -= dt;
         }
-        part = *(char **)((char *)c->data + 0x28 + c->part * 4);
+        part = *(char **)((char *)CH.data + 0x28 + CH.part * 4);
         snd = *(int **)(part + 0x10);
         e = (char *)*snd;
         if (!e)
@@ -859,55 +902,54 @@ void UpdateDialogSounds(int time)
             fmem_SetId(*(void **)(e + 0x24), *(int *)(e + 0x30));
         }
         sample = *(void **)(e + 0x24);
-        if (!(c->unknown29 & 0x80)) {
-            memset(c, 0, sizeof(*c));
-            continue;
-        }
-        if (c->unknown24 && c->volume) {
-            range = *(unsigned short *)(part + 4) << 16;
-            min = *(unsigned short *)(part + 6);
-            adx = abs(c->pos[0] - g_Listener.x);
-            ady = abs(c->pos[1] - g_Listener.y);
-            adz = abs(c->pos[2] - g_Listener.z);
-            if (adx <= range && ady <= range && adz <= range
-                && (d = DbfLength(adx, ady, adz)) <= range) {
-                a = VisibleParts(g_PlayerState.player, (OBJECT *)c->sound, (VECTOR *)&g_Listener, (VECTOR *)c->pos, 0, 0, 0);
-                b = VisibleParts(g_PlayerState.player, (OBJECT *)c->sound, (VECTOR *)&g_Listener, (VECTOR *)c->pos, -0x8000, 0, 0);
-                d = (4 - (a != 0) - (b != 0)) * (d >> 1);
-                vol = (unsigned short)c->unknown24 >> 8;
-                if (min || *(unsigned short *)(part + 4)) {
-                    if (min && d < min << 16) {
-                        lo = snd[4];
-                        hi = snd[3];
-                        d = (min << 16) - d;
-                    } else {
-                        if (min) {
-                            d -= min << 16;
-                            range -= min << 16;
+        if (CH.unknown29 & 0x80) {
+            if (CH.unknown24 && CH.volume) {
+                range = *(unsigned short *)(part + 4) << 16;
+                min = *(unsigned short *)(part + 6) << 16;
+                if ((adx = abs(CH.pos[0] - g_Listener.x)) <= range
+                    && (ady = abs(CH.pos[1] - g_Listener.y)) <= range
+                    && (adz = abs(CH.pos[2] - g_Listener.z)) <= range
+                    && (d = DbfLength(adx, ady, adz)) <= range) {
+                    obj = (OBJECT *)CH.sound;
+                    vis = VisibleParts(g_PlayerState.player, obj, (VECTOR *)&g_Listener, (VECTOR *)CH.pos, 0, 0, 0) ? 2 : 3;
+                    vis += VisibleParts(g_PlayerState.player, obj, (VECTOR *)&g_Listener, (VECTOR *)CH.pos, -0x8000, 0, 0) ? 0 : 1;
+                    d = vis * (d >> 1);
+                    vol = CH.unknown24 >> 8;
+                    if (min) {
+                        if (d < min)
+                            vol = SoundVolume((min - d) >> 16, min >> 16, usnd[3] * vol >> 8, usnd[4] * vol >> 8);
+                        else {
+                            d -= min;
+                            range -= min;
+                            if (d <= 0)
+                                d = 0;
+                            vol = SoundVolume(d >> 16, range >> 16, usnd[3] * vol >> 8, usnd[4] * vol >> 8);
                         }
-                        lo = snd[4];
-                        hi = snd[3];
-                        min = range >> 16;
+                    } else if (range)
+                        vol = SoundVolume(d >> 16, range >> 16, usnd[3] * vol >> 8, usnd[4] * vol >> 8);
+                    a = (vol & 0xff) * g_Unknowna02240 >> 8;
+                    b = (vol >> 8) * g_Unknowna02240 >> 8;
+                    if (b) {
+                        g_AmbCands[n].index = i;
+                        g_AmbCands[n].volume = b;
+                        g_AmbCands[n].pan = a;
+                        g_AmbCands[n].sample = sample;
+                        n++;
+                        if (n >= 64)
+                            break;
                     }
-                    vol = SoundVolume(d >> 16, min, hi * vol >> 8, lo * vol >> 8);
-                }
-                a = (vol & 0xff) * g_Unknowna02240;
-                b = (vol >> 8) * g_Unknowna02240 >> 8;
-                if (b) {
-                    cand->index = i;
-                    cand->volume = b;
-                    cand->pan = a >> 8;
-                    cand->sample = sample;
-                    cand++;
-                    n++;
-                    if (cand >= &g_AmbCands[64])
-                        break;
                 }
             }
-        }
-        c->unknown29 &= 0x7f;
+            CH.unknown29 &= 0x7f;
+        } else
+            memset(&CH, 0, sizeof(CH));
     }
-    if (n > 6) {
+#undef CH
+#undef usnd
+    if (n <= 6)
+        m = n;
+    else {
+        m = 6;
         for (i = 0; i < 6; i++)
             for (j = i + 1; j < n; j++)
                 if (g_AmbCands[i].volume < g_AmbCands[j].volume) {
@@ -915,30 +957,31 @@ void UpdateDialogSounds(int time)
                     g_AmbCands[i] = g_AmbCands[j];
                     g_AmbCands[j] = tmp;
                 }
-        n = 6;
     }
-    for (k = 0, cand = g_AmbCands, pl = g_AmbPlay; k < n; k++, cand++, pl++) {
-        c = &g_DialogChannels[cand->index];
-        pl->id = OBJINDEX((OBJECT *)c->sound) + ((((unsigned char)c->part - 0x800) * 16 + c->channel) << 16);
-        pl->index = cand->index;
-        pl->volume = cand->volume * g_SoundVolume >> 8;
-        pl->pan = cand->pan * g_SoundVolume >> 8;
-        pl->used = 0;
-        pl->sample = cand->sample;
-        freq = c->volume;
+#define n m
+    for (k = 0; k < n; k++) {
+        c = &g_DialogChannels[g_AmbCands[k].index];
+        g_AmbPlay[k].id = ((OBJECT *)c->sound - g_Objects) + ((((unsigned char)c->part - 0x800) * 16 + c->channel) << 16);
+        g_AmbPlay[k].index = g_AmbCands[k].index;
+        g_AmbPlay[k].volume = g_AmbCands[k].volume * g_SoundVolume >> 8;
+        g_AmbPlay[k].pan = g_AmbCands[k].pan * g_SoundVolume >> 8;
+        g_AmbPlay[k].used = 0;
+        g_AmbPlay[k].sample = g_AmbCands[k].sample;
+        int freq = c->volume;
         if (!freq)
             freq = 0x10000;
         Doppler(&freq, (VECTOR *)&g_Listener, (VECTOR *)g_ListenerVel, (VECTOR *)c->pos, (VECTOR *)c->vel);
-        pl->freq = freq;
+        g_AmbPlay[k].freq = freq;
         dx = c->pos[0] - g_Listener.x;
         dy = c->pos[1] - g_Listener.y;
         if (abs(dx) <= 0x8000 && abs(dy) <= 0x8000
             || OBJPTR(g_PlayerState.player, 0x130) == (OBJECT *)c->sound
             || OBJPTR(g_PlayerState.player, 0x13c) == (OBJECT *)c->sound
             || g_PlayerState.player == (OBJECT *)c->sound)
-            pl->angle = 0;
+            ang = 0;
         else
-            pl->angle = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * DBF_RAD2ANGLE) - g_Listener.unknown0c) >> 24;
+            ang = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -DBF_RAD2ANGLE) - g_Listener.unknown0c) >> 24;
+        g_AmbPlay[k].angle = ang;
     }
     for (i = 0; i < 6; i++) {
         if (!g_Sounds[i])
@@ -947,7 +990,7 @@ void UpdateDialogSounds(int time)
             if (g_SoundIds[i] == g_AmbPlay[k].id)
                 break;
         if (k < n) {
-            snd_Unknown56bad0((void *)g_Sounds[i], g_AmbPlay[k].angle, g_AmbPlay[k].volume, g_AmbPlay[k].pan, g_AmbPlay[k].freq);
+            SND_SET((void *)g_Sounds[i], g_AmbPlay[k].angle, g_AmbPlay[k].volume, g_AmbPlay[k].pan, g_AmbPlay[k].freq);
             g_AmbPlay[k].used = 1;
             continue;
         }
@@ -958,12 +1001,14 @@ void UpdateDialogSounds(int time)
         if (pl->used)
             continue;
         for (i = 0; i < 6; i++)
-            if (!g_Sounds[i]) {
-                g_SoundIds[i] = pl->id;
-                g_Sounds[i] = snd_Unknown56baa0(pl->sample, pl->angle, pl->volume, pl->pan, pl->freq, i + 4);
+            if (!g_Sounds[i])
                 break;
-            }
+        if (i < 6) {
+            g_SoundIds[i] = pl->id;
+            g_Sounds[i] = SND_PLAY(pl->sample, pl->angle, pl->volume, pl->pan, pl->freq, i + 4);
+        }
     }
+#undef n
 }
 
 // 0x4be1d0: the length of a sound in 16.16 (its +0x48), 0 without one.
@@ -1474,6 +1519,16 @@ extern unsigned int g_9dae14;                                // 0x9dae14 (not de
 // function runs at each fourth step of 4 ms; +0x28 runs at each step,
 // +0x2c draws, +0x30 ends the record. The next record is g_a02254.
 // near: registers and the order of the stores (the start is in ebx).
+// Wave 4: retail loads g_CurMenu again after the copies to g_Menus.rec
+// (`mov g_CurMenu,%eax; test %eax,%eax; mov $0x10,%ebx` at 0x4bed85); ours
+// uses rec and makes a copy of the loop head. A test with g_CurMenu
+// (0xa02250) and g_a02254 as the first two members of MENUSTACK (one
+// global at 0xa02250) gives retail's load and loop (1140 bytes of 1142):
+// the three globals are probably one structure. This needs a change of
+// menustack.h, which other files use: not done here. After that change
+// the differences left are a zero register (ebx; retail has `xor
+// %eax,%eax` before the eight stores and `test` for the tests) and the
+// registers of t, rate and tick.
 void RunMenus(MENUREC *rec)
 {
     unsigned int t;
@@ -1529,7 +1584,7 @@ void RunMenus(MENUREC *rec)
             g_Unknowna033a0 = t;
             if (!g_Unknowna033c0) {
                 for (i = 0; rate < (unsigned int)(g_a033a4 << 8); i++) {
-                    if (i > 499)
+                    if (i >= 500)
                         break;
                     Sleep(1);
                     now = GetTickCount();
@@ -1549,7 +1604,7 @@ void RunMenus(MENUREC *rec)
             t = g_FrameMax;
             if (g_Unknowna033a0 < g_FrameMin)
                 g_FrameMin = g_Unknowna033a0;
-            if (g_a033b8 > 31999) {
+            if (g_a033b8 >= 32000) {
                 k = g_FrameMin;
                 if (!k)
                     k = 1;
