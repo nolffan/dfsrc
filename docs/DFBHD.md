@@ -670,6 +670,41 @@ file.
   (`gameloop.cpp` `FindNameId` 0x4bd0d0): the comma form, a `for` with
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
+* A constant other than 0 in a callee-saved register (`mov $2,%esi`,
+  then `push %esi` and `mov %esi,mem`), where our code stores the zero
+  register, shows that the constants of the source are wrong. In
+  `shaders.cpp` `InitShaderMaterials` (0x52a9d0) the values are 2, not
+  0.
+* `f(&array[n--])` gives `mov %edi,%eax; push %eax` and the decrement
+  before the call (`button.c` `button_UpdateAll`).
+* A local for a field that a later call uses (`hx = b->hotX;` before
+  the other arguments are calculated) puts the value in a callee-saved
+  register and removes a shared `lea` from ebx (`button.c`
+  `button_DrawAll` 0x5730f0). `if (!p) strcpy(d, a); else strcpy(d,
+  b);` gives the `lea` of d in each branch; `strcpy(d, p ? b : a)`
+  gives one.
+* A pointer that steps on a condition (`if (!g_ScreenChanged) q++;` at
+  the end of the loop body, with `if (g_ScreenChanged) break;` at its
+  start) gives two induction pointers and threaded jumps (`button.c`
+  `button_Keys`).
+* The order of many stores of constants into one struct can be found
+  with a search: change the order of the statements, one at a time, and
+  keep each change that makes the diff smaller (`airweapons.cpp`
+  `HeliEvent` 0x4338c0, the scan structure).
+* An inline function with pointer parameters, called with 0 for them
+  (`HeliAimTarget(obj, 0, 0, &t)`), gives the load of the object
+  argument into a callee-saved register that a test of `&obj` in the
+  caller does not give (`HeliEvent`).
+* Open, with what was tried (wave 3): tails that retail does not merge
+  when each `case` ends with the same `sprintf(out, fmt, v); return;`
+  (`scores.cpp` `EndCondText`: locals for the format, `break`, a dead
+  trace; all merge). `mov 0x18(%ecx),%eax; imul 0x24(%ecx),%eax`
+  (`rstream2.cpp` `RSTREAM::Reset`): each order of the operands gives
+  the reverse. A register pushed in the prologue before the first test
+  (`socket.cpp` `net_Address`). The byte of a CRC loop kept in cl
+  (`socket.cpp` `socket_Send`, `socket_SendPacket`): ours keeps it in a
+  stack slot; a `char` local with `& 0xff` keeps it in al but removes
+  one `and`.
 
 * The arguments of a call read into locals (or into dead parameters) in
   the order of retail's loads restart the scratch registers at eax:

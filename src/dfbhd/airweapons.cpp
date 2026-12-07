@@ -476,11 +476,29 @@ void UpdateHeli(OBJECT *obj)
     }
 }
 
+// The target of a helicopter: the locked one, else the one of the sensors
+// (the part of helicopter.cpp's HeliAim that HeliEvent has inline).
+static __inline void HeliAimTarget(OBJECT *obj, OBJECT **target)
+{
+    if (obj) {
+        if (target) {
+            if ((*target = obj->info->target) == 0)
+                *target = OBJ_FIELD(obj, OBJECT *, 0x1ac);
+        }
+    }
+}
+
 // 0x4338c0: the function of the events of a helicopter: the crash (4),
 // the force feedback of a hit (1); then for the player's helicopter of a
 // client its update: the FARP, the flares, the lock of the target, the
 // triggers of the target and of the nodes of its path.
-// near: the registers of the target of the triggers.
+// near (2 bytes less): 1. retail has `je; jne` after the load of the
+// locked target (ours has only the jne). Tried in HeliAimTarget: the store
+// and a separate test, an early return, a local for the value, the whole
+// HeliAim as the inline function. 2. the place of two instructions of the
+// abs before HeightAt (`xor %edx,%eax` and the store are one push sooner
+// in retail). Tried: a local for the value or for the result, the store
+// of delay first. The stores of scan have retail's order now.
 void HeliEvent(OBJECT *obj, int event)
 {
     EVENT *e;
@@ -546,17 +564,17 @@ void HeliEvent(OBJECT *obj, int event)
         g_FlareFirst = 0;
     if (obj->info->target) {
         HeliAimPoint(g_PlayerState.player, 1, 1);
-        scan.place = &g_HeliEyePlace;
-        scan.self = g_PlayerState.player;
-        scan.flags = 0xf7;
-        scan.kind = g_TargetKind;
         scan.range2 = 0x7d00000;
+        scan.self = g_PlayerState.player;
+        scan.place = &g_HeliEyePlace;
+        scan.fov2 = 0x238e38c0;
         scan.range1 = 0x7d00000;
+        scan.fov1 = 0x238e38c0;
         scan.range10 = 0xc80000;
         scan.fov4 = 0x238e38c0;
-        scan.fov2 = 0x238e38c0;
-        scan.fov1 = 0x238e38c0;
         scan.side = g_PlayerState.player->side;
+        scan.kind = g_TargetKind;
+        scan.flags = 0xf7;
         if (!ScanTarget(&scan, obj->info->target, 0)) {
             obj->info->target = 0;
             INFO_INT(obj->info, 0x38) &= ~1;
@@ -574,12 +592,7 @@ void HeliEvent(OBJECT *obj, int event)
         }
     }
     // The target: the locked one, else the one of the sensors.
-    if (obj && &obj) {
-        t = obj->info->target;
-        if (!t)
-            t = OBJ_FIELD(obj, OBJECT *, 0x1ac);
-    } else
-        t = obj;
+    HeliAimTarget(obj, &t);
     if (t) {
         SetTrigBit444a20(obj->group, t->group);
         SetTrigBit444ab0(obj->pathid, t->group);

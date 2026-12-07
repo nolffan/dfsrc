@@ -742,14 +742,18 @@ extern int g_ViewBottom;                                     // 0x9f36ec
 
 // 0x51a330: the end of the game: its title in a box and, in the games of
 // teams, the score of each team. near: retail keeps a call of MenuText
-// in each branch of the winner (at the end of the function); VC6 shares
-// one call.
+// in each branch of the winner, and the code of the winner is at the end
+// of the function (each branch jumps back); VC6 shares one call and keeps
+// the code in its place. Tried: `goto` to a block after the return with a
+// call and a `goto` back in each branch (VC6 gives the same code as the
+// if/else chain). The same class as EndCondText.
 void DrawGameOver(void)
 {
     char text[0x200];
     int color = g_TextColor;
     int teams;
     char *title;
+    char *name;
 
     SetStatFields(0x28, 0x3d8);
     if (g_GameType != 1 && g_GameType != 3 && g_GameType != 7
@@ -772,9 +776,11 @@ void DrawGameOver(void)
     DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom - 8, title, 0xff);
     DrawTextAt2(&g_GameFonts[3], 0x200, 300, title, color, 1);
     if (teams) {
-        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_BLUETEAM", "!Blue Team"), g_GameStats.bluescore);
+        name = MenuTextDefault("Overlays", "STROVER_BLUETEAM", "!Blue Team");
+        sprintf(text, "%s : %ld", name, g_GameStats.bluescore);
         DrawTextAt2(&g_GameFonts[3], 0x200, 0x19c, text, color, 1);
-        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team"), g_GameStats.redscore);
+        name = MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team");
+        sprintf(text, "%s : %ld", name, g_GameStats.redscore);
         DrawTextAt2(&g_GameFonts[3], 0x200, 0x1bc, text, color, 1);
     }
 }
@@ -1185,38 +1191,53 @@ struct ENDCOND {
 
 // 0x51b3f0: the text of a condition of the end of the game. Retail bug:
 // a condition of an unknown kind is given to sprintf as its format.
-// near: retail has a whole call of sprintf in each case; VC6 shares one.
+// near (retail 408 bytes, ours 216): retail has a whole call of sprintf and
+// its own return in each case; VC6 joins the tails here. Retail calls
+// MenuTextDefault before it pushes the value (the text is in a local first).
+// Tried: the nested call (332 bytes: the value is pushed first), `break`
+// in place of `return`, a local of its own in each case, a dead trace
+// after the switch.
 void EndCondText(char *out, ENDCOND *cond)
 {
     int v = cond->value;
+    char *fmt;
 
     switch (cond->kind) {
     case 0:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_XP", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_XP", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 1:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ENEMYKILLS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ENEMYKILLS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 2:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ZONETIME", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ZONETIME", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 3:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUETGTS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUETGTS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 4:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDTGTS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDTGTS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 5:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_FLAGS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_FLAGS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 6:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUEFLAGS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUEFLAGS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 7:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDFLAGS", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDFLAGS", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     case 8:
-        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_TIMELIMIT", "!?? %ld"), v);
+        fmt = MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_TIMELIMIT", "!?? %ld");
+        sprintf(out, fmt, v);
         return;
     default:
         sprintf(out, (char *)cond, v);
