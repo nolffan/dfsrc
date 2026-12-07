@@ -2926,12 +2926,17 @@ void ServerSetDelay(int delay)
 // The distance of a and b on the ground (whole units).
 static inline unsigned int FlatDistance(OBJECT *a, OBJECT *b)
 {
-    return Distance(abs(a->pos.x - b->pos.x), abs(a->pos.y - b->pos.y), 0) >> 16;
+    int dx = abs(a->pos.x - b->pos.x);
+
+    return Distance(dx, abs(a->pos.y - b->pos.y), 0) >> 16;
 }
 
 // 0x4a7d20: the nearest soldier of a player of another side (in the
 // game), or 0.
-// near: retail keeps best in edi and me in a stack slot; ours the reverse.
+// near: retail keeps best in edi and me in a stack slot (it loads me again
+// in each turn); ours the reverse. The local dx of FlatDistance gives
+// retail order of the two differences. Tried: the differences in the
+// function (no inline), VECTOR parameters, best set before me.
 OBJECT *NearestEnemy(SVRPLAYER *pl)
 {
     unsigned int bestd;
@@ -4090,12 +4095,13 @@ extern "C" int EventPriority(EVENTREC *r, SVRPLAYER *pl);    // 0x4a33d0
 // 0x4a33d0: the priority of the event r for the player pl: -1 for an
 // event of its own soldier, else 0x400 less the distance of the soldier
 // from the line of the event (0 when it is farther).
-// near: registers and stack slots (retail keeps pl in ebx and the place of
-// the event in ecx, edi, esi).
+// The names of the four angle values set their slots (hc and ps get the
+// slots of the parameters). The order of the other slots comes from the
+// number of uses of each local (t has the most), then from the order of the
+// declarations.
 int EventPriority(EVENTREC *r, SVRPLAYER *pl)
 {
-    int sp;
-    int cy;
+    int hs, hc, ps, pc;
     int t;
     int dx;
     int dy;
@@ -4104,33 +4110,29 @@ int EventPriority(EVENTREC *r, SVRPLAYER *pl)
     int w;
     int x, y, z;
     int d;
+    int px, py, pz;
 
     if (r->obj && &g_Objects[r->obj - 1] == pl->obj)
         return -1;
-    {
-        int sy;
-        int cp;
-
-        SinCos2(r->yaw, &sy, &cy);
-        SinCos2(r->pitch, &sp, &cp);
-        dx = FixedMul22(cp, cy) >> 6;
-        dy = FixedMul22(cp, sy) >> 6;
-        dz = sp >> 6;
-    }
+    SinCos2(r->yaw, &hs, &hc);
+    SinCos2(r->pitch, &ps, &pc);
+    dx = FixedMul22(pc, hc) >> 6;
+    dy = FixedMul22(pc, hs) >> 6;
+    dz = ps >> 6;
     x = r->pos.x;
     y = r->pos.y;
     z = r->pos.z;
     t = pl->obj->pos.x - x;
     u = pl->obj->pos.y - y;
     w = pl->obj->pos.z - z;
-    t = FixedMul(t, dx);
-    u = FixedMul(u, dy);
-    w = FixedMul(w, dz);
-    t = w + u + t;
-    w = FixedMul(t, dx);
-    u = FixedMul(t, dy);
-    dz = FixedMul(t, dz);
-    d = Distance(abs(pl->obj->pos.x - w - x), abs(pl->obj->pos.y - u - y), abs(pl->obj->pos.z - dz - z)) / 0x10000;
+    t = FixedMul(t, dx) + FixedMul(u, dy) + FixedMul(w, dz);
+    px = FixedMul(t, dx);
+    py = FixedMul(t, dy);
+    pz = FixedMul(t, dz);
+    px = abs(pl->obj->pos.x - px - x);
+    py = abs(pl->obj->pos.y - py - y);
+    pz = abs(pl->obj->pos.z - pz - z);
+    d = Distance(px, py, pz) / 0x10000;
     if (d >= 0x400)
         return 0;
     return 0x400 - d;

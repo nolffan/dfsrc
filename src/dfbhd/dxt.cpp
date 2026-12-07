@@ -256,13 +256,13 @@ void AllocPicture(PICTURE *pic, int width, int height)
     memset(pic->data, 0, pic->size * 4);
 }
 
-// The parts of the header of a .pcx file that SaveImage writes.
+// The header (its start; SaveImage writes the palette and the filler from
+// arrays of its own) of a .pcx file that SaveImage writes.
 struct PCXHEAD1 {
     char manufacturer, version, encoding, bits;
     short xmin, ymin, xmax, ymax;
     short hdpi, vdpi;
-};
-struct PCXHEAD2 {
+    char pal[48];
     char reserved, planes;
     short bpl;
     short palinfo;
@@ -279,14 +279,11 @@ int SaveImage(IMAGEFILE *img, char *name)
     unsigned char *buf;
     unsigned char *data;
     int bpl;
-    unsigned char *p;
-    int n;
+    unsigned char *q;
     int w;
-    int step;
     int h, y, x, i;
     unsigned char cnt, code;
     FILE *f;
-    PCXHEAD2 h2;
     PCXHEAD1 h1;
     unsigned char pal[48];
     unsigned char filler[58];
@@ -312,11 +309,11 @@ int SaveImage(IMAGEFILE *img, char *name)
     h1.ymax = h - 1;
     h1.hdpi = 75;
     h1.vdpi = 75;
+    h1.reserved = 0;
+    h1.planes = 3;
+    h1.bpl = bpl;
+    h1.palinfo = 1;
     memset(pal, 0, sizeof(pal));
-    h2.reserved = 0;
-    h2.planes = 3;
-    h2.bpl = bpl;
-    h2.palinfo = 1;
     memset(filler, 0, sizeof(filler));
     fwrite(&h1.manufacturer, 1, 1, f);
     fwrite(&h1.version, 1, 1, f);
@@ -329,29 +326,32 @@ int SaveImage(IMAGEFILE *img, char *name)
     fwrite(&h1.hdpi, 2, 1, f);
     fwrite(&h1.vdpi, 2, 1, f);
     fwrite(pal, 0x30, 1, f);
-    fwrite(&h2.reserved, 1, 1, f);
-    fwrite(&h2.planes, 1, 1, f);
-    fwrite(&h2.bpl, 2, 1, f);
-    fwrite(&h2.palinfo, 2, 1, f);
+    fwrite(&h1.reserved, 1, 1, f);
+    fwrite(&h1.planes, 1, 1, f);
+    fwrite(&h1.bpl, 2, 1, f);
+    fwrite(&h1.palinfo, 2, 1, f);
     fwrite(filler, 0x3a, 1, f);
     buf = (unsigned char *)fmem_TempAlloc(0x1000);
     if (!buf)
         return 3;
-    step = w * 4;
-    p = data;
     for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-            buf[x] = p[x * 4 + 2];
-            buf[w + x] = p[x * 4 + 1];
-            buf[w * 2 + x] = p[x * 4];
+        q = data + y * w * 4;
+        for (x = 0; x < w; x++, q += 4) {
+            buf[x] = q[2];
+            buf[w + x] = q[1];
+            buf[w * 2 + x] = q[0];
         }
-        n = bpl * 3;
-        for (i = 0; i < n; i += cnt) {
+        for (i = 0; i < bpl * 3; i += cnt) {
             c = buf[i];
             cnt = 1;
-            while (buf[i + cnt] == c && ++cnt < 0x3f)
-                ;
-            if (i + cnt > n)
+            while (1) {
+                if (buf[i + cnt] != c)
+                    break;
+                cnt++;
+                if (cnt >= 0x3f)
+                    break;
+            }
+            if (i + cnt > bpl * 3)
                 cnt = bpl * 3 - i;
             if (cnt == 1) {
                 if ((c & 0xc0) == 0xc0) {
@@ -367,7 +367,6 @@ int SaveImage(IMAGEFILE *img, char *name)
                 fwrite(&c, 1, 1, f);
             }
         }
-        p += step;
     }
     fmem_TempFree(buf);
     fclose(f);
@@ -789,7 +788,7 @@ int LoadPicture(IMAGEFILE *img, char *name)
     unsigned char *buf;
     unsigned char val;
     int size, i, n;
-    unsigned char *p;
+    unsigned char *p, *q;
     DWORD *row;
     PCXHEAD h;
     DWORD pal[256];

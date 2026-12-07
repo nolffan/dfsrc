@@ -154,12 +154,14 @@ int LoadModel(char *file);                                   // 0x4f66d0 (grm.cp
 #define MDL_INT(m, off) (*(int *)((m) + (off)))
 
 // The functions of the parts of a loaded model from its tags (+0x40..).
-inline void ModelFns(char *m, char *scratch)
+inline void ModelFns(char *m)
 {
-    GetModelFns(MDL_INT(m, 0x40), m + 0x70, scratch);
-    GetModelFns(MDL_INT(m, 0x44), m + 0x74, scratch);
-    GetModelFns(MDL_INT(m, 0x48), m + 0x78, scratch);
-    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, scratch);
+    int scratch;
+
+    GetModelFns(MDL_INT(m, 0x40), m + 0x70, &scratch);
+    GetModelFns(MDL_INT(m, 0x44), m + 0x74, &scratch);
+    GetModelFns(MDL_INT(m, 0x48), m + 0x78, &scratch);
+    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, &scratch);
     MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
 }
 
@@ -169,8 +171,8 @@ inline void ModelFns(char *m, char *scratch)
 // 0x43d6a0: loads the models of an object type (the model, the model of
 // the far view, the damaged one, the "xb" of an "xa", the shadow and the
 // model of the cockpit); a missing model is told.
-// near: retail keeps loaded in the slot of item, and reads the first
-// name into a register.
+// The scratch word is a local of the inline ModelFns (thus loaded gets the
+// slot of item).
 void LoadItem(int item)
 {
     int tag;
@@ -179,7 +181,6 @@ void LoadItem(int item)
     int i;
     char *m;
     int loaded;
-    char scratch[4];
     char name[16];
     char text[128];
 
@@ -191,14 +192,14 @@ void LoadItem(int item)
     def = &g_ObjDefs[i];
     if (DEF_PTR(i, 0xbc))
         return;
-    if (*((char *)def + 0x3c)) {
-        if (OBJ_FIELD(def, int, 0x38) == 3)
+    if (*DEF_STR(i, 0x3c)) {
+        if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 3)
             SetNoShadowMask(1);
         DEF_PTR(i, 0xbc) = LoadGpmModel(DEF_STR(i, 0x3c), &loaded);
         SetNoShadowMask(0);
         if (loaded) {
             m = DEF_PTR(i, 0xbc);
-            ModelFns(m, scratch);
+            ModelFns(m);
             tag = MDL_INT(m, 0x40);
         }
         if (!DEF_PTR(i, 0xbc))
@@ -207,7 +208,7 @@ void LoadItem(int item)
     if (*DEF_STR(i, 0x4c)) {
         DEF_PTR(i, 0xc0) = LoadGpmModel(DEF_STR(i, 0x4c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc0), scratch);
+            ModelFns(DEF_PTR(i, 0xc0));
         if (!DEF_PTR(i, 0xc0) && *(short *)DEF_STR(i, 0x15c))
             missing++;
         sprintf(name, "%s", DEF_STR(i, 0x4c));
@@ -216,28 +217,30 @@ void LoadItem(int item)
             name[strlen(name) - 1] = 'b';
             DEF_PTR(i, 0xc4) = LoadGpmModel(name, &loaded);
             if (loaded)
-                ModelFns(DEF_PTR(i, 0xc4), scratch);
+                ModelFns(DEF_PTR(i, 0xc4));
         }
     }
     if (!DEF_PTR(i, 0xc4) && *DEF_STR(i, 0x5c)) {
         DEF_PTR(i, 0xc4) = LoadGpmModel(DEF_STR(i, 0x5c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc4), scratch);
+            ModelFns(DEF_PTR(i, 0xc4));
     }
     if (*DEF_STR(i, 0x6c)) {
         DEF_PTR(i, 0xc8) = LoadGpmModel(DEF_STR(i, 0x6c), &loaded);
         if (loaded)
-            ModelFns(DEF_PTR(i, 0xc8), scratch);
+            ModelFns(DEF_PTR(i, 0xc8));
     }
     if (*DEF_STR(i, 0x8c)) {
         DEF_PTR(i, 0xe4) = LoadGpmModel(DEF_STR(i, 0x8c), &loaded);
         if (loaded) {
+            int scratch;
+
             m = DEF_PTR(i, 0xe4);
             tag = tag == 'org0' ? 'shd2' : 'shdw';
-            GetModelFns(tag, m + 0x70, scratch);
-            GetModelFns(tag, m + 0x74, scratch);
-            GetModelFns(tag, m + 0x78, scratch);
-            GetModelFns(tag, m + 0x7c, scratch);
+            GetModelFns(tag, m + 0x70, &scratch);
+            GetModelFns(tag, m + 0x74, &scratch);
+            GetModelFns(tag, m + 0x78, &scratch);
+            GetModelFns(tag, m + 0x7c, &scratch);
             MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
         }
     }

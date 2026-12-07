@@ -188,17 +188,21 @@ int str_Split(char *s, char *out, char **argv)
     return n;
 }
 
-/* near: retail loads *s again from memory where ours uses al (the first
- * isdigit of the loop), and pushes ebx before the early return. Tried:
- * while (*s) with s++ (pushes ebx first, but no early return), s[0],
- * strlen(s) == 0, the early return before a while loop. */
+/* near: retail pushes ebx at the start, before the early return (ours
+ * pushes it after the return). The read of the character as a short gives
+ * retail's loads of *s from memory. A plain while loop pushes ebx first but
+ * has no separate `return 0` (238 bytes: retail is that code with a copy of
+ * the epilogue for an empty string). Tried: while with s++, s[0],
+ * strlen(s) == 0, the early return before a while or a for loop, v = 0
+ * after the test, `return v`, a goto to the end, if/else around the loop,
+ * the test in an inline function. */
 /* 0x567c70: the value of a hexadecimal number. */
 unsigned int str_Hex(char *s)
 {
     unsigned int v;
 
     v = 0;
-    if (!*s)
+    if (!(*(short *)s & 0xff))
         return 0;
     do {
         if (!isdigit(*s) && !(*s >= 'A' && *s <= 'F') && !(*s >= 'a' && *s <= 'f'))
@@ -209,7 +213,9 @@ unsigned int str_Hex(char *s)
             v = v * 16 + *s - 'A' + 10;
         else
             v = v * 16 + *s - 'a' + 10;
-    } while (*++s);
+
+        s++;
+    } while ((*(short *)s & 0xff));
     return v;
 }
 
