@@ -1015,7 +1015,13 @@ extern int g_9d9cec[10];                                     // 0x9d9cec (script
 // the scope, the HUD, the zoom and the range of the sight, the fire and
 // the reload, the use of a vehicle, the change of the weapon and the
 // grenades; some debug commands. 1: the command is taken.
-// near: 8 bytes less (registers, block order).
+// near: the order of the cases. VC6 emits the case bodies in source
+// order, and retail's bodies are not in the order of the command
+// numbers: at 0x48a471 retail has the bodies in the order 170 (the
+// message 0xad or 0xaa), 165, 164, 158, 166, 159, 167, 161; ours has 158,
+// 159, 161, 164..168, 170. Thus nearcheck sees `or $0x200` against `or
+// $1` at 0x48a54f (no wrong constant). To do: read retail's jump table
+// and put all the cases in the order of retail's bodies.
 int TroopCommand(int cmd, int a, int b, int c, int d)
 {
     OBJECT *obj;

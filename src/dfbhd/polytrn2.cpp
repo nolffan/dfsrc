@@ -999,19 +999,28 @@ GMaterial *g_TerrainMat;                                     // 0xe6d9ec
 
 // 0x53b6b0: draws the tiles of UpdateTerrain with their render targets (lit
 // by the lights near them), then the tiles near the eye.
+// near: the stack slots (the instruction count is the same, 970). Retail's
+// frame is 0x188 bytes, ours 0x198. Retail keeps i of the sort at -4 and
+// the count of the inner loop in the slot of v (8); in the loop of the
+// far tiles the pointer into g_FarTiles is in the slot of v and i at
+// -0x2c. Ours has i in the slot of v in the two loops. Wave 4 found: the
+// far tiles are read as g_FarTiles[i] (the base of retail's pointer is
+// +0x18, the node), tmp and the two tile records are block locals (they
+// share the slot -0x20), and the stage matrix is copied from the result
+// of FMulMatrix. Tried: the order of the declarations of i and j (the
+// same code), a different variable for the loop of the far tiles (the
+// base of the pointer goes back to +4).
 extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
 {
     IDirect3DDevice8 *dev;
-    int j;
-    DRAWTILE *t;
     int i;
+    int j;
     int nlights;
     int *lights;
     int vis;
     int first;
     NEARTILE *nt;
     float fx;
-    TILEINFO tile;
     D3DXVECTOR3 a;
     D3DXVECTOR3 b;
     VECTOR va;
@@ -1020,7 +1029,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     D3DXMATRIX m;
     D3DLIGHT8 light;
     D3DXMATRIX world;
-    DRAWTILE tmp;
+    D3DXMATRIX *pm;
     D3DVECTOR dir;
 
     dev = Ghw_GetDevice();
@@ -1043,8 +1052,9 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
         m._21 = 1.0f;
         m._31 = 0.0f;
         m._44 = 1.0f;
-        m = *FMulMatrix(&g_b808c8, &m);
-        g_StageMatrix[12] = m;
+        pm = FMulMatrix(&g_b808c8, &m);
+        m = *pm;
+        g_StageMatrix[12] = *pm;
         Ghw_SetAlphaRef(0x80);
     }
     Ghw_SetE9e6b4(1);
@@ -1054,6 +1064,8 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     for (i = 0; i < g_TerrainE70fe8; i++) {
         for (j = 0; j < i; j++) {
             if (*(float *)&g_FarTiles[j].unknown14 > *(float *)&g_FarTiles[j + 1].unknown14) {
+                DRAWTILE tmp;
+
                 tmp = g_FarTiles[j];
                 g_FarTiles[j] = g_FarTiles[j + 1];
                 g_FarTiles[j + 1] = tmp;
@@ -1061,24 +1073,25 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
         }
     }
     for (i = 0; i < g_TerrainE70fe8; i++) {
-        t = &g_FarTiles[i];
-        if (GetLodTile(t->level, t->key, t->lod, (LODINFO *)&tile))
+        TILEINFO tile;
+
+        if (GetLodTile(g_FarTiles[i].level, g_FarTiles[i].key, g_FarTiles[i].lod, (LODINFO *)&tile))
             continue;
-        g_TerrainE752dc[t->level]++;
-        D3DXMatrixTranslation(&world, (float)t->bx, 0.0f, (float)t->by);
+        g_TerrainE752dc[g_FarTiles[i].level]++;
+        D3DXMatrixTranslation(&world, (float)g_FarTiles[i].bx, 0.0f, (float)g_FarTiles[i].by);
         dev->SetTransform(D3DTS_WORLD, &world);
         if (!g_TerrainDrawing)
             continue;
         nlights = 0;
         if (g_TerrainStreams) {
-            fx = (float)t->bx;
-            a.x = fx + t->node->x0;
-            b.y = t->node->y0;
-            fx = (float)t->by;
-            b.z = fx + t->node->z0;
-            b.x = (float)t->bx + t->node->x1;
-            a.y = t->node->y1;
-            a.z = fx + t->node->z1;
+            fx = (float)g_FarTiles[i].bx;
+            a.x = fx + g_FarTiles[i].node->x0;
+            b.y = g_FarTiles[i].node->y0;
+            fx = (float)g_FarTiles[i].by;
+            b.z = fx + g_FarTiles[i].node->z0;
+            b.x = (float)g_FarTiles[i].bx + g_FarTiles[i].node->x1;
+            a.y = g_FarTiles[i].node->y1;
+            a.z = fx + g_FarTiles[i].node->z1;
             D3DToVec(&vb, &b);
             D3DToVec(&va, &a);
             lights = FindLights(&vb, &va, &nlights, 16);
@@ -1095,7 +1108,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
             dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
         dev->SetStreamSource(0, tile.vb, 0x20);
         dev->SetIndices(tile.ib, tile.base);
-        SelectTerrainTarget(t->level, t->key, t->bx, t->by);
+        SelectTerrainTarget(g_FarTiles[i].level, g_FarTiles[i].key, g_FarTiles[i].bx, g_FarTiles[i].by);
         if (nlights && !g_ViewNoSea) {
             first = 1;
             for (j = 0; j < nlights; j++) {
@@ -1121,7 +1134,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                 else
                     Ghw_SelectMaterial(g_TerrainLitMat, 0);
             }
-            mat.Ambient = *(D3DCOLORVALUE *)&g_FogWhite[t->level];
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogWhite[g_FarTiles[i].level];
             dev->SetMaterial(&mat);
             DRAW_TILEINFO_COUNT(dev, tile);
             if (!g_View60) {
@@ -1131,7 +1144,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                 else
                     Ghw_SelectMaterial(g_TerrainLitMat2, 0);
             }
-            mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[g_FarTiles[i].level];
             dev->SetMaterial(&mat);
             DRAW_TILEINFO_COUNT(dev, tile);
         } else {
@@ -1143,7 +1156,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                     Ghw_SelectMaterial(g_TerrainMat, 0);
             }
             if (g_ViewNoSea || !g_View60) {
-                mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+                mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[g_FarTiles[i].level];
                 dev->SetMaterial(&mat);
             }
             DRAW_TILEINFO_COUNT(dev, tile);
@@ -1182,6 +1195,8 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     for (i = 0; i < g_NumNearTiles; i++) {
         nt = &g_NearTiles[i];
         for (j = 0; j < 4; j++) {
+            TILEINFO tile;
+
             memset(&tile, 0, sizeof(tile));
             if (GetStreamTile(j, nt->key, nt->unknown08, (RTILEINFO *)&tile) || !tile.count)
                 continue;

@@ -1094,6 +1094,59 @@ file.
   does not have (`neticon.cpp` `BuildStateMsg` 0x428330, `units.cpp`
   `ServerUpdatePlayers`): `sizeof` for one of the lengths removes it
   but makes the length an immediate.
+* (wave 4) The base of the pointer that VC6 makes for a loop over an
+  array of structures is the offset that the source of the loop body
+  reads most (when two offsets are equal, the lowest). To read a field
+  from the array again, not from a local copy, moves the base
+  (`overlay.cpp` `KeyCommands` 0x463570: `!(g_KeyCmdDefs[j].flags &
+  4)`; `polytrn2.cpp` `DrawTerrainTiles` 0x53b6b0: `g_FarTiles[i].node`
+  gives the base +0x18, a local pointer `t = &g_FarTiles[i]` gives +4).
+* (wave 4) A loop over the output coordinates with `x * 2`, `x * 2 +
+  1`, `x * 2 + 2` gives one variable that is equal to the largest
+  offset (it starts at 2, the test is `< 0x402`) with `lea -2` and
+  `lea -1`. A loop written `for (x = 2; x < 0x402; x += 2)` with `x -
+  2` gets a new base (`polytrn2.cpp` `MakeDepthMips` 0x53e6f0).
+* (wave 4) An inline function for the index of a map
+  (`MapHeight(x, y)` with `(y & 0x3ff) << 10`) stops the fold of the
+  mask and the shift into the loop variable (`MakeDepthMips`).
+* (wave 4) A structure of two bytes that is copied to locals is loaded
+  as one 16-bit word (`mov (%edi),%ax`), and the fields are then `al`
+  and `ah`. Locals that get no register are read again from the source
+  memory (`MakeDepthMips`, the inline `MipAt` that returns a
+  `MIPENTRY`).
+* (wave 4) The order in which VC6 loads the variables again after a
+  loop is the order of their first use in the function. A dead `n = 0;`
+  as the first statement changes this order (`MakeDepthMips`).
+* (wave 4) `n--; if (n >= 0) { q = base; do { ... } while (--n >= 0);
+  }` puts the load of the constant pointer after the guard (`dec; js;
+  mov $base`). `q = base; for (n--; n >= 0; n--)` puts it before the
+  guard (`MakeDepthMips`).
+* (wave 4) Stores through a local pointer to a part of a structure
+  (`EWEP *w = EWEPOF(obj); w->pitch = ...`) make VC6 load the other
+  fields of the object again after each store. Stores through a cast
+  macro of the object do not (`arty.cpp` `EwepUpdate` 0x4d41f0).
+* (wave 4) A copy of a structure through two pointer locals (`s =
+  &gun->place.pos; d = &place->pos; *d = *s;`) gives `lea` of the
+  source, `mov` of the destination, and no zero register for the
+  stores of 0 that follow (`arty.cpp` `EwepAttach` 0x4d4a60).
+* (wave 4) Float locals that get a second value give `flds m; fmul
+  %st(n)`. Float locals with one value give `fld %st(n); fmuls m`. A
+  local structure of floats whose address is not taken keeps x and y in
+  memory and forwards z. The locals of an inline function share their
+  slots with the block locals of the caller (`main.cpp` `DrawSway`
+  0x467d70).
+* (wave 4) Records that are block locals of different blocks share one
+  slot (`DrawTerrainTiles`: the record of the swap and the two tile
+  records are all at -0x20). Function locals do not.
+* (wave 4) A comparison `a - r > b` gives `cmp; jg`. Retail's `cmp; jl`
+  with the operands in the other order is `b < a - r` (`scan.cpp`
+  `RayParts` 0x4c4c00). A loop that moves the pointer parameter (`for
+  (i = 0; i < count; i++, objs++)`) keeps the parameter in its
+  register with no second pointer.
+* (wave 4) VC6 emits the bodies of the cases of a `switch` in the
+  order of the source. When the bodies of retail are not in the order
+  of the case numbers, the source had this order (`player.cpp`
+  `TroopCommand` 0x489cc0).
 
 ## The translation units
 

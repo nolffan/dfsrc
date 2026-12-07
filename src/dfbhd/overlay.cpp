@@ -1469,8 +1469,8 @@ extern "C" int OverlayKey(int key)
 // 0x40: only then.
 // Retail bug: the released keys read the flag 0x200 of the command of the
 // key's index and the time of the command's index (docs/RETAIL_BUGS.md).
-// near: retail keeps d in the frame and the bits in edi; the base of the
-// pointer of the first search loop is +4 in retail, +8 in ours.
+// The first search loop reads the flags of the command again for the
+// test of 4: the base of the pointer that VC6 makes is then the flags.
 extern "C" void KeyCommands(int target)
 {
     int ev;
@@ -1552,7 +1552,7 @@ extern "C" void KeyCommands(int target)
                 type = g_KeyCmdDefs[j].type;
                 if ((type == 8 || type == 12) && type != g_CmdFilter)
                     continue;
-                if (g_KeyCmdDefs[j].key3 && !(flags & 4) && g_KeyDown[g_KeyCmdDefs[j].key3]
+                if (g_KeyCmdDefs[j].key3 && !(g_KeyCmdDefs[j].flags & 4) && g_KeyDown[g_KeyCmdDefs[j].key3]
                     && g_KeyCmdDefs[j].key == k) {
                     QueueCommand(g_KeyCmdDefs[j].id, target, 0, g_KeyTime[k], 0);
                     goto next;
