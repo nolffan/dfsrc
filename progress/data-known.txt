@@ -100,8 +100,4 @@ dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	prgt@tF
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mciapAC
-dfbhd.exe	ours	pewe 2M
+dfbhd.exe	ours	mcia0AC

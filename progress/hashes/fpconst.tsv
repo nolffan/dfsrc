@@ -217,6 +217,11 @@ dfbhd.exe	keyremap.obj	_Gamma_slider	101	8	45d2b662d9d490ae9b932759c910b26b9a874
 dfbhd.exe	keyremap.obj	_Gamma_slider	107	8	4cfa5b42ca669328764e67cd9a34bb8f90b16ed7ca8d85e8443783d7ccce15ed
 dfbhd.exe	keyremap.obj	_CB_Gamma	57	8	45d2b662d9d490ae9b932759c910b26b9a874065de620f4ac0a3a23a65e40b8c
 dfbhd.exe	keyremap.obj	_CB_Gamma	63	8	4cfa5b42ca669328764e67cd9a34bb8f90b16ed7ca8d85e8443783d7ccce15ed
+dfbhd.exe	wake.obj	_UpdateSplashes	27	4	45a94215e9c3bfa5beb9671fc84dacc62caef68004dc0915b0a71e6fca0e0fe2
+dfbhd.exe	wake.obj	_UpdateSplashes	65	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
+dfbhd.exe	wake.obj	_UpdateSplashes	71	4	7c5c1d9451c2174c1707bf7f3174b294f8d4f28139a3b51c73cc210d920bb412
+dfbhd.exe	wake.obj	_UpdateSplashes	114	4	5bb0feda72d6a05c3629516fc367fd6bee622110a8b03a29df56cd470c739f05
+dfbhd.exe	wake.obj	_UpdateSplashes	144	4	0b9d79ff0fc4d0a77ef398763bbe45c445501e826219f2b6a1aa709411ab631d
 dfbhd.exe	wake.obj	?Draw@SPLASH@@QAEXXZ	311	4	af0ff5439963767457709e63313da23382a6292190e2de1ba9c6c87dc6a1927e
 dfbhd.exe	wake.obj	?Draw@SPLASH@@QAEXXZ	338	4	ba53cf92a6770d8364363314d53a91497fd16fe93e428a4819ae2596080afd73
 dfbhd.exe	dxt.obj	?PartPointMatrix@@YAXPAUMATRIX@@0PAUOBJECT@@PAUPARTPOINT@@PAUGMODELINST@@@Z	193	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28

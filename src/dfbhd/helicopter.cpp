@@ -2359,28 +2359,30 @@ OBJECT *PickUnused(OBJECT *unused, int n, OBJECT **list, OBJECT **used, int m); 
 
 // 0x43aa70: the next target of the player's helicopter (when targeting
 // is on); the server or the host tells the change.
-// near: 36 bytes short; retail keeps obj in esi from the start and the
-// old target in edi and in the slot of obj.
+// near: 1 place. Retail stores scan.place before scan.range2; ours after
+// it. The value of range2 must be set before the angles: retail loads it
+// into edx before the store of scan.self. Tried: 17 orders of the
+// statements of scan, chains of assignments, a local for the range.
 void HeliNextTarget(OBJECT *obj)
 {
-    OBJECT *old;
+    OBJECT *self = obj;
     OBJECT *t;
     SCAN scan;
 
     if (!(g_Replay ? g_SvrAirCfg[6] : g_AirCfg[6]))
         return;
-    old = g_PlayerState.player->info->target;
-    g_LastTargets[g_LastTarget] = old;
+    obj = g_PlayerState.player->info->target;
+    g_LastTargets[g_LastTarget] = obj;
     if (++g_LastTarget == 3)
         g_LastTarget = 0;
     HeliAimPoint(g_PlayerState.player, 1, 1);
     scan.self = g_PlayerState.player;
-    scan.fov2 = 0x15555540;
-    scan.fov1 = 0x15555540;
-    scan.fov4 = 0x15555540;
-    scan.place = &g_HeliEyePlace;
     scan.range2 = 0x7d00000;
-    scan.range1 = 0x7d00000;
+    scan.fov2 = 0x15555540;
+    scan.fov1 = scan.fov2;
+    scan.fov4 = scan.fov2;
+    scan.place = &g_HeliEyePlace;
+    scan.range1 = scan.range2;
     scan.range10 = 0xc80000;
     scan.side = g_PlayerState.player->side;
     scan.kind = g_TargetKind;
@@ -2389,33 +2391,33 @@ void HeliNextTarget(OBJECT *obj)
         scan.flags = 0xff;
     t = ScanTargets(&scan, g_Targets, 8);
     if (t) {
-        switch (g_TargetKind) {
-        case 4:
-            t = PickUnused(g_PlayerState.player->info->target, 3, g_Targets, g_LastTargets, 3);
-            break;
-        case 6:
-            break;
-        default:
-            t = PickUnused(g_PlayerState.player->info->target, 8, g_Targets, g_LastTargets, 3);
-            break;
+        if (g_TargetKind == 4) {
+            g_PlayerState.player->info->target =
+                PickUnused(g_PlayerState.player->info->target, 3, g_Targets, g_LastTargets, 3);
+            OBJ_FIELD(self, int, 0x1ac) = 0;
+        } else if (g_TargetKind == 6) {
+            g_PlayerState.player->info->target = t;
+            OBJ_FIELD(self, int, 0x1ac) = 0;
+        } else {
+            g_PlayerState.player->info->target =
+                PickUnused(g_PlayerState.player->info->target, 8, g_Targets, g_LastTargets, 3);
+            OBJ_FIELD(self, int, 0x1ac) = 0;
         }
-        g_PlayerState.player->info->target = t;
-        OBJ_FIELD(obj, int, 0x1ac) = 0;
     } else {
         g_PlayerState.player->info->target = 0;
         memset(g_LastTargets, 0, sizeof(g_LastTargets));
     }
     if (!g_Multiplayer)
         return;
-    if (g_PlayerState.player->info->target == old)
+    if (obj == g_PlayerState.player->info->target)
         return;
     if (g_Replay) {
-        g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
+        g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, self, 1);
         if (g_ServerMsg.len > 0) {
             g_SendFlags = 0xc;
             ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
         }
-    } else if (g_9f2194 && obj == g_PlayerState.player) {
+    } else if (g_9f2194 && self == g_PlayerState.player) {
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 1);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);

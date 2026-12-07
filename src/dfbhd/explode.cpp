@@ -755,28 +755,35 @@ void NoTarget(OBJECT *obj, int *out);
 // 0x45aed0: the death of a ship: four effects on the water at its place
 // and one at each side (a quarter of its model's +0x60 out), the sound;
 // it sinks (fn moves it) and turns.
-// near: registers (retail keeps &obj->pos in ebx, the model in edi) and
-// the order of the blocks of the matrix.
+// near: only the scratch registers from the call of BreakVehicle on
+// (retail loads b and fn into eax and ecx, ours into edx and eax, and each
+// later temporary is one register further). The pointer to the position
+// that the second argument of GroundHeight reads gives retail's ebx; the
+// divisor of motion[3] is -62. Tried for the scratch registers: the model
+// as an if/else and as `if (!model) model = ...` (a direct load into edi),
+// the body in `if (model) { }`, r in the variable of the model, a dead
+// local for the result of GroundHeight, a PLACE pointer.
 void DeathShipFire(OBJECT *obj, int fn, int b)
 {
+    VECTOR *pl = &obj->pos;
     VECTOR p;
     int model;
     int r;
 
-    GroundHeight(obj->pos.x, obj->pos.y);
+    GroundHeight(obj->pos.x, pl->y);
     model = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
     if (!model)
         return;
     BreakVehicle(obj, fn, b);
     if (!(obj->flags & 0x80000)) {
         if (obj->unknown12c)
-            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), (PLACE *)pl, obj->unknown12c);
         else if (obj->def && obj->def->unknown184)
-            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), (PLACE *)pl, obj->def->unknown184);
         else
-            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), (PLACE *)pl);
     }
-    p.x = obj->pos.x;
+    p.x = pl->x;
     p.y = obj->pos.y;
     p.z = g_Sky.water;
     SpawnEffect(obj, 0, &p, g_e91df0);
@@ -796,10 +803,10 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &p, &p);
     p.z = g_Sky.water;
     SpawnEffect(obj, 0, &p, g_e91de0);
-    PlaySoundDelayed(g_a020a0, &obj->pos, obj);
+    PlaySoundDelayed(g_a020a0, pl, obj);
     obj->func224 = (OBJFN)fn;
     OBJ_FIELD(obj, int, 0x228) = 0;
-    obj->motion[3] = RandomRange(1.5f, 2.5f) / 62;
+    obj->motion[3] = RandomRange(1.5f, 2.5f) / -62;
     obj->motion[5] = -RandomRange(35.0f, 65.0f);
     obj->motion[2] = 0;
 }

@@ -1705,12 +1705,16 @@ void Msg421980(int from, int a, int b)
     Hook468480(a, b);
 }
 
+
+
 // 0x4219b0: the objects in the message are destroyed; the client confirms
 // it.
 // near: the register and the order of the two int stores of the answer.
 // Tried in the m7 round, without result: the other order of the two
 // stores, MSGWRITE of the two values, locals for the two values, q set
-// first.
+// first. Wave 3: one copy of the two as a structure, the dead count n as
+// the local of the first value (retail loads it into eax, which then
+// gets the length 10).
 void MsgKilled(int from, char *msg, int len)
 {
     char *p = msg;
@@ -1841,7 +1845,8 @@ void MsgObjSide(int from, short *msg)
 // 0x421d90: the counter of an object (a timer that the HUD shows): the
 // client keeps the one of the nearest object.
 // near: retail loads time again from its stack slot; ours copies the
-// register.
+// register. Tried: a block local copy of time, a cast of time, the last
+// test written the other way (`if (ok) ...; else return;`): no change.
 void MsgCounter(int from, char *msg)
 {
     char *p = msg;
@@ -1897,7 +1902,6 @@ void Msg421ef0(int from, unsigned short *msg)
 // 0x421f50: a part of the statistics of the end of the game. The parts go
 // into g_StatsBuf; the client asks for the next part, and reads the whole
 // block when it has all of it.
-// near: the message read (MSGREAD) and the registers.
 void MsgGameOverStats(int from, char *msg, int len)
 {
     char *p = msg;
@@ -1909,9 +1913,6 @@ void MsgGameOverStats(int from, char *msg, int len)
     int n = end - p;
     short *q;
     int i, j;
-    STATSCOLUMN *col;
-    STATSPLAYER *pl;
-    int *v;
     char text[0x200];
     char name[32];
     char clan[32];
@@ -1940,54 +1941,53 @@ void MsgGameOverStats(int from, char *msg, int len)
         MSGTRACE(p);
         g_GameStats.numcols = MSGREAD(p, char);
         MSGTRACE(p);
-        for (i = 0, col = g_GameStats.cols; i < g_GameStats.numcols; i++, col++) {
-            col->kind = MSGREAD(p, char);
+        for (i = 0; i < g_GameStats.numcols; i++) {
+            g_GameStats.cols[i].kind = MSGREAD(p, char);
             MSGTRACE(p);
-            col->flags = MSGREAD(p, char);
+            g_GameStats.cols[i].flags = MSGREAD(p, char);
             MSGTRACE(p);
         }
         g_GameStats.numplayers = MSGREAD(p, char);
         MSGTRACE(p);
-        for (i = 0, pl = g_GameStats.players; i < g_GameStats.numplayers; i++, pl++) {
+        for (i = 0; i < g_GameStats.numplayers; i++) {
             clan[0] = 0;
             name[0] = 0;
-            pl->id = MSGREAD(p, char);
+            g_GameStats.players[i].id = MSGREAD(p, char);
             MSGTRACE(p);
             p += ReadText(clan, p, 32);
             MSGTRACE(p);
             p += ReadText(name, p, 32);
+            g_GameStats.players[i].side = MSGREAD(p, char);
             MSGTRACE(p);
-            pl->side = MSGREAD(p, char);
+            g_GameStats.players[i].unknown25 = MSGREAD(p, char);
             MSGTRACE(p);
-            pl->unknown25 = MSGREAD(p, char);
+            g_GameStats.players[i].unknown28 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown28 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown2c = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown2c = MSGREAD(p, short);
+            g_GameStats.players[i].unknown30 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown30 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown38 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown38 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown34 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown34 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown3c = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown3c = MSGREAD(p, short);
+            g_GameStats.players[i].unknown40 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown40 = MSGREAD(p, short);
-            MSGTRACE(p);
-            for (j = 0, v = pl->values; j < g_GameStats.numcols; j++, v++)
-                *v = MSGREAD(p, short);
+            for (j = 0; j < g_GameStats.numcols; j++)
+                g_GameStats.players[i].values[j] = MSGREAD(p, short);
             if (name[0])
                 sprintf(text, "%s %s", name, clan);
             else
                 strcpy(text, clan);
-            StrCopy(pl->name, text, 16);
+            StrCopy(g_GameStats.players[i].name, text, 16);
         }
         g_GameStats.numteams = MSGREAD(p, char);
         MSGTRACE(p);
         for (i = 0; i < g_GameStats.numteams; i++)
-            for (j = 0, v = g_GameStats.teams[i]; j < g_GameStats.numcols; j++, v++)
-                *v = MSGREAD(p, short);
+            for (j = 0; j < g_GameStats.numcols; j++)
+                g_GameStats.teams[i][j] = MSGREAD(p, short);
     }
     g_71f1a8 = 1;
     InitScoreScroll();
@@ -2026,7 +2026,9 @@ void MsgPingTime(int from, char *msg)
 // MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
 // Tried in wave 2: (int)end - (int)p, MSGTRACE of left, of &left (left in
 // memory, still a counter) and of end, the step of p in unsigned numbers
-// (worse). ClientRecv (0x422a80) has the same loop.
+// (worse). ClientRecv (0x422a80) has the same loop. Wave 3: a dead branch
+// that sets p or end from a call (still a counter), reads through inline
+// functions with a `char *&` parameter (more counters).
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2588,7 +2590,6 @@ int BuildShort(short *buf, int size, short v)
 // for each shot of a weapon that has one (obj+0x10c is not -1).
 // Retail bug: without one, the key is not set and the message gets the
 // value that the stack has (docs/RETAIL_BUGS.md).
-// near: registers.
 int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1,
               int v2, int v3, int v4, int v5, int d, int e, int f, int g, int h, char i)
 {
@@ -2617,7 +2618,7 @@ int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1
             OBJF(obj, int, 0x110) = RandomB();
         key = OBJF(obj, int, 0x110);
     }
-    multi = g_Multiplayer != 0;
+    multi = g_Multiplayer ? 0x2b98 : 0x9150;
     p = buf;
     end = buf + size;
     PutShort(p, end, a);
@@ -2634,10 +2635,10 @@ int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1
     PutInt(p, end, d);
     PutInt(p, end, e);
     PutInt(p, end, f);
-    PutChar(p, end, (unsigned int)g >> 24);
-    PutChar(p, end, (unsigned int)h >> 24);
+    PutChar(p, end, g >> 24);
+    PutChar(p, end, h >> 24);
     PutChar(p, end, i);
-    PutInt(p, end, multi ? 0x2b98 : 0x9150);
+    PutInt(p, end, multi);
     return p - buf;
 }
 
@@ -2746,40 +2747,53 @@ int BuildUnknown423580(int *buf, int size, int v)
 
 // 0x4235b0: the objects of flag 1 near the player, the nearest first: one
 // byte of each (the entries of g_NearList, sorted by the distance).
-// near: registers and the order of the blocks.
+// near: 2 places. Retail's frame is 0x10 (two slots that no code uses;
+// ours 8). Retail has the call of Clear after the last return (`jne` to
+// it, and a `jmp` back to the loop); ours has it in line also with the
+// `goto clear`, and with if/else. The count in a local, the distances in
+// locals and the label for `return 0` give the other code of retail.
 int BuildNearList(char *buf, int size)
 {
-    char *p = buf;
     char *end = buf + size;
+    char *p = buf;
     int i;
+    int num;
     OBJECT *obj;
+    int dx, dy, dz, d;
     SORTENTRY *e;
     int n;
 
     if (g_Replay || !g_PlayerState.player)
         return p - buf;
+    num = g_NumObjects;
     if (g_NearList) {
-        if (g_NearList->max < g_NumObjects)
+        if (g_NearList->max < num)
             FreeSortList(&g_NearList);
-        if (g_NearList) {
-            g_NearList->Clear();
-            goto fill;
-        }
     }
-    g_NearList = NewSortList(g_NumObjects);
+    if (g_NearList)
+        goto clear;
+    g_NearList = NewSortList(num);
     if (!g_NearList)
-        return 0;
+        goto fail;
 fill:
     for (i = 0, obj = g_Objects; i <= g_NumObjects; i++, obj++) {
-        if (obj->def && (obj->flags & 1) && obj != g_PlayerState.player)
-            g_NearList->Add(Distance(abs(obj->pos.x - g_PlayerState.player->pos.x),
-                                     abs(obj->pos.y - g_PlayerState.player->pos.y),
-                                     abs(obj->pos.z - g_PlayerState.player->pos.z)), (int)obj, i, 0);
+        if (obj->def && (obj->flags & 1) && obj != g_PlayerState.player) {
+            dx = abs(obj->pos.x - g_PlayerState.player->pos.x);
+            dy = abs(obj->pos.y - g_PlayerState.player->pos.y);
+            dz = abs(obj->pos.z - g_PlayerState.player->pos.z);
+            d = Distance(dx, dy, dz);
+            g_NearList->Add(d, (int)obj, i, 0);
+        }
     }
     g_NearList->Sort();
-    for (n = g_NearList->count, e = g_NearList->entries; n > 0; n--, e++)
+    for (e = g_NearList->entries, n = g_NearList->count; n > 0; n--, e++)
         PutChar(p, end, e->b);
     return p - buf;
+clear:
+    g_NearList->Clear();
+    goto fill;
+fail:
+    return 0;
 }
 
 // 0x423710
@@ -2862,7 +2876,11 @@ void NetSend(int type, int a, int to, void *data, int len)
 // 0x4238d0: replaces each key in the text (the case is not compared) with
 // value; returns the number of keys. Retail bug: the move of the end of the
 // text copies one byte after its end (docs/RETAIL_BUGS.md).
-// near: the loops (retail moves pointers with an offset).
+// near: the loops (retail moves pointers with an offset: it keeps key in
+// edx, k in edi and p - key in the slot of text, calls toupper for the
+// character of p first, and has grow at -8 and count at -4). Tried: an
+// index for the compare loop (worse), the operands of != the other way
+// round (no change).
 int ReplaceText(char *text, char *key, char *value)
 {
     int grow = strlen(value) - strlen(key);
@@ -2932,7 +2950,11 @@ void KillObject(int id, int kind, int arg)
 
 // 0x423b00: the index (0..39) of the ammunition bar of the player's
 // weapon: from its clips and rounds, or from g_96c76c.
-// near: retail does not merge the two tails that clamp the index.
+// near: the blocks are retail's (the division in each arm, `return 39`),
+// but retail loads index into eax at the entry and keeps w in ecx; ours
+// keeps w in eax and loads index where it returns it. Tried: index for
+// the first result too, a local copy of index (esi is used), the clamps
+// as assignments with one `return index` (worse).
 int AmmoBar(int scoped, int index)
 {
     WEAPON *w = OBJF(g_PlayerState.player, WEAPON *, 0xdc);
@@ -2954,21 +2976,21 @@ int AmmoBar(int scoped, int index)
         }
     }
     if (w && (w->def->flags & 8)) {
-        if (w->clips < 0 || !w->def->clipsize) {
+        if (w->clips >= 0 && w->def->clipsize) {
+            index = (w->clips * w->def->clipsize << 16) / 0x190000;
+        } else {
             d = w->def->clipsize * OBJF(w->def, int, 0x30) << 16;
             v = g_96c76c;
             if (v < 0x320000)
                 v = 0x320000;
             if (v > d)
                 v = d;
-            d = v + 0xc0000;
-        } else
-            d = w->clips * w->def->clipsize << 16;
-        index = d / 0x190000;
+            index = (v + 0xc0000) / 0x190000;
+        }
         if (index < 0)
             return 0;
         if (index > 39)
-            index = 39;
+            return 39;
     }
     return index;
 }

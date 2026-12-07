@@ -187,7 +187,7 @@ int PointHidden(VECTOR *p, int h);                           // 0x543370 (tiles.
 void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
 void FindVisibleRooms(void);                                 // 0x524c70
 void FindStaticHit(VECTOR *pos, int *plane, int *hit);       // 0x4753a0 (bms.cpp)
-void AddObjects(OBJECT *objs, int n, int flags, int defflags); // 0x525c20
+void AddObjects(OBJECT *objs, int n, int flags, int objflags); // 0x525c20
 int PlayerCanFire(OBJECT *obj);                              // 0x488920 (player.cpp)
 struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
 void DrawFontText2(struct GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0 (render1.h)
@@ -1178,7 +1178,11 @@ extern int g_ShadowDetail;                                   // 0x9f20c4
 extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
 
 // 0x523810 (near: retail reads the number of the parts of the type
-// again, and puts the block of the two passes after the loop): draws the objects of the list, with the shadows that fall on
+// again through a copy of obj (mov esi,edx; mov 0x24(edx),eax), and puts
+// the block of the two passes after the loop. Tried: an inline function
+// for the number of the parts (no change), the arms of `if (e->flags &
+// 1)` and of `if (pass)` the other way round (the block stays in the
+// loop, and the sums of max change)): draws the objects of the list, with the shadows that fall on
 // them. An object with the flag 1 is drawn in two passes (the part 0 in
 // the lights of the objects, then the other parts in the lights of the
 // world).
@@ -2127,16 +2131,21 @@ RENTRY g_RenderSoldiers[0x1aa];                              // 0xd96960
 #define OBJWEAPONMODEL(o) OBJINT(o, 0x170)
 #define WEAPONDEFMODEL(d) (*(int *)((char *)(d) + 0xc8))
 
-// 0x525c20: the n objects from objs (with all the flags flags, their types
-// with all the flags defflags) that the camera can see: the soldiers
+// 0x525c20: the n objects from objs (with all the flags objflags, their types
+// with all the flags flags) that the camera can see: the soldiers
 // (category 3) into g_RenderSoldiers with the model of their weapon, the
 // other objects (not the buildings) into g_RenderRounds. An object that
 // another object holds is drawn only when that part is drawn. With the
 // flag 0x2000000 (the views) the vehicles of some kinds under the water
 // are not drawn.
-void AddObjects(OBJECT *objs, int n, int flags, int defflags)
+// near: the test of g_9f371c (as AddViewObjects); `lea (ebx,edx)` for
+// r + fogdist (ours (edx,ebx)); retail's zero in ebx from the test of the
+// player on (tried: `w = 0` in an else, a model local that gets 0 in the
+// else). The pointer is the parameter objs and the count a copy of n (no
+// bias). The third parameter is for the flags of the type and 0x2000000,
+// the fourth one for the flags of the object.
+void AddObjects(OBJECT *objs, int n, int flags, int objflags)
 {
-    OBJECT *obj = objs;
     VECTOR c;
     VECTOR v;
     D3DXVECTOR3 eye;
@@ -2159,30 +2168,30 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
     c.z = 0;
     MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
     test = (unsigned)((char)~g_9f371c & 2) >> 1;
-    for (i = n; i > 0; i--, obj++) {
-        if (!obj->used)
+    for (i = n; i > 0; i--, objs++) {
+        if (!objs->used)
             continue;
-        if (obj->flags & 2)
+        if (objs->flags & 2)
             continue;
-        model = obj->model;
+        model = objs->model;
         if (!model)
             continue;
-        if (flags && (obj->flags & flags) != flags)
+        if (objflags && (objs->flags & objflags) != objflags)
             continue;
-        r = obj->radius;
-        if (abs(obj->pos.x - ((VECTOR *)(g_Camera + 4))->x) > r + g_Sky.fogdist)
+        r = objs->radius;
+        if (abs(objs->pos.x - ((VECTOR *)(g_Camera + 4))->x) > r + g_Sky.fogdist)
             continue;
-        if (abs(obj->pos.y - ((VECTOR *)(g_Camera + 4))->y) > r + g_Sky.fogdist)
+        if (abs(objs->pos.y - ((VECTOR *)(g_Camera + 4))->y) > r + g_Sky.fogdist)
             continue;
-        if (defflags) {
-            if (!obj->def)
+        if (flags) {
+            if (!objs->def)
                 continue;
-            if ((obj->def->flags & defflags) != defflags)
+            if ((objs->def->flags & flags) != flags)
                 continue;
         }
-        if (OBJHELD(obj)) {
+        if (OBJHELD(objs)) {
             vis = 0;
-            h = &OBJHELD(obj);
+            h = &OBJHELD(objs);
             for (k = 4; k; k--, h++) {
                 if (*h) {
                     o = &g_Objects2[*h >> 20];
@@ -2193,10 +2202,10 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
             if (!vis)
                 continue;
         }
-        if (obj->def->category == 5)
+        if (objs->def->category == 5)
             continue;
-        if (obj->def->category == 3) {
-            TransformPoint((MATRIX *)(g_Camera + 0xbc), &obj->pos, &v);
+        if (objs->def->category == 3) {
+            TransformPoint((MATRIX *)(g_Camera + 0xbc), &objs->pos, &v);
             if (abs(v.x) >= g_Sky.fogdist + r)
                 continue;
             clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
@@ -2205,21 +2214,21 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
             if (g_715ac0 <= 0xc000)
                 continue;
             if (!(flags & 0x2000000)) {
-                if (OBJBYTE(obj, 0x127)) {
-                    OBJBYTE(obj, 0x127)--;
+                if (OBJBYTE(objs, 0x127)) {
+                    OBJBYTE(objs, 0x127)--;
                 } else {
-                    if (test && !PointHidden(&obj->pos, r))
+                    if (test && !PointHidden(&objs->pos, r))
                         continue;
-                    OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+                    OBJBYTE(objs, 0x127) = (RandomD() & 7) + 0x10;
                 }
             }
-            if (obj == g_PlayerState.player)
-                OBJWEAPONMODEL(obj) = 0;
-            if (OBJWEAPON(obj) && PlayerCanFire(obj) && (w = WeaponDef(OBJWEAPON(obj))) != 0)
-                OBJWEAPONMODEL(obj) = WEAPONDEFMODEL(w);
+            if (objs == g_PlayerState.player)
+                OBJWEAPONMODEL(objs) = 0;
+            if (OBJWEAPON(objs) && PlayerCanFire(objs) && (w = WeaponDef(OBJWEAPON(objs))) != 0)
+                OBJWEAPONMODEL(objs) = WEAPONDEFMODEL(w);
             else
-                OBJWEAPONMODEL(obj) = 0;
-            g_RenderSoldiers[g_d99164].obj = obj;
+                OBJWEAPONMODEL(objs) = 0;
+            g_RenderSoldiers[g_d99164].obj = objs;
             g_RenderSoldiers[g_d99164].frame = g_715ac0;
             g_RenderSoldiers[g_d99164].clip = clip;
             g_RenderSoldiers[g_d99164].x = (short)(v.x >> 16);
@@ -2228,11 +2237,11 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
             g_d99164++;
             continue;
         }
-        if (!OBJINT(obj, 0x274))
-            SetObjectBounds(obj);
-        r = OBJINT(obj, 0x274);
-        PlaceMatrix(&m, &obj->place);
-        TransformPoint(&m, (VECTOR *)((char *)obj + 0x268), &c);
+        if (!OBJINT(objs, 0x274))
+            SetObjectBounds(objs);
+        r = OBJINT(objs, 0x274);
+        PlaceMatrix(&m, &objs->place);
+        TransformPoint(&m, (VECTOR *)((char *)objs + 0x268), &c);
         TransformPoint((MATRIX *)(g_Camera + 0xbc), &c, &v);
         if (abs(v.x) >= g_Sky.fogdist + r)
             continue;
@@ -2240,16 +2249,16 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
         if (clip == 1)
             continue;
         if (!(flags & 0x2000000)) {
-            if (OBJBYTE(obj, 0x127)) {
-                OBJBYTE(obj, 0x127)--;
+            if (OBJBYTE(objs, 0x127)) {
+                OBJBYTE(objs, 0x127)--;
             } else {
                 if (test && !PointHidden(&c, r))
                     continue;
-                OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+                OBJBYTE(objs, 0x127) = (RandomD() & 7) + 0x10;
             }
-        } else if (obj->def->category == 1) {
+        } else if (objs->def->category == 1) {
             height = MESHMAXZ(model->mesh) - MESHMINZ(model->mesh);
-            t = OBJBYTE(obj->def, 0x166);
+            t = OBJBYTE(objs->def, 0x166);
             if (t == 3 || t == 4) {
                 if (c.z - g_Sky.water < height >> 1)
                     continue;
@@ -2258,7 +2267,7 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
                     continue;
             }
         }
-        g_RenderRounds[g_d99214].obj = obj;
+        g_RenderRounds[g_d99214].obj = objs;
         g_RenderRounds[g_d99214].unknown04 = g_715ac0;
         g_RenderRounds[g_d99214].clip = clip;
         g_RenderRounds[g_d99214].x = (short)(v.x >> 16);
@@ -2275,11 +2284,20 @@ void AddObjects(OBJECT *objs, int n, int flags, int defflags)
 #define VIEWPART_RADIUS(p) (*(float *)((p) + 0x10))
 #define VIEWPART_SCALE(p) (*(float *)((p) + 0x2c))
 
+
+
 // 0x525800: the objects of g_Objects2 (with all the flags flags) that the
 // camera can see: into the list of the objects to draw; the buildings
 // (category 5) out of the range of the hidden ones (a random delay of 16
 // to 23 frames before the next test); the views of their models that are
 // near enough into the list of the views.
+// near: 3 places. Retail loads g_9f371c as an int, then `not cl; movsbl
+// cl,eax; and 2; shr 1` (ours loads the byte zero-extended); tried: a char
+// local for the inverse, `~(char)g`, an inline function with a char
+// parameter. Retail's `f * scale` uses f up (fmuls); ours keeps f and
+// removes it after __ftol; tried: `if (!(f > 0.01f)) continue;`, f in
+// the block, `f *= scale`, `f = f * scale * k`. The views are written
+// through g_Views[g_NumViews] and the parts through `i * 0x3c`.
 void AddViewObjects(int flags)
 {
     OBJECT *obj = g_Objects2;
@@ -2299,7 +2317,6 @@ void AddViewObjects(int flags)
     RVIEW *rv;
     char *part;
     int i, off;
-    float f;
     float ex, ey, ez;
 
     c.x = 0;
@@ -2346,8 +2363,8 @@ void AddViewObjects(int flags)
         }
         e = &g_RenderList[g_d99168++];
         e->obj = obj;
-        e->clip = clip;
         e->frame = g_715ac0;
+        e->clip = clip;
         e->x = (short)(v.x >> 16);
         e->y = (short)(v.y >> 16);
         e->z = v.z;
@@ -2357,8 +2374,8 @@ void AddViewObjects(int flags)
         if (!MODELPARTS(obj->model))
             continue;
         FPlaceMatrix(&fm, &obj->place);
-        for (i = 0, off = 0; i < MODELNUMPARTS(obj->model); i++, off += 0x3c) {
-            part = MODELPARTS(obj->model) + off;
+        for (i = 0; i < MODELNUMPARTS(obj->model); i++) {
+            part = MODELPARTS(obj->model) + i * 0x3c;
             if (*part)
                 e->flags = 1;
             if (*part != 0 && *part != 1)
@@ -2374,17 +2391,16 @@ void AddViewObjects(int flags)
             ex = p.x - eye.x;
             ey = p.y - eye.y;
             ez = p.z - eye.z;
-            f = VIEWPART_RADIUS(part) * VIEWPART_RADIUS(part) / (ez * ez + ey * ey + ex * ex);
-            if (f > 0.01f) {
-                rv = &g_Views[g_NumViews];
-                rv->obj = obj;
-                rv->part = part;
-                rv->dist = (int)(f * VIEWPART_SCALE(part) * 16777216.0f);
-                rv->unknown0c = 0;
-                rv->unknown10 = 0;
-                if (++g_NumViews >= 0x80)
-                    break;
-            }
+            float f = VIEWPART_RADIUS(part) * VIEWPART_RADIUS(part) / (ez * ez + ey * ey + ex * ex);
+            if (!(f > 0.01f))
+                continue;
+            g_Views[g_NumViews].obj = obj;
+            g_Views[g_NumViews].part = part;
+            g_Views[g_NumViews].dist = (int)(f * VIEWPART_SCALE(part) * 16777216.0f);
+            g_Views[g_NumViews].unknown0c = 0;
+            g_Views[g_NumViews].unknown10 = 0;
+            if (++g_NumViews >= 0x80)
+                break;
         }
     }
 }
