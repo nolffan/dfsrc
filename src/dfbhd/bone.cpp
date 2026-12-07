@@ -399,6 +399,11 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
 // state.
 // 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
 // the animation).
+// near: retail loads anim->unknown0c directly after anim->frames (into
+// the register of anim); ours loads it after the fild of the frames.
+// Tried: locals for the two fields (no change), an inline function for
+// the speed (no change), volatile reads of the two fields (the loads are
+// retail's, but the pushes of esi and edi move up).
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
 {
     c->anim = anim;
@@ -419,21 +424,19 @@ void InitAnimState(ANIMSTATE *s, int unknown)
 
 // near: the registers and the order of the loads.
 // 0x417f90: blends anim in over steps updates.
+// near: only the load of anim->unknown0c of the inline SetAnimChannel
+// (see there). The first part is SetAnimChannel on the channel b: thus
+// retail reads s->b.anim and s->b.time again for the key (the volatile
+// read keeps the load of the animation after the store of the step).
 void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
 {
     if (!s || !anim)
         return;
-    s->b.anim = anim;
-    if (flags & 0x1000)
-        flags = anim->flags;
-    s->b.time = 0;
-    s->b.flags = flags & 0xffff;
-    s->b.speed = ANIMSPEED(anim);
-    s->key = ANIMKEY(s->a.anim, s->a.time);
+    SetAnimChannel(s, &s->b, anim, flags, 0.0f);
     s->steps = steps;
     s->blend = 0;
     s->step = 1.0f / steps;
-    s->key = ANIMKEY(s->b.anim, s->b.time);
+    s->key = ANIMKEY(*(ANIM *volatile *)&s->b.anim, s->b.time);
 }
 
 // 0x418060: the 4x4 matrices (by columns, 0x40 bytes each) of the bones of

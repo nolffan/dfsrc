@@ -1898,7 +1898,6 @@ void Msg421ef0(int from, unsigned short *msg)
 // 0x421f50: a part of the statistics of the end of the game. The parts go
 // into g_StatsBuf; the client asks for the next part, and reads the whole
 // block when it has all of it.
-// near: the message read (MSGREAD) and the registers.
 void MsgGameOverStats(int from, char *msg, int len)
 {
     char *p = msg;
@@ -1910,9 +1909,6 @@ void MsgGameOverStats(int from, char *msg, int len)
     int n = end - p;
     short *q;
     int i, j;
-    STATSCOLUMN *col;
-    STATSPLAYER *pl;
-    int *v;
     char text[0x200];
     char name[32];
     char clan[32];
@@ -1941,54 +1937,53 @@ void MsgGameOverStats(int from, char *msg, int len)
         MSGTRACE(p);
         g_GameStats.numcols = MSGREAD(p, char);
         MSGTRACE(p);
-        for (i = 0, col = g_GameStats.cols; i < g_GameStats.numcols; i++, col++) {
-            col->kind = MSGREAD(p, char);
+        for (i = 0; i < g_GameStats.numcols; i++) {
+            g_GameStats.cols[i].kind = MSGREAD(p, char);
             MSGTRACE(p);
-            col->flags = MSGREAD(p, char);
+            g_GameStats.cols[i].flags = MSGREAD(p, char);
             MSGTRACE(p);
         }
         g_GameStats.numplayers = MSGREAD(p, char);
         MSGTRACE(p);
-        for (i = 0, pl = g_GameStats.players; i < g_GameStats.numplayers; i++, pl++) {
+        for (i = 0; i < g_GameStats.numplayers; i++) {
             clan[0] = 0;
             name[0] = 0;
-            pl->id = MSGREAD(p, char);
+            g_GameStats.players[i].id = MSGREAD(p, char);
             MSGTRACE(p);
             p += ReadText(clan, p, 32);
             MSGTRACE(p);
             p += ReadText(name, p, 32);
+            g_GameStats.players[i].side = MSGREAD(p, char);
             MSGTRACE(p);
-            pl->side = MSGREAD(p, char);
+            g_GameStats.players[i].unknown25 = MSGREAD(p, char);
             MSGTRACE(p);
-            pl->unknown25 = MSGREAD(p, char);
+            g_GameStats.players[i].unknown28 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown28 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown2c = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown2c = MSGREAD(p, short);
+            g_GameStats.players[i].unknown30 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown30 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown38 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown38 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown34 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown34 = MSGREAD(p, short);
+            g_GameStats.players[i].unknown3c = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown3c = MSGREAD(p, short);
+            g_GameStats.players[i].unknown40 = MSGREAD(p, short);
             MSGTRACE(p);
-            pl->unknown40 = MSGREAD(p, short);
-            MSGTRACE(p);
-            for (j = 0, v = pl->values; j < g_GameStats.numcols; j++, v++)
-                *v = MSGREAD(p, short);
+            for (j = 0; j < g_GameStats.numcols; j++)
+                g_GameStats.players[i].values[j] = MSGREAD(p, short);
             if (name[0])
                 sprintf(text, "%s %s", name, clan);
             else
                 strcpy(text, clan);
-            StrCopy(pl->name, text, 16);
+            StrCopy(g_GameStats.players[i].name, text, 16);
         }
         g_GameStats.numteams = MSGREAD(p, char);
         MSGTRACE(p);
         for (i = 0; i < g_GameStats.numteams; i++)
-            for (j = 0, v = g_GameStats.teams[i]; j < g_GameStats.numcols; j++, v++)
-                *v = MSGREAD(p, short);
+            for (j = 0; j < g_GameStats.numcols; j++)
+                g_GameStats.teams[i][j] = MSGREAD(p, short);
     }
     g_71f1a8 = 1;
     InitScoreScroll();
@@ -2933,7 +2928,11 @@ void KillObject(int id, int kind, int arg)
 
 // 0x423b00: the index (0..39) of the ammunition bar of the player's
 // weapon: from its clips and rounds, or from g_96c76c.
-// near: retail does not merge the two tails that clamp the index.
+// near: the blocks are retail's (the division in each arm, `return 39`),
+// but retail loads index into eax at the entry and keeps w in ecx; ours
+// keeps w in eax and loads index where it returns it. Tried: index for
+// the first result too, a local copy of index (esi is used), the clamps
+// as assignments with one `return index` (worse).
 int AmmoBar(int scoped, int index)
 {
     WEAPON *w = OBJF(g_PlayerState.player, WEAPON *, 0xdc);
@@ -2955,21 +2954,21 @@ int AmmoBar(int scoped, int index)
         }
     }
     if (w && (w->def->flags & 8)) {
-        if (w->clips < 0 || !w->def->clipsize) {
+        if (w->clips >= 0 && w->def->clipsize) {
+            index = (w->clips * w->def->clipsize << 16) / 0x190000;
+        } else {
             d = w->def->clipsize * OBJF(w->def, int, 0x30) << 16;
             v = g_96c76c;
             if (v < 0x320000)
                 v = 0x320000;
             if (v > d)
                 v = d;
-            d = v + 0xc0000;
-        } else
-            d = w->clips * w->def->clipsize << 16;
-        index = d / 0x190000;
+            index = (v + 0xc0000) / 0x190000;
+        }
         if (index < 0)
             return 0;
         if (index > 39)
-            index = 39;
+            return 39;
     }
     return index;
 }
