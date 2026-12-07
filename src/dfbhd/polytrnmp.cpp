@@ -753,33 +753,53 @@ extern int g_e71020;                                         // 0xe71020
 // into rect (left, top, right, bottom): scale world units (16.16) for each
 // pixel, turned by angle; flat: the other blend. Each block of 512 is two
 // triangles clipped to rect. The map is kept for MapPoint.
+// near: retail's size and instructions; only the stack slots differ.
+// Retail keeps the int temporaries of the four conversions and the
+// temporary of v0 in the slot of angle (0x14), and q in the slot of py.
+// Ours puts u in the slot of angle, thus the other slots move (VC6 sorts
+// the slots by the number of their uses). The order of the declarations
+// and the names do not change the slots. Tried: u and v as an array
+// (retail's groups, but the array goes to the top of the frame and
+// center[1] is loaded into edi), an int local for the conversions (VC6
+// removes it), that local with its address in a dead trace or angle as
+// that local (the slot 0x14, but eax and ecx change places in the
+// subtractions), volatile u and v, u and v in the block of the loop, a
+// dead use of u and v before the loop, the other order of their last
+// uses (v then goes to 0x14).
+// The reference to angle gives retail's sub $0x40000000 (a subtraction
+// through a pointer); angle - 0x40000000 gives add $0xc0000000.
 extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle, int flat, DWORD color)
 {
-    float cx;
     float cy;
-    int blend;
-    int r;
-    int x0, y0, x1, y1;
-    int w, h;
-    float a;
-    float s, c;
-    int i;
-    int x, y, ny;
-    int bx, by;
-    int count;
-    int n;
+    float cx;
+    WORD idx[3];
+    float py;
     int q;
-    float u, v;
-    float px, py;
+    float v, u;
+    float c;
+    int y;
+    float s;
+    int i;
+    int blend;
+    float px;
+    int x0, y0;
+    int x;
+    int r;
+    int x1, y1;
+    float a;
+    int j;
+    int bx, by;
+    int n;
+    float px2, py2;
     float dx, dy;
     int k;
     int nidx;
-    int nv;
-    GVERTEXDATA *p;
+    unsigned int nv;
+    unsigned int m;
     float t;
+    unsigned int &ua = (unsigned int &)angle;
     GVERTEXDATA quad[4];
     GVERTEXDATA buf[12];
-    WORD idx[3];
     WORD out[32];
 
     cx = (rect[0] + rect[2]) * 0.5f;
@@ -787,47 +807,31 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
     cy = (rect[1] + rect[3]) * 0.5f;
     dx = rect[2] - rect[0];
     dy = rect[3] - rect[1];
-    r = (int)((float)sqrt(dy * dy + dx * dx) * 0.8f * scale * 65536.0f);
+    t = (float)sqrt(dy * dy + dx * dx) * 0.8f;
+    r = (int)(t * scale * 65536.0f);
     x0 = (center[0] - r) & 0xfe000000;
     y0 = (center[1] - r) & 0xfe000000;
     x1 = (center[0] + r + 0x1ffffff) & 0xfe000000;
     y1 = (center[1] + r + 0x1ffffff) & 0xfe000000;
-    quad[0].diffuse = color;
-    quad[1].diffuse = color;
-    quad[2].diffuse = color;
-    quad[3].diffuse = color;
-    quad[0].specular = 0xff000000;
-    quad[1].specular = 0xff000000;
-    quad[2].specular = 0xff000000;
-    quad[3].specular = 0xff000000;
-    a = (float)((unsigned int)(angle - 0x40000000) >> 16) * 9.58738e-05f;
-    quad[0].z = 0.99f;
-    quad[1].z = 0.99f;
-    quad[2].z = 0.99f;
-    quad[3].z = 0.99f;
-    quad[0].rhw = 1.0f;
-    quad[1].rhw = 1.0f;
-    quad[2].rhw = 1.0f;
-    quad[3].rhw = 1.0f;
+    quad[0].diffuse = quad[1].diffuse = quad[2].diffuse = quad[3].diffuse = color;
+    quad[0].specular = quad[1].specular = quad[2].specular = quad[3].specular = 0xff000000;
+    ua -= 0x40000000;
+    a = (float)(ua >> 16) * 9.58738e-05f;
+    quad[0].z = quad[1].z = quad[2].z = quad[3].z = 0.99f;
+    quad[0].rhw = quad[1].rhw = quad[2].rhw = quad[3].rhw = 1.0f;
     s = (float)sin(a);
     c = (float)cos(a);
-    w = x1 - x0;
-    for (i = 0; i <= w; i += 0x2000000) {
-        h = y1 - y0;
-        if (h < 0)
-            continue;
-        x = i + x0;
-        y = y0;
-        ny = 0xff000000 - y0;
-        bx = (i + x0 + 0x1000000) >> 25;
-        for (count = (unsigned int)(h + 0x2000000) >> 25; count; count--) {
-            k = bx - g_BlockX0;
-            by = (ny >> 25) - g_BlockY0;
-            if (k & g_BlockXMask)
-                k = ~(k >> 31);
+    for (i = 0; i <= x1 - x0; i += 0x2000000) {
+        x = x0 + i;
+        for (j = 0; j <= y1 - y0; j += 0x2000000) {
+            y = y0 + j;
+            bx = ((x + 0x1000000) >> 25) - g_BlockX0;
+            by = (-(y + 0x1000000) >> 25) - g_BlockY0;
+            if (bx & g_BlockXMask)
+                bx = ~(bx >> 31);
             if (by & g_BlockYMask)
                 by = ~(by >> 31);
-            n = g_Blocks[(by & 15) * 16 + (k & 15)] - 1;
+            n = g_Blocks[(by & 15) * 16 + (bx & 15)] - 1;
             if (n >= 0) {
                 v = 0.0f;
                 u = 0.0f;
@@ -843,8 +847,9 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
                 quad[0].u0 = u;
                 quad[0].v0 = v + 1.0f;
             }
+            px2 = (x + 0x2000000 - center[0]) / scale * (1.0f / 65536) + cx;
+            quad[1].x = px2;
             quad[1].y = py;
-            quad[1].x = (x + 0x2000000 - center[0]) / scale * (1.0f / 65536) + cx;
             if (n < 0) {
                 quad[1].v0 = 0.0f;
                 quad[1].u0 = 0.0f;
@@ -853,7 +858,8 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
                 quad[1].v0 = v + 1.0f;
             }
             quad[3].x = px;
-            quad[3].y = cy - (y + 0x2000000 - center[1]) / scale * (1.0f / 65536);
+            py2 = cy - (y + 0x2000000 - center[1]) / scale * (1.0f / 65536);
+            quad[3].y = py2;
             if (n < 0) {
                 quad[3].v0 = 0.0f;
                 quad[3].u0 = 0.0f;
@@ -861,8 +867,8 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
                 quad[3].u0 = u;
                 quad[3].v0 = v;
             }
-            quad[2].x = quad[1].x;
-            quad[2].y = quad[3].y;
+            quad[2].x = px2;
+            quad[2].y = py2;
             if (n < 0) {
                 quad[2].v0 = 0.0f;
                 quad[2].u0 = 0.0f;
@@ -871,10 +877,10 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
                 quad[2].v0 = v;
             }
             for (k = 0; k < 4; k++) {
-                dx = quad[k].x - cx;
-                dy = quad[k].y - cy;
-                quad[k].x = dx * c + cx - dy * s;
-                quad[k].y = dx * s + dy * c + cy;
+                float rx = quad[k].x - cx;
+                float ry = quad[k].y - cy;
+                quad[k].x = rx * c + cx - ry * s;
+                quad[k].y = rx * s + ry * c + cy;
             }
             q = n < 0 ? 0 : n;
             Ghw_SetClipRect((RECT *)rect);
@@ -885,20 +891,19 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
             idx[1] = 1;
             idx[2] = 2;
             nv = 3;
-            nidx = ClipTriangle((GVERTEX *)buf, &nv, idx, out, 0);
+            nidx = ClipTriangle((GVERTEX *)buf, (int *)&nv, idx, out, 0);
             if (nidx) {
-                for (k = nv, p = buf; k; k--, p++)
-                    p->diffuse = color;
+                for (m = 0; m < nv; m++)
+                    buf[m].diffuse = color;
                 Ghw_SelectMaterial(g_ColorMats[q], blend);
-                Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)buf, nv, out, nidx);
-                for (k = nv, p = buf; k; k--, p++) {
-                    p->u0 *= 0.5f;
-                    t = p->v0 * 0.5f;
-                    p->v0 = t;
+                Ghw_DrawIndexed(D3DPT_TRIANGLEFAN, (GVERTEX *)buf, nv, out, nidx);
+                for (m = 0; m < nv; m++) {
+                    buf[m].u0 *= 0.5f;
+                    buf[m].v0 *= 0.5f;
                     if (n & 1)
-                        p->v0 = t + 0.5f;
+                        buf[m].v0 += 0.5f;
                     if (n & 2)
-                        p->u0 += 0.5f;
+                        buf[m].u0 += 0.5f;
                 }
             }
             buf[0] = quad[0];
@@ -908,24 +913,21 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
             idx[1] = 1;
             idx[2] = 2;
             nv = 3;
-            nidx = ClipTriangle((GVERTEX *)buf, &nv, idx, out, 0);
+            nidx = ClipTriangle((GVERTEX *)buf, (int *)&nv, idx, out, 0);
             if (nidx) {
-                for (k = nv, p = buf; k; k--, p++)
-                    p->diffuse = color;
+                for (m = 0; m < nv; m++)
+                    buf[m].diffuse = color;
                 Ghw_SelectMaterial(g_ColorMats[q], blend);
-                Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)buf, nv, out, nidx);
-                for (k = nv, p = buf; k; k--, p++) {
-                    p->u0 *= 0.5f;
-                    t = p->v0 * 0.5f;
-                    p->v0 = t;
+                Ghw_DrawIndexed(D3DPT_TRIANGLEFAN, (GVERTEX *)buf, nv, out, nidx);
+                for (m = 0; m < nv; m++) {
+                    buf[m].u0 *= 0.5f;
+                    buf[m].v0 *= 0.5f;
                     if (n & 1)
-                        p->v0 = t + 0.5f;
+                        buf[m].v0 += 0.5f;
                     if (n & 2)
-                        p->u0 += 0.5f;
+                        buf[m].u0 += 0.5f;
                 }
             }
-            ny -= 0x2000000;
-            y += 0x2000000;
         }
     }
     g_e71028 = center[0];
