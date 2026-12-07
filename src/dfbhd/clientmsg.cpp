@@ -463,6 +463,24 @@ extern int g_Snd_PSP_LOST;                                   // 0xa021b8
 extern int g_Snd_PSP_LOSTVX;                                 // 0xa021bc
 extern int g_Snd_PSP_THREATVX_OT;                            // 0xa021c0
 
+
+// The text with $A and $B replaced: the code of ExpandAB (0x423a30), but
+// always inline. The cases 1 to 20 of MsgCanned, and one line of the case
+// 47, have this code inline; the other cases call ExpandAB.
+static inline char *ExpandNames(char *text, char *a, char *b)
+{
+    strcpy(g_ExpandBuf, text);
+    if (a)
+        ReplaceText(g_ExpandBuf, "$A", a);
+    else
+        ReplaceText(g_ExpandBuf, "$A", g_NoText);
+    if (b)
+        ReplaceText(g_ExpandBuf, "$B", b);
+    else
+        ReplaceText(g_ExpandBuf, "$B", g_NoText);
+    return g_ExpandBuf;
+}
+
 extern "C" {
 void MsgCanned(int from, char *msg);
 int AddTimedSound(int sound, int time);                      // 0x4be220 (dbf.cpp)
@@ -476,9 +494,31 @@ void NearestBase(void);                                      // 0x489200 (player
 // the text of the kind with the names of the objects and plays the sounds
 // of the flags and of the PSP bases. Each case has its own text local:
 // then VC6 merges only the ends of the cases, as in retail.
-// near: retail inlines ExpandAB only up to the case 20 (and in the case 47
-// with no second name), then calls it; our compiler inlines all the calls.
-// Also some merged ends of the cases and some block places are different.
+// near: three things are left (wave 4).
+// 1. The start: retail stores pos.x (`shl $0x10,%ecx; mov %ecx,-0x14(%ebp)`)
+//    before it reads the second short; ours does the shift and the store
+//    after that read. A volatile store of pos.x changes all the reads.
+// 2. The cases 1 to 3: retail puts `color = -1; jmp` after the first arm of
+//    the name copy (a jump back to the text); ours has it in line with a
+//    jump around it. Tried: the arms the other way round, `goto` to a label
+//    before the text, two `if`s, `?:` (that gives a setcc).
+// 3. The cases 41 and 42: retail keeps the PlayMenuSound(THREAT_T) block
+//    in the case 42 and the case 41 jumps to its `jne`; ours keeps it in
+//    the case 41. The cases 43 and 44 (the same source form) agree with
+//    retail. Tried: `break` or `return` in each arm, the arms the other
+//    way round, in one case or in the two.
+// What made the other differences go (wave 4): retail has the code of
+// ExpandAB inline in the cases 1 to 20 and in one line of the case 47, and
+// calls it in the other cases. This is not the inline budget: VC6 inlines
+// all the calls of a function or none (8 dead locals in ExpandAB: all 47
+// inline; 9: none; 400 more calls in the caller change nothing). Thus the
+// two forms are two functions (ExpandNames, always inline; ExpandAB, not
+// inline). Each text has its own name buffers in its block (the blocks
+// share the two stack slots): then VC6 merges only the tails that do not
+// name a buffer, as retail. `color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf`
+// (a setne), a local for the result of ExpandAB before Report (the cases
+// 24 and 46), and `snd = g_Snd_FLAG_DO_T;` before the second switch of the
+// case 19.
 void MsgCanned(int from, char *msg)
 {
     char *p;
@@ -491,8 +531,6 @@ void MsgCanned(int from, char *msg)
     int n;
     VECTOR pos;
     char line[100];
-    char name1[0x200];
-    char name2[0x200];
 
     p = msg;
     kind = MSGREAD(p, char);
@@ -512,23 +550,29 @@ void MsgCanned(int from, char *msg)
         break;
     case 38: {
             char *text = CANNEDTEXT("STRCND42");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name2, obj1);
             CANNEDNAME(name1, obj2);
-            Report(ExpandAB(text, name2, name1), 0xff008cee, 0x3a2);
+            Report(ExpandNames(text, name2, name1), 0xff008cee, 0x3a2);
             break;
     }
     case 45: {
             char *text = CANNEDTEXT("STRCND45");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            Report(ExpandNames(text, name1, name2), 0xff008cee, 0x3a2);
             break;
     }
     case 39: {
             char *text = CANNEDTEXT("STRCND43");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            Report(ExpandNames(text, name1, name2), 0xff008cee, 0x3a2);
             break;
     }
     case 1: {
@@ -539,9 +583,11 @@ void MsgCanned(int from, char *msg)
             } else
                 color = -1;
             char *text = CANNEDTEXT("STRCND01");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 2: {
@@ -552,9 +598,11 @@ void MsgCanned(int from, char *msg)
             } else
                 color = -1;
             char *text = CANNEDTEXT("STRCND02");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 3: {
@@ -565,9 +613,11 @@ void MsgCanned(int from, char *msg)
             } else
                 color = -1;
             char *text = CANNEDTEXT("STRCND03");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 4: {
@@ -575,9 +625,11 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND04");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 5: {
@@ -585,9 +637,11 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND05");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 6: {
@@ -595,18 +649,22 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND06");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 7:
     case 8:
     case 9: {
             char *text = CANNEDTEXT("STRCND07");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), -1, 0x3a2);
+            Report(ExpandNames(text, name1, name2), -1, 0x3a2);
             break;
     }
     case 10:
@@ -616,36 +674,44 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND08");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 32: {
             if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
                 break;
             char *text = CANNEDTEXT("STRCND36");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            Report(ExpandNames(text, name1, name2), 0xffffff00, 0x3a2);
             break;
     }
     case 33: {
             if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
                 break;
             char *text = CANNEDTEXT("STRCND37");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            Report(ExpandNames(text, name1, name2), 0xffffff00, 0x3a2);
             break;
     }
     case 34: {
             if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
                 break;
             char *text = CANNEDTEXT("STRCND38");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            Report(ExpandNames(text, name1, name2), 0xffffff00, 0x3a2);
             break;
     }
     case 13: {
@@ -653,9 +719,11 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND09");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 14: {
@@ -663,9 +731,11 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND10");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 15: {
@@ -673,18 +743,22 @@ void MsgCanned(int from, char *msg)
                 break;
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND11");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            Report(ExpandNames(text, name1, name2), color, 0x3a2);
             break;
     }
     case 16:
     case 17:
     case 18: {
             char *text = CANNEDTEXT("STRCND12");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            Report(ExpandAB(text, name1, name2), g_ReportColor, 0x3a2);
+            Report(ExpandNames(text, name1, name2), g_ReportColor, 0x3a2);
             break;
     }
     case 19:
@@ -692,24 +766,32 @@ void MsgCanned(int from, char *msg)
         line[0] = 0;
         if (obj1->side == 2) {
             char *text = CANNEDTEXT("STRCND13");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         } else if (obj1->side == 1) {
             char *text = CANNEDTEXT("STRCND14");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         } else if (obj1->side == 3) {
             char *text = CANNEDTEXT("STRCND25");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         } else if (obj1->side == 4) {
             char *text = CANNEDTEXT("STRCND26");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         }
         if (line[0])
             Report(line, g_ReportColor, 0x3a2);
@@ -734,6 +816,7 @@ void MsgCanned(int from, char *msg)
             // Retail bug: the sound of a capture of the own team is the
             // sound of a win, and the sound of other game types is the
             // capture sound (docs/RETAIL_BUGS.md).
+            snd = g_Snd_FLAG_DO_T;
             switch (g_GameType) {
             case 7:
                 snd = g_Snd_FLAG_WIN_T;
@@ -744,7 +827,6 @@ void MsgCanned(int from, char *msg)
                 vx = g_Snd_FLAG_VWIN_T;
                 break;
             default:
-                snd = g_Snd_FLAG_DO_T;
                 vx = 0;
                 break;
             }
@@ -779,9 +861,11 @@ void MsgCanned(int from, char *msg)
         line[0] = 0;
         if (g_GameType == 8) {
             char *text = CANNEDTEXT("STRCND27");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
             if (obj1->side == 2)
                 color = 0xffff0000;
             else if (obj1->side == 1)
@@ -792,14 +876,18 @@ void MsgCanned(int from, char *msg)
                 color = 0xffff027f;
         } else if (obj1->side == 2) {
             char *text = CANNEDTEXT("STRCND15");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         } else if (obj1->side == 1) {
             char *text = CANNEDTEXT("STRCND16");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
-            sprintf(line, ExpandAB(text, name1, name2));
+            sprintf(line, ExpandNames(text, name1, name2));
         }
         if (line[0])
             Report(line, color, 0x3a2);
@@ -827,11 +915,15 @@ void MsgCanned(int from, char *msg)
         line[0] = 0;
         if (obj1->side == 2) {
             char *text = CANNEDTEXT("STRCND17");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
         } else if (obj1->side == 1) {
             char *text = CANNEDTEXT("STRCND18");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -853,10 +945,10 @@ void MsgCanned(int from, char *msg)
         }
         break;
     case 22: {
-            color = 0xffafafaf;
-            if (obj1 == PLAYEROBJ)
-                color = -1;
+            color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND19");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -864,10 +956,10 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 23: {
-            color = 0xffafafaf;
-            if (obj1 == PLAYEROBJ)
-                color = -1;
+            color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND21");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -877,16 +969,19 @@ void MsgCanned(int from, char *msg)
     case 24: {
             color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND22");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             CANNEDNAME(name2, obj2);
-            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            char *t = ExpandAB(text, name1, name2);
+            Report(t, color, 0x3a2);
             break;
     }
     case 25: {
-            color = 0xffafafaf;
-            if (obj1 == PLAYEROBJ)
-                color = -1;
+            color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND28");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -894,10 +989,10 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 26: {
-            color = 0xffafafaf;
-            if (obj1 == PLAYEROBJ)
-                color = -1;
+            color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND29");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -905,10 +1000,10 @@ void MsgCanned(int from, char *msg)
             break;
     }
     case 48: {
-            color = 0xffafafaf;
-            if (obj1 == PLAYEROBJ)
-                color = -1;
+            color = obj1 == PLAYEROBJ ? -1 : 0xffafafaf;
             char *text = CANNEDTEXT("STRCND48");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -917,6 +1012,8 @@ void MsgCanned(int from, char *msg)
     }
     case 27: {
             char *text = CANNEDTEXT("STRCND33");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -925,6 +1022,8 @@ void MsgCanned(int from, char *msg)
     }
     case 28: {
             char *text = CANNEDTEXT("STRCND34");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -933,6 +1032,8 @@ void MsgCanned(int from, char *msg)
     }
     case 29: {
             char *text = CANNEDTEXT("STRCND31");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -941,6 +1042,8 @@ void MsgCanned(int from, char *msg)
     }
     case 30: {
             char *text = CANNEDTEXT("STRCND32");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -962,6 +1065,8 @@ void MsgCanned(int from, char *msg)
     case 41: {
             // The PSP bases.
             char *text = CANNEDTEXT("STRCND_PSP_BLUEWARNING");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -977,6 +1082,8 @@ void MsgCanned(int from, char *msg)
     }
     case 42: {
             char *text = CANNEDTEXT("STRCND_PSP_REDWARNING");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -992,6 +1099,8 @@ void MsgCanned(int from, char *msg)
     }
     case 43: {
             char *text = CANNEDTEXT("STRCND_PSP_BLUETAKEN");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -1007,6 +1116,8 @@ void MsgCanned(int from, char *msg)
     }
     case 44: {
             char *text = CANNEDTEXT("STRCND_PSP_REDTAKEN");
+            char name1[0x200];
+            char name2[0x200];
             CANNEDNAME(name1, obj1);
             strcpy(name2, NOBODY);
             sprintf(line, ExpandAB(text, name1, name2));
@@ -1020,28 +1131,38 @@ void MsgCanned(int from, char *msg)
             }
             break;
     }
-    case 46:
+    case 46: {
         // The kills of a sniper: the number is the first short.
+        char name2[0x200];
+
         n = pos.x >> 16;
         sprintf(name2, "%ld", n);
         if (n > 1) {
             char *text = CANNEDTEXT("STRCND_SSKBX");
+            char name1[0x200];
             CANNEDNAME(name1, obj1);
-            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            char *t = ExpandAB(text, name1, name2);
+            Report(t, 0xff008cee, 0x3a2);
         } else {
             char *text = CANNEDTEXT("STRCND_SSKB1");
+            char name1[0x200];
             CANNEDNAME(name1, obj1);
-            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            char *t = ExpandAB(text, name1, name2);
+            Report(t, 0xff008cee, 0x3a2);
         }
         break;
-    case 47:
+    }
+    case 47: {
+        char name1[0x200];
+
         n = pos.x >> 16;
         sprintf(name1, "%ld", n);
         if (n > 1)
-            Report(ExpandAB(CANNEDTEXT("STRCND_YRSSKBX"), name1, 0), 0xff008cee, 0x3a2);
+            Report(ExpandNames(CANNEDTEXT("STRCND_YRSSKBX"), name1, 0), 0xff008cee, 0x3a2);
         else
             Report(ExpandAB(CANNEDTEXT("STRCND_YRSSKB1"), name1, 0), 0xff008cee, 0x3a2);
         break;
+    }
     }
 }
 
@@ -2920,6 +3041,7 @@ int ReplaceText(char *text, char *key, char *value)
 
 // 0x423a30: the text with $A and $B replaced (0: an empty text), in a
 // buffer of the client.
+#pragma auto_inline(off)
 char *ExpandAB(char *text, char *a, char *b)
 {
     strcpy(g_ExpandBuf, text);
@@ -2933,6 +3055,7 @@ char *ExpandAB(char *text, char *a, char *b)
         ReplaceText(g_ExpandBuf, "$B", g_NoText);
     return g_ExpandBuf;
 }
+#pragma auto_inline(on)
 
 // 0x423ab0: an object is destroyed (the event kind, the argument of its
 // function).
