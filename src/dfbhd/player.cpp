@@ -988,11 +988,17 @@ extern int g_9d9cec[10];                                     // 0x9d9cec (script
 // The model instance of the player looks at nothing and plays the
 // animation 4 (the fire of the weapon).
 #define PLAYERLOOK() { \
-    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x2c, int) = 4; \
-    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x30, int) = 15; \
-    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x48, int) = 0; \
-    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x4c, int) = 0; \
-    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x50, int) = 15; \
+    { \
+        GRMINST *gi_ = &GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff]; \
+        FIELD(gi_, 0x2c, int) = 4; \
+        FIELD(gi_, 0x30, int) = 15; \
+    } \
+    { \
+        GRMINST *gi_ = &GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff]; \
+        FIELD(gi_, 0x48, int) = 0; \
+        FIELD(gi_, 0x4c, int) = 0; \
+        FIELD(gi_, 0x50, int) = 15; \
+    } \
 }
 
 // The zoom of the scope of the weapon w of the player by step (2..the
@@ -1000,7 +1006,7 @@ extern int g_9d9cec[10];                                     // 0x9d9cec (script
 #define SCOPEZOOM(step) { \
     w = CURWEAPON(g_PlayerState.player); \
     if (!IsThirdPerson() || !w || !w->def) \
-        return 1; \
+        break; \
     z = w->unknown10 + (step); \
     if (z < 2) \
         z = 2; \
@@ -1011,124 +1017,125 @@ extern int g_9d9cec[10];                                     // 0x9d9cec (script
     w->unknown10 = z; \
 }
 
+// near: 40 different blocks (58 before wave 4). Wave 4 found: the cases
+// are in the order of retail's bodies (read from the three jump tables;
+// this order is not the order of the command numbers); the result is a
+// local that is 1 (retail keeps it in ebx from the start and uses ebx
+// for each constant 1: `xor %ebx,%eax`, `push %ebx`); the cases end with
+// `break` and the default returns 0; the cases 59, 51 and 149 are
+// written after retail; PLAYERLOOK makes the pointer to the instance two
+// times. What stays: with `break`, VC6 merges equal ends of cases
+// (UseVehicle and key_ScrollLockOff of the cases 152, 156, 157; the
+// messages of the cases 170, 171, 173) that retail has one time for
+// each case. With `return taken` in each case VC6 puts the constant 1
+// in each return and ebx is not used. A `return taken` in the macro
+// SCOPEZOOM only puts the local in a stack slot. Also open: the case 170
+// (retail `and %dl,%al; neg; sbb` for the choice of the message), one
+// `jl` that is `jle` in ours.
 // 0x489cc0: a command of a soldier (the input mode "troop", pilot.cpp):
 // the scope, the HUD, the zoom and the range of the sight, the fire and
 // the reload, the use of a vehicle, the change of the weapon and the
 // grenades; some debug commands. 1: the command is taken.
-// near: the order of the cases. VC6 emits the case bodies in source
-// order, and retail's bodies are not in the order of the command
-// numbers: at 0x48a471 retail has the bodies in the order 170 (the
-// message 0xad or 0xaa), 165, 164, 158, 166, 159, 167, 161; ours has 158,
-// 159, 161, 164..168, 170. Thus nearcheck sees `or $0x200` against `or
-// $1` at 0x48a54f (no wrong constant). To do: read retail's jump table
-// and put all the cases in the order of retail's bodies.
 int TroopCommand(int cmd, int a, int b, int c, int d)
 {
-    OBJECT *obj;
     WEAPON *w;
     int z;
     int n;
     int m;
     float f;
     short what;
+    int taken = 1;
     char buf[120];
-
-    obj = g_PlayerState.player;
     switch (cmd) {
     case 6:
         ToggleScope();
-        return 1;
+        break;
     case 14:
         g_Unknown9f211c ^= 1;
-        return 1;
+        break;
     case 17:
         g_9f212c = g_9f212c + 1 & 3;
-        return 1;
+        break;
+    case 59:
+        if (!a) {
+            a = g_9f20e8;
+            if (!d)
+                a += 16;
+            else
+                a -= 16;
+        }
+        g_9f20e8 = a;
+        if (a >= 0x200)
+            g_9f20e8 = a = 0x1ff;
+        else if (a <= 0x80)
+            g_9f20e8 = a = 0x80;
+        sprintf(buf, "%i", a);
+        Report(ExpandText(MenuText("Misc", "STRMISC_SCOPESCALE"), buf, 0, 0), -1, 0x3a2);
+        break;
     case 27:
         g_Unknown9f2124++;
         if (g_Unknown9f2124 > 3)
             g_Unknown9f2124 = 0;
         SetHudItems(g_Unknown9f2124);
-        return 1;
+        break;
     case 35:
         if (!g_FireReadyFrame)
             g_PlayerState.unknown221 = !g_PlayerState.unknown221;
-        return 1;
+        break;
     case 38:
         Unknown4bc790();
-        return 1;
+        break;
     case 51:
-        if (!g_PlayerState.unknown22c) {
-            g_PlayerState.unknown22c = 1;
-            PlayMenuSound(g_Snd_NV_ON);
-        } else {
+        if (g_PlayerState.unknown22c) {
             g_PlayerState.unknown22c = 0;
             PlayMenuSound(g_Snd_NV_OFF);
+        } else {
+            g_PlayerState.unknown22c = 1;
+            PlayMenuSound(g_Snd_NV_ON);
         }
-        return 1;
-    case 59:
-        if (!a) {
-            if (!d)
-                a = g_9f20e8 + 16;
-            else
-                a = g_9f20e8 - 16;
-        }
-        g_9f20e8 = a;
-        if (a >= 0x200)
-            g_9f20e8 = 0x1ff;
-        else if (a <= 0x80)
-            g_9f20e8 = 0x80;
-        sprintf(buf, "%i", g_9f20e8);
-        Report(ExpandText(MenuText("Misc", "STRMISC_SCOPESCALE"), buf, 0, 0), -1, 0x3a2);
-        return 1;
+        break;
     case 62:
         g_PlayerState.unknown22c = 2;
-        return 1;
+        break;
     case 120:
         PlayerAmmoPowerup(g_PlayerState.player);
-        return 1;
+        break;
     case 121:
         g_DebugFlags ^= 0x100;
         PlayerAmmoPowerup(g_PlayerState.player);
         if (g_DebugFlags & 0x100)
             Report(MenuText("Misc", "STRMISC_INFAMMO"), -1, 0x3a2);
-        return 1;
+        break;
     case 122:
         g_PlayerState.player->health = 0x4000;
-        return 1;
-    case 123:
-        g_DebugFlags ^= 0x800;
-        return 1;
-    case 124:
-        SetStrikesLeft(1, 8);
-        return 1;
+        break;
     case 125:
         FIELD(g_PlayerState.player, 0xe4, short) = 0x2000;
-        return 1;
-    case 147:
-        g_872360 |= 0x4000;
-        return 1;
-    case 148:
-        g_872360 |= 0x2000;
-        return 1;
+        break;
+    case 123:
+        g_DebugFlags ^= 0x800;
+        break;
+    case 124:
+        SetStrikesLeft(1, 8);
+        break;
     case 149:
         if (g_PlayerState.unknown220)
-            return 1;
+            break;
         w = CURWEAPON(g_PlayerState.player);
-        if (w && w->def && w->def->slot < 10) {
-            g_9d9cc4[w->def->slot] = 1;
-            if (g_9d9cec[w->def->slot])
-                return 1;
+        if (w && w->def && (n = w->def->slot) < 10) {
+            g_9d9cc4[n] = 1;
+            if (g_9d9cec[n])
+                break;
         }
-        if (!Fire(CURWEAPON(obj)))
-            return 1;
+        if (!Fire(CURWEAPON(g_PlayerState.player)))
+            break;
         if (!FIELD(g_PlayerState.player, 0x15c, unsigned short))
-            return 1;
+            break;
         PLAYERLOOK();
-        return 1;
+        break;
     case 150:
         if (g_PlayerState.unknown220)
-            return 1;
+            break;
         if (!g_FireReadyFrame || !CURWEAPON(g_PlayerState.player)
             || FIELD(CURWEAPON(g_PlayerState.player)->def, 0x288, int) != 3)
             return 0;
@@ -1138,26 +1145,26 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
             f = 1.0f;
         else if (f < 0.1f)
             f = 0.1f;
-        if (!FireAt(CURWEAPON(obj), 0x96, (int)(f * 255.0f)))
-            return 1;
+        if (!FireAt(CURWEAPON(g_PlayerState.player), 0x96, (int)(f * 255.0f)))
+            break;
         if (!FIELD(g_PlayerState.player, 0x15c, unsigned short))
-            return 1;
+            break;
         PLAYERLOOK();
-        return 1;
+        break;
     case 151:
         if (!(g_DebugFlags & 0x20)) {
             if (g_PlayerState.player->attach) {
                 UseVehicle(g_PlayerState.player);
                 key_ScrollLockOff(0);
-                return 1;
+                break;
             }
             g_872360 |= 4;
         }
         key_ScrollLockOff(0);
-        return 1;
+        break;
     case 152:
         if (g_DebugFlags & 0x20)
-            return 1;
+            break;
         {
             OBJECT *o = CarriedObject(g_PlayerState.player);
 
@@ -1167,58 +1174,82 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
         if (g_PlayerState.player->attach && !c) {
             UseVehicle(g_PlayerState.player);
             key_ScrollLockOff(0);
-            return 1;
+            break;
         }
         g_872360 |= 2;
         if (!c)
             key_ScrollLockOff(0);
-        return 1;
+        break;
     case 153:
         g_872360 |= 0x1000;
-        return 1;
+        break;
     case 154:
         if (!(g_DebugFlags & 0x20))
             g_872360 |= 0x40;
-        return 1;
+        break;
     case 155:
         if (!(g_DebugFlags & 0x20))
             g_872360 |= 0x20;
-        return 1;
+        break;
     case 156:
         if (!(g_DebugFlags & 0x20)) {
             if (g_PlayerState.player->attach) {
                 UseVehicle(g_PlayerState.player);
                 key_ScrollLockOff(0);
-                return 1;
+                break;
             }
             g_872360 |= 8;
         }
         key_ScrollLockOff(0);
-        return 1;
+        break;
+    case 147:
+        g_872360 |= 0x4000;
+        break;
+    case 148:
+        g_872360 |= 0x2000;
+        break;
     case 157:
         if (!(g_DebugFlags & 0x20)) {
             if (g_PlayerState.player->attach) {
                 UseVehicle(g_PlayerState.player);
                 key_ScrollLockOff(0);
-                return 1;
+                break;
             }
             g_872360 |= 0x10;
         }
         key_ScrollLockOff(0);
-        return 1;
-    case 158:
-        g_872360 |= 0x100;
-        return 1;
-    case 159:
-        g_872360 |= 0x200;
-        return 1;
-    case 160:
-    case 162:
-    case 172:
-        return 1;
-    case 161:
-        g_PlayerState.player->pitch = 0;
-        return 1;
+        break;
+    case 176:
+        key_ScrollLockOff(0);
+        if (!g_PlayerState.unknown220)
+            UseVehicle(g_PlayerState.player);
+        break;
+    case 168:
+        g_872360 |= 1;
+        break;
+    case 170:
+        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
+            break;
+        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x40 ? 3 : 0) + 0xaa;
+        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
+        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        break;
+    case 171:
+        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
+            break;
+        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x20 ? 2 : 0) + 0xab;
+        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
+        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        break;
+    case 173:
+        if (!g_PlayerState.player->attached || !(g_PlayerState.player->attached->def->flags & 0x20)) {
+            g_Msg.len = BuildShort(g_Msg.data, 0x400, 0xad);
+            NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        }
+        break;
+    case 165:
+        g_PlayerState.player->pitch -= a << 16;
+        break;
     case 164:
         z = 0x38e38e00;
         if (FIELD(g_PlayerState.player, 0x100, unsigned char) & 0x20)
@@ -1228,44 +1259,26 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
             g_PlayerState.player->pitch = z;
         if (g_PlayerState.player->pitch < -0x38e38e00)
             g_PlayerState.player->pitch = -0x38e38e00;
-        return 1;
-    case 165:
-        g_PlayerState.player->pitch += a * -0x10000;
-        return 1;
+        break;
+    case 158:
+        g_872360 |= 0x100;
+        break;
     case 166:
-        g_PlayerState.player->yaw += a * -0x10000;
-        return 1;
+        g_PlayerState.player->yaw -= a << 16;
+        break;
+    case 159:
+        g_872360 |= 0x200;
+        break;
     case 167:
         g_PlayerState.player->yaw += a * 0x10000;
-        return 1;
-    case 168:
-        g_872360 |= 1;
-        return 1;
-    case 170:
-        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
-            return 1;
-        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x40 ? 3 : 0) + 0xaa;
-        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
-        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
-        return 1;
-    case 171:
-        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
-            return 1;
-        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x20 ? 2 : 0) + 0xab;
-        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
-        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
-        return 1;
-    case 173:
-        if (!g_PlayerState.player->attached || !(g_PlayerState.player->attached->def->flags & 0x20)) {
-            g_Msg.len = BuildShort(g_Msg.data, 0x400, 0xad);
-            NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
-        }
-        return 1;
-    case 176:
-        key_ScrollLockOff(0);
-        if (!g_PlayerState.unknown220)
-            UseVehicle(g_PlayerState.player);
-        return 1;
+        break;
+    case 161:
+        g_PlayerState.player->pitch = 0;
+        break;
+    case 160:
+    case 162:
+    case 172:
+        break;
     case 201:
     case 202:
     case 203:
@@ -1277,13 +1290,13 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
     case 209:
         if (!g_PlayerState.unknown220)
             SelectSlotWeapon((cmd * 5 - 1000) * 5, 1);
-        return 1;
+        break;
     case 210:
         if (g_PlayerState.unknown220)
-            return 1;
+            break;
         w = CURWEAPON(g_PlayerState.player);
         if (!w)
-            return 1;
+            break;
         n = AmmoCount(w->def->ammoclass, g_PlayerState.player);
         m = w->def->ammoslot;
         if (!m)
@@ -1291,51 +1304,23 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
         else
             m = GetSlotAmmo(m, g_PlayerState.player);
         if (m == w->def->unknown0c || !n)
-            return 1;
+            break;
         Reload(w);
-        return 1;
-    case 211:
-        if (g_PlayerState.unknown220)
-            return 1;
-        w = CURWEAPON(g_PlayerState.player);
-        if (!w || !w->def || !w->def->unknown30 || !IsThirdPerson()) {
-            if (!d)
-                CycleWeapon(1);
-            else
-                CycleWeapon(-1);
-            return 1;
-        }
-        if (!d)
-            SCOPEZOOM(-2)
-        else
-            SCOPEZOOM(2)
-        return 1;
-    case 212:
-        if (!d)
-            ChangeRange(1);
-        else
-            ChangeRange(-1);
-        return 1;
-    case 214:
-        if (!d)
-            SCOPEZOOM(2)
-        else
-            SCOPEZOOM(-2)
-        return 1;
+        break;
     case 215:
         g_SightZoom++;
         if (g_SightZoom > 2)
             g_SightZoom = 0;
-        return 1;
-    case 218:
-        AttackPendingRoom();
-        return 1;
+        break;
+    case 425:
+        QueueCommand(0x98, 0, 0, 0, 1);
+        break;
     case 219:
         w = CURWEAPON(g_PlayerState.player);
         if (w && w->def) {
             if (w->mode == 4) {
                 QueueCommand2(cmd, g_Frame, a, b, c);
-                return 1;
+                break;
             }
             if (g_PlayerState.grenades && !g_PlayerState.grenades2 && !g_PlayerState.player->attach
                 && g_PlayerState.grenades != w) {
@@ -1343,22 +1328,22 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
                 if (!g_PlayerState.grenades || !g_PlayerState.grenades->def) {
                     PlayMenuSound(g_Snd_DRY_CLAYSATCH);
                     g_PlayerState.grenades2 = 0;
-                    return 1;
+                    break;
                 }
                 g_PlayerState.unknown14c = g_PlayerState.grenades->def->slot * 25
                     + FIELD(g_PlayerState.grenades->def, 4, int);
                 SelectWeapon(g_PlayerState.grenades);
                 g_PlayerState.unknown221 = 0;
-                return 1;
+                break;
             }
         }
-        return 1;
+        break;
     case 220:
         w = CURWEAPON(g_PlayerState.player);
         if (w && w->def) {
             if (w->mode == 4) {
                 QueueCommand2(cmd, g_Frame, a, b, c);
-                return 1;
+                break;
             }
             if (g_PlayerState.grenades2 && !g_PlayerState.player->attach) {
                 w = (WEAPON *)g_PlayerState.grenades2;
@@ -1372,15 +1357,45 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
                 }
                 g_PlayerState.grenades2 = 0;
                 g_PlayerState.unknown221 = 0;
-                return 1;
+                break;
             }
         }
-        return 1;
-    case 425:
-        QueueCommand(0x98, 0, 0, 0, 1);
-        return 1;
+        break;
+    case 218:
+        AttackPendingRoom();
+        break;
+    case 211:
+        if (g_PlayerState.unknown220)
+            break;
+        w = CURWEAPON(g_PlayerState.player);
+        if (!w || !w->def || !w->def->unknown30 || !IsThirdPerson()) {
+            if (!d)
+                CycleWeapon(1);
+            else
+                CycleWeapon(-1);
+            break;
+        }
+        if (!d)
+            SCOPEZOOM(-2)
+        else
+            SCOPEZOOM(2)
+        break;
+    case 212:
+        if (!d)
+            ChangeRange(1);
+        else
+            ChangeRange(-1);
+        break;
+    case 214:
+        if (!d)
+            SCOPEZOOM(2)
+        else
+            SCOPEZOOM(-2)
+        break;
+    default:
+        return 0;
     }
-    return 0;
+    return taken;
 }
 
 // 0x48ad00: the keys of a soldier (the input mode "troop", pilot.cpp):

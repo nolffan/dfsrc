@@ -140,8 +140,8 @@ extern "C" void SetCamera(VIEW *v, VIEWSPEC *c);
 
 // near: 21 bytes short; the order of the float terms of the planes (the
 // zeros are volatile here: retail adds them from the stack). Wave 4: the
-// constant of the angle is 0.01745329 / 65536.0 (retail's double at
-// 0x6115b8), not pi / 180 / 65536.
+// constant of the angle is 0.01745329 / 65536.0 (the double of retail
+// at 0x6115b8), not pi / 180 / 65536.
 // 0x4181a0: sets up a view from a camera: the focal length from the field
 // of view, the planes of the view (2.22: near, left, right, top, bottom),
 // the size and the centre of the screen, the place, the matrix of the
