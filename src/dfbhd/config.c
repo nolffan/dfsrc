@@ -643,7 +643,14 @@ static __inline CFGLABEL *cfg_Search(char *name, CFGLABEL *l, unsigned int n)
     return 0;
 }
 
-/* near: retail has a dead loop (cmp eax,eax) in the search of the labels that are not sorted. */
+/* near: retail has a dead loop (cmp eax,eax) in the search of the labels
+ * that are not sorted. Retail's shape: i = 0; if the labels are 0, no
+ * label; a first loop `for (; i < n; i++) if (p == p) break;` (when it
+ * ends without the break: no label); then `if (n > 0)` and the search
+ * loop, which continues with the same i and a new pointer (ebx). Retail
+ * also tests f after the pushes and returns through the shared exit.
+ * Tried (wave 3): a second pointer p = l with `if (p == l) break;` and
+ * `if (i >= n) return 0;`: VC6 removes the loop. */
 /* 0x5663e0: finds a label. A parsed file makes it the current label (1);
  * otherwise the current line is the line after it. */
 int CfgFindSection(char *name, CFGFILE *f)

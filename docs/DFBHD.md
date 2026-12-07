@@ -671,6 +671,62 @@ file.
   the pointer as its variable and the test `*(int *)p` all give a
   second load from `4(%esi)` and no lea.
 
+* A pointer to a line that the source makes again from the line number
+  (`y--; p = (DWORD *)pixels + y * w;` in a loop) becomes a pointer that
+  VC6 steps with a step it computes before the loop (`neg; shl $2`, then
+  `add`). A `row` pointer of its own (`row -= w; p = row;`) gives a
+  `lea` in the loop and other registers (`gameloop.cpp` `SaveTGA`
+  0x4b8910). In the same function, a value that is written to a file
+  through its address is the variable itself (`c = c << 8 | count |
+  0x80; fwrite(&c, 4, 1, f);`), not a new local: this gives retail's
+  stores of `c` to its slot.
+* `unsigned short w, h;` for values that the source casts to `unsigned
+  short` (and then multiplies) gives other registers than `int` locals
+  with the same cast (`gameloop.cpp` `SnapTGA` in `Screenshot`
+  0x4b8360).
+* An element of a member array that is written in full at each use
+  (`m_Glyphs[ch - 0x20].u0`, `m_Glyphs[ch - 0x20].u1`), with no pointer
+  local, gives a dead `lea` of the common part of the two addresses
+  WITHOUT the offset (`lea (%esi,%eax,4)`); a pointer local `g =
+  &m_Glyphs[ch - 0x20]` gives the `lea` with the offset. A float local
+  for the first operand (`u0 = ...u0; ... (...u1 - u0)`) gives `fld u0;
+  fld u1; fsub %st(1)` and a `fstp %st(0)` later (`gfont.cpp`
+  `GFont::GetCharSize` 0x5ada90).
+* `memset(&s[k].flags, 0, sizeof(s[k].flags));` gives the same `movl
+  $0` as `s[k].flags = 0;`, but VC6 does not join it with a `|= 1` that
+  follows: the `orl $1` stays, where the assignment gives `movl $1`
+  (`aiteam.cpp` `SaveTeams` 0x40ed70).
+* `if (!team) return 0; return team->task ? f(team->task->GetName())
+  : 0;` loads the task into ecx (the `this` of the call) for its test.
+  `if (team && team->task) return ...;` loads it into eax and copies it
+  (`aiteam.cpp` `PlayerTeamFollows` 0x40ec60).
+* Retail loads arguments and stores them back to their own slots (`mov
+  0x10(%ebp),%ecx; mov %ecx,0x10(%ebp)`) when the source copies the
+  arguments into locals whose addresses go to a function (`py = y; qx =
+  x2; qy = y2; ViewPoint(view, &qx, &qy);`): VC6 gives each copy the
+  slot of its dead argument. The addresses of the arguments themselves
+  give no copies (`gameloop.cpp` `DrawTextBox` 0x4b5930, `DrawTextBox2`
+  0x4b5a50).
+* `if (!text || !*text) { f(); return; }` puts the block after the rest
+  of the function. Two ifs with the same body (`if (!text) { f();
+  return; } if (!*text) { f(); return; }`) are merged into one block
+  that stays in its place, as retail has it (`DrawTextBox`).
+* A function can be identical in try.sh and call the wrong function:
+  `Screenshot` called `file_ExistsEx`, retail calls `file_Exists`. The
+  calls check of `make progress` (callcheck) shows it.
+* A different operand in one address (`lea 0xc(%esp,%ecx)` against
+  `0xb`) can be a real source error: `cfg_CountKeys` and `cfg_ReadKeys`
+  start the trim at the end 0 of the name (`name + strlen(name)`), not
+  at its last character.
+* Open, with what was tried (wave 3): two-constant choices that retail
+  keeps as jumps and VC6 makes a `setne` (`hudmisc.cpp` `DrawMapObject`
+  0x507480: only a second statement in each branch stops the `setne`);
+  two equal return blocks that retail keeps apart (`FlagColor`
+  0x506c20); an epilogue of its own after a loop (`waypoint.cpp`
+  `CycleWeapon` 0x4880b0); `push ebx` at the entry where ours saves it
+  at the inline copy (`ammodef.cpp` `NewAmmoDef` 0x40f750), and the
+  reverse (`ptlfiles.cpp` `FreeParticles` 0x55c1a0).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
