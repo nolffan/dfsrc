@@ -1146,11 +1146,17 @@ int FindAmmoDef(char *name);                                 // 0x40f520 (ammode
 // 0x43fb40: the function of a squib: when it starts (4), it takes the
 // place of the object of its path identifier (OBJECT+0x164) as its
 // target, and a copy of it flies on a curve to it.
-// near: retail repeats the end of the function in the loop of the free
-// object, and the order of the sums of the middle point.
+// near (990 of 1005 bytes): retail has the end of the function (the
+// store of the delay and the return) a third time, after the loop that
+// finds a free object; ours jumps to the end there. Tried: the return in
+// the loop written as `if (i >= 0x4b0) { ...; return; }`, a do-while loop
+// with a goto to the code after it, a dead trace call after the return,
+// the search in an inline function (the saved registers then come late).
+// The start of the squib is in an `if (event == 4)` block that ends with
+// its own return: this gives retail's second copy of the end.
 void SquibUpdate(OBJECT *obj, int event, int arg)
 {
-    SQUIB *s = (SQUIB *)&obj->doormask;
+    SQUIB *s;
     OBJECT *o;
     int id;
     int i;
@@ -1161,88 +1167,92 @@ void SquibUpdate(OBJECT *obj, int event, int arg)
     VECTOR step;
     MATRIX m;
 
-    if (event != 4) {
-        obj->delay = 0x7ffffff;
-        return;
-    }
-    s->target = 0;
-    if (g_Multiplayer && g_Replay)
-        Destroyed(obj, 0);
-    id = OBJ_FIELD(obj, int, 0x164);
-    if (id) {
-        for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
-            if (o->used && o->pathid == id) {
-                if (OBJ_FIELD(o->def, char, 0x539))
-                    s->target = id;
-                else
-                    s->target = OBJ_FIELD(o, int, 0x164);
-                break;
+    if (event == 4) {
+        s = (SQUIB *)&obj->doormask;
+        s->target = 0;
+        if (g_Multiplayer && g_Replay)
+            Destroyed(obj, 0);
+        id = OBJ_FIELD(obj, int, 0x164);
+        if (id) {
+            for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+                if (o->used && o->pathid == id) {
+                    if (OBJ_FIELD(o->def, char, 0x539))
+                        s->target = id;
+                    else
+                        s->target = OBJ_FIELD(o, int, 0x164);
+                    break;
+                }
             }
-        }
-        s->dir.x = o->pos.x - obj->pos.x;
-        s->dir.y = o->pos.y - obj->pos.y;
-        s->dir.z = o->pos.z - obj->pos.z;
-        d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
-        if (d < OBJ_FIELD(obj->def, int, 0x794)) {
-            step.x = 0;
-            step.y = 0;
-            step.z = 0;
-            s->steps = 1;
-        } else {
-            n = d / OBJ_FIELD(obj->def, int, 0x794);
-            step.x = s->dir.x / n;
-            s->steps = n;
-            step.y = s->dir.y / n;
-            step.z = s->dir.z / n;
-        }
-        s->start = g_Frame;
-        s->speed = OBJ_FIELD(obj->def, int, 0x790);
-        s->from = obj->pos;
-        s->step = step;
-        IdentityMatrix(&m);
-        if (d) {
-            s->dir.x = FixedDiv(s->dir.x, d);
-            s->dir.y = FixedDiv(s->dir.y, d);
-            s->dir.z = FixedDiv(s->dir.z, d);
-            x = s->dir.x;
-            angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
-            if (x <= 0) {
-                angle += 0x7fffff80;
-                RotateMatrix(&m, 0, 0x3fffffc0, 0);
-            } else
-                RotateMatrix(&m, 0, 0xc0000040, 0);
-        } else {
-            s->dir.x = 0;
-            s->dir.y = 0x10000;
-            s->dir.z = 0;
-        }
-        RotateMatrix(&m, -(obj->yaw + angle), 0, 0);
-        TransformPoint(&m, &s->dir, &s->dir);
-        s->mid.x = (o->pos.x + obj->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
-        s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
-        s->mid.z = (obj->pos.z + o->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
-        if (OBJ_FIELD(obj->def, char, 0x539))
-            OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
-        if (OBJ_FIELD(obj, int, 0x178))
-            s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
-        else
-            s->weapon = 0;
-        if (OBJ_FIELD(obj, short, 0xf4)) {
-            for (i = 0, o = g_ObjectsB; o->used || OBJ_FIELD(o, int, 0x298); ) {
-                i++;
-                o++;
-                if (i < 0x4b0)
-                    continue;
+            s->dir.x = o->pos.x - obj->pos.x;
+            s->dir.y = o->pos.y - obj->pos.y;
+            s->dir.z = o->pos.z - obj->pos.z;
+            d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
+            if (d < OBJ_FIELD(obj->def, int, 0x794)) {
+                step.x = 0;
+                step.y = 0;
+                step.z = 0;
+                s->steps = 1;
+            } else {
+                n = d / OBJ_FIELD(obj->def, int, 0x794);
+                step.x = s->dir.x / n;
+                s->steps = n;
+                step.y = s->dir.y / n;
+                step.z = s->dir.z / n;
+            }
+            s->start = g_Frame;
+            s->speed = OBJ_FIELD(obj->def, int, 0x790);
+            s->from = obj->pos;
+            s->step = step;
+            IdentityMatrix(&m);
+            if (d) {
+                s->dir.x = FixedDiv(s->dir.x, d);
+                s->dir.y = FixedDiv(s->dir.y, d);
+                s->dir.z = FixedDiv(s->dir.z, d);
+                x = s->dir.x;
+                angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
+                if (x <= 0) {
+                    angle += 0x7fffff80;
+                    RotateMatrix(&m, 0, 0x3fffffc0, 0);
+                } else
+                    RotateMatrix(&m, 0, 0xc0000040, 0);
+            } else {
+                s->dir.x = 0;
+                s->dir.y = 0x10000;
+                s->dir.z = 0;
+            }
+            RotateMatrix(&m, -(obj->pitch + angle), 0, 0);
+            TransformPoint(&m, &s->dir, &s->dir);
+            s->mid.x = (obj->pos.x + o->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
+            s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
+            s->mid.z = (o->pos.z + obj->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
+            if (OBJ_FIELD(obj->def, char, 0x539))
+                OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
+            if (OBJ_FIELD(obj, int, 0x178))
+                s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
+            else
+                s->weapon = 0;
+            if (OBJ_FIELD(obj, short, 0xf4)) {
+                i = 0;
+                o = g_ObjectsB;
+                do {
+                    if (!o->used && !OBJ_FIELD(o, int, 0x298))
+                        goto found;
+                    i++;
+                    o++;
+                } while (i < 0x4b0);
                 obj->delay = 0x7ffffff;
                 return;
-            }
-            if (i + 1 > g_NumObjectsB)
-                g_NumObjectsB = i + 1;
-            if (o) {
-                *o = *obj;
-                OBJ_FIELD(o, int, 0x150) = g_Frame;
+            found:
+                if (i + 1 > g_NumObjectsB)
+                    g_NumObjectsB = i + 1;
+                if (o) {
+                    *o = *obj;
+                    OBJ_FIELD(o, int, 0x150) = g_Frame;
+                }
             }
         }
+        obj->delay = 0x7ffffff;
+        return;
     }
     obj->delay = 0x7ffffff;
 }
