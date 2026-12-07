@@ -731,13 +731,13 @@ void ClearPlayerTeamTask(void)
 }
 
 // 0x40ed70: saves the teams and gives the size of the save.
-// near (ours 213, retail 210 bytes): the index k (s[k], as LoadTeams)
-// gives retail's pointer (s + 0xc) and slots. Left: ours makes the first
-// "flags |= 1" a "movl $1" (the flags are 0 there), retail keeps the
-// orl; and the store of &g_Teams[0] in the slot of s comes before the
-// add $0xc in ours. Tried for the flags: a volatile store of 0, (s +
-// k)->flags, a pointer to the flags. The pointer form s++ keeps the orl
-// but not the bias.
+// near (same size, one instruction in another place): retail has the
+// add $0xc of the pointer s before the store of &g_Teams[0] in the slot
+// of s; ours has the store first. The index k (s[k], as LoadTeams) gives
+// retail's pointer (s + 0xc) and slots, and the memset of the flags keeps
+// the orl of the first flag. Tried for the order: k = 0 in other places
+// and in the for, the declarations in the other order, other names for
+// k, a do-while, the test of g_Teams[i] before the copy to team.
 int SaveTeams(TEAMSAVE *s)
 {
     int n;
@@ -755,7 +755,7 @@ int SaveTeams(TEAMSAVE *s)
                 memset(&s[k], 0, sizeof(TEAMSAVE));
                 s[k].spacing = team->unknown34;
                 s[k].formation = team->unknown1c;
-                s[k].flags = 0;
+                memset(&s[k].flags, 0, sizeof(s[k].flags));
                 if (team->unknown24)
                     s[k].flags |= 1;
                 if (team->unknown28)

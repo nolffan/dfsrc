@@ -1682,7 +1682,9 @@ int CSCORE::Build(char *buf, int size, int *len)
 // lea 1(%ebx,%edi). The second string is as in retail. Tried: the forms of
 // the return of ReadString (n + src + 1, &src[n + 1], src + (n + 1),
 // &src[n] + 1, src += n), an unsigned n, n with an initializer, a copy of
-// data, &name[0]. The message reads (SCOREREAD, SCOREREADU) and i =
+// data, &name[0], the two calls nested, a new pointer for the first
+// result, the first call written out with seven forms of the sum. The
+// message reads (SCOREREAD, SCOREREADU) and i =
 // count++ give all the rest of retail's code.
 void CSCORE::Read(char *data, int size)
 {

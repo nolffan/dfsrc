@@ -239,6 +239,9 @@ inline void CopyName(char *dst, char *src, int n)
 // the name copy (shrink-wrapping). Tried in CopyName (no change): an
 // early "if (!dst) return;", a for loop, a char local for *src; "if (dst
 // && src)" and a second "if (dst)" is 4 bytes longer.
+// Wave 3 (no change): the copy written out in NewAmmoDef with name, a
+// local copy of name set at the top or before a, a local in CopyName
+// that is 0 or dst before the test of dst.
 // 0x40f750: the next free definition, cleared, with the name.
 AMMODEF *NewAmmoDef(char *name)
 {

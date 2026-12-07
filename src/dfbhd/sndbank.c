@@ -117,7 +117,11 @@ int OpenBank(char *name, char *script)
  * near: retail compares the result of OpenBank with the zero register
  * (cmp esi,eax) and loads 0 again for the return; this gives test.
  * Tried: == 0, == 0L, a local ok returned at the end, a switch with one
- * case 0. */
+ * case 0. Wave 3: `if (OpenBank()) { ...; ret = 1; } else ret = 0;
+ * return ret;` gives retail's size and the second load of 0, but test and
+ * the failure block last; the same in the else branch of the hook test,
+ * a compare with a local that is 0 (the else-zero form), a local for the
+ * result, and a compare with a copy of the hook give test. */
 int PlayMusic(char *name, char *script, char *program)
 {
     if (g_PlayHook)

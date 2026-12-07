@@ -1008,6 +1008,9 @@ void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data)
 // near: retail tests the pointer in ecx and saves esi after the test.
 // Tried in the m7 round, without result: an early return, a local pointer
 // (also in the block), the destructor and operator delete written out.
+// Wave 3, without result: an inline function with the pointer as its
+// parameter for the delete (with and without a local in the caller), an
+// inline member with `delete this`.
 int FreeParticles(void)
 {
     if (g_ParticleManager) {

@@ -2249,8 +2249,8 @@ void SetUnknown63fc38(int value)
 inline void SnapTGA(char *name)
 {
     int rect[4];
-    int w;
-    int h;
+    unsigned short w;
+    unsigned short h;
     int size;
     void *buffer;
 
@@ -2266,7 +2266,6 @@ inline void SnapTGA(char *name)
     }
 }
 
-// near: registers (retail keeps the size in edi and the buffer in ebx).
 // 0x4b8360: saves a screenshot: SS<n>.tga (or <dir>SS<n>.tga, numbered
 // from g_ShotNumber) or SS<n>.pcx, in the first free number.
 void Screenshot(void)
@@ -2278,7 +2277,7 @@ void Screenshot(void)
         if (!g_ShotDir[0]) {
             for (i = 0; i < 99999; i++) {
                 sprintf(name, "SS%0.5d.tga", i);
-                if (!file_ExistsEx(name))
+                if (!file_Exists(name))
                     break;
             }
             if (i < 99999) {
@@ -2292,7 +2291,7 @@ void Screenshot(void)
     } else {
         for (i = 0; i < 99999; i++) {
             sprintf(name, "SS%0.5d.pcx", i);
-            if (!file_ExistsEx(name))
+            if (!file_Exists(name))
                 break;
         }
         if (i < 99999)
@@ -2453,17 +2452,13 @@ struct TGAHEADER {
 // 0x4b8910: saves pixels (w x h, 32 bits, from the top) to name (as .tga):
 // 24 bits from the bottom, in packets of run lengths (at most 128 pixels).
 // A packet can continue on the next line (up).
-// near: registers (retail keeps the count in the slot of name).
 void SaveTGA(char *name, void *pixels, int w, int h)
 {
     char path[256];
     unsigned char raw[128 * 3];
     TGAHEADER hdr;
     DWORD *p;
-    DWORD *row;
     DWORD c;
-    DWORD first;
-    DWORD packet;
     unsigned char count;
     FILE *f;
     int x, y, k;
@@ -2489,13 +2484,11 @@ void SaveTGA(char *name, void *pixels, int w, int h)
     for (y = h - 1; y >= 0; y--) {
         p = (DWORD *)pixels + y * w;
         for (x = 0; x < w; x++, p++) {
-            first = *p;
-            c = first & 0xffffff;
             count = 0;
+            c = *p & 0xffffff;
             if (c == (p[1] & 0xffffff)) {
-                row = (DWORD *)pixels + y * w;
-                do {
-                    if (count > 126)
+                while (1) {
+                    if (count >= 127)
                         break;
                     count++;
                     x++;
@@ -2503,23 +2496,23 @@ void SaveTGA(char *name, void *pixels, int w, int h)
                     if (x == w) {
                         x = 0;
                         y--;
-                        row -= w;
-                        p = row;
+                        p = (DWORD *)pixels + y * w;
                     }
-                } while (c == (p[1] & 0xffffff));
+                    if (c != (p[1] & 0xffffff))
+                        break;
+                }
                 if (count) {
-                    packet = first << 8 | count | 0x80;
-                    fwrite(&packet, 4, 1, f);
+                    c = c << 8 | count | 0x80;
+                    fwrite(&c, 4, 1, f);
                     continue;
                 }
             }
-            raw[0] = (unsigned char)c;
             raw[1] = (unsigned char)(c >> 8);
             raw[2] = (unsigned char)(c >> 16);
+            raw[0] = (unsigned char)c;
             if (c != (p[1] & 0xffffff)) {
-                row = (DWORD *)pixels + y * w;
-                do {
-                    if (!((p[2] ^ p[1]) & 0xffffff) || count > 126)
+                while (1) {
+                    if (!((p[2] ^ p[1]) & 0xffffff) || count >= 127)
                         break;
                     count++;
                     x++;
@@ -2527,15 +2520,16 @@ void SaveTGA(char *name, void *pixels, int w, int h)
                     if (x == w) {
                         x = 0;
                         y--;
-                        row -= w;
-                        p = row;
+                        p = (DWORD *)pixels + y * w;
                     }
                     c = *p & 0xffffff;
                     k = count * 3;
                     raw[k] = (unsigned char)c;
                     raw[k + 1] = (unsigned char)(c >> 8);
                     raw[k + 2] = (unsigned char)(c >> 16);
-                } while (c != (p[1] & 0xffffff));
+                    if (c == (p[1] & 0xffffff))
+                        break;
+                }
             }
             fwrite(&count, 1, 1, f);
             fwrite(raw, count + 1, 3, f);
