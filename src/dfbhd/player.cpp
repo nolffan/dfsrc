@@ -538,30 +538,29 @@ void SetTarget(OBJECT *obj)
 // 0x4890f0: in the games of the types 7 and 8, the nearest base of the
 // side of the player (the object kinds 0x1002, 0x1004, 0x1007, 0x1006 for
 // the sides 1..4) is his target.
-// near: retail keeps the player in edi (loaded again after the call) and
-// the pointer and the counter of the loop in stack slots (as NearestBase).
 void NearestFlagBase(void)
 {
     int best;
     int i;
-    OBJECT **p;
     OBJECT *b;
     int d;
+    int dx, dy;
 
     if ((g_GameType == 7 || g_GameType == 8) && g_PlayerState.unknown23c > 1) {
         best = 0x7fffffff;
-        for (i = 0, p = g_PlayerState.objects; i < g_PlayerState.unknown23c; i++, p++) {
-            b = *p;
+        for (i = 0; i < g_PlayerState.unknown23c; i++) {
+            b = g_PlayerState.objects[i];
             if (b && b->def
                 && (g_PlayerState.player->side != 2 || b->def->kind == 0x1004)
                 && (g_PlayerState.player->side != 1 || b->def->kind == 0x1002)
                 && (g_PlayerState.player->side != 3 || b->def->kind == 0x1007)
                 && (g_PlayerState.player->side != 4 || b->def->kind == 0x1006)) {
-                d = Distance(abs(abs(g_PlayerState.player->pos.x - b->pos.x)),
-                             abs(abs(g_PlayerState.player->pos.y - b->pos.y)), 0);
+                dx = abs(g_PlayerState.player->pos.x - b->pos.x);
+                dy = abs(g_PlayerState.player->pos.y - b->pos.y);
+                d = Distance(abs(dx), abs(dy), 0);
                 if (d < best) {
-                    g_PlayerState.unknown240 = (int)*p;
                     best = d;
+                    g_PlayerState.unknown240 = (int)g_PlayerState.objects[i];
                 }
             }
         }
@@ -570,31 +569,27 @@ void NearestFlagBase(void)
 
 // 0x489200: in the games of the types 7 and 8, the nearest base of the
 // side of the player (the object types 0xffb and 0xffd) is his target.
-// near: retail keeps the pointer and the counter of the loop in stack
-// slots and loads the player again after the call (the player is in edi,
-// thus no register is free for them). Tried: objects[i] without the
-// pointer, a local for the player set in the loop, or before the loop
-// and again after the call (230 bytes, not 239).
 void NearestBase(void)
 {
     int best;
     int i;
-    OBJECT **p;
     OBJECT *b;
     int d;
+    int dx, dy;
 
     if ((g_GameType == 7 || g_GameType == 8) && g_PlayerState.unknown23c > 1) {
         best = 0x7fffffff;
-        for (i = 0, p = g_PlayerState.objects; i < g_PlayerState.unknown23c; i++, p++) {
-            b = *p;
+        for (i = 0; i < g_PlayerState.unknown23c; i++) {
+            b = g_PlayerState.objects[i];
             if (b && b->def && !(b->flags & 2)
                 && (g_PlayerState.player->side != 2 || b->def->kind == 0xffb)
                 && (g_PlayerState.player->side != 1 || b->def->kind == 0xffd)) {
-                d = Distance(abs(abs(g_PlayerState.player->pos.x - b->pos.x)),
-                             abs(abs(g_PlayerState.player->pos.y - b->pos.y)), 0);
+                dx = abs(g_PlayerState.player->pos.x - b->pos.x);
+                dy = abs(g_PlayerState.player->pos.y - b->pos.y);
+                d = Distance(abs(dx), abs(dy), 0);
                 if (d < best) {
-                    g_PlayerState.unknown240 = (int)*p;
                     best = d;
+                    g_PlayerState.unknown240 = (int)g_PlayerState.objects[i];
                 }
             }
         }

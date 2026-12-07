@@ -1275,25 +1275,37 @@ int CanFire(WEAPON *w, OBJECT *obj)
 }
 #pragma auto_inline(on)
 
-// The item definition with the id id.
-static OBJDEF *ObjDefById(int id)
+
+
+// The item definition with the id id, as 1 (found) or 0.
+static int ObjDefFind(int id, OBJDEF **out)
 {
     int i;
 
     i = FindObjDef(id);
-    return i ? &g_ObjDefs[i] : 0;
+    if (!i)
+        return 0;
+    *out = &g_ObjDefs[i];
+    return 1;
 }
 
+#pragma auto_inline(off)
 // 0x4ca7c0: makes the item definition of the powerup of def
 // ("<name>-pwrup") with an item id that is free. Retail does not inline
 // it into FinishWeaponDef.
-// near: retail computes &def->name again for the strcpy and keeps the
-// pointer of the item in a stack slot.
-#pragma auto_inline(off)
+// near: only the scratch registers of the sprintf arguments (retail: the
+// old item in eax, the name in ecx, the text in edx; ours uses eax again
+// for the name). The text is 256 bytes and the frame has two slots: the
+// item and the pointer that the inline search fills (its store is
+// removed). The search returns 1 or 0: retail tests the index, not the
+// pointer. Tried for the registers: the pointer of the search in item, in
+// a block local, as `(char *)old`; a search that stores a ternary (worse);
+// the index in the function (VC6 copies the head of the loop).
 void MakeWeaponPowerup(WEAPONDEF *def)
 {
-    char text[260];
+    char text[256];
     OBJDEF *item;
+    OBJDEF *old;
     int id;
 
     if (g_WeaponsLoaded)
@@ -1304,11 +1316,10 @@ void MakeWeaponPowerup(WEAPONDEF *def)
         return;
     }
     do {
-        item = ObjDefById(id);
-        if (!item)
+        if (!ObjDefFind(id, &old))
             break;
         sprintf(text, "weapon2: %s unable to assign type_id %i, item %s was there, trying higher",
-            def->name, id, item->unknown00);
+            def->name, id, old->unknown00);
         Error(text);
         id++;
         g_NextItemId++;
