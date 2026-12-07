@@ -1705,12 +1705,16 @@ void Msg421980(int from, int a, int b)
     Hook468480(a, b);
 }
 
+
+
 // 0x4219b0: the objects in the message are destroyed; the client confirms
 // it.
 // near: the register and the order of the two int stores of the answer.
 // Tried in the m7 round, without result: the other order of the two
 // stores, MSGWRITE of the two values, locals for the two values, q set
-// first.
+// first. Wave 3: one copy of the two as a structure, the dead count n as
+// the local of the first value (retail loads it into eax, which then
+// gets the length 10).
 void MsgKilled(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2584,7 +2588,6 @@ int BuildShort(short *buf, int size, short v)
 // for each shot of a weapon that has one (obj+0x10c is not -1).
 // Retail bug: without one, the key is not set and the message gets the
 // value that the stack has (docs/RETAIL_BUGS.md).
-// near: registers.
 int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1,
               int v2, int v3, int v4, int v5, int d, int e, int f, int g, int h, char i)
 {
@@ -2613,7 +2616,7 @@ int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1
             OBJF(obj, int, 0x110) = RandomB();
         key = OBJF(obj, int, 0x110);
     }
-    multi = g_Multiplayer != 0;
+    multi = g_Multiplayer ? 0x2b98 : 0x9150;
     p = buf;
     end = buf + size;
     PutShort(p, end, a);
@@ -2630,10 +2633,10 @@ int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1
     PutInt(p, end, d);
     PutInt(p, end, e);
     PutInt(p, end, f);
-    PutChar(p, end, (unsigned int)g >> 24);
-    PutChar(p, end, (unsigned int)h >> 24);
+    PutChar(p, end, g >> 24);
+    PutChar(p, end, h >> 24);
     PutChar(p, end, i);
-    PutInt(p, end, multi ? 0x2b98 : 0x9150);
+    PutInt(p, end, multi);
     return p - buf;
 }
 
@@ -2742,40 +2745,53 @@ int BuildUnknown423580(int *buf, int size, int v)
 
 // 0x4235b0: the objects of flag 1 near the player, the nearest first: one
 // byte of each (the entries of g_NearList, sorted by the distance).
-// near: registers and the order of the blocks.
+// near: 2 places. Retail's frame is 0x10 (two slots that no code uses;
+// ours 8). Retail has the call of Clear after the last return (`jne` to
+// it, and a `jmp` back to the loop); ours has it in line also with the
+// `goto clear`, and with if/else. The count in a local, the distances in
+// locals and the label for `return 0` give the other code of retail.
 int BuildNearList(char *buf, int size)
 {
-    char *p = buf;
     char *end = buf + size;
+    char *p = buf;
     int i;
+    int num;
     OBJECT *obj;
+    int dx, dy, dz, d;
     SORTENTRY *e;
     int n;
 
     if (g_Replay || !g_PlayerState.player)
         return p - buf;
+    num = g_NumObjects;
     if (g_NearList) {
-        if (g_NearList->max < g_NumObjects)
+        if (g_NearList->max < num)
             FreeSortList(&g_NearList);
-        if (g_NearList) {
-            g_NearList->Clear();
-            goto fill;
-        }
     }
-    g_NearList = NewSortList(g_NumObjects);
+    if (g_NearList)
+        goto clear;
+    g_NearList = NewSortList(num);
     if (!g_NearList)
-        return 0;
+        goto fail;
 fill:
     for (i = 0, obj = g_Objects; i <= g_NumObjects; i++, obj++) {
-        if (obj->def && (obj->flags & 1) && obj != g_PlayerState.player)
-            g_NearList->Add(Distance(abs(obj->pos.x - g_PlayerState.player->pos.x),
-                                     abs(obj->pos.y - g_PlayerState.player->pos.y),
-                                     abs(obj->pos.z - g_PlayerState.player->pos.z)), (int)obj, i, 0);
+        if (obj->def && (obj->flags & 1) && obj != g_PlayerState.player) {
+            dx = abs(obj->pos.x - g_PlayerState.player->pos.x);
+            dy = abs(obj->pos.y - g_PlayerState.player->pos.y);
+            dz = abs(obj->pos.z - g_PlayerState.player->pos.z);
+            d = Distance(dx, dy, dz);
+            g_NearList->Add(d, (int)obj, i, 0);
+        }
     }
     g_NearList->Sort();
-    for (n = g_NearList->count, e = g_NearList->entries; n > 0; n--, e++)
+    for (e = g_NearList->entries, n = g_NearList->count; n > 0; n--, e++)
         PutChar(p, end, e->b);
     return p - buf;
+clear:
+    g_NearList->Clear();
+    goto fill;
+fail:
+    return 0;
 }
 
 // 0x423710
@@ -2858,7 +2874,11 @@ void NetSend(int type, int a, int to, void *data, int len)
 // 0x4238d0: replaces each key in the text (the case is not compared) with
 // value; returns the number of keys. Retail bug: the move of the end of the
 // text copies one byte after its end (docs/RETAIL_BUGS.md).
-// near: the loops (retail moves pointers with an offset).
+// near: the loops (retail moves pointers with an offset: it keeps key in
+// edx, k in edi and p - key in the slot of text, calls toupper for the
+// character of p first, and has grow at -8 and count at -4). Tried: an
+// index for the compare loop (worse), the operands of != the other way
+// round (no change).
 int ReplaceText(char *text, char *key, char *value)
 {
     int grow = strlen(value) - strlen(key);
