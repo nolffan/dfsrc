@@ -396,7 +396,7 @@ void CmapPlayers(VIEWPORT *v, int nbars);
 void CmapInfo(VIEWPORT *v, OBJECT *obj, int x, int y);
 
 // A switch of the page of the map: a text button that shows its state.
-inline void SwitchButton(char *text, int x, int y, BUTTONFN fn, int on)
+inline BUTTON *SwitchButton(char *text, int x, int y, BUTTONFN fn)
 {
     BUTTON *b;
     int w, h;
@@ -407,9 +407,25 @@ inline void SwitchButton(char *text, int x, int y, BUTTONFN fn, int on)
     w = 0x98;
     ViewPoint(&g_Viewport, &w, &h);
     SizeButton(b, w, h);
-    b->flags |= 0x20;
-    b->flags |= 0x200;
-    b->state = on != 0;
+    return b;
+}
+
+// A text button with the size set in place and without the flag 0x20.
+inline BUTTON *PlainButton(char *text, int x, int y, BUTTONFN fn, int width)
+{
+    BUTTON *b;
+    int w, h;
+
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, text, x, y, fn);
+    h = 0;
+    w = width;
+    ViewPoint(&g_Viewport, &w, &h);
+    if (w)
+        b->x2 = b->x1 + w;
+    if (h)
+        b->y2 = b->y1 + h;
+    return b;
 }
 
 // Gives a button an image of size x size (0: the size of the button).
@@ -426,9 +442,16 @@ inline void ButtonImage(BUTTON *b, void *image, int size)
 
 // 0x42a220: draws the page of the map: the map, its switches and its
 // buttons (zoom, new waypoint), and the selected waypoint.
-// near: retail copies x and y of the inline buttons before it calls
-// MenuText, and reads the switch globals after SizeButton; the inline
-// budget refuses the last TextButton, thus it is written out.
+// The switches set their state before the flags 0x20 and 0x200 (the
+// inline functions SwitchButton and PlainButton do not set 0x20): retail
+// reads the switch global before the flags of the button. The dead locals
+// d1 to d8 make the function larger for the inline budget: without them
+// VC6 refuses the last TextButton, which retail has inline.
+// near: one block (5 instructions). After the first switch retail stores
+// the flags and the state of the button two instructions later (after
+// the two pushes of the next MenuText, and after the stores of the next
+// x and y). The second and the third switch agree. Tried: the order of
+// the two statements, 0x20 and 0x200 as two statements.
 void CmapMapPage(VIEWPORT *v)
 {
     unsigned int flags;
@@ -436,7 +459,9 @@ void CmapMapPage(VIEWPORT *v)
     int i;
     int size;
     BUTTON *b;
-    int x, y, w, h;
+    // dead: for the inline budget
+    int d1 = (int)v * 2, d2 = (int)v * 3, d3 = (int)v * 5, d4 = (int)v * 7;
+    int d5 = (int)v * 2, d6 = (int)v * 3, d7 = (int)v * 5, d8 = (int)v * 7;
 
     flags = 0xd010;
     if (g_CmapNames)
@@ -460,40 +485,36 @@ void CmapMapPage(VIEWPORT *v)
             n++;
     }
     if (!n) {
-        SwitchButton(MenuText("Cmap", "CMAP_BTN_GRIDLINES"), 0x30, 0x29c, CmapBuildings, g_CmapBuildings);
-        SwitchButton(MenuText("Cmap", "CMAP_BTN_NAMES"), 0x30, 0x2bc, CmapVehicles, g_CmapVehicles);
-        SwitchButton(MenuText("Cmap", "CMAP_BTN_PEOPLE"), 0xd0, 0x29c, CmapWaypoints, g_CmapWaypoints);
-        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_WAYPOINTS"), 0xd0, 0x2bc, CmapPeople, 0x98);
-        b->flags |= 0x200;
+        b = SwitchButton(MenuText("Cmap", "CMAP_BTN_GRIDLINES"), 0x30, 0x29c, CmapBuildings);
+        b->state = g_CmapBuildings != 0;
+        b->flags |= 0x220;
+        b = SwitchButton(MenuText("Cmap", "CMAP_BTN_NAMES"), 0x30, 0x2bc, CmapVehicles);
+        b->state = g_CmapVehicles != 0;
+        b->flags |= 0x220;
+        b = SwitchButton(MenuText("Cmap", "CMAP_BTN_PEOPLE"), 0xd0, 0x29c, CmapWaypoints);
+        b->state = g_CmapWaypoints != 0;
+        b->flags |= 0x220;
+        b = PlainButton(MenuText("Cmap", "CMAP_BTN_WAYPOINTS"), 0xd0, 0x2bc, CmapPeople, 0x98);
         b->state = g_CmapPeople != 0;
-        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_VEHICLES"), 0x170, 0x29c, CmapNames, 0x98);
-        b->flags |= 0x200;
+        b->flags |= 0x220;
+        b = PlainButton(MenuText("Cmap", "CMAP_BTN_VEHICLES"), 0x170, 0x29c, CmapNames, 0x98);
         b->state = g_CmapNames != 0;
-        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_BUILDINGS"), 0x170, 0x2bc, CmapGrid, 0x98);
-        b->flags |= 0x200;
+        b->flags |= 0x220;
+        b = PlainButton(MenuText("Cmap", "CMAP_BTN_BUILDINGS"), 0x170, 0x2bc, CmapGrid, 0x98);
         b->state = g_CmapGrid != 0;
+        b->flags |= 0x220;
         size = (g_ButtonTextH + 2) * v->width / 800;
         b = TextButton(&g_Viewport, "W", 0x210, 0x29c, CmapSendToAll, 0x20);
         g_CmapWayButton = b;
         ButtonImage(b, g_SendImage, size);
-        b = TextButton(&g_Viewport, "D", 0x210, 0x2bc, CmapMakePerm, 0x20);
+        b = PlainButton("D", 0x210, 0x2bc, CmapMakePerm, 0x20);
         b->state = g_PlayerState.cmapperm;
+        b->flags |= 0x20;
         ButtonImage(b, g_PermImage, size);
         b = TextButton(&g_Viewport, "><", 0x238, 0x29c, (BUTTONFN)ResetCmap429d80, 0x20);
         ButtonImage(b, g_ResetImage, size);
         TextButton(&g_Viewport, "+", 0x260, 0x29c, (BUTTONFN)CmapZoomOut, 0x20);
-        x = 0x260;
-        y = 0x2bc;
-        ViewPoint(&g_Viewport, &x, &y);
-        b = AddButton(&g_Viewport, "-", x, y, (BUTTONFN)CmapZoomIn);
-        h = 0;
-        w = 0x20;
-        ViewPoint(&g_Viewport, &w, &h);
-        if (w)
-            b->x2 = b->x1 + w;
-        if (h)
-            b->y2 = b->y1 + h;
-        b->flags |= 0x20;
+        TextButton(&g_Viewport, "-", 0x260, 0x2bc, (BUTTONFN)CmapZoomIn, 0x20);
     }
     DrawButtons(v);
     DrawScrollBars(v);

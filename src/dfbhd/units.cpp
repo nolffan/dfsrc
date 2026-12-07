@@ -927,8 +927,15 @@ extern "C" char g_NoText[];                                  // 0x71e014, an emp
 // 8): the checks of the cheats (the time of the places SPOS1, SPOS2, the
 // answers to the pings ATT1, ATT2, the CRC checks), the pings, the keys
 // of the checks, the CRCs to ask, and the icons of the map in turn.
-// near: registers (ours keeps 0 in esi for the sends; retail tests the
-// time buffer of PuntLog, as ServerCrcCheck).
+// near: in the block of g_Replay ours keeps 0 in esi (and 1 in edi) for
+// the two sends; retail keeps only 1 in esi and has 4 and 2 as constants
+// in eax. The zero comes from the two lengths `p - g_ServerMsg.data`
+// together with the two 0 arguments: with one length as `sizeof` there is
+// no zero register, but that length is then an immediate (retail has it
+// in eax). After that block the registers of the compare with n are
+// exchanged (eax and ecx). Found: the message 0x67 is built before
+// g_SendFlags is set; `m = n` before the add; the store of 0x1f through a
+// pointer local keeps its place after the call of ServerSendIcons.
 void ServerUpdatePlayers(void)
 {
     SVRPLAYER *pl;
@@ -1024,13 +1031,16 @@ void ServerUpdatePlayers(void)
                     ServerPing(pl);
                     if (!g_a34548) {
                         GetIdList(&list, &n);
-                        if ((unsigned)(pl->unknownaf2b8 += 0x32) >= n)
+                        {                        unsigned int m = n;
+
+                        if ((unsigned)(pl->unknownaf2b8 += 0x32) >= m)
                             pl->unknownaf2b8 = 0;
-                        g_SendFlags = SEND_PLAYER;
-                        g_SendPlayer = pl;
+                        }
                         p = (int *)g_ServerMsg.data;
                         *p++ = pl->unknownaf2b8;
                         g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+                        g_SendFlags = SEND_PLAYER;
+                        g_SendPlayer = pl;
                         ServerSend(0x67, 1, 0, g_ServerMsg.data, g_ServerMsg.len);
                     } else
                         pl->crctime = g_7c72cc;
@@ -1038,8 +1048,10 @@ void ServerUpdatePlayers(void)
             }
         }
         if (!pl->unknownada04) {
+            int *c = &pl->unknownada04;
+
             ServerSendIcons(i);
-            pl->unknownada04 = 0x1f;
+            *c = 0x1f;
             if (++pl->unknownada08 >= 4)
                 pl->unknownada08 = 0;
         } else
