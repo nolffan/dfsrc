@@ -749,7 +749,7 @@ void MoveRound(OBJECT *r)
         EndRound(r);
         return;
     }
-    if (!(f & 0x200) && r->pos.z <= -0x10001) {
+    if (!(f & 0x200) && r->pos.z < -0x10000) {
         EndRound(r);
         return;
     }
@@ -1163,6 +1163,8 @@ struct BLAST {
     OBJECT *src;                                // +0x20
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
+    float unknown2c;                            // +0x2c
+    int unknown30;                              // +0x30
 };
 
 // The squared length of (x, y, z) (16.16) with a 64-bit sum.
@@ -1543,7 +1545,7 @@ void UpdateBlasts(void)
                     }
                     src = b->src;
                     if (!g_Multiplayer || g_Replay) {
-                        if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) > 0xff
+                        if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) >= 0x100
                             || (src->flags & 1))
                             dmg = FIELD(b->ammo, 0x3a, short);
                         else
@@ -1570,7 +1572,7 @@ hurt:
             src = b->src;
             if (g_Multiplayer && !g_Replay)
                 continue;
-            if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) > 0xff || (src->flags & 1))
+            if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) >= 0x100 || (src->flags & 1))
                 dmg = FIELD(b->ammo, 0x3a, short);
             else
                 dmg = FIELD(b->ammo, 0x3c, short);
