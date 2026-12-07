@@ -1686,12 +1686,20 @@ void UnitInvite(SVRPLAYER *pl, int n)
 
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text
 // to the team for each), then the unit is freed.
-// near: retail keeps the kind 8 of the texts in bl for the whole function
-// and loads b.start before the difference (registers).
+// The second loop removes the node through a local (UnitRemove(&node),
+// then the field of the player is set to 0, as LeaveUnit does): this
+// gives retail's registers there, and the kind 8 of the texts in bl.
+// near: 13 instructions, the registers of the second sprintf and
+// SendUnitText only: retail loads unit->id into edx before the lea of
+// the name (ours: the lea first, then the id into eax), and stores
+// g_SendTeam before the pushes and g_SendFlags after them. Tried: the id
+// in a local, the body of SendUnitText written in place with the team
+// first, BuildCharText as LeaveUnit (a call, 34 bytes shorter).
 void UnitDisband(UNIT *unit)
 {
     char text[0x400];
     SVRPLAYER *pl;
+    UNITNODE *node;
     int i;
 
     if (!unit)
@@ -1704,7 +1712,9 @@ void UnitDisband(UNIT *unit)
     sprintf(text, "Unit #%ld \"%s\" has been disbanded.", unit->id, unit->name);
     SendUnitText(unit->kind, text);
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
-        if (pl->used && pl->unknownadde0 && ((UNITNODE *)pl->unknownadde0)->unit == unit)
-            UnitRemove((UNITNODE **)&pl->unknownadde0);
+        if (pl->used && (node = (UNITNODE *)pl->unknownadde0) != 0 && node->unit == unit) {
+            UnitRemove(&node);
+            pl->unknownadde0 = 0;
+        }
     UnitFree(&unit);
 }

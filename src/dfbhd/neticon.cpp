@@ -1192,6 +1192,15 @@ void SizeButton(BUTTON *b, int w, int h)
 }
 
 // 0x429000
+// near: three differences. (1) Retail's loop pointer has the bias of
+// `image` (+0x24); ours has the bias of `state` (+0x28). (2) Retail loads
+// the image in each arm of the test of 0x80; ours loads it before the
+// test (with `y += 2;` first in the arm, ours loads it in each arm too,
+// but the function is 6 bytes too long). (3) Retail keeps y in ebx and
+// 0xff7f7f7f in edi or ebx. Tried: the index loop `for (i = 0; i < 0x100;
+// i++)` with `b = &g_Buttons[i]` and with `g_Buttons[i].field` for each
+// access (8 bytes too short, the same bias), a read of the image at the
+// top of the body.
 void DrawButtons(VIEWPORT *v)
 {
     BUTTON *b;
