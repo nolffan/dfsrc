@@ -111,14 +111,13 @@ void ViewPointInv(VIEWPORT *view, int *x, int *y)
     *y = *y * 768 / VIEWH(view);
 }
 
-// 0x52cf50 (near: as DrawViewLine): a line in the units of the view (1024 x 768), clipped to
+// 0x52cf50: a line in the units of the view (1024 x 768), clipped to
 // them (Cohen-Sutherland) and drawn opaque in pixels.
 void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
 {
     static RVERTS<2> s;
     RVERTEX *v = s.v;
     int c0, c1;
-    int code;
 
     c0 = 0;
     c1 = 0;
@@ -141,8 +140,7 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
     if (c0 & c1)
         return;
     if (c0 | c1) {
-        code = c0 ^ c1;
-        if (code & 8) {
+        if ((c0 ^ c1) & 8) {
             if (c0 & 8) {
                 y0 += (0 - x0) * (y1 - y0) / (x1 - x0);
                 x0 = 0;
@@ -151,7 +149,7 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
                 x1 = 0;
             }
         }
-        if (code & 4) {
+        if ((c0 ^ c1) & 4) {
             if (c0 & 4) {
                 y0 += (0x3ff - x0) * (y1 - y0) / (x1 - x0);
                 x0 = 0x3ff;
@@ -160,20 +158,19 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
                 x1 = 0x3ff;
             }
         }
+        c1 = 0;
         c0 = 0;
         if (y0 < 0)
             c0 = 2;
         if (y0 > 0x2ff)
             c0 |= 1;
-        c1 = 0;
         if (y1 < 0)
             c1 = 2;
         if (y1 > 0x2ff)
             c1 |= 1;
         if (c0 & c1)
             return;
-        code = c0 ^ c1;
-        if (code & 2) {
+        if ((c0 ^ c1) & 2) {
             if (c0 & 2) {
                 x0 += (0 - y0) * (x1 - x0) / (y1 - y0);
                 y0 = 0;
@@ -182,7 +179,7 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
                 y1 = 0;
             }
         }
-        if (code & 1) {
+        if ((c0 ^ c1) & 1) {
             if (c0 & 1) {
                 x0 += (0x2ff - y0) * (x1 - x0) / (y1 - y0);
                 y0 = 0x2ff;
@@ -212,14 +209,13 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
     }
 }
 
-// 0x52d2a0 (near: as DrawViewLine): a line in the units of the view, clipped to the rectangle of
+// 0x52d2a0: a line in the units of the view, clipped to the rectangle of
 // the view, with the alpha alpha.
 void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha)
 {
     static RVERTS<2> s;
     RVERTEX *v = s.v;
     int c0, c1;
-    int code;
 
     c0 = 0;
     c1 = 0;
@@ -242,8 +238,7 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
     if (c0 & c1)
         return;
     if (c0 | c1) {
-        code = c0 ^ c1;
-        if (code & 8) {
+        if ((c0 ^ c1) & 8) {
             if (c0 & 8) {
                 y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[0];
@@ -252,7 +247,7 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
                 x1 = VIEWCLIP(view)[0];
             }
         }
-        if (code & 4) {
+        if ((c0 ^ c1) & 4) {
             if (c0 & 4) {
                 y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[2];
@@ -262,19 +257,18 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
             }
         }
         c0 = 0;
+        c1 = 0;
         if (y0 < VIEWCLIP(view)[1])
             c0 = 2;
         if (y0 > VIEWCLIP(view)[3])
             c0 |= 1;
-        c1 = 0;
         if (y1 < VIEWCLIP(view)[1])
             c1 = 2;
         if (y1 > VIEWCLIP(view)[3])
             c1 |= 1;
         if (c0 & c1)
             return;
-        code = c0 ^ c1;
-        if (code & 2) {
+        if ((c0 ^ c1) & 2) {
             if (c0 & 2) {
                 x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[1];
@@ -283,7 +277,7 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
                 y1 = VIEWCLIP(view)[1];
             }
         }
-        if (code & 1) {
+        if ((c0 ^ c1) & 1) {
             if (c0 & 1) {
                 x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[3];
@@ -314,21 +308,16 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
 }
 
 // 0x52d600: a line in pixels, clipped to the rectangle of the view
-// (Cohen-Sutherland). near: retail keeps the top and the bottom of the
-// clip in the slots of view and y0 (we: one more slot), and pushes the
-// saved registers after the guard of the static. Retail keeps c0 in its
-// stack slot (orl to memory) and c1 in edx; ours the other way. Found:
-// GColor(color) (retail pushes the colour as a register) and the test
-// "x1 - x0 || y1 - y0" (retail subtracts). Tried for the outcodes: the
-// order of the declarations and of the zero stores, c0 = c1 = 0, |= 8,
-// an inline outcode function, the operands of &, | and ^, locals or a
-// pointer for the clip rectangle. The same residual is in DrawViewLineA,
-// B, C and D.
+// (Cohen-Sutherland). The source has no local for "c0 ^ c1": it writes
+// the expression in each test (VC6 computes it one time). The two
+// outcodes get their zeros together before the tests of the second
+// pass. Thus VC6 keeps c1 in a scratch register and c0 in its stack
+// slot, as retail does. GColor(color) pushes the colour as a register,
+// and the test "x1 - x0 || y1 - y0" subtracts.
 void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
 {
     static GVERTEX v;
     int c0, c1;
-    int code;
 
     c0 = 0;
     c1 = 0;
@@ -350,9 +339,8 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
         c1 |= 1;
     if (c0 & c1)
         return;
-    if (c0 | c1) {
-        code = c0 ^ c1;
-        if (code & 8) {
+    if (c1 | c0) {
+        if ((c0 ^ c1) & 8) {
             if (c0 & 8) {
                 y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[0];
@@ -361,7 +349,7 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
                 x1 = VIEWCLIP(view)[0];
             }
         }
-        if (code & 4) {
+        if ((c0 ^ c1) & 4) {
             if (c0 & 4) {
                 y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[2];
@@ -371,19 +359,18 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
             }
         }
         c0 = 0;
+        c1 = 0;
         if (y0 < VIEWCLIP(view)[1])
             c0 = 2;
         if (y0 > VIEWCLIP(view)[3])
             c0 |= 1;
-        c1 = 0;
         if (y1 < VIEWCLIP(view)[1])
             c1 = 2;
         if (y1 > VIEWCLIP(view)[3])
             c1 |= 1;
         if (c0 & c1)
             return;
-        code = c0 ^ c1;
-        if (code & 2) {
+        if ((c0 ^ c1) & 2) {
             if (c0 & 2) {
                 x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[1];
@@ -392,7 +379,7 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
                 y1 = VIEWCLIP(view)[1];
             }
         }
-        if (code & 1) {
+        if ((c0 ^ c1) & 1) {
             if (c0 & 1) {
                 x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[3];
@@ -408,13 +395,12 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
     }
 }
 
-// 0x52d850 (near: as DrawViewLine): DrawViewLine again (its own static
+// 0x52d850: DrawViewLine again (its own static
 // vertex).
 void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
 {
     static GVERTEX v;
     int c0, c1;
-    int code;
 
     c0 = 0;
     c1 = 0;
@@ -437,8 +423,7 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
     if (c0 & c1)
         return;
     if (c0 | c1) {
-        code = c0 ^ c1;
-        if (code & 8) {
+        if ((c0 ^ c1) & 8) {
             if (c0 & 8) {
                 y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[0];
@@ -447,7 +432,7 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
                 x1 = VIEWCLIP(view)[0];
             }
         }
-        if (code & 4) {
+        if ((c0 ^ c1) & 4) {
             if (c0 & 4) {
                 y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[2];
@@ -457,19 +442,18 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
             }
         }
         c0 = 0;
+        c1 = 0;
         if (y0 < VIEWCLIP(view)[1])
             c0 = 2;
         if (y0 > VIEWCLIP(view)[3])
             c0 |= 1;
-        c1 = 0;
         if (y1 < VIEWCLIP(view)[1])
             c1 = 2;
         if (y1 > VIEWCLIP(view)[3])
             c1 |= 1;
         if (c0 & c1)
             return;
-        code = c0 ^ c1;
-        if (code & 2) {
+        if ((c0 ^ c1) & 2) {
             if (c0 & 2) {
                 x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[1];
@@ -478,7 +462,7 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
                 y1 = VIEWCLIP(view)[1];
             }
         }
-        if (code & 1) {
+        if ((c0 ^ c1) & 1) {
             if (c0 & 1) {
                 x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[3];
@@ -494,14 +478,13 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
     }
 }
 
-// 0x52daa0 (near: as DrawViewLine): a line in pixels, clipped to the rectangle of the view, with
+// 0x52daa0: a line in pixels, clipped to the rectangle of the view, with
 // the alpha alpha.
 void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha)
 {
     static RVERTS<2> s;
     RVERTEX *v = s.v;
     int c0, c1;
-    int code;
 
     c0 = 0;
     c1 = 0;
@@ -524,8 +507,7 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
     if (c0 & c1)
         return;
     if (c0 | c1) {
-        code = c0 ^ c1;
-        if (code & 8) {
+        if ((c0 ^ c1) & 8) {
             if (c0 & 8) {
                 y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[0];
@@ -534,7 +516,7 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
                 x1 = VIEWCLIP(view)[0];
             }
         }
-        if (code & 4) {
+        if ((c0 ^ c1) & 4) {
             if (c0 & 4) {
                 y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
                 x0 = VIEWCLIP(view)[2];
@@ -544,19 +526,18 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
             }
         }
         c0 = 0;
+        c1 = 0;
         if (y0 < VIEWCLIP(view)[1])
             c0 = 2;
         if (y0 > VIEWCLIP(view)[3])
             c0 |= 1;
-        c1 = 0;
         if (y1 < VIEWCLIP(view)[1])
             c1 = 2;
         if (y1 > VIEWCLIP(view)[3])
             c1 |= 1;
         if (c0 & c1)
             return;
-        code = c0 ^ c1;
-        if (code & 2) {
+        if ((c0 ^ c1) & 2) {
             if (c0 & 2) {
                 x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[1];
@@ -565,7 +546,7 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
                 y1 = VIEWCLIP(view)[1];
             }
         }
-        if (code & 1) {
+        if ((c0 ^ c1) & 1) {
             if (c0 & 1) {
                 x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
                 y0 = VIEWCLIP(view)[3];
@@ -691,7 +672,13 @@ inline int ViewSqrt(int n)
 }
 
 // 0x52e0a0 (near: the stack slots of the inline FixedMul and ViewSqrt;
-// retail keeps j and the angle in memory): a circle of the view
+// retail keeps j and the angle in memory. In the outline loop retail
+// keeps rs in esi (loaded again from its slot at the top of each pass)
+// and copies it to a slot of its own for the first FixedMul; rc is used
+// from its slot. Ours uses rs and rc from their slots and keeps 0 in
+// esi. Retail has the sine in the slot of c and the cosine at -4; ours
+// has them exchanged. Tried: one local for rs and rc, "r << 16" as the
+// argument of the first FixedMul, an unsigned rs): a circle of the view
 // (terrain.cpp's MAPCIRCLE): filled with
 // lines in the colour fill when fill is set, then its outline in color
 // when color is set.

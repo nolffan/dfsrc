@@ -927,8 +927,15 @@ extern "C" char g_NoText[];                                  // 0x71e014, an emp
 // 8): the checks of the cheats (the time of the places SPOS1, SPOS2, the
 // answers to the pings ATT1, ATT2, the CRC checks), the pings, the keys
 // of the checks, the CRCs to ask, and the icons of the map in turn.
-// near: registers (ours keeps 0 in esi for the sends; retail tests the
-// time buffer of PuntLog, as ServerCrcCheck).
+// near: in the block of g_Replay ours keeps 0 in esi (and 1 in edi) for
+// the two sends; retail keeps only 1 in esi and has 4 and 2 as constants
+// in eax. The zero comes from the two lengths `p - g_ServerMsg.data`
+// together with the two 0 arguments: with one length as `sizeof` there is
+// no zero register, but that length is then an immediate (retail has it
+// in eax). After that block the registers of the compare with n are
+// exchanged (eax and ecx). Found: the message 0x67 is built before
+// g_SendFlags is set; `m = n` before the add; the store of 0x1f through a
+// pointer local keeps its place after the call of ServerSendIcons.
 void ServerUpdatePlayers(void)
 {
     SVRPLAYER *pl;
@@ -1024,13 +1031,16 @@ void ServerUpdatePlayers(void)
                     ServerPing(pl);
                     if (!g_a34548) {
                         GetIdList(&list, &n);
-                        if ((unsigned)(pl->unknownaf2b8 += 0x32) >= n)
+                        {                        unsigned int m = n;
+
+                        if ((unsigned)(pl->unknownaf2b8 += 0x32) >= m)
                             pl->unknownaf2b8 = 0;
-                        g_SendFlags = SEND_PLAYER;
-                        g_SendPlayer = pl;
+                        }
                         p = (int *)g_ServerMsg.data;
                         *p++ = pl->unknownaf2b8;
                         g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+                        g_SendFlags = SEND_PLAYER;
+                        g_SendPlayer = pl;
                         ServerSend(0x67, 1, 0, g_ServerMsg.data, g_ServerMsg.len);
                     } else
                         pl->crctime = g_7c72cc;
@@ -1038,8 +1048,10 @@ void ServerUpdatePlayers(void)
             }
         }
         if (!pl->unknownada04) {
+            int *c = &pl->unknownada04;
+
             ServerSendIcons(i);
-            pl->unknownada04 = 0x1f;
+            *c = 0x1f;
             if (++pl->unknownada08 >= 4)
                 pl->unknownada08 = 0;
         } else
@@ -1686,12 +1698,20 @@ void UnitInvite(SVRPLAYER *pl, int n)
 
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text
 // to the team for each), then the unit is freed.
-// near: retail keeps the kind 8 of the texts in bl for the whole function
-// and loads b.start before the difference (registers).
+// The second loop removes the node through a local (UnitRemove(&node),
+// then the field of the player is set to 0, as LeaveUnit does): this
+// gives retail's registers there, and the kind 8 of the texts in bl.
+// near: 13 instructions, the registers of the second sprintf and
+// SendUnitText only: retail loads unit->id into edx before the lea of
+// the name (ours: the lea first, then the id into eax), and stores
+// g_SendTeam before the pushes and g_SendFlags after them. Tried: the id
+// in a local, the body of SendUnitText written in place with the team
+// first, BuildCharText as LeaveUnit (a call, 34 bytes shorter).
 void UnitDisband(UNIT *unit)
 {
     char text[0x400];
     SVRPLAYER *pl;
+    UNITNODE *node;
     int i;
 
     if (!unit)
@@ -1704,7 +1724,9 @@ void UnitDisband(UNIT *unit)
     sprintf(text, "Unit #%ld \"%s\" has been disbanded.", unit->id, unit->name);
     SendUnitText(unit->kind, text);
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
-        if (pl->used && pl->unknownadde0 && ((UNITNODE *)pl->unknownadde0)->unit == unit)
-            UnitRemove((UNITNODE **)&pl->unknownadde0);
+        if (pl->used && (node = (UNITNODE *)pl->unknownadde0) != 0 && node->unit == unit) {
+            UnitRemove(&node);
+            pl->unknownadde0 = 0;
+        }
     UnitFree(&unit);
 }

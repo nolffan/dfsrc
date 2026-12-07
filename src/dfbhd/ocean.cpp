@@ -72,7 +72,10 @@ extern PLACE g_CamPlace;                                       // 0x7f2dd8, the 
 // 0x51dea0: the marks of the objects on the map: those of 256..511 on
 // the vehicles first, then the others, then those of 0..255.
 // near: retail keeps d and e in registers (and the counters of the last
-// loops in the slot of e); we keep e and f.
+// loops in the slot of e); we keep e and f. Same size, same instructions
+// apart from that. Tried (no change): a local copy of f or of e,
+// `-o->yaw + e`, one counter for the three loops, counters that go down,
+// a dead `d = d`.
 void DrawMarks(int a, int b, int c, int d, int e, int f)
 {
     MARK *m;
@@ -363,8 +366,7 @@ extern unsigned int g_ImgWidth, g_ImgHeight;                 // 0xf64e40 (nlib.h
 // 0x51e650: the materials of the sea: the two textures of the sky that it
 // reflects (sky1, sky2 from the PCX files of the sky, or a checker), the
 // textures of the waves (w2a, w2b) and, at the detail 3 with pixel
-// shaders, the pixel shader of the waves. near: the loop of the palette
-// and the registers of the zero and of the device.
+// shaders, the pixel shader of the waves.
 void InitOceanMaterials(void)
 {
     RGBQUAD pal[256];
@@ -385,11 +387,11 @@ void InitOceanMaterials(void)
         file_ExistsEx(g_Sky.lodtex);
         if (file_ExistsEx(g_Sky.lodtex)) {
             img = pcx_Load(g_Sky.lodtex);
-            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
-                q->rgbRed = g_Pal[i];
-                q->rgbGreen = g_Pal[i + 1];
-                q->rgbBlue = g_Pal[i + 2];
-                q->rgbReserved = 0xff;
+            for (i = 0; i < 0x100; i++) {
+                pal[i].rgbRed = g_Pal[i * 3];
+                pal[i].rgbGreen = g_Pal[i * 3 + 1];
+                pal[i].rgbBlue = g_Pal[i * 3 + 2];
+                pal[i].rgbReserved = 0xff;
             }
             g_OceanSkyTex = Ghw_CreatePalettedTexture("sky1", img, pal, g_ImgWidth, g_ImgHeight, 1, flags);
             fmem_Free(img);
@@ -399,11 +401,11 @@ void InitOceanMaterials(void)
         file_ExistsEx(g_Sky.lodtex2);
         if (file_ExistsEx(g_Sky.lodtex2)) {
             img = pcx_Load(g_Sky.lodtex2);
-            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
-                q->rgbRed = g_Pal[i];
-                q->rgbGreen = g_Pal[i + 1];
-                q->rgbBlue = g_Pal[i + 2];
-                q->rgbReserved = 0xff;
+            for (i = 0; i < 0x100; i++) {
+                pal[i].rgbRed = g_Pal[i * 3];
+                pal[i].rgbGreen = g_Pal[i * 3 + 1];
+                pal[i].rgbBlue = g_Pal[i * 3 + 2];
+                pal[i].rgbReserved = 0xff;
             }
             g_OceanTex[1] = Ghw_CreatePalettedTexture("sky2", img, pal, g_ImgWidth, g_ImgHeight, 0, flags);
             fmem_Free(img);
@@ -415,10 +417,14 @@ void InitOceanMaterials(void)
     InitOceanNoise();
     g_OceanWaveTex = Ghw_CreateTexture("w2a", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
     g_OceanWaveOwned = (int)Ghw_CreateTexture("w2b", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
-    g_OceanMats[0] = Ghw_NewMaterial(g_OceanWaveTex, 0x621);
+    g_OceanMats[0] = Ghw_CreateMaterial(g_OceanWaveTex, 0x621);
     g_OceanMats[2] = Ghw_CreateMaterial2(g_OceanWaveTex, g_OceanSkyTex, 0x20651, 0);
-    g_OceanMat38 = Ghw_NewMaterial((GTexture *)g_OceanTarget, 0x600);
+    g_OceanMat38 = Ghw_CreateMaterial((GTexture *)g_OceanTarget, 0x600);
     if (g_Detail >= 3) {
+        IDirect3DDevice8 *dev = Ghw_GetDevice();
+        GSTAGEDESC desc;
+
+        memset(&desc, 0, sizeof(desc));
         char ps[] =
         "\r\n"
         " ps.1.1\r\n"
@@ -434,11 +440,8 @@ void InitOceanMaterials(void)
         "  mul_x4\tr0.rgb, r0, t3\r\n"
         "  +mul_x2\tr0.a, t3.a, v0.a\r\n"
         "\r\n";
-        IDirect3DDevice8 *dev = Ghw_GetDevice();
-        GSTAGEDESC desc;
         ID3DXBuffer *code;
 
-        memset(&desc, 0, sizeof(desc));
         desc.color[3] = 1;
         desc.color[1] = 6;
         desc.color[2] = 5;
@@ -542,11 +545,9 @@ extern "C" char g_Camera[];                                  // 0x715930
 #define CAMVIEW(i) (((int *)(g_Camera + 0x24))[i])
 
 // 0x51ebb0: the line through x, y with the slope k, cut by the edges of
-// the viewport: the points out[0..1] and out[2..3]; out[4] is 1 when both are
-// on the edges of the viewport. near (383 of 378 bytes): retail copies
-// the bounds to stack slots before it converts them; VC6 here loads x0
-// from the global. Tried: a volatile x0 (it gives the store to the slot,
-// but also a load and a store more).
+// the viewport: the points out[0..1] and out[2..3]; out[4] (an int) is 1
+// when both are on the edges of the viewport. (float)x0 is written in each
+// place: then VC6 copies x0 to a stack slot, as retail does.
 void ClipToMap(float x, float y, float k, float *out)
 {
     float inv = 1.0f / k;
@@ -554,12 +555,11 @@ void ClipToMap(float x, float y, float k, float *out)
     int y0 = CAMVIEW(1);
     int x1 = CAMVIEW(2) + 1;
     int y1 = CAMVIEW(3) + 1;
-    float fx0, fx1, fy0;
+    float fx1, fy0;
     float a, b;
 
-    fx0 = (float)x0;
-    out[0] = fx0;
-    out[1] = a = y - (x - fx0) * inv;
+    out[0] = (float)x0;
+    out[1] = a = y - (x - (float)x0) * inv;
     fx1 = (float)x1;
     out[2] = fx1;
     out[3] = b = y - (x - fx1) * inv;
@@ -578,11 +578,11 @@ void ClipToMap(float x, float y, float k, float *out)
         out[2] = x - (y - (float)y1) * k;
         out[3] = (float)y1;
     }
-    if (out[0] >= fx0 && out[0] <= fx1 && out[1] >= fy0 && out[1] <= (float)y1
-        && out[2] >= fx0 && out[2] <= fx1 && out[3] >= fy0 && out[3] <= (float)y1)
-        out[4] = 1;
+    if (out[0] >= (float)x0 && out[0] <= fx1 && out[1] >= fy0 && out[1] <= (float)y1
+        && out[2] >= (float)x0 && out[2] <= fx1 && out[3] >= fy0 && out[3] <= (float)y1)
+        *(int *)&out[4] = 1;
     else
-        out[4] = 0;
+        *(int *)&out[4] = 0;
 }
 
 // The horizon of the sea on the view (0x28 bytes): a point and the step

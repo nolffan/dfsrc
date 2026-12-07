@@ -283,8 +283,13 @@ void UpdateCamera(void)
 
 // 0x43bd80: follows the object of the camera: the smoothed speed (from the
 // move of the player) and position.
-// near: retail keeps v in memory (a frame of 0xc bytes) and adds the three
-// parts of each step together.
+// near: retail keeps v in memory (a frame of 0xc bytes) and does each step
+// of the ease for the three parts together (three `sub mem,reg`, three
+// add 4, three sar 2, three `add reg,mem`); it also keeps 0x1000000 in ecx.
+// Tried: the ease written in the function (through a pointer to v, with a
+// VECTOR d, with `d = v` and compound operators), Ease with one operator
+// for each statement, Ease with v by value. The VECTOR d forms give the
+// 0x1000000 register but v stays in registers.
 void FollowCamera(void)
 {
     OBJECT *p;

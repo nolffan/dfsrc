@@ -1705,7 +1705,13 @@ void SgulUpdate(OBJECT *obj)
 // add 0x3c000; shl 14, our VC6 folds it to sub 0x4000; shl 14; (2) the
 // two branches of the step (state 2 or not) load obj->speed in each branch
 // and keep dx in ebx; ours hoists the load, so the registers of the end
-// of the function differ (ours is 999 of 1015 bytes).
+// of the function differ (ours is 999 of 1015 bytes); (3) retail keeps
+// info in a frame slot (-0x18) for the last statement, ours reads
+// obj->info again. Tried for (1): `* 0x4000`, unsigned operands, the cast
+// of the sum to unsigned, `- 0x4000 + 0x40000`, a mask 0x3ffff, a local
+// for the sum (all fold or change more). Tried for (3): info->time (info
+// goes to ebx and the zero to edi), a second local for info (no change);
+// only a volatile local gives the slot.
 // 0x405220: a "peng" object: it follows its path, dives into the water
 // and comes up again.
 void PengUpdate(OBJECT *obj, int event)

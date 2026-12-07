@@ -494,6 +494,13 @@ extern float g_FogStart;                                     // 0xb808c0 (texcac
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
 
 // 0x428330: the state of the game, for the server.
+// near: ours keeps 0 in ebx for the full function; retail has no zero
+// register (ebx is pushed after the value of ok is known and popped after
+// the first PUTINT). Retail keeps ok in edi with a copy in the slot of
+// size (0xc), reads it again in the second loop, and then uses that slot
+// for nmoving; npeople and nthings are in ecx in their loops. Tried: ok
+// (and nmoving) in size, `nflag = 0` after the test of g_StateFn, an
+// unsigned nflag, index loops (no zero register, but other loops).
 int BuildStateMsg(int *buf, int size)
 {
     int *p = buf;
@@ -1192,6 +1199,15 @@ void SizeButton(BUTTON *b, int w, int h)
 }
 
 // 0x429000
+// near: three differences. (1) Retail's loop pointer has the bias of
+// `image` (+0x24); ours has the bias of `state` (+0x28). (2) Retail loads
+// the image in each arm of the test of 0x80; ours loads it before the
+// test (with `y += 2;` first in the arm, ours loads it in each arm too,
+// but the function is 6 bytes too long). (3) Retail keeps y in ebx and
+// 0xff7f7f7f in edi or ebx. Tried: the index loop `for (i = 0; i < 0x100;
+// i++)` with `b = &g_Buttons[i]` and with `g_Buttons[i].field` for each
+// access (8 bytes too short, the same bias), a read of the image at the
+// top of the body.
 void DrawButtons(VIEWPORT *v)
 {
     BUTTON *b;
@@ -1341,10 +1357,12 @@ void HoverButtons(int x, int y)
 
 // 0x429470: a scroll bar of five buttons: the arrows, the track above
 // and below the thumb, and the thumb.
-// near: in the block of the down button ours does the "and" of the flags
-// two instructions earlier, and at the end ours makes the address for
-// g_CurScroll in ecx (retail eax). Tried: g_CurScroll =
-// &g_ScrollBars[g_NumScrollBars++].
+// near: the last two stores are exchanged (retail stores g_CurScroll, then
+// g_NumScrollBars). The local s with the increment before the store gives
+// the rest. Tried: g_CurScroll = &g_ScrollBars[g_NumScrollBars++], the
+// store before the increment (with and without s; the "and" of the flags
+// of the down button moves), s also for changed, a local for the count,
+// the index g_NumScrollBars - 1 after the increment.
 void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN changed)
 {
     BUTTON *b;
@@ -1389,8 +1407,12 @@ void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN change
     b->scroll = &g_ScrollBars[g_NumScrollBars];
     g_ScrollBars[g_NumScrollBars].down = b;
     g_ScrollBars[g_NumScrollBars].changed = changed;
-    g_CurScroll = &g_ScrollBars[g_NumScrollBars];
-    g_NumScrollBars++;
+    {
+        SCROLLBAR *s = &g_ScrollBars[g_NumScrollBars];
+
+        g_NumScrollBars++;
+        g_CurScroll = s;
+    }
 }
 
 // 0x4296e0: places the thumb and the track buttons at the position.
@@ -1465,12 +1487,13 @@ void ScrollClick(int count)
     SCROLLBAR *s = &g_ScrollBars[g_CurButton->bar];
     int dy;
     int old;
+    int y1, y2;
 
-    if (g_CurButton != s->thumb && count >= 1 && count <= 9)
+    if (g_CurButton != s->thumb && count > 0 && count < 10)
         return;
     g_CurScroll = s;
     if (g_CurButton == s->up) {
-        if (s->min < s->pos) {
+        if (s->pos > s->min) {
             s->pos--;
             s->changed();
             PlaceThumb(s);
@@ -1489,17 +1512,19 @@ void ScrollClick(int count)
         PlaceThumb(s);
     } else if (g_CurButton == s->pagedown) {
         s->pos += s->page;
-        if (s->max < s->pos + s->page)
+        if (s->pos + s->page > s->max)
             s->pos = s->max - s->page;
         if (s->pos < 0)
             s->pos = 0;
         s->changed();
         PlaceThumb(s);
     } else if (g_CurButton == s->thumb) {
+        y2 = s->ty2;
         dy = g_CmapMouseY - g_PressY;
+        y1 = s->ty1 + 3;
         if (dy > 0) {
-            s->pos += (s->max - s->min) * dy / (s->ty2 - (s->ty1 + 3));
-            if (s->max < s->pos + s->page)
+            s->pos += (s->max - s->min) * dy / (y2 - y1);
+            if (s->pos + s->page > s->max)
                 s->pos = s->max - s->page;
             if (s->pos < 0)
                 s->pos = 0;
@@ -1508,7 +1533,7 @@ void ScrollClick(int count)
             g_PressY += s->thumb->y1 - old;
             s->changed();
         } else if (dy < 0) {
-            s->pos += (s->max - s->min) * dy / (s->ty2 - (s->ty1 + 3));
+            s->pos += (s->max - s->min) * dy / (y2 - y1);
             if (s->pos < 0)
                 s->pos = 0;
             old = s->thumb->y1;

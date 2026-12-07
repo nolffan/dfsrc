@@ -298,78 +298,81 @@ int g_NumNearKeys;                                           // 0xe75e50
 // 0x53a020: 1 when the eight corners of the bounds of the node (moved to
 // the block that is drawn, flat when g_DrawBlockKey is set), transformed
 // by the matrix m, are all behind the plane (a, b, c, d).
-// near (748 of 783 bytes): retail walks a copy of the first corner (a
-// vector copied as dwords), adds the terms of the plane in the order x, z,
-// y and has one return for each test.
+// near (765 of 783 bytes): the transform, the three edges and the copy of
+// the first corner (structures, the copy as dwords) are retail's code.
+// What is left is in the eight tests: retail adds the terms of the plane
+// in the order x, z, y (ours: z, y, x, for each order of the source, with
+// structures and with arrays), and adds an edge as `fld edge; fadd q`
+// (ours: `fld q; fadd edge` with structures). Retail keeps q.x on the FPU
+// stack and multiplies it first.
 int QUADNODE::Behind(float *plane, float *m)
 {
-    float px, py, pz;
-    float ax, ay, az;
-    float bx, by, bz;
-    float cx, cy, cz;
+    struct V3 { float x, y, z; };
+    V3 p, a, b, c, q;
     float x, y, z;
     float d;
 
     x = x0 + (float)(g_DrawBlockY << 9);
     y = g_DrawBlockKey ? 0.0f : y0;
     z = z0 + (float)(g_DrawBlockX << 9);
-    px = x * m[0] + y * m[4] + z * m[8] + m[12];
-    py = x * m[1] + y * m[5] + z * m[9] + m[13];
-    pz = x * m[2] + y * m[6] + z * m[10] + m[14];
+    p.x = x * m[0] + z * m[8] + y * m[4] + m[12];
+    p.y = x * m[1] + z * m[9] + y * m[5] + m[13];
+    p.z = z * m[10] + y * m[6] + x * m[2] + m[14];
     d = x1 - x0;
-    ax = d * m[0];
-    ay = d * m[1];
-    az = d * m[2];
+    a.x = d * m[0];
+    a.y = d * m[1];
+    a.z = d * m[2];
     if (g_DrawBlockKey) {
-        bz = 0.0f;
-        by = 0.0f;
-        bx = 0.0f;
+        b.z = 0.0f;
+        b.y = 0.0f;
+        b.x = 0.0f;
     } else {
         d = y1 - y0;
-        bx = d * m[4];
-        by = d * m[5];
-        bz = d * m[6];
+        b.x = d * m[4];
+        b.y = d * m[5];
+        b.z = d * m[6];
     }
     d = z1 - z0;
-    cx = d * m[8];
-    cy = d * m[9];
-    cz = d * m[10];
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    c.x = d * m[8];
+    c.y = d * m[9];
+    c.z = d * m[10];
+    q = p;
+    if (plane[0] * p.x + plane[1] * p.y + plane[2] * p.z + plane[3] > 0.0f)
         return 0;
-    px += ax;
-    py += ay;
-    pz += az;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x = a.x + q.x;
+    q.y = a.y + q.y;
+    q.z = a.z + q.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px += cx;
-    py += cy;
-    pz += cz;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x = c.x + q.x;
+    q.y = c.y + q.y;
+    q.z = c.z + q.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px -= ax;
-    py -= ay;
-    pz -= az;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x -= a.x;
+    q.y -= a.y;
+    q.z -= a.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px += bx;
-    py += by;
-    pz += bz;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x = b.x + q.x;
+    q.y = b.y + q.y;
+    q.z = b.z + q.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px -= cx;
-    py -= cy;
-    pz -= cz;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x -= c.x;
+    q.y -= c.y;
+    q.z -= c.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px += ax;
-    py += ay;
-    pz += az;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x = a.x + q.x;
+    q.y = a.y + q.y;
+    q.z = a.z + q.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
-    px += cx;
-    py += cy;
-    pz += cz;
-    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+    q.x = c.x + q.x;
+    q.y = c.y + q.y;
+    q.z = c.z + q.z;
+    if (plane[0] * q.x + plane[1] * q.y + plane[2] * q.z + plane[3] > 0.0f)
         return 0;
     return 1;
 }
@@ -461,15 +464,19 @@ int g_NewLods;                                               // 0xe75334, the LO
 // eye is split into its children. lods: the LODs of the tiles are found
 // (DrawTerrain), else the tiles are kept for DrawTerrainMain. bounds: only
 // the bounds of what is drawn are found.
+// The matrix of the transform is read through the parameter (M): VC6 then
+// keeps the order of the terms of the source; through the local pointer m
+// it sorts them. The transformed point is an array; -radius is written in
+// each test (retail keeps it on the FPU stack).
+#define M ((float *)v)
 void QUADNODE::Draw(TERRAINVIEW *v, char lods, char bounds)
 {
     float *m = (float *)v;
     float ex, ez;
     int bx, by;
     float x, y, z;
-    float tx, ty, tz;
+    float tv[3];
     float d0, d1, d2, d3;
-    float r;
     int split;
     float lx, lz, hx, hz;
     float dx, dz, dy;
@@ -483,41 +490,39 @@ void QUADNODE::Draw(TERRAINVIEW *v, char lods, char bounds)
     int key;
     int found;
     int j;
-    int *ids;
 
     bx = g_DrawBlockY << 9;
     ex = (float)bx;
     x = ex + cx;
     by = g_DrawBlockX << 9;
     y = height;
-    ez = (float)by;
     split = 0;
+    ez = (float)by;
     z = ez + cz;
     if (g_DrawBlockKey)
         y = 0.0f;
-    tx = x * m[0] + y * m[4] + z * m[8] + m[12];
-    ty = x * m[1] + y * m[5] + z * m[9] + m[13];
-    tz = x * m[2] + y * m[6] + z * m[10] + m[14];
-    if (tz - radius > g_TerrainFar)
+    tv[0] = x * M[0] + z * M[8] + y * M[4] + M[12];
+    tv[1] = x * M[1] + z * M[9] + y * M[5] + M[13];
+    tv[2] = z * M[10] + y * M[6] + x * M[2] + M[14];
+    if (tv[2] - radius > g_TerrainFar)
         return;
-    if (tz + radius < 0.0f)
+    if (tv[2] + radius < 0.0f)
         return;
-    if (tz - g_TerrainFar > 0.0f && id == 0)
+    if (tv[2] - g_TerrainFar > 0.0f && id == 0)
         split = 1;
-    if (tz - g_TerrainFar > radius * 0.25f && id == 1)
+    if (tv[2] - g_TerrainFar > radius * 0.25f && id == 1)
         split = 1;
-    r = -radius;
-    d0 = g_DetailRot1[2] * tz + g_DetailRot1[0] * tx + g_DetailRot1[1] * ty + g_DetailRot1[3];
-    if (d0 < r)
+    d0 = g_DetailRot1[2] * tv[2] + g_DetailRot1[0] * tv[0] + g_DetailRot1[1] * tv[1] + g_DetailRot1[3];
+    if (d0 < -radius)
         return;
-    d1 = g_DetailRot2[2] * tz + g_DetailRot2[0] * tx + g_DetailRot2[1] * ty + g_DetailRot2[3];
-    if (d1 < r)
+    d1 = g_DetailRot2[2] * tv[2] + g_DetailRot2[0] * tv[0] + g_DetailRot2[1] * tv[1] + g_DetailRot2[3];
+    if (d1 < -radius)
         return;
-    d2 = g_DetailRot4[2] * tz + g_DetailRot4[0] * tx + g_DetailRot4[1] * ty + g_DetailRot4[3];
-    if (d2 < r)
+    d2 = g_DetailRot4[2] * tv[2] + g_DetailRot4[0] * tv[0] + g_DetailRot4[1] * tv[1] + g_DetailRot4[3];
+    if (d2 < -radius)
         return;
-    d3 = g_DetailRot3[2] * tz + g_DetailRot3[0] * tx + g_DetailRot3[1] * ty + g_DetailRot3[3];
-    if (d3 < r)
+    d3 = g_DetailRot3[2] * tv[2] + g_DetailRot3[0] * tv[0] + g_DetailRot3[1] * tv[1] + g_DetailRot3[3];
+    if (d3 < -radius)
         return;
     if (d0 < -(radius * 0.33f)) {
         if (Behind(g_DetailRot1, m))
@@ -607,9 +612,8 @@ draw:
             if (cnt < 32) {
                 key = (oy << 16) + ox + g_DrawBlockKey;
                 found = 0;
-                ids = g_LodIds[lvl];
-                for (j = cnt; j; j--, ids++)
-                    if (*ids == key)
+                for (j = 0; j < cnt; j++)
+                    if (g_LodIds[lvl][j] == key)
                         found = 1;
                 if (!found) {
                     g_LodIds[lvl][cnt] = key;
@@ -646,6 +650,7 @@ draw:
     if (g_TerrainAc && g_View68 && id >= 3 && d <= 48.0f)
         Collect();
 }
+#undef M
 
 // 0x53ac30: draws the 11x11 blocks of the map around the eye as DrawTerrainMain,
 // then finds the LODs of the visible tiles and draws the tiles into their
@@ -1900,8 +1905,15 @@ FCOLOR g_FogWhite[7];                                        // 0xe70f78
 
 // 0x53d3d0: the colours of the terrain for the fog colour fog and the
 // ambient colour; g_TerrainColor0 is the ambient part of them.
-// near: retail keeps r, g and b on the FPU stack in the loop (here they are
-// copied with integer moves).
+// near: retail stores the three sums to scratch slots (the slots of the
+// parameters and -0x4) with fsts before the loop, and copies g and b from
+// there to c after the loop; ours stores them to c before the loop. The
+// rest is the same (the sums stay on the FPU stack in the loop, the frame
+// of 0x34 bytes with the three D3DXCOLOR f, a, c; s uses the slots of f).
+// Tried: scalars r, g, b before the loop with c(r, g, b) after it (VC6
+// removes c), c from the sums after the loop (only the last sum stays on
+// the FPU stack), operators of D3DXCOLOR (all the products first), an
+// inline function with r, g, b by value for the end (no copies).
 void SetTerrainFog(CColor fog, GColor ambient)
 {
     D3DXCOLOR f(((unsigned char *)&fog)[2] * (1.0f / 255.0f),
@@ -1910,35 +1922,31 @@ void SetTerrainFog(CColor fog, GColor ambient)
     D3DXCOLOR a(((unsigned char *)&ambient)[2] * (1.0f / 255.0f),
                 ((unsigned char *)&ambient)[1] * (1.0f / 255.0f),
                 ((unsigned char *)&ambient)[0] * (1.0f / 255.0f), 1.0f);
-    float sr, sg, sb;
-    float r, g, b;
     int i;
+    D3DXCOLOR c(f.r * 0.707f + a.r, f.g * 0.707f + a.g, f.b * 0.707f + a.b, 1.0f);
 
-    r = f.r * 0.707f + a.r;
-    g = f.g * 0.707f + a.g;
-    b = f.b * 0.707f + a.b;
     for (i = 0; i < 7; i++) {
         g_FogWhite[i].r = 1.0f;
-        g_FogColors[i].r = r;
+        g_FogColors[i].r = f.r * 0.707f + a.r;
         g_FogWhite[i].g = 1.0f;
         g_FogWhite[i].b = 1.0f;
-        g_FogColors[i].g = g;
+        g_FogColors[i].g = f.g * 0.707f + a.g;
         g_FogWhite[i].a = 1.0f;
-        g_FogColors[i].b = b;
+        g_FogColors[i].b = f.b * 0.707f + a.b;
         g_FogColors[i].a = 1.0f;
     }
-    sr = 1.0f;
-    sg = 1.0f;
-    sb = 1.0f;
-    if (r != 0.0f)
-        sr = a.r / r;
-    if (g != 0.0f)
-        sg = a.g / g;
-    if (b != 0.0f)
-        sb = a.b / b;
-    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(sr * 255.0f);
-    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(sg * 255.0f);
-    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(sb * 255.0f);
+
+    D3DXCOLOR s(1.0f, 1.0f, 1.0f, 1.0f);
+
+    if (c.r != 0.0f)
+        s.r = a.r / c.r;
+    if (c.g != 0.0f)
+        s.g = a.g / c.g;
+    if (c.b != 0.0f)
+        s.b = a.b / c.b;
+    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(s.r * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(s.g * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(s.b * 255.0f);
     ((unsigned char *)&g_TerrainColor0)[3] = 0xff;
 }
 
@@ -2511,11 +2519,28 @@ extern "C" void MakeDepthMips(void)
     g_DepthMipLevel = 0;
 }
 
+// The index in the height map of the point x, y (16.16).
+inline int ShadowIndex(int x, int y)
+{
+    int ix = (x >> 16) & 0x3ff;
+    int iy = (y >> 16) & 0x3ff;
+    return (ix << 10) + iy;
+}
+
 // 0x53e9f0: the shadow map of the terrain (1024x1024
 // heights): the file .smp of the map, else made from the height map (the
 // sun is low in y), and saved when g_MakeShadows is set.
-// near: registers of the loops (retail keeps y in esi, and the row of x
-// shifted 16 bits left and right).
+// near: same size; in the loop of k retail loads the row to ebx and loads
+// g_HeightMap after the add, ours loads the row to ecx and g_HeightMap
+// before the add (3 instructions). Found: the index comes from an inline
+// function with the two 16.16 coordinates (then VC6 does not fold the
+// shifts of x); `v = y << 16` in the initialiser of the loop of x stops
+// the strength reduction of y; the loop of the file reads 32-bit pixels
+// with one index. Tried for the rest: the terms of the index in the other
+// order, compound operators in the inline, the height read before or after
+// `h -= 0x10000`, the height in the test, an unsigned index, `p +=` in the
+// argument, a local pointer to the height map; the index written two times
+// gives retail's registers but a common `idx * 2`.
 extern "C" void LoadShadowMap(void)
 {
     char path[0x104];
@@ -2537,23 +2562,21 @@ extern "C" void LoadShadowMap(void)
     if (file_ExistsEx(path) && !g_MakeShadows) {
         InitImage(&img);
         if (!LoadPicture(&img, path))
-            for (i = 0, k = 0; i < 0x400000; i += 4, k++)
-                g_TerrainE75e54[k] = ((char *)img.data)[i] & 0xff;
+            for (i = 0; i < 0x100000; i++)
+                g_TerrainE75e54[i] = ((int *)img.data)[i] & 0xff;
         FreeImage(&img);
         return;
     }
     for (y = 0; y < 0x400; y++) {
         LoadProgressNow();
-        v = (y << 16) - 0xb33300;
-        for (x = 0; x < 0x400; x++) {
-            p = v;
-            lim = x << 16;
-            row = ((lim >> 16) & 0x3ff) << 10;
+        for (x = 0, v = y << 16; x < 0x400; x++) {
+            p = v - 0xb33300;
+            row = x << 16;
             h = 0x1000000;
             lit = 0;
             for (k = 0; k < 0x100; k++) {
                 p += 0xb333;
-                idx = ((p >> 16) & 0x3ff) + row;
+                idx = ShadowIndex(row, p);
                 hh = g_HeightMap[idx];
                 h -= 0x10000;
                 lim = h >> 8;
@@ -2793,7 +2816,7 @@ static int LoadSectors(char *name)
     g_SectorData = (SECTORDATA *)file_LoadFileEx(name);
     if (g_SectorData) {
         fmem_SetId(g_SectorData, 0xa100);
-        if (g_SectorData->magic != '0lit') {
+        if (g_SectorData->magic != 'til0') {
             fmem_Free(g_SectorData);
             g_SectorData = 0;
             g_Sectors = 0;
@@ -2811,14 +2834,14 @@ static int LoadSectors(char *name)
 // 0x53f1b0: starts the polygon terrain of a map: its files and settings,
 // the height map and its LODs and mips, the tile types, the foliage map,
 // the quad tree, the shadow map and, in a replay, the sectors.
-// near: retail keeps left and up in registers over the copy of the cells
-// (and the count of that loop in a stack slot).
+// The two masks are made from the globals g_PolyLeft and g_PolyUp (VC6
+// keeps their values in registers over the copy of the cells), and the
+// shift of the tile types is counted in a local and stored one time.
 extern "C" void InitPolytrn(POLYTRN *pt)
 {
     PICTURE pic;
     unsigned int w;
     int x, y;
-    int left, up;
 
     memcpy(&g_PolyFiles, pt, sizeof(g_PolyFiles));
     if (pt->unknown1038) {
@@ -2828,15 +2851,13 @@ extern "C" void InitPolytrn(POLYTRN *pt)
         g_TargetSize = 0x80;
         g_TerrainTargetSize = 0x100;
     }
-    left = pt->left;
-    g_PolyLeft = left;
-    up = pt->up;
-    g_PolyUp = up;
+    g_PolyLeft = pt->left;
+    g_PolyUp = pt->up;
     for (x = 0; x < 16; x++)
         for (y = 0; y < 16; y++)
             g_Blocks[y * 16 + x] = pt->cells[y][x];
-    g_BlockXMask = left ? 0 : -0x10;
-    g_BlockYMask = up ? 0 : -0x10;
+    g_BlockXMask = g_PolyLeft ? 0 : -0x10;
+    g_BlockYMask = g_PolyUp ? 0 : -0x10;
     g_BlockX0 = pt->unknown1008[0];
     g_BlockY0 = pt->unknown1008[1];
     g_HeightScale = pt->unknown1010;
@@ -2868,10 +2889,11 @@ extern "C" void InitPolytrn(POLYTRN *pt)
     if (!LoadPcxPicture(&pic, g_PolyFiles.charmap)) {
         g_TerrainE75330 = fmem_AllocAlign(pic.width * pic.height, 16, 0, "PolyTrn Charmap", 0xa100);
         memcpy(g_TerrainE75330, pic.data, pic.width * pic.height);
-        g_TileTypeShift = 0;
+        x = 0;
         g_TileTypePitch = pic.width;
         for (w = g_TileTypePitch; w > 1; w >>= 1)
-            g_TileTypeShift++;
+            x++;
+        g_TileTypeShift = x;
     }
     FreePicture(&pic);
     LoadFoliageMap();
