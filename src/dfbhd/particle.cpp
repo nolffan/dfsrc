@@ -2275,10 +2275,33 @@ extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfil
 // The creator of the emitter of a definition (PTLHANDLER.fn).
 typedef _PtlEmitter *(*PTLCREATEFN)(_ParticleManager *m, _ParticleDef *def, int data);
 
+// A random number from -1 to 1.
+#define PTLRANDOM2() (((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * 2.0f)
+
 // 0x553ae0: starts the emitter at the spawn s in the effect e: its place,
 // its frames, the values of its definition (the duration, the rate, the
 // gravity, the drag, the elasticity, the age), the number of its particles
 // and their memory; the emitter of the child definition is started too.
+// near (1313 bytes, retail 1311): what is left, in the order of the code:
+// (1) the copy to unknownd4: retail has `lea 0xd4(%ebx),%edx` and stores
+// through edx, with pos.x, pos.y and pos.z loaded through ecx one at a
+// time; ours stores to 0xd4(%ebx) directly (a pointer local is folded; an
+// inline copy function and a D3DXVECTOR3 temporary remove the zero
+// register esi of the first loop). The registers of the two copies after
+// it (ecx, edx) are exchanged because of this. (2) `mov 0xe7c(%esi),%eax`
+// for +0x114: ours uses edx. (3) retail loads dur before +0xe74 in `dur +
+// e74`, and +0x128 before +0x12c in b; ours loads them in the other order
+// for each order of the source. Retail computes b before the test of
+// +0xe84 (and removes it from the FPU stack in the else branch); ours
+// computes it in the branch. (4) the size of the memory: retail has `mov
+// 0xfc; imul 0xf4`, ours `mov 0xf4; imul 0xfc` for each order.
+// Done in wave 4: the first loop reads numparts again in each pass (the
+// flags are set through a pointer); d is made again from unknown04 after
+// the first part (retail has it in eax first, then in edi); def is set
+// where it is first used; the effect is read from unknown10 (the
+// parameter e is dead after the first statement, its slot holds dur and
+// a); a local for the effect and one for the heap; the product of the
+// random number written `e20 * (r * 2.0f)`.
 void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
 {
     PTLPARTICLEDATA *d;
@@ -2295,11 +2318,15 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     float t;
     unsigned char *tab;
     PTLSPAWN sp;
+    int *fl;
+    _ParticleEffect *eff;
+    HEAP *hp;
 
     d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    fl = &PDF(d, int, 0x84);
     for (i = 0; i < d->numparts; i++)
         if (!d->parts[i].format)
-            PDF(d, int, 0x84) |= 0x4000000;
+            *fl |= 0x4000000;
     unknown10 = (int)e;
     unknown14 = 1;
     unknown104 = s->lod;
@@ -2322,12 +2349,12 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
         PDF(this, int, 0xcc) = 0;
     else
         PDF(this, int, 0xcc) = 1;
-    def = (_PtlParticleDef *)unknown04;
     carry = 0.0f;
     PDF(this, int, 0xc8) = -1;
-    dur = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe20) + PDF(d, float, 0xe1c);
-    rate = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe28) + PDF(d, float, 0xe24);
-    PDF(this, float, 0x134) = PDF(d, float, 0xf3c) * -0.098f;
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    dur = PDF(d, float, 0xe20) * PTLRANDOM2() + PDF(d, float, 0xe1c);
+    rate = PDF(d, float, 0xe28) * PTLRANDOM2() + PDF(d, float, 0xe24);
+    PDF(this, float, 0x134) = PDF(d, float, 0xf3c) * (-9.8f / 100.0f);
     PDF(this, float, 0x138) = PDF(d, float, 0xf4c) * 0.01f;
     PDF(this, float, 0x13c) = 1.0f - PDF(d, float, 0xf38) * 0.01f;
     remaining = (int)(rate * dur) * PDF(d, int, 0xe78);
@@ -2335,7 +2362,8 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
         remaining = 99999999;
     if (!unknown104)
         remaining = 99999999;
-    interval = PDF(def, float, 0xe7c);
+    def = (_PtlParticleDef *)unknown04;
+    PDF(this, int, 0x114) = PDF(def, int, 0xe7c);
     tab = (unsigned char *)d->table5.table;
     if (tab)
         this->rate = 1.0f / (tab[0] * rate * 0.0078125f);
@@ -2349,11 +2377,11 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     unknown110 = -(PDF(d, float, 0xe74) / PDF(this, float, 0x10c));
     n = (int)s->scale;
     a = PDF(def, float, 0xe28) + PDF(def, float, 0xe24);
-    b = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
+    t = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
     if (PDF(def, int, 0xe78))
-        b += b;
+        t += t;
+    b = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
     if (!PDF(def, int, 0xe84)) {
-        t = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
         a = a * t + 1.0f;
         b = b * t + 1.0f;
         if (a < b)
@@ -2364,22 +2392,24 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     if (PDF(def, int, 0x88)) {
         child = (_PtlParticleDef *)def->unknown134c;
         h = (PTLHANDLER *)child->unknown04;
+        eff = (_ParticleEffect *)unknown10;
         if (!h)
             em = 0;
         else
             em = ((PTLCREATEFN)h->fn)(child->mgr, child, h->data);
-        e->emitters.AddTail(em);
+        eff->emitters.AddTail(em);
         unknown0c = (int)em;
         if (!em->unknown14) {
             sp = *s;
             sp.scale = (float)unknownf4;
             sp.lod = 0;
             sp.unknown20 = 1;
-            em->Start(&sp, e);
+            em->Start(&sp, (_ParticleEffect *)unknown10);
         }
     }
     unknownfc = Vf08();
-    buf = mem_HeapAlloc((HEAP *)mgr->heap, unknownfc * unknownf4, 0x10, 0, ((_ParticleDef *)unknown04)->Name());
+    hp = (HEAP *)mgr->heap;
+    buf = mem_HeapAlloc(hp, unknownfc * unknownf4, 0x10, 0, ((_ParticleDef *)unknown04)->Name());
     if (!buf) {
         mgr->Log("SYSTEM: %s could not alloc mem for %d particles", ((_ParticleDef *)unknown04)->Name(), unknownf4);
         unknownf4 = 0;
@@ -2690,7 +2720,7 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
             frame = 0;
             if (PDF(unknown04, int, 0x8c) & 0x200000)
                 frame = (((unsigned int)p >> 3) + (unsigned int)p) % PART(p)->frames;
-            frame -= (int)(256.0f / PDF(p, float, 0x34) * PART(p)->unknown2d0 * PDF(p, float, 0x30) * -0.015625);
+            frame -= (int)((float)(256.0f / PDF(p, float, 0x34) * PART(p)->unknown2d0 * PDF(p, float, 0x30)) * -0.015625);
             tex = PART(p)->tex[frame % PART(p)->frames];
         } else
             tex = PART(p)->tex[0];
@@ -3057,10 +3087,17 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
 // (in degrees, at least skip) from the axis dir, turned around it by a
 // step of a full turn for each of the particles (the field +0xe80 of the
 // definition); the axis is then turned from up onto dir.
+// near (807 bytes, retail 769): wave 4 gave retail's constant (the float
+// 6.2831855 as a double), the local for the angle (retail keeps it in the
+// slot of skip) and the place of the constructor of v. Left: retail's
+// frame is 0x100 (ours has 12 bytes more: retail does not store `up`; it
+// computes the dot product as `fld 1.0; fld st(0); fadd dir.x`), and it
+// stores the two constant values of axis directly, without a temporary.
+// RandomDir2 (0x556540) has the same differences.
 void _PtlEmitter::RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
 {
     float r;
-    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    float spin;
     D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
     D3DXVECTOR3 d;
     D3DXVECTOR3 axis;
@@ -3072,9 +3109,11 @@ void _PtlEmitter::RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, flo
     r = (rand() & 0x3ff) * (1.0f / 1023);
     rand();
     skip *= 0.017453292f;
-    PDF(this, float, 0xd0) = (float)(1.0f / PDF(unknown04, int, 0xe80) * 6.283185307179586 + PDF(this, float, 0xd0));
+    spin = (float)(1.0f / PDF(unknown04, int, 0xe80) * (double)6.2831855f + PDF(this, float, 0xd0));
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    PDF(this, float, 0xd0) = spin;
     D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
-    D3DXMatrixRotationY(&ry, PDF(this, float, 0xd0));
+    D3DXMatrixRotationY(&ry, spin);
     D3DXVec3TransformNormal(&v, &v, &rx);
     D3DXVec3TransformNormal(&v, &v, &ry);
     *out = v;
@@ -3115,7 +3154,6 @@ void _PtlEmitter::Stop()
 void _PtlEmitter::RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
 {
     float r;
-    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
     D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
     D3DXVECTOR3 d;
     D3DXVECTOR3 axis;
@@ -3128,7 +3166,8 @@ void _PtlEmitter::RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, fl
 
     r = (rand() & 0x3ff) * (1.0f / 1023);
     skip *= 0.017453292f;
-    spin = (rand() & 0x3ff) * (1.0f / 1023) * 6.2831855f;
+    spin = (float)((rand() & 0x3ff) * (1.0f / 1023)) * 6.2831855f;
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
     PDF(this, float, 0xd0) = spin;
     D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
     D3DXMatrixRotationY(&ry, spin);
