@@ -545,8 +545,8 @@ void SetCampaign_chooser(BUTTONPRIM *b, int state)
     }
 }
 
-// 0x4e0010 (near: esi and edi change places in the search loop, and the
-// store of g_9f1fc4 comes later; tried: the two stores in the other order,
+// 0x4e0010 (near: esi and edi change places in the search loop, 9
+// instructions; SetMission has the same loop and is identical. Tried:
 // the operands of the tests, a local copy of kind): the hover of a button of the list of the missions (as
 // SetMission): the mission of the line becomes the current mission, its
 // briefing goes into the text PARAM2, its loadout to the pilot. Retail
@@ -599,9 +599,9 @@ found:
     text = s->brief[0] ? s->brief : s->brief2;
     txt_SetBuffer(b->param2, text, strlen(text), menus_TextDone, menus_TextDone);
     strcpy(g_9f1f62, s->name);
-    g_CurMission = s;
     g_9f1fc4 = s->valid;
-    camp = SAVECAMPAIGN(s);
+    g_CurMission = s;
+    camp = SAVECAMPAIGN(g_CurMission);
     if (camp > 0) {
         g_Pilot->campaign = camp;
         if (g_Pilot->campaign > g_Pilot->numCampaigns)
