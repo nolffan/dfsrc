@@ -233,7 +233,7 @@ OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags); // 0x4c3700 (scan
 int HasCharAttr(char id, int bit);                           // 0x418ec0 (chardefs.cpp)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int CanFire(WEAPON *w, OBJECT *obj);                         // 0x4ca6a0 (weapon.cpp)
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90 (weapon.cpp)
 }
 extern "C++" struct AMMODEF *g_AmmoDefs;                     // 0x683ee8 (ammodef.cpp)
 extern int g_683ef0;                                         // 0x683ef0
@@ -289,7 +289,7 @@ int ServerFiredRound(SHOTINFO *shot)
     }
     if (!(shot->flags & 1)) {
         direct = 0;
-        def = FindWeaponDef(shot->weapon);
+        def = WeaponDef(shot->weapon);
         if (!def) {
             sprintf(g_LogText, "Tried to fire NULL wpn, %i", shot->weapon);
             ServerLogLine(g_LogText);
@@ -460,7 +460,7 @@ int ServerFiredRound(SHOTINFO *shot)
         }
     }
     ScoreEvent(g_GameType, obj, 4, 0, 0);
-    if ((shot->flags & 2) && (wd = FindWeaponDef(shot->weapon)) != 0)
+    if ((shot->flags & 2) && (wd = WeaponDef(shot->weapon)) != 0)
         stat = wd->id;
     if (g_Multiplayer && g_Replay && pl->obj && OBJ_FIELD(pl->obj, int, 0xf8) && OBJ_FIELD(pl->obj, short, 0xf4) != 9)
         OBJ_FIELD(pl->obj, int, 0xf8) = 0;

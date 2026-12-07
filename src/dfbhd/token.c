@@ -26,7 +26,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
     char c;
     char *key;
 
-    Print("Starting MN2 Parse");
+    Print("Starting MN2 Parse\n");
     memset(pairs, 0, sizeof(pairs));
     b.type = 0;
     b.name = 0;
@@ -54,7 +54,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
         }
         if (*p == '"') {
             if (state == 0 || state == 2 || state == 3) {
-                Print("Illegal quote at line %d", line);
+                Print("Illegal quote at line %d\n", line);
                 return 0;
             }
             if (quote) {
@@ -67,7 +67,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
         }
         if (quote) {
             if (*p == '\n') {
-                Print("Unexpected new line in quoted string at line %d", line);
+                Print("Unexpected new line in quoted string at line %d\n", line);
                 return 0;
             }
         }
@@ -101,7 +101,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
                     }
                 case 2:
                     if (c != '{') {
-                        Print("Expected '{' got '%c' at line %d", c, line);
+                        Print("Expected '{' got '%c' at line %d\n", c, line);
                         return 0;
                     }
                     state = 3;
@@ -112,7 +112,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
                         b.pair = pairs;
                         b.count = n;
                         if (!block(&b)) {
-                            Print("Client halted parsing at line %d", line);
+                            Print("Client halted parsing at line %d\n", line);
                             return 0;
                         }
                         state = 0;
@@ -125,7 +125,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
                         tok = 0;
                     } else {
                         if (!isalnum(*tok)) {
-                            Print("Illegal character '%c' at line %d", *tok, line);
+                            Print("Illegal character '%c' at line %d\n", *tok, line);
                             return 0;
                         }
                         state = 4;
@@ -142,7 +142,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
                         break;
                     }
                     if (!isspace(c)) {
-                        Print("Expected ';' got '%c' at line %d", c, line);
+                        Print("Expected ';' got '%c' at line %d\n", c, line);
                         return 0;
                     }
                     break;
@@ -156,7 +156,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
         p++;
     }
     if (state)
-        Print("Unexpected end of file at line %d", line);
-    Print("Ending MN2 Parse");
+        Print("Unexpected end of file at line %d\n", line);
+    Print("Ending MN2 Parse\n");
     return 1;
 }

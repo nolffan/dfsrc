@@ -164,7 +164,7 @@ void NearestBase(void);                                    // 0x489200
 int BuildPosMsg(int *buf, int size, int *pos);               // 0x4280a0
 void MsgShot(int from, char *msg);
 int FireShot(SHOTREQ *req);                             // 0x48e2c0
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90 (weapon.cpp)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos); // 0x401100 (action.cpp)
 // retail's calls below push three arguments: pos is what the stack holds
@@ -1354,7 +1354,7 @@ void MsgShot(int from, char *msg)
         int item;
         WEAPON local;
 
-        def = FindWeaponDef(id);
+        def = WeaponDef(id);
         if (!def)
             return;
         item = def->item;

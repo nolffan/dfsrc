@@ -412,7 +412,7 @@ int ReadSaveGame(char *name)
     ReadFile(f, header, size, &n, 0);
     if (n != size)
         goto done;
-    if (FIELD(header, 0x04, int) != '701B')
+    if (FIELD(header, 0x04, int) != 'B107')
         goto done;
     if (GetUnknown70dde0() != FIELD(header, 0x38, int))
         goto done;
@@ -1266,7 +1266,7 @@ unsigned char WriteSaveGame(char *name, char *slot)
     memset(header + 0x58, 0xff, 0x80);
     memset(header + 0x328, 0xff, 0x100);
     FIELD(header, 0x00, int) = sizeof(header);
-    FIELD(header, 0x04, int) = '701B';
+    FIELD(header, 0x04, int) = 'B107';
     sprintf(header + 0x08, g_9f1f62);
     if (slot && strlen(slot))
         strncpy(header + 0x20, slot, 0x17);

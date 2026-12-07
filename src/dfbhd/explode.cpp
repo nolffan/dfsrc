@@ -875,7 +875,7 @@ void BreakVehicle(OBJECT *obj, int a, int b)
     y = obj->vel.y;
     s2 = x * x + y * y;
     f = (float)sqrt((float)s2) * (1.0f / 65536.0f);
-    if (fabs(f) > 0.1) {
+    if (fabs(f) > 0.1f) {
         sv[0] = x * (1.0f / 65536.0f);
         sv[2] = 0.0f;
         sv[1] = y * (1.0f / 65536.0f);

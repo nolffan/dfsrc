@@ -505,7 +505,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern "C" char g_NoText[];                                  // 0x71e014, an empty text
 extern "C" int ext_Call(int a, int b, int c);                // 0x56f1f0 (nlib.h)
 extern int g_9ed5ec;                                         // 0x9ed5ec, the bar of the shots of the others
-extern "C" WEAPONDEF *FindWeaponDef(int id);                 // 0x4cab90
+extern "C" WEAPONDEF *FindWeaponDef(int id);                 // 0x4cabe0
 
 // 0x499db0: a shot of the player pl (msg: its number, the object, the
 // flags, the weapon, the seed, the place, the angles, the target, the
@@ -604,7 +604,7 @@ void ServerFireMsg(SVRPLAYER *pl, char *msg)
     if (r < 0 || !pl->unknownade08)
         return;
     extra = 0;
-    if (!(flags & 1) && (def = FindWeaponDef(weapon)) != 0)
+    if (!(flags & 1) && (def = WeaponDef(weapon)) != 0)
         extra = OBJ_FIELD(def, int, 0x334);
     t = (GetTickCount() * 62 - pl->unknownaddf0 * 62) / 1000;
     n = seq - pl->unknownaddf8;
