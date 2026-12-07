@@ -1629,7 +1629,9 @@ extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg
 // (add 4, the read of v at +4, then add 8); ours drops the add 8 and reads
 // v before the add 4. The local m (not msg) gives the rest of retail's
 // code. Tried: MSGTRACE before and after GetTickCount, MSGREADU for some
-// or all reads, m += 4 and ((int *)m)[1] for the skipped int.
+// or all reads, m += 4 and ((int *)m)[1] for the skipped int, a trace
+// after the first read, `v = ((int *)m)[1]; m += 8;` with a trace before
+// or after it (442 bytes: all increments go).
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len)
 {
     char *m = msg;
