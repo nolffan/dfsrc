@@ -163,12 +163,9 @@ extern "C" BOOL FAR PASCAL dplay_ModemCallback(REFGUID type, DWORD size, LPCVOID
     return TRUE;
 }
 
-// 0x5bb300 (near: registers and the compare of size): the name of the
-// first modem (g_DPlayModem). Retail loads size into eax for the compare
-// and loads the vtable of dp3 before the jump, which goes into the
-// Release call. Tried (no change): "<= sizeof(buf) - 1", one && test,
-// a signed compare, a copy of size, a goto to the Release; a volatile
-// read gives the register load but moves the stack slots.
+// 0x5bb300: the name of the first modem (g_DPlayModem). Each failure has
+// its own releases and return: VC6 merges them, but they count as uses of
+// dp3 and dp, and the use counts set the order of the stack slots.
 extern "C" void dplay_GetModemName(void)
 {
     LPDIRECTPLAY3A dp3;
@@ -183,51 +180,60 @@ extern "C" void dplay_GetModemName(void)
         return;
     if (DirectPlayCreate(&sp, &dp, 0))
         return;
-    if (!dp->QueryInterface(IID_IDirectPlay3A, (LPVOID *)&dp3)) {
-        size = 0;
-        if (dp3->GetPlayerAddress(0, 0, &size) == DPERR_BUFFERTOOSMALL) {
-            if (size < sizeof(buf)) {
-                if (!dp3->GetPlayerAddress(0, buf, &size))
-                    g_DPlayLobby->EnumAddress(dplay_ModemCallback, buf, size, 0);
-            }
-        }
-        dp3->Release();
+    if (dp->QueryInterface(IID_IDirectPlay3A, (LPVOID *)&dp3)) {
+        dp->Release();
+        return;
     }
+    size = 0;
+    if (dp3->GetPlayerAddress(0, 0, &size) != DPERR_BUFFERTOOSMALL) {
+        dp3->Release();
+        dp->Release();
+        return;
+    }
+    if (size > sizeof(buf) - 1) {
+        dp3->Release();
+        dp->Release();
+        return;
+    }
+    if (!dp3->GetPlayerAddress(0, buf, &size))
+        g_DPlayLobby->EnumAddress(dplay_ModemCallback, buf, size, 0);
+    dp3->Release();
     dp->Release();
 }
 
-// 0x5bb3f0 (near: one register: retail loads the vtable of g_DPlayLobby
-// into ecx in the failure of CoCreateInstance, ours into edx; the test the
-// other way and an own release of g_DPlayLobby1 there do not give it): 0, or
-// 1 (DirectPlay does not start).
+// 0x5bb3f0: 0, or 1 (DirectPlay does not start). Each failure has its
+// own releases and return (VC6 merges them; the order of the registers
+// comes from this form).
 int dplay_Init(void)
 {
     CoInitialize(0);
     g_DPlayLobby1 = 0;
-    if (!DirectPlayLobbyCreate(0, &g_DPlayLobby1, 0, 0, 0)) {
-        if (!g_DPlayLobby1->QueryInterface(IID_IDirectPlayLobby2A, (LPVOID *)&g_DPlayLobby)) {
-            if (CoCreateInstance(CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlay3A,
-                                 (LPVOID *)&g_DPlay)) {
-                g_DPlayLobby->Release();
-                g_DPlayLobby = 0;
-            } else {
-                g_DPlayBuffer = net_Alloc(0x8000, 0, "MessageBuffer");
-                if (!g_DPlayBuffer) {
-                    g_DPlay->Release();
-                    g_DPlay = 0;
-                    g_DPlayLobby->Release();
-                    g_DPlayLobby = 0;
-                    g_DPlayLobby1->Release();
-                    g_DPlayLobby1 = 0;
-                    return 1;
-                }
-                return 0;
-            }
-        }
+    if (DirectPlayLobbyCreate(0, &g_DPlayLobby1, 0, 0, 0))
+        return 1;
+    if (g_DPlayLobby1->QueryInterface(IID_IDirectPlayLobby2A, (LPVOID *)&g_DPlayLobby)) {
         g_DPlayLobby1->Release();
         g_DPlayLobby1 = 0;
+        return 1;
     }
-    return 1;
+    if (CoCreateInstance(CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlay3A,
+                         (LPVOID *)&g_DPlay)) {
+        g_DPlayLobby->Release();
+        g_DPlayLobby = 0;
+        g_DPlayLobby1->Release();
+        g_DPlayLobby1 = 0;
+        return 1;
+    }
+    g_DPlayBuffer = net_Alloc(0x8000, 0, "MessageBuffer");
+    if (!g_DPlayBuffer) {
+        g_DPlay->Release();
+        g_DPlay = 0;
+        g_DPlayLobby->Release();
+        g_DPlayLobby = 0;
+        g_DPlayLobby1->Release();
+        g_DPlayLobby1 = 0;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x5bb4d0
@@ -370,10 +376,10 @@ void dplay_Disconnect(void)
     }
 }
 
-// 0x5bb9f0 (near: retail saves ebp and esi at the start; tried: the test
-// of sd around the body, one && test, GUID pointer locals): the callback of
-// EnumSessions: a session of the game goes to
-// the list of NetAPI.
+// 0x5bb9f0: the callback of EnumSessions: a session of the game goes to
+// the list of NetAPI. With an early return for each test, VC6 saves ebp
+// and esi at the entry, as retail (nested tests save them after the
+// first return).
 extern "C" BOOL FAR PASCAL dplay_EnumCallback(LPCDPSESSIONDESC2 sd, LPDWORD timeout, DWORD flags,
                                               LPVOID ctx)
 {
@@ -384,23 +390,22 @@ extern "C" BOOL FAR PASCAL dplay_EnumCallback(LPCDPSESSIONDESC2 sd, LPDWORD time
     g_NetAPI.GetGuid(&g);
     if (!sd)
         return FALSE;
-    if (!memcmp(&g, &sd->guidApplication, sizeof(GUID))) {
-        if (!netapi_FindSession(&g_NetAPI, (GUID *)&sd->guidInstance)) {
-            password = 0;
-            if (sd->dwFlags & DPSESSION_PASSWORDREQUIRED)
-                password = 1;
-            netapi_AddSession(&g_NetAPI, sd->lpszSessionNameA, (GUID *)&sd->guidInstance,
-                (GUID *)&sd->guidApplication, password, sd->dwCurrentPlayers, sd->dwMaxPlayers,
-                sd->dwUser1, sd->dwUser2, sd->dwUser3, sd->dwUser4, 0, 0);
-        }
-    }
+    if (!IsEqualGUID(g, sd->guidApplication))
+        return TRUE;
+    if (netapi_FindSession(&g_NetAPI, (GUID *)&sd->guidInstance))
+        return TRUE;
+    password = 0;
+    if (sd->dwFlags & DPSESSION_PASSWORDREQUIRED)
+        password = 1;
+    netapi_AddSession(&g_NetAPI, sd->lpszSessionNameA, (GUID *)&sd->guidInstance,
+        (GUID *)&sd->guidApplication, password, sd->dwCurrentPlayers, sd->dwMaxPlayers,
+        sd->dwUser1, sd->dwUser2, sd->dwUser3, sd->dwUser4, 0, 0);
     return TRUE;
 }
 
-// 0x5bba90 (near: retail branches where this gives a setcc: it jumps back
-// to the first "return -1". The tests the other way and a switch keep the
-// setcc; a goto to a label at the first return removes it, but VC6 then
-// keeps the last copy of the return, not the first)
+// 0x5bba90. The test of a second error with the same result as the
+// last return is not in the code, but it makes VC6 branch back to the
+// first "return -1" (without it, VC6 gives a setcc).
 int dplay_Enum(void)
 {
     GUID g;
@@ -416,9 +421,11 @@ int dplay_Enum(void)
         DPENUMSESSIONS_AVAILABLE | DPENUMSESSIONS_ASYNC | DPENUMSESSIONS_PASSWORDREQUIRED
         | DPENUMSESSIONS_RETURNSTATUS);
     if (hr) {
-        if (hr != DPERR_CONNECTING)
+        if (hr == DPERR_CONNECTING)
+            return 1;
+        if (hr == DPERR_CONNECTIONLOST)
             return -1;
-        return 1;
+        return -1;
     }
     return 0;
 }
@@ -574,12 +581,11 @@ int dplay_Join(NETAPISESSION *s, const char *password)
     return 0;
 }
 
-// 0x5bbf60 (near: retail branches for the last test of hr and jumps back
-// to the "return -1" before it, where this gives a setcc (as dplay_Enum);
-// "!=" with the returns the other way and an else do not change it): 0
-// created, 1 connecting, -2 the password, -1 an error. Retail stores the
-// results of GetCaps in the slot of maxplayers (volatile here, else VC6
-// removes the stores).
+// 0x5bbf60: 0 created, 1 connecting, -2 the password, -1 an error. The
+// test of DPERR_LOGONDENIED (the next error in the SDK's list for Open) is
+// not in the code, but it makes VC6 branch back to the "return -1" before
+// it (without it, VC6 gives a setcc). Retail stores the results of GetCaps
+// in the slot of maxplayers (volatile here, else VC6 removes the stores).
 int dplay_Host(const char *name, int unused, int maxplayers, const char *password,
                int u0, int u1, int u2, int u3)
 {
@@ -594,9 +600,9 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
         desc.guidApplication = g;
         desc.dwFlags = DPSESSION_KEEPALIVE;
         if (!g_NetAPI.u08)
-            desc.dwFlags = DPSESSION_KEEPALIVE | DPSESSION_DIRECTPLAYPROTOCOL;
-        desc.lpszSessionNameA = (LPSTR)name;
+            desc.dwFlags = DPSESSION_KEEPALIVE | DPSESSION_CLIENTSERVER;
         desc.dwMaxPlayers = maxplayers;
+        desc.lpszSessionNameA = (LPSTR)name;
         desc.dwUser1 = u0;
         desc.dwUser2 = u1;
         desc.dwUser3 = u2;
@@ -627,6 +633,8 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
                 return -1;
             if (hr == DPERR_INVALIDPASSWORD)
                 return -2;
+            if (hr == DPERR_LOGONDENIED)
+                return -1;
             return -1;
         }
         g_NetIsHost = 1;
@@ -688,11 +696,10 @@ int dplay_DestroyPlayer(void)
     return g_DPlay->DestroyPlayer(g_NetPlayerId);
 }
 
-// 0x5bc240 (near: the tree of the switch; retail tests 0x103 first, and
-// keeps that case, which ours drops; one more empty case 0x104 is much
-// worse): a
-// system message of DirectPlay. The cases without code keep a dead load
-// (id) so that the compiler keeps their labels.
+// 0x5bc240: a system message of DirectPlay. The switch names all the
+// system messages of the SDK: the cases without code keep a dead load (id)
+// so that the compiler keeps their labels, and they set the tree of the
+// switch (retail tests 0x103 first).
 extern "C" void dplay_SysMessage(DPMSG_GENERIC *m)
 {
     DPID id;
@@ -723,7 +730,7 @@ extern "C" void dplay_SysMessage(DPMSG_GENERIC *m)
     case DPSYS_ADDPLAYERTOGROUP:
         id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
         break;
-    case 0x20:                                  // DPSYS_DELETEGROUP
+    case DPSYS_DELETEGROUP:
         id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
         break;
     case DPSYS_DELETEPLAYERFROMGROUP:
@@ -737,6 +744,33 @@ extern "C" void dplay_SysMessage(DPMSG_GENERIC *m)
         id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
         break;
     case DPSYS_SETPLAYERORGROUPNAME:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_SETPLAYERORGROUPDATA:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_SETSESSIONDESC:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_ADDGROUPTOGROUP:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_DELETEGROUPFROMGROUP:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_SECUREMESSAGE:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_STARTSESSION:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_CHAT:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_SETGROUPOWNER:
+        id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
+        break;
+    case DPSYS_SENDCOMPLETE:
         id = ((DPMSG_ADDPLAYERTOGROUP *)m)->dpIdPlayer;
         break;
     }

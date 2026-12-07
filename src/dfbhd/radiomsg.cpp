@@ -354,10 +354,23 @@ void RadioConvoy(int id, int marker)
     OBJ_FIELD(r->obj0, int, 0x118) = 10000;
 }
 
-// 0x443df0: near: retail keeps a zero in edx from the entry (the compares
-// and the two zero angles) and clears eax for each VEHMSG; ours keeps a
-// zero in edi only after NewRadioHeli. Tried: m = 0 at the top with o,
-// the VEHMSG stores in an inline function (the frame becomes smaller).
+// 0x443df0: near: retail does not keep a zero in a register after
+// NewRadioHeli: it clears eax for the three zero fields of each VEHMSG
+// (after the vehicle index of the first one), keeps p.x in edi, tests v
+// and obj3 with `test`, and stores the zero of unknown24 as an immediate.
+// Ours keeps a zero in edi from NewRadioHeli on, thus p.x goes to a
+// stack slot. The first different instruction: retail loads pl.pos.x into
+// edi and pl.pos.z into esi before the zero stores of the angles; ours
+// adds to pl.pos.z in memory. With `p = m->pos; p.z += 0x230000;` and
+// the angle stores in the order z, y, x the head (the zero in edx) is
+// retail's. Without the zero stores of the messages (or with only
+// unknown04) the code outside the messages is retail's: thus retail's
+// message zeros are not shared constants. Tried for them: a chain
+// assignment, a zero local, an inline function (message by pointer),
+// `memset` and `= { 7 }` (five or four dword stores, not removed), full
+// aggregate initialisers and block-scoped messages (the frame becomes
+// 0x30), p field by field in the orders x, y, z and y, z, x (the head
+// then has no zero register).
 // A radio slot for the object id: a Black Hawk comes from a
 // marker (0x258 units in x, 0x50 above it) with two soldiers. Retail uses
 // the helicopter before it tests that there is one.
@@ -397,15 +410,14 @@ void RadioHeli(int id, int marker)
     r->obj0 = o;
     r->unknown20 = 4;
     pl = m->place;
-    pl.angle.x = 0x7fffff80;
-    pl.angle.y = 0;
     pl.angle.z = 0;
+    pl.angle.y = 0;
+    pl.angle.x = 0x7fffff80;
     pl.pos.z += 0x500000;
     pl.pos.x += 0x2580000;
     r->pos = m->pos;
-    p.x = m->pos.x;
-    p.y = m->pos.y;
-    p.z = m->pos.z + 0x230000;
+    p = m->pos;
+    p.z += 0x230000;
     r->obj3 = NewRadioHeli((POSYAW *)&pl);
     v = VEHAI_OF(r->obj3);
     if (v) {
