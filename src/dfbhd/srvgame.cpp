@@ -4008,18 +4008,21 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 extern "C" int GroundHeight(int x, int y);                   // 0x5409a0
 
 // A vehicle at least 0x63 units above the ground flies (flag 0x20).
+// The locals x and y set the bias of the loop pointer of CountVehicles
+// (the address of pos.x) and the registers of the arguments.
 static inline void SetFlying(OBJECT *obj)
 {
-    if (obj->pos.z - GroundHeight(obj->pos.x, obj->pos.y) >= 0x630000)
+    int x = obj->pos.x, y = obj->pos.y;
+    if (obj->pos.z - GroundHeight(x, y) >= 0x630000)
         obj->flags |= 0x20;
 }
 
 // 0x4a5520: counts the vehicles of the mission by their kind; those that
 // are high above the ground fly.
-// near: our compiler merges the equal tails of the cases; retail keeps
-// them apart (other registers) but for the case 0x17c8. Tried: SetFlying
-// as a macro (with and without a block), with the height or the
-// difference in a local.
+// Each use of SetFlying has the difference in edx or in ecx in turn, in
+// the order of the cases in the source. The case 0x17c8 is thus between
+// 0x17cb and 0x17ce; VC6 joins its code with the equal tail of the case
+// 0x17d1.
 void CountVehicles(void)
 {
     OBJECT *obj;
@@ -4065,6 +4068,9 @@ void CountVehicles(void)
             g_9e05f0++;
             SetFlying(obj);
             break;
+        case 0x17c8:
+            SetFlying(obj);
+            break;
         case 0x17ce:
             g_9e05f8++;
             SetFlying(obj);
@@ -4079,9 +4085,6 @@ void CountVehicles(void)
             break;
         case 0x17d1:
             g_9e0600++;
-            SetFlying(obj);
-            break;
-        case 0x17c8:
             SetFlying(obj);
             break;
         case 0x17d2:
