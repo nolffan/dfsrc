@@ -109,21 +109,19 @@ void SetLodDetail(float detail)
 // 0x538380: make the buffers of the stream i.
 // The usage of a software device is D3DUSAGE_DYNAMIC (0x208), not
 // D3DUSAGE_SOFTWAREPROCESSING.
-// near: retail keeps the device in a stack slot and i and the counter in
-// ebx. Tried: i as the counter (no n), dev assigned after the
-// declarations, a dead use of &dev (dev then goes to the stack slot, but
-// VC6 then keeps a zero in ebx and reloads dev for each call).
+// The parameter i is the counter of the tiles too (retail keeps it in
+// ebx and the device in a stack slot), and size and count are set to 0
+// together after the test of the capabilities, in this order.
 void LODSTREAM::Reset(int i)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
-    int n, size, count, k;
+    int size, count, k;
     GHWCAPS caps;
 
     index = i;
     numverts = LodValue1(i);
     numindices = LodValue2(i);
     Ghw_GetDeviceCaps(&caps);
-    count = 0;
     if (CAPS_HWVP(caps)) {
         usage = D3DUSAGE_WRITEONLY;
         pool = 0;
@@ -131,11 +129,12 @@ void LODSTREAM::Reset(int i)
         usage = D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC;
         pool = 0x1000;
     }
-    n = (1 << (i * 2)) * 3;
-    if (n > g_LodShift)
-        n = g_LodShift;
     size = 0;
-    for (; n > 0; n--) {
+    count = 0;
+    i = (1 << (i * 2)) * 3;
+    if (i > g_LodShift)
+        i = g_LodShift;
+    for (; i > 0; i--) {
         if (numverts + size < 0xffff) {
             size += numverts;
             count++;
@@ -156,19 +155,23 @@ void LODSTREAM::Reset(int i)
 
 // 0x538490: load the tiles of ids that are not in the stream, at most max,
 // in the place of the tiles that were used last.
-// near: the registers of this and of the ids, and the order of the loads.
+// The offset and the size of each lock are locals (start, then size):
+// this gives retail's registers (this in esi, the storage stream in a
+// stack slot). count = 0 is before the increment of the frame. There is
+// no pointer to the tile: retail addresses the fields from
+// this + oldest * 0x110.
 void LODSTREAM::Find(int *ids, int n, int max)
 {
     LodStorageStream *ls;
-    LODTILE *t;
     int k, count, w, j, id, age, best, oldest;
+    int start, size;
     unsigned short *p;
     unsigned short *ip;
     BYTE *vp;
     int want[64];
 
-    g_LodFrame++;
     count = 0;
+    g_LodFrame++;
     for (k = 0; k < numtiles; k++)
         tiles[k].used = 0;
     for (j = 0; j < n; j++) {
@@ -205,24 +208,27 @@ next:   ;
         result++;
         loads++;
         ls = GetLodStream(index);
-        if (vb->Lock(numverts * oldest * 32, numverts * 32, &vp, pool) >= 0) {
+        start = numverts * oldest * 32;
+        size = numverts * 32;
+        if (vb->Lock(start, size, &vp, pool) >= 0) {
             ls->FillVerts(want[w] & 0x83ff03ff, vp);
             vb->Unlock();
         }
-        t = &tiles[oldest];
-        t->numlevels = 8;
+        tiles[oldest].numlevels = 8;
         ls->Select(want[w] & 0x83ff03ff);
-        if (ib->Lock(numindices * oldest * 2, numindices * 2, (BYTE **)&ip, pool) >= 0) {
+        start = numindices * oldest * 2;
+        size = numindices * 2;
+        if (ib->Lock(start, size, (BYTE **)&ip, pool) >= 0) {
             p = ip;
-            for (j = 0; j < t->numlevels; j++) {
-                t->levels[j].start = p - (ip - numindices * oldest);
-                ls->ReadHeights((short *)p, &t->levels[j].count, &t->levels[j].a, &t->levels[j].b);
-                p += t->levels[j].count;
+            for (j = 0; j < tiles[oldest].numlevels; j++) {
+                tiles[oldest].levels[j].start = p - (ip - numindices * oldest);
+                ls->ReadHeights((short *)p, &tiles[oldest].levels[j].count, &tiles[oldest].levels[j].a, &tiles[oldest].levels[j].b);
+                p += tiles[oldest].levels[j].count;
             }
             ib->Unlock();
         }
-        t->id = want[w];
-        t->frame = g_LodFrame;
+        tiles[oldest].id = want[w];
+        tiles[oldest].frame = g_LodFrame;
     }
 }
 
