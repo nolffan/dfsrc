@@ -128,7 +128,6 @@ void MsgScores(int from, char *msg)
 // 0x41ccd0: a soldier (or another object with a data block) that the
 // server sends. The counts of the three object lists take the id less
 // 255 and 1455, one less than the start of the lists (docs/RETAIL_BUGS.md).
-// near: the order of the stores (the message reads).
 void MsgSoldier(int from, char *msg)
 {
     char *p;
@@ -210,15 +209,15 @@ void MsgSoldier(int from, char *msg)
     if (!has)
         return;
     obj->flags = flags;
-    obj->pos.x = x;
     obj->side = side;
     OBJF(obj, int, 0x48) = u48;
-    obj->pitch = pitch;
+    obj->pos.x = x;
     obj->pos.y = y;
     obj->pos.z = z;
-    OBJF(obj, char, 0x124) = u124;
+    obj->pitch = pitch;
     obj->wantspeed = u16c;
     OBJF(obj, int, 0x244) = u244;
+    OBJF(obj, char, 0x124) = u124;
     obj->yaw = yaw;
     OBJF(obj, char, 0x285) = u285;
     OBJF(obj, char, 0x284) = u284;
@@ -249,23 +248,23 @@ void MsgSoldier(int from, char *msg)
         OBJF(obj->info, char, 0x10d) = i10d;
         OBJF(obj->info, char, 0x10e) = i10e;
         OBJF(obj->info, char, 0x10f) = i10f;
-        switch (obj->def->category) {
-        case 3:
-            if (OBJF(obj->def, char, 0x9c)) {
-                LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
-                SetModelFns(obj->def->model);
-                SetModelFns(OBJF(obj->def, void *, 0xc8));
-                NewAnimObj(obj);
-            }
-            break;
-        case 1:
-            if (OBJF(obj->def, char, 0x9c)) {
-                LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
-                SetModelFns(obj->def->model);
-                NewAnimObj(obj);
-            }
-            break;
+    }
+    switch (obj->def->category) {
+    case 3:
+        if (OBJF(obj->def, char, 0x9c)) {
+            LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
+            SetModelFns(obj->def->model);
+            SetModelFns(OBJF(obj->def, void *, 0xc8));
+            NewAnimObj(obj);
         }
+        break;
+    case 1:
+        if (OBJF(obj->def, char, 0x9c)) {
+            LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
+            SetModelFns(obj->def->model);
+            NewAnimObj(obj);
+        }
+        break;
     }
     TouchObject(obj);
     if (id < 0xff) {

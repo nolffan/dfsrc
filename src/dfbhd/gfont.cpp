@@ -223,7 +223,7 @@ int GFont::Create(const char *name, int height, DWORD flags)
     unsigned char c;
     int pad;
     int h, weight;
-    unsigned cw, ch;
+    int cw, ch;
     SIZE sz;
     GGLYPH *g;
     BITMAPINFOHEADER bi;
@@ -287,8 +287,8 @@ int GFont::Create(const char *name, int height, DWORD flags)
             sz.cy += 4;
         }
         if (m_Flags & 8) {
-            sz.cx += 12;
             cw += 16;
+            sz.cx += 12;
             pad = 12;
             ch += 8;
             sz.cy += 8;

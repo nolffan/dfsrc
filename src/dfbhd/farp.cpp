@@ -125,10 +125,10 @@ extern int g_FarpPosX;                                       // 0x817410
 extern int g_FarpPosY;                                       // 0x817414
 extern int g_FarpSizeX;                                      // 0x817418
 extern int g_FarpSizeY;                                      // 0x81741c
-extern unsigned int g_FarpColor;                             // 0x817420
-extern unsigned int g_FarpFontColor;                         // 0x817424
-extern unsigned int g_FarpHighlight;                         // 0x817428
-extern unsigned int g_FarpGrayed;                            // 0x81742c
+extern int g_FarpColor;                             // 0x817420
+extern int g_FarpFontColor;                         // 0x817424
+extern int g_FarpHighlight;                         // 0x817428
+extern int g_FarpGrayed;                            // 0x81742c
 extern int g_FarpHydra[2];                                   // 0x817430
 extern int g_FarpStinger[2];                                 // 0x817438
 extern int g_FarpHellfire[2];                                // 0x817440
@@ -1038,10 +1038,10 @@ int g_FarpPosX;                                              // 0x817410
 int g_FarpPosY;                                              // 0x817414
 int g_FarpSizeX;                                             // 0x817418
 int g_FarpSizeY;                                             // 0x81741c
-unsigned int g_FarpColor;                                    // 0x817420
-unsigned int g_FarpFontColor;                                // 0x817424
-unsigned int g_FarpHighlight;                                // 0x817428
-unsigned int g_FarpGrayed;                                   // 0x81742c
+int g_FarpColor; // 0x817420
+int g_FarpFontColor; // 0x817424
+int g_FarpHighlight; // 0x817428
+int g_FarpGrayed; // 0x81742c
 int g_FarpHydra[2];                                          // 0x817430
 int g_FarpStinger[2];                                        // 0x817438
 int g_FarpHellfire[2];                                       // 0x817440
@@ -1057,14 +1057,8 @@ int g_FarpIconY[17];                                         // 0x817518
 // 0x448e70: one line of farppos.def: the place and the size of the menu
 // of the FARP, its pieces, icons, hard points and colours, and the places
 // of the counts of the weapons.
-// near: only the immediate of the four colours is different. Retail adds
-// 0xffffff00 to r (81 c7 00 ff ff ff), our compiler adds 0xff00 (it
-// keeps only the bits that the two shifts do not remove). fndiff shows
-// no difference (it hides immediates); exematch does. Tried, all give
-// 0xff00: r - 0x100, r + 0xffffff00, (-1 << 8) + r, (0xff << 8) + r,
-// 0xff000000 + (r << 16) + ..., * 256 for the shifts, an unsigned r, an
-// inline function (expression or statements), cl 8168, 8447 and 8799.
-// A separate statement n = ... - 0x100 changes the schedule.
+// The colours are int: with unsigned globals VC6 adds 0xff00, not
+// 0xffffff00, to r.
 int ParseFarp(TOKENS *tokens, int line)
 {
     int n;
