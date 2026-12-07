@@ -1095,6 +1095,38 @@ file.
   `ServerUpdatePlayers`): `sizeof` for one of the lengths removes it
   but makes the length an immediate.
 
+* Stores of constants to fields (wave 4). VC6 puts the stores of one
+  constant that is used two or more times together, and keeps the
+  constant in a register. The place of the FIRST store of each constant
+  in the source sets where the constant is loaded and which register it
+  gets; the stores themselves can come later, with the other stores of
+  that constant. Thus when retail loads a constant early (`mov $1.0,%eax`
+  before the stores of another constant, or `mov $1,%ecx` some
+  statements before its first store) and holds two constants in two
+  registers, the first store of that constant is earlier in the source
+  than its place in the code. `PtlDefaults` (0x551aa0): the first store
+  of 1.0 comes before the two stores of 10.0, and the other four stores
+  of 1.0 come last. `ServerSpawnReset` (0x49aa60): `pl->spawnnext = 1;`
+  comes before the three copies of the place; the copies then use esi,
+  not ecx, as retail. A dead first store (the same field set again
+  later) does not do this: VC6 removes it before.
+* The inline budget is used in the order of the source, one depth at a
+  time: in `~_ParticleManager` (0x54b6c0) retail has `First` inline in
+  the first four loops and `NextNode` in the first three, and calls them
+  in the other loops; `Head` in them is never inline. Dead locals in the
+  two callees (`ptrlist.h`) move the place where the budget ends by one
+  call for each few locals; too many of them also stop the inlining of a
+  destructor in the first loop, and of `First` in a small caller
+  (`FreeEffects`). Dead locals in the caller, and dead blocks of inline
+  calls in it, do not give retail's set. With a third depth (`GetFirst`
+  that calls `First` that calls `Head`) the set of the inlined calls is
+  not a prefix: retail's loops call `First` and `NextNode` directly.
+* `n = list.First(1); if (n && (p = n->data) != 0) do { ...; n =
+  list.NextNode(); } while (n && (p = n->data) != 0);` gives a copy of
+  the two tests at the end of the loop. The `for` loop with the same
+  two tests jumps back to the second test at the head
+  (`~_ParticleManager`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

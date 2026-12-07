@@ -132,37 +132,34 @@ _ParticleManager::_ParticleManager()
 // 0x54b6c0: frees the heap of the particles, the definitions, the effects,
 // the textures, the references to the texture files, the tables and the
 // factories.
-// near: registers, and retail copies the test of n->data to the end of
-// each loop. A do-while loop (`if (n && p) do { ... } while (n && p)`)
-// gives that copy, but then VC6 inlines Head and the last First and
-// NextNode (the inline budget). Tried: for/while with a break on !p.
+// The loops are do-while loops: retail has the test of n->data again at
+// the end of each loop, and keeps this in esi (a for loop with the two
+// tests does not give the copy; a for loop on p, with `(n = ...) ? n->data
+// : 0` for each step, gives the copy but keeps this in edi). Retail has
+// First inline in the first four loops and NextNode in the first three:
+// the dead locals of ptrlist.h give that inline budget.
+#define PTL_DELETE_ALL(list, T) \
+    n = (list).First(1); \
+    if (n && (p = n->data) != 0) \
+        do { \
+            delete (T)p; \
+            n = (list).NextNode(); \
+        } while (n && (p = n->data) != 0); \
+    (list).RemoveAll()
+
 _ParticleManager::~_ParticleManager()
 {
     PtrNode *n;
     void *p;
 
     mem_FreeHeap((HEAP *)heap);
-    for (n = defs.First(1); n && (p = n->data) != 0; n = defs.NextNode())
-        delete (_PtlEffectDef *)p;
-    defs.RemoveAll();
-    for (n = effects.First(1); n && (p = n->data) != 0; n = effects.NextNode())
-        delete (_ParticleEffect *)p;
-    effects.RemoveAll();
-    for (n = unknown104.First(1); n && (p = n->data) != 0; n = unknown104.NextNode())
-        delete (_PtlParticleDef *)p;
-    unknown104.RemoveAll();
-    for (n = textures.First(1); n && (p = n->data) != 0; n = textures.NextNode())
-        delete (PtlTexture *)p;
-    textures.RemoveAll();
-    for (n = texrefs.First(1); n && (p = n->data) != 0; n = texrefs.NextNode())
-        delete p;
-    texrefs.RemoveAll();
-    for (n = tables.First(1); n && (p = n->data) != 0; n = tables.NextNode())
-        delete p;
-    tables.RemoveAll();
-    for (n = handlers.First(1); n && (p = n->data) != 0; n = handlers.NextNode())
-        delete p;
-    handlers.RemoveAll();
+    PTL_DELETE_ALL(defs, _PtlEffectDef *);
+    PTL_DELETE_ALL(effects, _ParticleEffect *);
+    PTL_DELETE_ALL(unknown104, _PtlParticleDef *);
+    PTL_DELETE_ALL(textures, PtlTexture *);
+    PTL_DELETE_ALL(texrefs, void *);
+    PTL_DELETE_ALL(tables, void *);
+    PTL_DELETE_ALL(handlers, void *);
 }
 
 // 0x54b9a0
@@ -1763,10 +1760,9 @@ void _PtlParticleDef::LoadPartTextures()
 
 // 0x551aa0: the default values of the data of a particle definition; its
 // four parts get the shared values.
-// near (size exact): retail keeps 1.0 and 10.0 in two registers (eax,
-// ecx) and pushes ebx before the xor. memset(r, -1, 16) gives retail's
-// stores of the -1s through a copy of r. Tried: chains of the stores, the
-// 1.0 stores first.
+// The order of the stores is the order that gives retail's code: VC6 puts
+// the stores of one constant together, and the place of the first store
+// of each constant sets the registers (docs/DFBHD.md).
 void PtlDefaults(PTLPARTICLEDATA *d)
 {
     PTL4 *r;
@@ -1776,19 +1772,19 @@ void PtlDefaults(PTLPARTICLEDATA *d)
     memset(d, 0, 0x123c);
     r = &PDF(d, PTL4, 0xe08);
     memset(r, -1, sizeof(PTL4));
+    PDF(d, float, 0xce4) = 1.0f;
     PDF(d, float, 0xe1c) = 10.0f;
     PDF(d, float, 0xf28) = 10.0f;
-    PDF(d, float, 0xce4) = 1.0f;
-    PDF(d, float, 0xe90) = 1.0f;
-    PDF(d, float, 0xf40) = 1.0f;
-    PDF(d, float, 0xf44) = 1.0f;
-    PDF(d, float, 0xf48) = 1.0f;
     PDF(d, float, 0xe80) = 3.0f;
     PDF(d, float, 0xe24) = 2.0f;
     PDF(d, float, 0xf3c) = 50.0f;
     PDF(d, int, 0xce0) = 1;
     PDF(d, int, 0xe78) = 1;
     PDF(d, int, 0x88) = 1;
+    PDF(d, float, 0xe90) = 1.0f;
+    PDF(d, float, 0xf40) = 1.0f;
+    PDF(d, float, 0xf44) = 1.0f;
+    PDF(d, float, 0xf48) = 1.0f;
     for (i = 0; i < 4; i++) {
         p = &d->parts[i];
         PDF(p, PTL4, 0x2bc) = *r;

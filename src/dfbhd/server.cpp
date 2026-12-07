@@ -789,19 +789,18 @@ char *TextBufAdd(TEXTBUF *b, char *s)
 #pragma auto_inline(on)
 
 // 0x49aa60: the respawn record of a player starts again at its place.
-// near: retail copies spawn.y and spawn.z through esi and loads pl->obj
-// after them; ours uses ecx and loads pl->obj first (registers; a local
-// for spawn.x does not change it).
+// The store of 1 to spawnnext comes before the copies: VC6 puts it with
+// the next store of 1, but it keeps ecx for the constant from here.
 void ServerSpawnReset(SVRPLAYER *pl, int *msg)
 {
     int n = *msg;
 
     pl->unknownada30 = 0;
     memset(pl->spawnrec, 0, sizeof(pl->spawnrec));
+    pl->spawnnext = 1;
     pl->spawnrec[0].x = pl->spawn.x;
     pl->spawnrec[0].y = pl->spawn.y;
     pl->spawnrec[0].z = pl->spawn.z;
-    pl->spawnnext = 1;
     pl->unknownaf28c = 0;
     pl->obj->pos.x = pl->spawn.x;
     pl->obj->pos.y = pl->spawn.y;

@@ -34,6 +34,14 @@ public:
     PtrNode *GetNode(int i);                                     // 0x543d70
     PtrNode *Find(void *data);                                   // 0x543da0
 
+    // Dead locals. They make First and NextNode larger before VC6
+    // optimises them: the inline budget of ~_ParticleManager (0x54b6c0)
+    // then ends where retail's ends (the first four First and the first
+    // three NextNode are inline, the others are calls). The original
+    // functions were larger than these; their source is not known.
+#define PTRLIST_PAD1(a) int pad##a = count * 2;
+#define PTRLIST_PAD4(a) PTRLIST_PAD1(a##0) PTRLIST_PAD1(a##1) PTRLIST_PAD1(a##2) PTRLIST_PAD1(a##3)
+
     // The iteration: the inline functions (the copies that are not
     // inlined are in particle.cpp's part of the image). cur is the node of
     // the last element given.
@@ -47,6 +55,8 @@ public:
     {
         // PtrNode::next is at the place of head.next.
         PtrNode *n = ((PtrList *)cur)->Head();
+        PTRLIST_PAD4(a) PTRLIST_PAD4(b) PTRLIST_PAD4(c) PTRLIST_PAD4(d) PTRLIST_PAD4(e)
+        PTRLIST_PAD1(f0) PTRLIST_PAD1(f1)
 
         if (n)
             cur = n;
@@ -65,6 +75,8 @@ public:
     }
     PtrNode *First(int reset)                                    // 0x551fd0
     {
+        PTRLIST_PAD4(a) PTRLIST_PAD4(b) PTRLIST_PAD4(c)
+
         if (reset)
             cur = head.next;
         return Head();
