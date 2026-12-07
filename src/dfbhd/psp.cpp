@@ -53,7 +53,10 @@ extern int g_DoorNext;                                       // 0x9ed648
 // store of any; ours pushes an immediate. Retail also subtracts
 // p->pos.x from memory, and its stack slot of any is the first (-8, ours
 // -0x18). Tried: other names for any (none, flag, random, rnd, first),
-// any declared first.
+// any declared first. Wave 3: retail makes the zero (`xor esi,esi`, the
+// register of o) just before the push, and stores it to any after the
+// call; a local `dz = 0;` for the argument and `any = dz;` is folded to
+// the immediates.
 void PlaceAtPathObject(OBJECT *obj, int kind)
 {
     int n;

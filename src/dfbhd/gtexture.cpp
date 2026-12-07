@@ -553,7 +553,10 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
 // 0x100000 keeps a "je" to the next instruction; retail keeps the test
 // without the je). An inline function with two returns loses the test, and
 // so do: c ? A8R8G8B8 : A8R8G8B8, if/else with the same store, an empty
-// if body, a dead if (t) in the body, a goto to the end.
+// if body, a dead if (t) in the body, a goto to the end. Wave 3: the form
+// of the 16-bit branch (if / else with an inner ?: of equal values), a
+// switch on the flag, `+ (c ? 0 : 0)` and an empty if/else lose the test
+// too; `if (!(flags & 0x100000))` keeps the test and a jne.
 // Makes the texture from 32-bit pixels (made smaller first,
 // see Reduce) with its levels.
 void GTexture::Create(int width, int height, void *data, DWORD flags)

@@ -924,34 +924,38 @@ int ParseItemDef(TOKENS *t, int line)
 
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.
-// near: retail returns for t == 0 before it saves ebx and edi
-// (shrink-wrapping). "if (!t) return 0;" first gives the same code as the
-// nested if (also GRMMESH::ParseLine, eyes.cpp).
-int ParseItemHealth(TOKENS *t, int line)
+// Retail returns for t == 0 before it saves ebx and edi: the code after
+// the test is an inline function.
+static inline int SetItemHealth(TOKENS *t)
 {
     int id;
     short health, a, b, c;
     int i;
 
-    if (t) {
-        if ((id = atoi(t->token[0])) != 0) {
-            id -= 1000000;
-            health = atoi(t->token[1]);
-            a = atoi(t->token[2]);
-            b = atoi(t->token[3]);
-            c = atoi(t->token[4]);
-            for (i = 0; i < g_NumObjDefs; i++) {
-                if (g_ObjDefs[i].kind == id) {
-                    g_ObjDefs[i].maxhealth = health;
-                    DEFSHORT(&g_ObjDefs[i], 0x162) = a;
-                    DEFSHORT(&g_ObjDefs[i], 0x160) = b;
-                    DEFSHORT(&g_ObjDefs[i], 0x164) = c;
-                    return 0;
-                }
+    if ((id = atoi(t->token[0])) != 0) {
+        id -= 1000000;
+        health = atoi(t->token[1]);
+        a = atoi(t->token[2]);
+        b = atoi(t->token[3]);
+        c = atoi(t->token[4]);
+        for (i = 0; i < g_NumObjDefs; i++) {
+            if (g_ObjDefs[i].kind == id) {
+                g_ObjDefs[i].maxhealth = health;
+                DEFSHORT(&g_ObjDefs[i], 0x162) = a;
+                DEFSHORT(&g_ObjDefs[i], 0x160) = b;
+                DEFSHORT(&g_ObjDefs[i], 0x164) = c;
+                return 0;
             }
         }
     }
     return 0;
+}
+
+int ParseItemHealth(TOKENS *t, int line)
+{
+    if (!t)
+        return 0;
+    return SetItemHealth(t);
 }
 
 // 0x466b40
@@ -1249,7 +1253,9 @@ void Ele0Update(OBJECT *obj, int event, int arg)
 // near (205 of 205 bytes): retail keeps wantyaw in edi and pos.z in esi;
 // ours the other way. The "add -0x400" comes from "-=" on the field
 // motion[2]. Tried: the order and the operand order of the two adds, a
-// local for wantyaw or pos.z, five names for d.
+// local for wantyaw or pos.z, five names for d. Wave 3: locals for the
+// two sums and for the tests (204 bytes: no copy to eax), a local for one
+// sum (205 or 206, the same registers), a pointer to one field (200).
 void Ele1Update(OBJECT *obj, int event, int arg)
 {
     int d;

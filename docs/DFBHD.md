@@ -716,6 +716,30 @@ file.
   push, but copies the `ray.dir` operands of FixedMul), `gdevice.cpp`
   `GHW::SetWorkarounds` (the tail is too large to be inlined).
 
+* The shrink-wrapping of `ParseItemHealth` (0x466a50) is the inline
+  form of `AmmoCount`: `if (!t) return 0; return SetItemHealth(t);` with
+  the body in a `static inline` function (wave 3). The same form does not
+  work for `GRMMESH::ParseLine` (0x4f7be0): its body is too large, VC6
+  does not inline it (`inline` and `__forceinline`).
+* An angle that is given to `SinCos(a, &y, &x)` has a local of its own.
+  When the source puts it in `x` (whose address the call takes), VC6
+  keeps it in the stack slot; retail has it in a register
+  (`UpdateRipples` 0x536f90).
+* A `volatile` read of a global in the last of three stores
+  (`RIP[i].z = *(volatile int *)&g_RippleZ + 0x100000;`) keeps its load
+  after the store that comes before it in the source (`UpdateRipples`).
+* A float local for the first product or the first addition of a sum
+  (`float a = s * k[0].x; out->x = a + t * k[1].x;`) gives retail's
+  order of the terms (`AnimMotion` 0x414560, the sums of `BoneAnim`
+  0x413a40). A `volatile` read of an array element (`*(volatile float
+  *)&v[1]`) makes it the first operand that is loaded.
+* The order of the globals of a C++ file in its `.bss` does not follow
+  the order of their definitions (`rstream1.cpp`: a new order of the
+  definitions gives the same offsets in the object). Thus an address
+  after the end of an array (`g_Ripples + 0x5004`, the end of a loop)
+  names another global in retail (`g_Sun + 4`) and a contradiction in
+  the linked score; only one structure for both removes it.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

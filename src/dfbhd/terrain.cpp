@@ -486,7 +486,9 @@ void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
 // 0x46bf60: the circle of an area on the map.
 // near: retail loads v after the zero register of the last stores (the
 // order of the last loads). Tried: the two zeros in one statement or
-// before the radius, v through a local in a block.
+// before the radius, v through a local in a block. Wave 3: the color
+// after x and y or before the zeros, x and y first (217 bytes), a pointer
+// local to c.
 void DrawMapArea(MAPVIEW *v, MAPAREA *a)
 {
     int dz;
@@ -1385,7 +1387,10 @@ void FloatOnCarrier(OBJECT *obj)
 // near: retail moves down with an add to memory and keeps -(speed >> 6) in
 // edx (source shape not found). Tried: d = -(speed >> 6) for both stores,
 // "pos.y -= d", the store as the operand of the +=, the up arm as
-// "vel.y = speed >> 6; pos.y += vel.y", "step + speed".
+// "vel.y = speed >> 6; pos.y += vel.y", "step + speed". Wave 3: the down
+// arm through a pointer to vel.y gives the add to memory, but no copy in
+// edx (209 bytes); `speed += step` for the last store changes nothing, and
+// one store after the two arms is worse (221).
 void LiftUpdate(OBJECT *obj, int event, int arg)
 {
     int up;
@@ -1758,7 +1763,10 @@ void PengMove(OBJECT *obj)
 // OBJINFO+0x5c). +0x198 is the phase of its wake.
 // near: retail loads OBJINFO+0x5c before OBJDEF+0x794 (scheduling).
 // Tried: the flag in a local, s in each branch, s before the moves, the
-// store of +0x174 before the test, s * 4, <<=, a comma expression.
+// store of +0x174 before the test, s * 4, <<=, a comma expression. Wave
+// 3: the flag in a local (in a block, or t) and locals for info and def
+// give retail's order of the two loads but change the code of the moves
+// before them (581 bytes).
 void PrnhMove(OBJECT *obj)
 {
     int want;

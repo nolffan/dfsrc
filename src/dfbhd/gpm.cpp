@@ -3177,7 +3177,9 @@ void FreeModelBuffers(void)
 
 // 0x518090 (near: retail adds the offset of the entry to its base in
 // another register; tried: k * 0x98 + descs, &descs[k * 0x98], a
-// GPMSURFDESC index, descs then += , an int sum): makes the shaders, the shadows, the vertex and index buffers
+// GPMSURFDESC index, descs then += , an int sum; wave 3: an int local
+// for descs with `k * 0x98 + base` or `e = k * 0x98; e += base`, the sum
+// in the argument of each call): makes the shaders, the shadows, the vertex and index buffers
 // and the materials of the models again (a new device).
 void RebuildModels(void)
 {

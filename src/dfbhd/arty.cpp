@@ -1213,7 +1213,12 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
 // vehicle veh when it is 0): the user point pt (or the point of its
 // definition) of its model, else the place of veh.
 // near: retail keeps two copies of the place of veh (one for a weapon
-// without a model or point); ours merges them into one.
+// without a model or point); ours merges them into one. In retail the
+// first two uses are one copy (the first jumps into it after `lea
+// 8(%esi),%eax; mov %eax,%ecx`), the third has other registers (out is
+// loaded first). Tried (wave 3): an inline function for the three uses,
+// the third (or the second and third) written out, a dead trace at the
+// start or the end of the third: VC6 merges all three each time.
 void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USERPOINT *pt)
 {
     WEAPONDEF *def;
