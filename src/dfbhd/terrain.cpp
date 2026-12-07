@@ -1387,7 +1387,10 @@ void FloatOnCarrier(OBJECT *obj)
 // near: retail moves down with an add to memory and keeps -(speed >> 6) in
 // edx (source shape not found). Tried: d = -(speed >> 6) for both stores,
 // "pos.y -= d", the store as the operand of the +=, the up arm as
-// "vel.y = speed >> 6; pos.y += vel.y", "step + speed".
+// "vel.y = speed >> 6; pos.y += vel.y", "step + speed". Wave 3: the down
+// arm through a pointer to vel.y gives the add to memory, but no copy in
+// edx (209 bytes); `speed += step` for the last store changes nothing, and
+// one store after the two arms is worse (221).
 void LiftUpdate(OBJECT *obj, int event, int arg)
 {
     int up;
