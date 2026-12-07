@@ -486,7 +486,9 @@ void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
 // 0x46bf60: the circle of an area on the map.
 // near: retail loads v after the zero register of the last stores (the
 // order of the last loads). Tried: the two zeros in one statement or
-// before the radius, v through a local in a block.
+// before the radius, v through a local in a block. Wave 3: the color
+// after x and y or before the zeros, x and y first (217 bytes), a pointer
+// local to c.
 void DrawMapArea(MAPVIEW *v, MAPAREA *a)
 {
     int dz;

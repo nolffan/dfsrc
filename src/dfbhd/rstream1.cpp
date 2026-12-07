@@ -148,6 +148,14 @@ int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19d
 // near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
 // The angle has a local of its own (a), not the x that SinCos writes. The
 // `volatile` read of g_RippleZ keeps its load after the store of y.
+// Identical in try.sh, near in the linked score: the end of the loop is
+// g_Ripples + 0x5004, which is g_Sun + 4 in retail (the sun is directly
+// after the 0x5000 bytes of the ripples; ClearRipples clears 0x5038 bytes,
+// thus the ripples, the sun, the place and the mode are perhaps one
+// structure). In our link g_Sun is not after g_Ripples: VC6 orders the
+// .bss by the names, not by the definitions (a new order of the
+// definitions changed nothing). g_Sun is also used by glass.cpp and
+// ptlfiles.cpp, thus one structure needs a change in those files.
 void UpdateRipples(int x, int y, int z)
 {
     int n;

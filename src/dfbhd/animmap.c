@@ -1061,11 +1061,13 @@ typedef struct BONEMODEL {
     BONEPART *parts;                            /* +0x14 */
 } BONEMODEL;
 
-/* near: the sums of the position: retail adds v, pos, then t (v kept on
- * the FPU stack); ours adds t, pos, then v (all the forms of the sum give
- * this order). Also tried: v as three scalars (all three stay on the
- * FPU stack), only v[0] as a scalar (another function of the file
- * changes). */
+/* near (606 of 606 bytes): one difference is left. Retail pushes ecx (the
+ * slot of the argument -pt[2] of FTranslation) before it stores pt[2];
+ * ours stores and loads pt[2] first. Tried: the pivot as a structure copy,
+ * the three stores in the other order, the stores in the arguments, a
+ * pointer to the part, three scalars (three sets of names).
+ * The sums of the position are retail's with a float local for the first
+ * addition of each (and a `volatile` read of v[1]). */
 /* 0x413a40: the matrices of the parts of model from the bones of the anim
  * object obj: the matrix of each bone, then each part turned about its
  * pivot and moved by the bone of its parent. Returns the number of
@@ -1083,6 +1085,7 @@ int BoneAnim(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL *model)
     ANIMBONE *bone;
     float *r;
     float pt[3];
+    float vx;
 
     ComputeBones(obj, bones[0]);
     bone = ((ANIMDEF *)obj->data)->bones;
@@ -1121,9 +1124,17 @@ int BoneAnim(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL *model)
             v[0] = pt[0] * p.m[0] + pt[1] * p.m[4] + pt[2] * p.m[8] + p.m[12];
             v[1] = pt[0] * p.m[1] + pt[1] * p.m[5] + pt[2] * p.m[9] + p.m[13];
             v[2] = pt[0] * p.m[2] + pt[1] * p.m[6] + pt[2] * p.m[10] + p.m[14];
-            t.m[12] = v[0] + pos[i][0] + t.m[12];
-            t.m[13] = v[1] + t.m[13] + pos[i][1];
-            t.m[14] = v[2] + pos[i][2] + t.m[14];
+            {
+                float a = v[0] + pos[i][0];
+                float b;
+                float c;
+
+                t.m[12] = a + t.m[12];
+                b = *(volatile float *)&v[1] + t.m[13];
+                t.m[13] = b + pos[i][1];
+                c = v[2] + pos[i][2];
+                t.m[14] = c + t.m[14];
+            }
         }
         m[i] = t;
     }
@@ -1151,7 +1162,6 @@ typedef struct BONEMODEL2 {
 #define PIVOTY(p) ((float)(p)->z * (1.0f / 65536))
 #define PIVOTZ(p) ((float)(p)->x * (1.0f / 65536))
 
-/* near: the sums of the position, as in BoneAnim. */
 /* 0x413ca0: as BoneAnim, for a model whose pivots are in fixed point: each
  * part is turned about the pivot of its parent. */
 int BoneAnim2(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL2 *model)
@@ -1316,10 +1326,8 @@ void AnimStep(int *out, ANIMOBJ *ao, ANIMSOLDIER *obj)
 }
 
 /* 0x414560: the motion of the channel c at its time, between two keys.
- * near: in the second branch retail loads out after the first fld and
- * multiplies s * k[0].x before t * k[1].x (x only). Tried: the operands
- * of x in the other order, k->x, x in a local, out in a local, a return
- * at the end of the first branch. */
+ * A float local for the first product of x gives retail's order of the
+ * two products. */
 void AnimMotion(ANIMCHAN *c, ANIMMOVE *out)
 {
     ANIMDEF *anim = c->anim;
@@ -1339,7 +1347,9 @@ void AnimMotion(ANIMCHAN *c, ANIMMOVE *out)
         out->unknown0c = s * k[0].unknown0c + t * k[1].unknown0c;
         out->unknown14 = 0;
     } else {
-        out->x = s * k[0].x + t * k[1].x;
+        float a = s * k[0].x;
+
+        out->x = a + t * k[1].x;
         out->y = s * k[0].y + t * k[1].y;
         out->z = s * k[0].z + t * k[1].z;
         out->unknown10 = s * k[0].unknown10 + t * k[1].unknown10;
