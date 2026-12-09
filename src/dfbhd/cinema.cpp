@@ -1820,8 +1820,8 @@ void PlayCinema(char *name)
 // player (Unknown4ef9b0) starts. near: (1) retail has an EH frame for
 // the two `new`. VC6 with /GX makes no EH frame in a function that is
 // defined extern "C": a test with C++ linkage gave the frame. Thus the
-// function has C++ linkage in retail; render1.h and srvgame.cpp declare
-// it extern "C" (not changed here: they are not files of this work).
+// function has C++ linkage in retail (render1.h and srvgame.cpp declare
+// it extern "C++").
 // (2) The inline decisions: in the ClearCinema part retail calls the
 // scalar deleting destructors of CActor (0x4ef930) and GFont (0x4f07c0)
 // where ours inlines them; in the delete loop retail calls ~CActor

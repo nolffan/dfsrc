@@ -3009,7 +3009,7 @@ extern "C" {
 void RadioSpeech(int on);                                    // 0x4434a0
 void ClearDialogQueue(void);                                 // 0x442c70
 void MuteSounds(void);                                    // 0x4bec30
-void StartMissionEnd(void);                                    // 0x4ef500
+extern "C++" void StartMissionEnd(void);                       // 0x4ef500 (cinema.cpp, C++ linkage)
 extern "C++" void StartEpilogue(void);                                    // 0x4f2b20
 void MusicEvent(int event);                                  // 0x560e00
 SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)

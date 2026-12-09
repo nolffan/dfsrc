@@ -81,7 +81,7 @@ int CinemaCameraOn(void);                                    // 0x4ef0b0
 void StepCinema(void);                                       // 0x4ef0d0
 int CinemaKey(int key);                                      // 0x4ef390
 void PlayCinema(char *name);                                // 0x4ed780
-void StartMissionEnd(void);                                  // 0x4ef500
+extern "C++" void StartMissionEnd(void);                     // 0x4ef500 (C++: its new expressions have unwind states)
 extern "C++" void Unknown4ef9b0(void);                       // 0x4ef9b0 (C++: its new expressions have unwind states)
 void UpdateActors(void);                                     // 0x4f0500
 void Unknown4f0bf0(void);                                    // 0x4f0bf0

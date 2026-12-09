@@ -1016,7 +1016,7 @@ C	dfbhd.exe	0044d2b0	166	attach.obj:?GroundAround@@YAHPAUOBJECT@@@Z	17+4,37+4,64
 C	dfbhd.exe	0044d360	227	attach.obj:_Unknown44d360	37+4,56+4,80+4,104+4,128+4,157+4,167+4	fab8b61105934dd82d62eef3a734acc04514dd5b10aea0f1f0c4726eb417afec
 C	dfbhd.exe	0044d450	397	attach.obj:_Unknown44d450	139+4,144+4,200+4,234+4,246+4,359+4,364+4	535c88ae1c562f4132e53d93501ff0531607ce88ea16411b9f8efb9b0abcbb03
 C	dfbhd.exe	0044d6d0	793	attach.obj:_VehOrderCommand	54+4,61+4,187+4,336+4,342+4,348+4,353+4,389+4,395+4,401+4,406+4,555+4,566+4,736+40	01ce696b62cb1527476187802aaf30b43266aae7c7e016bb635436e3fafb0b51
-C	dfbhd.exe	0044dbe0	3	folded.obj:?Ghw_Zero@@YAHXZ	-	4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e
+C	dfbhd.exe	0044dbe0	3	dplay.obj:_dplay_Zero	-	4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e
 C	dfbhd.exe	0044e2c0	221	attach.obj:?VehicleTakeOff@@YAXPAUOBJECT@@@Z	48+4,137+4,159+4,194+4,210+4	e9b7b7d55a74bee7bdd07ec56baca7c3fe35a56cf2304e753b4503e94650138c
 C	dfbhd.exe	0044e3a0	118	attach.obj:?VehicleLand@@YAXPAUOBJECT@@@Z	19+4	ea380d28cfbb79494cd0cd841059f4b59337c35de3d14cfb4c5770cbb2bc0de7
 C	dfbhd.exe	0044e420	120	attach.obj:?VehicleCommand@@YAHPAUOBJECT@@PAH@Z	22+4,36+4	036a3b2bd6b15f278d0be3db7844212add985c15db3ecfcfb3293f347829035d
@@ -3935,7 +3935,7 @@ C	dfbhd.exe	005b2500	39	gpermute.obj:?SetColors@GMaterial@@QAEXHHHH@Z	-	6db99c7e
 C	dfbhd.exe	005b2530	10	gpermute.obj:?SetTexture@GMaterial@@QAEXPAVGTexture@@@Z	-	0a5b1a6d212e0caedbf2d98dea5a75fa8dba9f19919dae6658f37365af35e72f
 C	dfbhd.exe	005b2540	10	gpermute.obj:?SetTexture2@GMaterial@@QAEXPAVGTexture@@@Z	-	b994e2bd1bc262c5b463fca225534224134549b75fddcc1f700f38a59510b90e
 C	dfbhd.exe	005b2550	10	gpermute.obj:?Set14@GMaterial@@QAEXH@Z	-	5940df69b60defd9e87bf6c4f1f44706b7d3bc501eab25edf30198be533ee258
-C	dfbhd.exe	005b2560	10	folded.obj:?SetMode@GMaterial@@QAEXK@Z	-	f707ae2ccd6108f77a22f32dd3a544e8d9c1831da5491cfc20acc261d3e27db4
+C	dfbhd.exe	005b2560	10	gpermute.obj:?SetMode@GMaterial@@QAEXK@Z	-	f707ae2ccd6108f77a22f32dd3a544e8d9c1831da5491cfc20acc261d3e27db4
 C	dfbhd.exe	005b2570	177	gpermute.obj:?SetBlend@GMaterial@@QAEXK@Z	21+4,27+4,46+4,93+4,115+4,129+4,148+4	f74b3af1f097e942ecccdcadf4c6b2ba5a40f703fc46362155115914a24e98af
 C	dfbhd.exe	005b2630	43	gpermute.obj:?SetAlpha@GMaterial@@QAEXHH@Z	20+4,27+4	9ed34de563da631e523080aeade1090cb2d79edb745504ec99bae5cc4951e1b0
 C	dfbhd.exe	005b2660	179	gpermute.obj:?SetPermutation@GMaterial@@QAEXPAUGPERM@@H@Z	21+4,47+4,56+4,89+4,129+4,165+4	17a6d6e4435bdc080ea84ef2485b92547b789133de6497626b7c9e73b6a7baa3
