@@ -77,8 +77,10 @@ char *map_LoadText(char *name, int *size)
     return buf;
 }
 
-/* 0x567a80: sets a string of the heap to a copy of s (0 frees it). */
-int str_Set(char **p, char *s)
+/* The body of str_Set, for the call sites where retail has it inline.
+ * VC6 with the source of this file expands str_Set at all call sites
+ * (the inline budget); retail does not. */
+static __inline int str_SetInline(char **p, char *s)
 {
     char *n;
 
@@ -101,6 +103,16 @@ int str_Set(char **p, char *s)
     return 0;
 }
 
+#pragma auto_inline(off)
+/* 0x567a80: sets a string of the heap to a copy of s (0 frees it). */
+int str_Set(char **p, char *s)
+{
+    return str_SetInline(p, s);
+}
+#pragma auto_inline(on)
+
+/* Retail does not expand these two functions inline. */
+#pragma auto_inline(off)
 /* 0x567b50: copies the line at src to dst (at most max - 1 characters);
  * *next is the line after it. */
 int str_ReadLine(char *src, char **next, char *dst, int max)
@@ -196,6 +208,8 @@ int str_Split(char *s, char *out, char **argv)
  * strlen(s) == 0, the early return before a while or a for loop, v = 0
  * after the test, `return v`, a goto to the end, if/else around the loop,
  * the test in an inline function. */
+#pragma auto_inline(on)
+
 /* 0x567c70: the value of a hexadecimal number. */
 unsigned int str_Hex(char *s)
 {
@@ -283,7 +297,31 @@ static __inline void entry_Free(MAPENTRY *e)
     free(e);
 }
 
-/* near: the inlining of str_Set and str_Find (retail inlines other call sites). */
+/* Unlinks the entry and frees it (as map_Remove, without the test). */
+static __inline void entry_Drop(MAPENTRY *e)
+{
+    MAPFILE *map = e->map;
+
+    if (e->prev)
+        e->prev->next = e->next;
+    else
+        map->first = e->next;
+    if (e->next)
+        e->next->prev = e->prev;
+    else
+        map->last = e->prev;
+    map->count--;
+    str_Set(&e->name, 0);
+    e->addr = 0;
+    str_Set(&e->obj, 0);
+    free(e);
+}
+
+/* near (1076 / 1059 bytes): in the loop retail keeps n in ebp and the map
+ * in its stack slot; ours keeps the map in ebp. Thus the two calls of
+ * map_Add push in two orders in retail and ours merges their ends. Retail
+ * has no test of p + 1 in the second str_Find. Tried: an inline function
+ * for the creation of the map (the start then is not retail's). */
 /* 0x567d60: reads the map file of the executable (its text): the module
  * name and the public functions after the line "Address". */
 MAPFILE *map_Load(char *file, char *text)
@@ -293,6 +331,7 @@ MAPFILE *map_Load(char *file, char *text)
     int started;
     int n;
     char *p, *q;
+    unsigned int addr;
     char *argv[100];
     char line[2048];
     char buf[1024];
@@ -315,7 +354,7 @@ MAPFILE *map_Load(char *file, char *text)
         free(map);
         return 0;
     }
-    if (str_Set(&map->module, s_None) < 0) {
+    if (str_SetInline(&map->module, s_None) < 0) {
         while (map->last)
             map_Remove(map->last);
         str_Set(&map->file, 0);
@@ -342,10 +381,13 @@ MAPFILE *map_Load(char *file, char *text)
                         p = q;
                 }
                 if (p) {
-                    if (n == 4)
-                        map_Add(map, argv[1], str_Hex(argv[2]), argv[3]);
-                    else if (n == 5)
-                        map_Add(map, argv[1], str_Hex(argv[2]), argv[4]);
+                    if (n == 4) {
+                        addr = str_Hex(argv[2]);
+                        map_Add(map, argv[1], addr, argv[3]);
+                    } else if (n == 5) {
+                        addr = str_Hex(argv[2]);
+                        map_Add(map, argv[1], addr, argv[4]);
+                    }
                 }
             }
         }
@@ -353,12 +395,14 @@ MAPFILE *map_Load(char *file, char *text)
     return map;
 }
 
+/* Retail does not expand these two functions inline. */
+#pragma auto_inline(off)
 /* 0x5681a0 */
 int map_SetFile(MAPFILE *map, char *s)
 {
     if (!map)
         return -1;
-    if (str_Set(&map->file, s) < 0)
+    if (str_SetInline(&map->file, s) < 0)
         return -1;
     return 0;
 }
@@ -368,12 +412,18 @@ int map_SetModule(MAPFILE *map, char *s)
 {
     if (!map)
         return -1;
-    if (str_Set(&map->module, s) < 0)
+    if (str_SetInline(&map->module, s) < 0)
         return -1;
     return 0;
 }
 
-/* near: retail inlines only the first str_Set. */
+#pragma auto_inline(on)
+
+/* near (487 / 480 bytes, 191 / 190 instructions): retail keeps the map in
+ * ebp, &e->name (then &e->obj) in esi and the name in its parameter slot,
+ * and uses esi again for str_Set(p, 0) in the unlink block; ours keeps the
+ * name in ebp and computes the address again. Tried: a local char **p for
+ * the two addresses (no change); the unlink block as a macro. */
 /* 0x568330: adds a function to the end of the list. */
 MAPENTRY *map_Add(MAPFILE *map, char *name, unsigned int addr, char *obj)
 {
@@ -400,15 +450,20 @@ MAPENTRY *map_Add(MAPFILE *map, char *name, unsigned int addr, char *obj)
     else
         map->last = e;
     map->count++;
-    if (entry_SetName(e, name) >= 0) {
-        e->addr = addr;
-        if (entry_SetObj(e, obj) >= 0)
-            return e;
+    if (str_SetInline(&e->name, name) < 0) {
+        entry_Drop(e);
+        return 0;
     }
-    entry_Free(e);
-    return 0;
+    e->addr = addr;
+    if (str_Set(&e->obj, obj) < 0) {
+        entry_Drop(e);
+        return 0;
+    }
+    return e;
 }
 
+/* Retail does not expand this function inline. */
+#pragma auto_inline(off)
 /* 0x568520: removes the function from its list. */
 void map_Remove(MAPENTRY *e)
 {
@@ -426,18 +481,22 @@ void map_Remove(MAPENTRY *e)
     else
         map->last = e->prev;
     map->count--;
-    str_Set(&e->name, 0);
+    str_SetInline(&e->name, 0);
     e->addr = 0;
-    str_Set(&e->obj, 0);
+    str_SetInline(&e->obj, 0);
     free(e);
 }
 
+#pragma auto_inline(on)
+
+/* Retail does not expand these two functions inline. */
+#pragma auto_inline(off)
 /* 0x5685b0 */
 int entry_SetName(MAPENTRY *e, char *s)
 {
     if (!e)
         return -1;
-    if (str_Set(&e->name, s) < 0)
+    if (str_SetInline(&e->name, s) < 0)
         return -1;
     return 0;
 }
@@ -447,10 +506,12 @@ int entry_SetObj(MAPENTRY *e, char *s)
 {
     if (!e)
         return -1;
-    if (str_Set(&e->obj, s) < 0)
+    if (str_SetInline(&e->obj, s) < 0)
         return -1;
     return 0;
 }
+
+#pragma auto_inline(on)
 
 /* The window and its messages. */
 
@@ -793,12 +854,16 @@ static __inline void sys_MapName(char *out)
         *p = 0;
     strcat(buf, ".MAP");
     for (p = buf; p && *p; p++)
-        if (islower(*p))
-            *p = toupper(*p);
+        if (isupper(*p))
+            *p = tolower(*p);
     strcpy(out, buf);
 }
 
-/* near: registers and the inlined map_Lookup. */
+/* near (1120 / 1048 bytes): the frame of retail is 0x484 (ours 0x464): the
+ * name is at -0x21c, five locals are below it and the buffer of the map
+ * name is at -0x440, with 0x44 bytes more below it. Retail reads *p again
+ * for each use in the loop of the map name; ours keeps it in al. The
+ * inlined map_Lookup has other registers. */
 /* 0x569060: the stack with the names of the functions (from the map file
  * that has the name of the executable). */
 void sys_DumpStack(FILE *f, DWORD *stack, int count, DWORD eip)
@@ -857,9 +922,9 @@ void sys_DumpStack(FILE *f, DWORD *stack, int count, DWORD eip)
     }
     if (map) {
         while (map->last)
-            entry_Free(map->last);
+            entry_Drop(map->last);
         str_Set(&map->file, 0);
-        str_Set(&map->module, 0);
+        str_SetInline(&map->module, 0);
         free(map);
     }
 }
