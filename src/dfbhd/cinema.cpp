@@ -1046,26 +1046,28 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmat
 #define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))
 
 // 0x4f16f0: the place of a camera of the move from its spec (its object
-// and the mode of its position and of its angles). near: retail keeps
-// the flags of the object in a register; the shakes add, ours subtract a
-// negated product.
+// and the mode of its position and of its angles). near: 671 of 677
+// bytes; two differences stay. (1) Retail reads the flags of the object
+// into ecx after the store of v.z and before the store of v.y; ours
+// tests the field in memory. A local for the flags that is read between
+// the stores of v gives the register, but changes the registers of the
+// subsequent instructions. (2) The frame of retail has 12 more bytes
+// (ebp-0x24..-0x1c, not used): a VECTOR that the compiler removed but
+// kept the space for. The scopes of the locals are necessary: the
+// compiler then puts its integer temporaries on the slot of s.
 void CCameraMove::Place(PLACE *out, CAMSPEC *spec)
 {
     VECTOR v;
     MATRIX m;
-    int dx, dy, dz;
-    int s, c;
     OBJECT *obj;
-    int mode;
 
-    mode = spec->posmode;
-    obj = spec->posobj;
-    if (mode && obj) {
-        if (mode == 1) {
+    if (spec->posmode && spec->posobj) {
+        obj = spec->posobj;
+        if (spec->posmode == 1) {
             out->pos.x = obj->pos.x + spec->offset.x;
             out->pos.y = obj->pos.y + spec->offset.y;
             out->pos.z = obj->pos.z + spec->offset.z;
-        } else if (mode == 2) {
+        } else if (spec->posmode == 2) {
             v.x = -spec->offset.x;
             v.y = -spec->offset.y;
             v.z = spec->offset.z;
@@ -1077,33 +1079,38 @@ void CCameraMove::Place(PLACE *out, CAMSPEC *spec)
             }
         }
     }
-    mode = spec->angmode;
-    obj = spec->angobj;
-    if (!mode || !obj)
+    if (!spec->angmode || !spec->angobj)
         return;
-    if (mode == 1) {
+    obj = spec->angobj;
+    if (spec->angmode == 1) {
         out->angle.x = obj->angle.x + spec->amp.x;
         out->angle.y = obj->angle.y + spec->amp.y;
         out->angle.z = obj->angle.z + spec->amp.z;
         return;
     }
-    if (mode == 2) {
+    if (spec->angmode == 2) {
+        int dx, dy, dz;
+        int c, s;
+
         dx = obj->pos.x - cur.place.pos.x;
         dy = obj->pos.y - cur.place.pos.y;
         dz = obj->pos.z - cur.place.pos.z;
         out->angle.x = spec->amp.x - (int)(atan2((double)dy, (double)dx) * -683565275.5764316);
         SinCos(out->angle.x, &s, &c);
-        dx = FixedMul22(dx, c) + FixedMul22(dy, s);
-        out->angle.y = spec->amp.y - (int)(atan2((double)dz, (double)dx) * -683565275.5764316);
+        out->angle.y = spec->amp.y - (int)(atan2((double)dz, (double)(FixedMul22(dx, c) + FixedMul22(dy, s))) * -683565275.5764316);
         out->angle.z = spec->amp.z;
         return;
     }
-    if (mode == 3) {
+    if (spec->angmode == 3) {
         CWaveTables w;
+        float f;
 
-        out->angle.x = spec->angle.x + (int)((float)(w.Value(7, g_CinemaTime % 0xffff) - 0x8000) * spec->amp.x * (1.0f / 32768));
-        out->angle.y = spec->angle.y + (int)((float)(w.Value(7, (g_CinemaTime + 20000) % 0xffff) - 0x8000) * spec->amp.y * (1.0f / 32768));
-        out->angle.z = spec->angle.z + (int)((float)(w.Value(7, (g_CinemaTime + 40000) % 0xffff) - 0x8000) * spec->amp.z * (1.0f / 32768));
+        f = (float)(w.Value(7, g_CinemaTime % 0xffff) - 0x8000) * spec->amp.x * (1.0f / 32768);
+        out->angle.x = spec->angle.x + (int)f;
+        f = (float)(w.Value(7, (g_CinemaTime + 20000) % 0xffff) - 0x8000) * spec->amp.y * (1.0f / 32768);
+        out->angle.y = spec->angle.y + (int)f;
+        f = (float)(w.Value(7, (g_CinemaTime + 40000) % 0xffff) - 0x8000) * spec->amp.z * (1.0f / 32768);
+        out->angle.z = spec->angle.z + (int)f;
     }
 }
 
