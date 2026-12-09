@@ -244,6 +244,10 @@ static char *NewDeathFx(char *def)
 // near: the begin block (retail keeps the index in edi and on the
 // stack), and the places of the tails that VC6 shares (the strcpy tail of
 // "graphic", the 62.0 product of "husk_swap_at", the store of "powerup").
+// Wave 4: "max_angle" has two products in retail (1/360, then
+// 4294967295.0): VC6 makes one constant of `x * c1 * c2`, thus the
+// source has a local between them (done; 30 bytes are left, 9945 of
+// 9975). The nearcheck IMM finding (2 for 6) is alignment noise.
 // Retail bug: the name of a new definition goes to the old array when the
 // array moves (RETAIL_BUGS.md).
 int ParseItemDef(TOKENS *t, int line)
@@ -501,7 +505,9 @@ int ParseItemDef(TOKENS *t, int line)
         return 0;
     }
     if (!_stricmp(t->token[0], "max_angle")) {
-        PINT(0x7a0) = (int)(atof(t->token[1]) * (1.0 / 360.0) * 4294967295.0);
+        double turns = atof(t->token[1]) * (1.0 / 360.0);
+
+        PINT(0x7a0) = (int)(turns * 4294967295.0);
         return 0;
     }
     if (!_stricmp(t->token[0], "phrase_set")) {

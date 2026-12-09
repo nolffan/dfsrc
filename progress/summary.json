@@ -278,18 +278,18 @@
       "kind": "image",
       "middleware": 868,
       "middleware_bytes": 197965,
-      "near": 390,
+      "near": 392,
       "small": 417,
       "started": false,
-      "todo": 373,
+      "todo": 371,
       "unlinked": 0,
       "unlinked_bytes": 0,
-      "unplaced": 469,
-      "unplaced_bytes": 511389,
+      "unplaced": 467,
+      "unplaced_bytes": 509333,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 373,
-      "unwritten_bytes": 489366
+      "unwritten": 371,
+      "unwritten_bytes": 487427
     },
     "dfbhdmed.exe": {
       "attempted": 0,
@@ -382,12 +382,12 @@
     "bytes_total": 4294242,
     "funcs": 13020,
     "identical": 8118,
-    "near": 1191,
+    "near": 1193,
     "small": 664,
-    "todo": 3047,
-    "unplaced": 1151,
-    "unplaced_bytes": 673187,
-    "unwritten": 3047,
-    "unwritten_bytes": 1513074
+    "todo": 3045,
+    "unplaced": 1149,
+    "unplaced_bytes": 671131,
+    "unwritten": 3045,
+    "unwritten_bytes": 1511135
   }
 }
