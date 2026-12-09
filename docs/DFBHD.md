@@ -342,10 +342,51 @@ file.
   used as `(unsigned short)` gives `xor eax,eax; mov ax,...; cmp ax`
   and an `and $0xffff` before the compare with the count
   (`aitask.cpp` `_AITaskGuard::Update` 0x409f50).
-* Known open class (no source form found): retail branches for the last
-  test of a chain of returns and jumps back to an earlier identical
-  return, where VC6 here gives a setcc (`helicopter.cpp` `Approach`,
-  `dplay.cpp` `dplay_Enum` and `dplay_Host`).
+* Retail branches for the last test of a chain of returns and jumps
+  back to an earlier identical return, where the usual source gives a
+  setcc. The source form: one more test that has the same result as the
+  last return (`if (hr == X) return -2; if (hr == Y) return -1; return
+  -1;`). This made `dplay.cpp` `dplay_Enum` and `dplay_Host` identical.
+  `helicopter.cpp` `Approach` is the same class (not done).
+* The stack slots of locals whose address is used are in the sequence
+  of their use counts. Cleanup that is written again in each early
+  return (each failure with its own `Release` calls and its `return`,
+  which VC6 then merges) changes the counts and the scratch registers
+  (`dplay_GetModemName`, `dplay_Init`).
+* One early `return` for each test, not nested `if`s, makes VC6 push the
+  saved registers in the prologue (`dplay_EnumCallback`).
+* The tree of a `switch` depends on all its cases. Cases with a dead
+  body (`id = ...; break;`) for every DPSYS_ message give the root test
+  of retail (`dplay_SysMessage`). A case that is only `break;` has no
+  effect.
+* A dead use of the address of a local (`{ int trace = 0; if (trace)
+  PlaceTrace(&flags); }`) keeps the local in a stack slot where VC6
+  otherwise reads the field again (`units.cpp` `ServerAddPlace`).
+* `if (a) { X } if (b) { X }` and `if (!a) { if (b) { X } } else { X }`
+  give different merges of the equal blocks X with a subsequent equal
+  block (`ServerAddPlace`).
+* `a + (int)(E * c)` with a floating-point constant c compiles to a
+  `sub` with the constant -c. This is true for all forms of the sum in
+  one expression. A `float` local for the product (`f = E * c; a +
+  (int)f`) gives the `add` with +c (`cinema.cpp` `CCameraMove::Place`).
+* Locals that are declared in the block where they are used let VC6 put
+  its integer temporaries (the operand of a `fild`) on the slot of a
+  local of an earlier block. With all locals at the top of the function
+  the temporaries get their own slot (`CCameraMove::Place`).
+* A function that is defined `extern "C"` gets no EH frame for a `new`
+  of a class with a constructor (/GX assumes that such a function does
+  not throw). If retail has the EH frame, the function has C++ linkage
+  (`cinema.cpp` `StartMissionEnd` 0x4ef500: the headers declare it
+  `extern "C"`, which is wrong).
+* `#pragma inline_depth(n)` with n from 1 to 3 gives the same inline
+  decisions as no pragma; 0 stops all inlines, also that of the scalar
+  deleting destructor (`delete p` is then `push 1; call ??_G`).
+* Two locals that retail has in one area of the stack are a union
+  (`joystick.c` `joy_Add`: DIDEVICEOBJECTINSTANCE and JOYCAPS). VC6 does
+  not put two separate locals on the same area.
+* A size that retail adds in two steps (`add $0x89` then `lea 1(...)`)
+  comes from a local for the first sum; in one expression VC6 folds the
+  constants (`joy_Add`).
 
 * A loop that retail does not rotate (one test at the top and a `jmp`
   back) can be `while (1)` with the test as the first `break`, and the

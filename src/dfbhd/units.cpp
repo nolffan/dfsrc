@@ -1295,25 +1295,35 @@ static inline void PlaceCheat(SVRPLAYER *pl, int id, int kind, int a, int b)
     (pl)->spawnrec[0] = last; \
 }
 
+void PlaceTrace(int *flags);     // never defined: no call is emitted
+
 // 0x4b2c60: a new place pt of the soldier of the player pl (the number
 // pt->n counts the frames of the client): the checks of the cheats on the
 // numbers (0x1e), the height (0x12) and the distance on the ground (0x13)
 // from the last place; then the place is recorded (64 in a ring) and the
 // soldier moves to it.
-// near: retail keeps the flags of the soldier in a stack slot, and the
-// tests of the height share their cheat blocks in another way.
+// near: the same instructions as retail; only the stack slots of moving
+// (retail -4) and k (retail -8) are exchanged. VC6 gives the slots by the
+// count of the uses (5 for each of the two here; one use of k less gives
+// retail's order). Tried without effect: the names, the order and the
+// types of the declarations, a conditional expression for k, a chain
+// assignment for moving, a dead first store of k, dead uses, a local for
+// the last frame number, an inline function for RESTARTPLACES.
+// The dead use of the address of flags keeps flags in its stack slot.
 void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt)
 {
     OBJECT *obj;
     OBJECT *c;
-    SPAWNPT *prev;
-    int moving;
-    int id;
     int k;
+    int id;
+    int moving;
+    int next;
     int r;
     int flags;
     int dt;
     int dz;
+    int dx;
+    int dy;
     unsigned int d;
     SPAWNPT last;
 
@@ -1323,8 +1333,8 @@ void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt)
     pl->unknownaf290 = g_7c72cc;
     if (pl->bot || !(obj = pl->obj) || pl->unknownade09)
         return;
-    pl->unknownaf290 = g_7c72cc;
     id = pl->id;
+    pl->unknownaf290 = g_7c72cc;
     if ((unsigned)pt->n < (unsigned)pl->unknownaf2a8 && obj != g_PlayerState.player && !pl->unknownada30) {
         PlaceCheat(pl, id, 0x1e, pt->n, pl->unknownaf2a8);
         return;
@@ -1363,18 +1373,18 @@ void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt)
 check:
     if (pl->unknownaf28c) {
         flags = pl->obj->flags;
+        { int trace = 0; if (trace) PlaceTrace(&flags); }
         if (!(flags & 4) && pl->obj->health > 0) {
             if (!pl->spawnnext)
                 k = 0x3f;
             else
                 k = pl->spawnnext - 1;
-            prev = &pl->spawnrec[k];
-            if ((unsigned)pt->n < (unsigned)prev->n) {
-                PlaceCheat(pl, id, 0x1e, pt->n, prev->n);
+            if ((unsigned)pt->n < (unsigned)pl->spawnrec[k].n) {
+                PlaceCheat(pl, id, 0x1e, pt->n, pl->spawnrec[k].n);
                 return;
             }
             dz = pt->z - pl->spawnrec[k].z;
-            dt = pt->n - prev->n;
+            dt = pt->n - pl->spawnrec[k].n;
             if (!dt)
                 dt = 1;
             if (!k || pl->unknownaf294) {
@@ -1407,7 +1417,9 @@ check:
                 return;
             } else
                 pl->unknownaf2a5 = 0;
-            d = Distance(abs(pt->x - prev->x), abs(pt->y - prev->y), 0);
+            dx = abs(pt->x - pl->spawnrec[k].x);
+            dy = abs(pt->y - pl->spawnrec[k].y);
+            d = Distance(dx, dy, 0);
             if (!k || pl->unknownaf294) {
                 if (d > (unsigned)((dt * 5) << 17)) {
                     PlaceCheat(pl, id, 0x13, d, 0);
@@ -1429,7 +1441,12 @@ check:
                     return;
                 }
             } else if (d > (unsigned)(dt * 0x3333)) {
-                if (d >= (unsigned)(dt << 17) || (unsigned char)++pl->unknownaf2a4 > 3) {
+                if (d < (unsigned)(dt << 17)) {
+                    if ((unsigned char)++pl->unknownaf2a4 > 3) {
+                        PlaceCheat(pl, id, 0x13, d, 0);
+                        return;
+                    }
+                } else {
                     PlaceCheat(pl, id, 0x13, d, 0);
                     return;
                 }
@@ -1437,10 +1454,11 @@ check:
                 pl->unknownaf2a4 = 0;
         }
     }
-    pl->spawnrec[pl->spawnnext].x = pt->x;
-    pl->spawnrec[pl->spawnnext].y = pt->y;
-    pl->spawnrec[pl->spawnnext].z = pt->z;
-    pl->spawnrec[pl->spawnnext].n = pt->n;
+    next = pl->spawnnext;
+    pl->spawnrec[next].x = pt->x;
+    pl->spawnrec[next].y = pt->y;
+    pl->spawnrec[next].z = pt->z;
+    pl->spawnrec[next].n = pt->n;
     pl->unknownaf28c = 1;
     if (++pl->spawnnext >= 0x40) {
         pl->spawnnext = 0;
@@ -1463,6 +1481,23 @@ check:
 // `-(*(char *volatile *)&b.start - b.cur)` too, but both change the
 // registers (ListUnits, UnitJoin) and none makes a function identical.
 // Ten plain forms of the subtraction all give mov cur; sub start.
+// The text senders of this file (a note for UnitCreate, UnitJoin,
+// UnitInvite, UnitDisband, ListUnits). In retail each sender site is the
+// same sequence: the stores of the text buffer (start, size 0x400, end,
+// cur = data + 1), the byte 8, then a call of TextBufAdd (0x49aa00), then
+// the length as start loaded before cur. The first site of ListUnits and
+// of UnitInvite also calls ReaderInit (0x4a1900); the last site of
+// ListUnits, of UnitCreate and one site of UnitInvite have the copy and
+// strlen in line. Thus retail has one inline source (SendTextToPlayer,
+// SendTextToKey, SendTextToTeam on an inline text buffer with inline
+// Init and Add) and the differences between the sites are the inline
+// budget of VC6. Tried: SendText written on a TEXTBUF with inline
+// TextBufInit and TextBufAdd defined in this file (SendTextToPlayer, Key
+// and Team stay identical), all sites through SendTextToX, the body of
+// SendText in each SendTextToX, inline helpers for the length and the
+// byte, 0 to 15 dummy statements in TextBufAdd. No form gave the call
+// sequence of retail for one of the five functions; the nearest forms
+// call Add at some sites, but not at the sites of retail.
 static inline void SendUnitText(int team, char *text)
 {
     TEXTBUF b;
@@ -1569,6 +1604,19 @@ static inline void LeaveUnit(SVRPLAYER *pl)
 // 0x4b2180: the player pl makes the unit name for its team and joins it
 // (it leaves its unit first).
 // near: retail calls UnitRemove here (the inline budget); ours inlines it.
+// The name UnitRemove is correct. Hypothesis for UnitCreate, UnitJoin,
+// UnitInvite, UnitDisband and ListUnits: retail has one inline source for
+// all texts (SendTextToPlayer / Key / Team with an inline text buffer:
+// init = 0x4a1900, add = 0x49aa00). A usual site in retail has the four
+// stores of the init, `movb $8`, a call of 0x49aa00, then the length
+// from b.start and b.cur. The first site of ListUnits and UnitInvite
+// also calls 0x4a1900; the last site of ListUnits and UnitCreate is
+// fully inline (StrCopy and strlen). Tried: inline definitions of the
+// init and the add in this file with a TEXTBUF-based SendText (the three
+// SendTextTo functions stay identical), the body in each function or in
+// one inline, inline helpers for the length and the 8, 0..15 dummy
+// locals in the add: no variant gave retail's sequence of calls for one
+// of the five functions.
 void UnitCreate(SVRPLAYER *pl, char *name)
 {
     UNIT *unit;
