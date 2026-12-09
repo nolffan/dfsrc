@@ -261,10 +261,10 @@ void UpdateCamera(void)
     dy = y - g_CamPlace.pos.y;
     dx = x - g_CamPlace.pos.x;
     dz = z - g_CamPlace.pos.z;
-    g_CamPlace.angle.x = yaw = (int)(atan2((double)dy, (double)dx) * (2147483648.0 / 3.14159265358979));
+    g_CamPlace.angle.x = yaw = (int)(atan2((double)dy, (double)dx) * (2147483648.0 / 3.14159265358979323846));
     SinCos(yaw, &s, &c);
     pitch = (int)(atan2((double)dz, (double)(FixedMul22(dx, c) + FixedMul22(dy, s)))
-                  * (2147483648.0 / 3.14159265358979));
+                  * (2147483648.0 / 3.14159265358979323846));
     g_CamPlace.angle.y = pitch;
     g_CamPlace.angle.z = 0;
     if (g_CamShake) {

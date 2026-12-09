@@ -811,11 +811,36 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     obj->motion[2] = 0;
 }
 
-// 0x45b790: a vehicle breaks: a light and (in a replay) a hole of the
-// blast; each part of its model (but the first) becomes a piece of debris
-// (by the chance of its hull type, OBJDEF +0xcd) that flies away in the
-// direction of the hit and of the motion; the vehicle jumps.
-// near: the schedule of the first calls (the colour of the light in ecx).
+// The scale of the hole of a blast.
+static inline float BlastScale(OBJECT *obj)
+{
+    if (obj->def && OBJ_FIELD(obj->def, float, 0x158) != 0.0f)
+        return OBJ_FIELD(obj->def, float, 0x158);
+    return OBJ_FIELD(obj, int, 0x274) * (1.0f / 65536.0f);
+}
+
+// A part of a model (0x80 bytes): its offset is at +0x34.
+struct HULLPART { char pad00[0x34]; VECTOR offset; char pad40[0x40]; };
+struct LIGHTCOLOR { DWORD c; };
+typedef void (*ADDHOLEFN)(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, float scale);
+typedef int (*ADDLIGHTFN)(VECTOR *pos, int radius, LIGHTCOLOR color, int mode, int time);
+
+// The hole of the blast: its scale is OBJDEF +0x158, or +0x274 of the
+// object. The colour of the light is a structure passed by value (retail:
+// mov $0xffffc080,%ecx; push %ecx).
+// 0x45b790: a vehicle breaks: a light and (in a replay) a hole; each part
+// of its model (but the first) becomes debris (by the chance of its hull
+// type, OBJDEF +0xcd) that flies away; the vehicle jumps.
+// near (1563 / 1556 bytes), four places are left. 1: retail loads the
+// radius between the loads of pos.x and pos.y (tried: each place of the
+// rad statement, << 1, rad <<= 1). 2: the scale: retail copies def +0x158
+// with integer moves to the slot, ours has flds and one merged fstps
+// (tried: a ternary, an inline function, a union, volatile, an int copy,
+// a dead use of &scale, the call in each branch). 3: NormalizeVec(iv,
+// iv): retail pushes the addresses (ecx, edx) before the stores of iv
+// (tried: a local for obj->info). 4: the offset of the part: retail has
+// 0x34(%eax,%ecx,1), add %ecx,%eax, 0x38(%eax); ours reads h->part again
+// (tried: a pointer to the part, a local index, a structure copy).
 void BreakVehicle(OBJECT *obj, int a, int b)
 {
     char *m;
@@ -832,6 +857,13 @@ void BreakVehicle(OBJECT *obj, int a, int b)
     VECTOR lp;
     VECTOR hp;
     float scale;
+    LIGHTCOLOR color;
+    int light;
+    int chance;
+    float up;
+    int k;
+    HULLPART *part;
+    int rad;
 
     *(PLACE *)&obj->aim = obj->place;
     if (OBJ_FIELD(obj, char, 0x285))
@@ -848,18 +880,17 @@ void BreakVehicle(OBJECT *obj, int a, int b)
     if (!m || (obj->flags & 8))
         return;
     lp.x = obj->pos.x;
+    rad = OBJ_FIELD(m, int, 0x60) * 2;
     lp.y = obj->pos.y;
     lp.z = obj->pos.z;
-    SetLightFlags(AddLight(&lp, OBJ_FIELD(m, int, 0x60) * 2, 0xffffc080, 2, 0x1f), 0x200, 0);
+    color.c = 0xffffc080;
+    light = ((ADDLIGHTFN)AddLight)(&lp, rad, color, 2, 0x1f);
+    SetLightFlags(light, 0x200, 0);
     if (g_Replay) {
         hp.x = OBJ_FIELD(obj, int, 0x268) + obj->pos.x;
         hp.y = OBJ_FIELD(obj, int, 0x26c) + obj->pos.y;
         hp.z = OBJ_FIELD(obj, int, 0x270) + obj->pos.z;
-        if (obj->def && OBJ_FIELD(obj->def, float, 0x158) != 0.0f)
-            scale = OBJ_FIELD(obj->def, float, 0x158);
-        else
-            scale = OBJ_FIELD(obj, int, 0x274) * (1.0f / 65536.0f);
-        AddHole(g_a0534c, &hp, obj, 0, 0, 0, 0, *(int *)&scale);
+        ((ADDHOLEFN)AddHole)(g_a0534c, &hp, obj, 0, 0, 0, 0, BlastScale(obj));
     }
     if (obj->info) {
         iv[0] = OBJ_FIELD(obj->info, int, 0xd8) * (1.0f / 65536.0f);
@@ -871,9 +902,9 @@ void BreakVehicle(OBJECT *obj, int a, int b)
         iv[1] = 0.0f;
         iv[2] = 0.0f;
     }
-    x = obj->vel.x;
     y = obj->vel.y;
-    s2 = x * x + y * y;
+    x = obj->vel.x;
+    s2 = y * y + x * x;
     f = (float)sqrt((float)s2) * (1.0f / 65536.0f);
     if (fabs(f) > 0.1f) {
         sv[0] = x * (1.0f / 65536.0f);
@@ -890,10 +921,12 @@ void BreakVehicle(OBJECT *obj, int a, int b)
     mask = 0;
     for (i = 1; i < OBJ_FIELD(OBJ_FIELD(m, char *, 0x90), int, 0x10); i++) {
         if (i > 16)
-            t = GetHullType(OBJ_FIELD(obj->def, unsigned char, 0xdd));
+            k = OBJ_FIELD(obj->def, unsigned char, 0xdd);
         else
-            t = GetHullType(OBJ_FIELD(obj->def, unsigned char, 0xcd + i));
-        if (*(int *)&t->chance != 0x3f800000 && !((float)RandomD() <= t->chance * 65536.0f))
+            k = OBJ_FIELD(obj->def, unsigned char, 0xcd + i);
+        t = GetHullType(k);
+        chance = *(int *)&t->chance;
+        if (chance != 0x3f800000 && !((float)RandomD() <= t->chance * 65536.0f))
             continue;
         h = NewHull();
         h->def = t;
@@ -917,13 +950,14 @@ void BreakVehicle(OBJECT *obj, int a, int b)
         h->unknown2c = RandomRange(t->spinmin, t->spinmax);
         h->vel.x = (int)(dir[0] * t->speed * 65536.0f);
         h->vel.y = (int)(dir[1] * t->speed * 65536.0f);
-        h->vel.z = (int)(t->speed * 1.25f * dir[2] * 65536.0f);
+        up = t->speed * 1.25f;
+        h->vel.z = (int)(up * dir[2] * 65536.0f);
         if (!(b & 1) && t->effect)
             h->effect = SpawnEffect(0, 0, &obj->pos, *t->effect);
         if (h->effect)
             SetEffectCallback(h->effect, (int)NoTarget, (WEAPON *)&h->effect);
         h->bounces = rand() % t->bounces + 1;
-        if (h->bounces < (char)(t->bounces >> 3))
+        if (h->bounces < (t->bounces >> 3))
             h->bounces = t->bounces >> 3;
         h->flags = t->flags;
         h->unknown76 = h->bounces;
@@ -932,7 +966,10 @@ void BreakVehicle(OBJECT *obj, int a, int b)
         for (j = 0; j < OBJ_FIELD(OBJ_FIELD(m, char *, 0x90), int, 0x10); j++)
             if (j != i)
                 h->hidden |= 1 << j;
-        c = *(VECTOR *)(OBJ_FIELD(OBJ_FIELD(m, char *, 0x84), char *, 0x4c) + h->part * 0x80 + 0x34);
+        part = OBJ_FIELD(OBJ_FIELD(m, char *, 0x84), HULLPART *, 0x4c);
+        c.x = part[h->part].offset.x;
+        c.y = part[h->part].offset.y;
+        c.z = part[h->part].offset.z;
         TransformDir(&OBJ_FIELD(obj, MATRIX, 0x88), &c, &c);
         h->pos.x += c.x;
         h->pos.y += c.y;

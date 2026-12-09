@@ -28,9 +28,9 @@ the part of the code of each binary, by size, that those functions make.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `dfbhd.exe` | the game | 4,070 / 4,982 | 763,142 / 1,601,641 bytes | `█████████░░░░░░░░░░░` 47.6% | 0 | 8 |
-| `dfbhdlc.exe` | the game, without the in-game browser | 3,736 / 4,907 | 741,754 / 1,578,546 bytes | `█████████░░░░░░░░░░░` 46.9% | 363 | 459 |
-| `dfbhdmed.exe` | the mission editor | 117 / 736 | 19,677 / 385,685 bytes | `█░░░░░░░░░░░░░░░░░░░` 5.1% | 566 | 674 |
+| `dfbhd.exe` | the game | 4,071 / 4,982 | 764,342 / 1,601,641 bytes | `█████████░░░░░░░░░░░` 47.7% | 0 | 7 |
+| `dfbhdlc.exe` | the game, without the in-game browser | 3,737 / 4,907 | 742,954 / 1,578,546 bytes | `█████████░░░░░░░░░░░` 47.0% | 359 | 454 |
+| `dfbhdmed.exe` | the mission editor | 117 / 736 | 19,677 / 385,685 bytes | `█░░░░░░░░░░░░░░░░░░░` 5.1% | 566 | 673 |
 | `IBrowse.dll` | the in-game web browser | 0 / 666 | 0 / 156,692 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 666 | 0 |
 | `IBGL.dll` | the in-game browser's network library | 0 / 256 | 0 / 66,016 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 256 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
@@ -41,7 +41,7 @@ the part of the code of each binary, by size, that those functions make.
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **8,137 / 13,020** | **1,562,702 / 4,294,242 bytes** | `███████░░░░░░░░░░░░░` **36.3%** | **3,037** | **1,141** |
+| **All** | | **8,139 / 13,020** | **1,565,102 / 4,294,242 bytes** | `███████░░░░░░░░░░░░░` **36.4%** | **3,033** | **1,134** |
 <!-- progress:end -->
 
 ## What is scored

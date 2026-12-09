@@ -464,48 +464,107 @@ int FindControl(OBJECT *obj, OBJECT **veh, int *kind, char *seat, int *dist)
     return best != 0;
 }
 
-// Asks for a control: a client sends the request, the host answers it
-// itself.
-inline void AskControl(OBJECT *obj, OBJECT *veh, int seat, int kind)
+// The answer of the server to a request for a control (the body of
+// MsgAskControl; UseControl has it three times).
+__forceinline void AnswerControl(int from, void *data)
 {
-    CTRLMSG m;
+    OBJECT *obj, *veh;
+    int ok;
+    CTRLMSG *m;
 
-    m.obj = OBJINDEX(obj);
-    m.seat = seat;
-    m.veh = OBJINDEX(veh);
-    m.kind = kind;
-    if (!g_Replay) {
-        NetSend(0x26, 1, -1, &m, sizeof(m));
-        if (kind == 0 && g_Replay)
-            TakeSeat(obj, veh, seat);
-        return;
+    m = (CTRLMSG *)data;
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    switch (m->kind) {
+    case 2:
+        ok = EwepEnter(obj, veh, m->seat, 0);
+        break;
+    case 1:
+        ok = AttachObject(obj, veh, m->seat);
+        break;
+    case 0:
+        ok = TakeSeat(obj, veh, m->seat);
+        break;
+    default:
+        goto refuse;
     }
-    FindPlayer(obj);
-    MsgAskControl(0, &m);
+    if (ok) {
+        g_SendFlags = 0xc;
+        ServerSend(0x47, 1, -1, data, sizeof(*m));
+    } else {
+refuse:
+        obj = OBJAT(m->obj);
+        veh = OBJAT(m->veh);
+        if (g_PlayerState.player == obj)
+            OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
+        EwepLeave(obj, veh);
+        g_SendFlags = 4;
+        // retail bug: the answer is the address of the pointer, not the message
+        ServerSend(0x48, 1, -1, &m, sizeof(*m));
+    }
 }
 
 #pragma auto_inline(off)
 
 // 0x430950: a soldier takes a control of a vehicle (0: the controls, 1: a
 // seat, 2: a gun).
-// near: retail inlines MsgAskControl (0x4310e0) into each case; ours
-// calls it (485 bytes of 1159). Tried: no auto_inline(off) around it, and
-// dead locals in UseControl: VC6 still calls it.
+// near (1159 / 1155 bytes, 403 instructions each): retail has the body of
+// MsgAskControl in each case and one message local for the three cases
+// (the equal blocks of the cases are merged). Two differences are left.
+// 1: the pointer to the message (its address is sent, the retail bug of
+// MsgAskControl) is in the slot of seat (0x14(%ebp)) in retail and in the
+// slot of obj (0x8(%ebp)) in ours. With m.seat = seat as the first
+// statement the slot is retail's, but the load of seat is then too early.
+// 2: retail keeps the NetSend(0x26) block of case 1 and jumps to it from
+// case 2; ours keeps that of case 2. Tried: the orders of the three field
+// statements, an inline function that fills the message, seat or m.seat
+// in TakeSeat, &data in place of &m, no `from` parameter.
 void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
 {
+    CTRLMSG m;
+
     switch (kind) {
-    case 0:
-        AskControl(obj, veh, seat, 0);
-        break;
-    case 1:
-        AskControl(obj, veh, seat, 1);
-        break;
     case 2:
         if (obj == g_PlayerState.player && (g_PlayerState.flag20 || g_PlayerState.flag40)) {
             g_Msg.len = BuildShort(g_Msg.data, 0x400, 0xad);
             NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
         }
-        AskControl(obj, veh, seat, 2);
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.seat = seat;
+        m.kind = 2;
+        if (g_Replay) {
+            FindPlayer(obj);
+            AnswerControl(0, &m);
+        } else {
+            NetSend(0x26, 1, -1, &m, sizeof(m));
+        }
+        break;
+    case 1:
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.seat = seat;
+        m.kind = 1;
+        if (g_Replay) {
+            FindPlayer(obj);
+            AnswerControl(0, &m);
+        } else {
+            NetSend(0x26, 1, -1, &m, sizeof(m));
+        }
+        break;
+    case 0:
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.seat = seat;
+        m.kind = 0;
+        if (g_Replay) {
+            FindPlayer(obj);
+            AnswerControl(0, &m);
+        } else {
+            NetSend(0x26, 1, -1, &m, sizeof(m));
+            if (g_Replay)
+                TakeSeat(obj, veh, m.seat);
+        }
         break;
     }
 }
@@ -608,40 +667,7 @@ void MsgTakeControl(int from, CTRLMSG *m)
 // server answers with the control or with its end.
 void MsgAskControl(int from, void *data)
 {
-    OBJECT *obj, *veh;
-    int ok;
-    CTRLMSG *m;
-
-    m = (CTRLMSG *)data;
-    obj = OBJAT(m->obj);
-    veh = OBJAT(m->veh);
-    switch (m->kind) {
-    case 2:
-        ok = EwepEnter(obj, veh, m->seat, 0);
-        break;
-    case 1:
-        ok = AttachObject(obj, veh, m->seat);
-        break;
-    case 0:
-        ok = TakeSeat(obj, veh, m->seat);
-        break;
-    default:
-        goto refuse;
-    }
-    if (ok) {
-        g_SendFlags = 0xc;
-        ServerSend(0x47, 1, -1, data, sizeof(*m));
-        return;
-    }
-refuse:
-    obj = OBJAT(m->obj);
-    veh = OBJAT(m->veh);
-    if (g_PlayerState.player == obj)
-        OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
-    EwepLeave(obj, veh);
-    g_SendFlags = 4;
-    // retail bug: the answer is the address of the pointer, not the message
-    ServerSend(0x48, 1, -1, &m, sizeof(*m));
+    AnswerControl(from, data);
 }
 
 // 0x4311f0: the message of the server: a soldier leaves a control.

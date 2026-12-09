@@ -232,10 +232,17 @@ void MenuModelFrame(int a, int b, MENUMODEL *m)
 // cursor, at the place of the mouse r (on all the screen): the camera of
 // the model (MENUMODEL+0x4e0), else a camera in front of its box; the
 // lights of the model; the frame of its control registers.
-// near: retail multiplies the field of view by the two constants of the
-// tangent (ours folds them) and keeps the vectors in other stack slots.
+// near (1261 / 1250 bytes): with the cursor, retail divides by the int
+// aspect with fidivl 0x14(%ebp), stores x and y to slots (-0x20, -0x1c),
+// keeps the tangent on the x87 stack until y is stored (fstp %st(0)) and
+// stores the second sum to the slot of y before the store of world.m[12];
+// ours has fildl and fdivrp, keeps y on the stack and uses the tangent up.
+// The vectors of the lights are in other stack slots. Tried: locals for
+// the two sums (no change). The two constants of the tangent are now
+// retail's (a local for the angle in radians stops the fold).
 void render_3di(int cursor, int b, int c, char *name, RECT *r)
 {
+    double rad;
     MENUMODEL *m;
     MENUGPM *model;
     int i;
@@ -326,7 +333,8 @@ found:
         r->right = r->left + 10;
         r->bottom = r->top + 10;
         SetViewMatrix(&view, fov);
-        t = tan(fov * 0.017453292519943295 * 0.5);
+        rad = fov * 0.017453292519943295;
+        t = tan(rad * 0.5);
         aspect = g_ScreenW / g_ScreenH;
         w = (float)g_ScreenW;
         x = (float)((r->left / (w * 0.5f) - 1.0f) * t / aspect);
