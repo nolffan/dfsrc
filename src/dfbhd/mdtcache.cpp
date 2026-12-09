@@ -1398,7 +1398,6 @@ struct MDTSORT {
 };
 extern "C" int PackColor(float r, float g, float b);         // 0x4fc310 (texcache.cpp)
 extern GSTATE g_GStates[16];                                 // 0xb7a248 (gsys.cpp)
-extern int g_Unknownb8078c;                                  // 0xb8078c (texcache.cpp)
 #define g_Unknownb80a14 ((float *)((char *)&g_SceneLights + 4)) // 0xb80a14 (texcache.cpp), the colour of the sun
 
 // The primitive of a queued draw.
@@ -1481,7 +1480,7 @@ void Unknown4fe810(void)
                     dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x28], 1);
                 else
                     dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
-                if (g_Unknownb8078c) {
+                if (g_GSysCaps.m_6c) {
                     if (g_GState->unknown28) {
                         D3DXMATRIX ms[2];
                         IDirect3DDevice8 *dev2 = Ghw_GetDevice();
@@ -1648,7 +1647,7 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
                         dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x28], 1);
                     else
                         dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
-                    if (g_Unknownb8078c) {
+                    if (g_GSysCaps.m_6c) {
                         if (g_GState->unknown28) {
                             D3DXMATRIX ms[2];
                             IDirect3DDevice8 *dev2 = Ghw_GetDevice();
