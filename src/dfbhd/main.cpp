@@ -442,12 +442,43 @@ int Hook467ad0(int a, int b, int c, int d, int e)
 // +0x64).
 #define SWAYPIVOT(model) ((float *)(*(char **)((char *)(model) + 0x14) + 0x64))
 
+// The strength of the wind at a place, 2 m above it.
+static inline int SwayStrength(PLACE *pl, int *strength)
+{
+    VECTOR axis;
+    VECTOR p;
+
+    p.x = pl->pos.x;
+    p.y = pl->pos.y;
+    p.z = pl->pos.z + 0x20000;
+    return FindRenderItemAxis(&p, strength, &axis);
+}
+
 // 0x467d70: the draw of a thing that sways in the wind of a helicopter
 // (a tree): the part 1 turns about its pivot by the strength of the wind
 // at the object and a sum of sines of the time and the place.
-// near: registers (retail keeps &obj->place in ebx and obj in esi from the
-// start, model in edi; ours obj in ebx). Tried: pl initialised in its
-// declaration (also as the first local), &obj->place in FPlaceMatrix.
+// near: registers and stack slots. The first different instruction is
+// 0x467d7f: retail keeps &obj->place in ebx from the start (`lea
+// 0x8(%esi),%ebx`) and model in edi; ours makes the address two times
+// (eax, then edi) and keeps model in ebx. Retail's slots: the axis and
+// the point w at -0x24, p at -0x30, m -0x78, place -0xb8, rot -0xf8,
+// save -0x138; ours: p and w -0x2c, m, rot, save, place, axis -0x138.
+// At the end retail adds `flds w.x; fadds m.m[12]`, ours `flds m.m[12];
+// fadds w.x`, and retail's product with g_DrawMatrices[0].m[0] is `fld
+// %st(3); fmuls`, ours `flds; fmul %st(4)`.
+// Tried: pl initialised in its declaration (also as the first local),
+// &obj->place in FPlaceMatrix; a PLACE *pl local and the body as an
+// inline function with a pl parameter (the same code); other names for
+// w; `m.m[12] = w.x + m.m[12]`; the order of the declarations of the
+// matrices (m first changes the slots of the vectors, not the rest).
+// Wave 4 found (these are in the source now): the pivot is read through
+// the model each time (no pointer to +0x64: retail has `0x6c(%eax)`);
+// the pivot values are in fx, fy, fz again (locals with two values give
+// `flds m; fmul %st(n)`, new locals give `fld %st(n); fmuls m`); the
+// point is a local structure of a block, of which VC6 keeps only x and y
+// in memory (`fstp %st(3)` for z); the wind query is an inline function
+// with its own p and axis, whose slots the point then shares (the frame
+// is 0x138 only with this).
 void DrawSway(GMODEL *model, int unused, OBJECT *obj)
 {
     int strength;
@@ -456,24 +487,16 @@ void DrawSway(GMODEL *model, int unused, OBJECT *obj)
     int s, co;
     int sum, y, z;
     float fx, fy, fz;
-    float *pivot;
-    PLACE *pl;
-    VECTOR p;
-    float v[3];
+    FMATRIX m;
     FMATRIX save;
     FMATRIX rot;
     FMATRIX place;
-    FMATRIX m;
     int i;
 
-    pl = &obj->place;
-    FPlaceMatrix(&place, pl);
+    FPlaceMatrix(&place, &obj->place);
     for (i = 0; i < model->numparts + 1; i++)
         g_DrawMatrices[i] = place;
-    p.x = pl->pos.x;
-    p.y = pl->pos.y;
-    p.z = pl->pos.z + 0x20000;
-    if (FindRenderItemAxis(&p, &strength, (VECTOR *)v)) {
+    if (SwayStrength(&obj->place, &strength)) {
         a = strength;
         if (a > 0xc000)
             a = 0xc000;
@@ -492,7 +515,7 @@ void DrawSway(GMODEL *model, int unused, OBJECT *obj)
             d = 0;
         else if (d > 0x4000)
             d = 0x4000;
-        t = (pl->pos.x >> 14) + (obj->pos.y >> 14) + g_Frame + (obj->pos.z >> 14);
+        t = (obj->pos.x >> 14) + (obj->pos.y >> 14) + g_Frame + (obj->pos.z >> 14);
         SinCos2(t * 0xe000000, &s, &co);
         sum = FixedMul(s >> 11, a);
         SinCos2(t * 0xb000000, &s, &co);
@@ -511,12 +534,11 @@ void DrawSway(GMODEL *model, int unused, OBJECT *obj)
         g_DrawMatrices[1].m[12] += fy * (1.0f / 1024.0f);
         fz = (float)z;
         g_DrawMatrices[1].m[14] += fz * (1.0f / 1024.0f);
-        pivot = SWAYPIVOT(model);
         save = g_DrawMatrices[1];
         save.m[14] = 0.0f;
         save.m[13] = 0.0f;
         save.m[12] = 0.0f;
-        FTranslation(&m, -pivot[0], -pivot[1], -pivot[2]);
+        FTranslation(&m, -SWAYPIVOT(model)[0], -SWAYPIVOT(model)[1], -SWAYPIVOT(model)[2]);
         m.m[0] = 1.0f;
         m.m[5] = 1.0f;
         m.m[10] = 1.0f;
@@ -527,15 +549,22 @@ void DrawSway(GMODEL *model, int unused, OBJECT *obj)
         FRotationZ(&rot, fz * (6.2831855f / 65536.0f));
         m = *FMulMatrix(&m, &rot);
         m = *FMulMatrix(&m, &save);
-        pivot = SWAYPIVOT(model);
-        v[0] = pivot[0] * g_DrawMatrices[0].m[0] + pivot[1] * g_DrawMatrices[0].m[4]
-             + pivot[2] * g_DrawMatrices[0].m[8] + g_DrawMatrices[0].m[12];
-        v[1] = pivot[0] * g_DrawMatrices[0].m[1] + pivot[1] * g_DrawMatrices[0].m[5]
-             + pivot[2] * g_DrawMatrices[0].m[9] + g_DrawMatrices[0].m[13];
-        m.m[12] += v[0];
-        m.m[13] += v[1];
-        m.m[14] += pivot[0] * g_DrawMatrices[0].m[2] + pivot[1] * g_DrawMatrices[0].m[6]
-             + pivot[2] * g_DrawMatrices[0].m[10] + g_DrawMatrices[0].m[14];
+        {
+            struct { float x, y, z; } w;
+
+            fx = SWAYPIVOT(model)[0];
+            fy = SWAYPIVOT(model)[1];
+            fz = SWAYPIVOT(model)[2];
+            w.x = fx * g_DrawMatrices[0].m[0] + fy * g_DrawMatrices[0].m[4]
+               + fz * g_DrawMatrices[0].m[8] + g_DrawMatrices[0].m[12];
+            w.y = fx * g_DrawMatrices[0].m[1] + fy * g_DrawMatrices[0].m[5]
+               + fz * g_DrawMatrices[0].m[9] + g_DrawMatrices[0].m[13];
+            w.z = fx * g_DrawMatrices[0].m[2] + fy * g_DrawMatrices[0].m[6]
+               + fz * g_DrawMatrices[0].m[10] + g_DrawMatrices[0].m[14];
+            m.m[12] += w.x;
+            m.m[13] += w.y;
+            m.m[14] += w.z;
+        }
         g_DrawMatrices[1] = m;
     }
     if (model->flags & 1)

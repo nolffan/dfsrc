@@ -1064,7 +1064,9 @@ struct SCANHULL {
                            ray->end.z - ray->start.z);                        \
     ray->t = ray->len;
 
-// near: written from the code; the registers and the stack slots.
+// near: the registers and the stack slots (see RayParts: the same
+// changes of wave 4 are here, the parameter objs as the loop pointer and
+// the box tests in retail's order; retail has objs in edi, ours in ebx).
 // 0x4c42d0: the line ray against the hulls of the parts of the objects
 // (the soldiers of category 3 by their place): each object that the line
 // hits cuts the line there. Objects with the flags 0x80000000 or 8 count
@@ -1085,7 +1087,6 @@ int RayObjectsEx(OBJECT *objs, int count, HITRAY *ray, int flags)
     int e0, e1;
     int *pl;
     int *box;
-    OBJECT *o;
     MODEL *model;
     MESH *mesh;
     MATRIX *mats;
@@ -1100,47 +1101,47 @@ int RayObjectsEx(OBJECT *objs, int count, HITRAY *ray, int flags)
     ray->t = ray->len;
     clear = 1;
     ray->hit = 0;
-    for (i = 0, o = objs; i < count; i++, o++) {
-        if (!o->def || (o->flags & 2) || !o->radius)
+    for (i = 0; i < count; i++, objs++) {
+        if (!objs->def || (objs->flags & 2) || !objs->radius)
             continue;
-        if ((o->flags & 0x80000000) && !flags)
+        if ((objs->flags & 0x80000000) && !flags)
             continue;
-        r = o->radius + ray->unknown40;
-        if (ray->min.x > o->pos.x + r || o->pos.x - r > ray->max.x)
+        r = objs->radius + ray->unknown40;
+        if (ray->min.x > objs->pos.x + r || ray->max.x < objs->pos.x - r)
             continue;
-        if (ray->min.y > o->pos.y + r || o->pos.y - r > ray->max.y)
+        if (ray->min.y > objs->pos.y + r || ray->max.y < objs->pos.y - r)
             continue;
-        if (ray->min.z > o->pos.z + r || o->pos.z - r > ray->max.z)
+        if (ray->min.z > objs->pos.z + r || ray->max.z < objs->pos.z - r)
             continue;
-        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
             continue;
-        d.x = o->pos.x - ray->start.x;
-        d.y = o->pos.y - ray->start.y;
-        d.z = o->pos.z - ray->start.z;
+        d.x = objs->pos.x - ray->start.x;
+        d.y = objs->pos.y - ray->start.y;
+        d.z = objs->pos.z - ray->start.z;
         t = ScanDotV16(&d, &ray->dir);
-        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x)) > r)
+        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - objs->pos.x)) > r)
             continue;
-        if ((ay = abs(ray->start.y + FixedMul(t, ray->dir.y) - o->pos.y)) > r)
+        if ((ay = abs(ray->start.y + FixedMul(t, ray->dir.y) - objs->pos.y)) > r)
             continue;
-        if ((az = abs(ray->start.z + FixedMul(t, ray->dir.z) - o->pos.z)) > r)
+        if ((az = abs(ray->start.z + FixedMul(t, ray->dir.z) - objs->pos.z)) > r)
             continue;
         if ((int)sqrt((double)ax * ax + (double)ay * ay + (double)az * az) > r)
             continue;
-        if (o->def->category == 3) {
-            if (ray->from->side == o->side) {
+        if (objs->def->category == 3) {
+            if (ray->from->side == objs->side) {
                 dist = ScanLength3(d.x, d.y, d.z);
                 if (dist < 0x30000)
                     continue;
-                ray->end = o->pos;
+                ray->end = objs->pos;
             }
         } else {
-            if (!(o->flags & 8) || (model = (MODEL *)o->unknown2c) == 0)
-                if ((model = o->model) == 0)
+            if (!(objs->flags & 8) || (model = (MODEL *)objs->unknown2c) == 0)
+                if ((model = objs->model) == 0)
                     continue;
             mesh = model->mesh;
             if (!mesh || !SCANF(mesh, int, 0x60) || !SCANF(mesh, int, 0x58))
                 continue;
-            mats = model->matrix(mesh, o, 0);
+            mats = model->matrix(mesh, objs, 0);
             if (!mats)
                 continue;
             found = 0;
@@ -1172,12 +1173,19 @@ int RayObjectsEx(OBJECT *objs, int count, HITRAY *ray, int flags)
             if (!found)
                 continue;
         }
-        SCAN_HIT(o, i)
+        SCAN_HIT(objs, i)
     }
     return clear;
 }
 
-// near: written from the code; the registers and the stack slots.
+// near: the frame (retail 0xfc bytes, ours 0xe4: 0x18 bytes of locals
+// are missing, for example two vectors) and the registers. The first
+// different instruction is 0x4c4c0d (retail loads ray->len to esi after
+// `push %esi`, ours to ecx before it); ours also keeps &objs->pos in a
+// stack slot (`lea 0x8(%ebx),%edx` at the first box test), retail does
+// not. Wave 4 found: the parameter objs is the loop pointer (no local o:
+// retail's operands 0x20(%ebx), 0x4(%ebx), 0x24(%ebx) have no bias), and
+// the box tests are `ray->max.x < objs->pos.x - r` (retail's `jl`).
 // 0x4c4c00: the same test against the hulls of the parts of the objects
 // that have the flag 0x40000000 (not of category 1), without the boxes of
 // the parts.
@@ -1197,7 +1205,6 @@ int RayParts(OBJECT *objs, int count, HITRAY *ray, int flags)
     int e0, e1;
     int *pl;
     int *part;
-    OBJECT *o;
     MODEL *model;
     MESH *mesh;
     MATRIX *mats;
@@ -1212,49 +1219,49 @@ int RayParts(OBJECT *objs, int count, HITRAY *ray, int flags)
     ray->t = ray->len;
     clear = 1;
     ray->hit = 0;
-    for (i = 0, o = objs; i < count; i++, o++) {
-        if (!o->def || (o->flags & 2) || !o->radius)
+    for (i = 0; i < count; i++, objs++) {
+        if (!objs->def || (objs->flags & 2) || !objs->radius)
             continue;
-        if ((o->flags & 0x80000000) && !flags)
+        if ((objs->flags & 0x80000000) && !flags)
             continue;
-        if (o->def->category == 1 || !(o->flags & 0x40000000))
+        if (objs->def->category == 1 || !(objs->flags & 0x40000000))
             continue;
-        r = ray->unknown40 + o->radius;
-        if (ray->min.x > o->pos.x + r || o->pos.x - r > ray->max.x)
+        r = ray->unknown40 + objs->radius;
+        if (ray->min.x > objs->pos.x + r || ray->max.x < objs->pos.x - r)
             continue;
-        if (ray->min.y > o->pos.y + r || o->pos.y - r > ray->max.y)
+        if (ray->min.y > objs->pos.y + r || ray->max.y < objs->pos.y - r)
             continue;
-        if (ray->min.z > r + o->pos.z || o->pos.z - r > ray->max.z)
+        if (ray->min.z > r + objs->pos.z || ray->max.z < objs->pos.z - r)
             continue;
-        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
             continue;
-        d.x = o->pos.x - ray->start.x;
-        d.y = o->pos.y - ray->start.y;
-        d.z = o->pos.z - ray->start.z;
+        d.x = objs->pos.x - ray->start.x;
+        d.y = objs->pos.y - ray->start.y;
+        d.z = objs->pos.z - ray->start.z;
         t = ScanDotV16(&d, &ray->dir);
-        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x)) > r)
+        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - objs->pos.x)) > r)
             continue;
-        if ((ay = abs(FixedMul(t, ray->dir.y) + ray->start.y - o->pos.y)) > r)
+        if ((ay = abs(FixedMul(t, ray->dir.y) + ray->start.y - objs->pos.y)) > r)
             continue;
-        if ((az = abs(FixedMul(t, ray->dir.z) + ray->start.z - o->pos.z)) > r)
+        if ((az = abs(FixedMul(t, ray->dir.z) + ray->start.z - objs->pos.z)) > r)
             continue;
         if ((int)sqrt((double)ax * ax + (double)ay * ay + (double)az * az) > r)
             continue;
-        if (o->def->category == 3) {
-            if (ray->from->side == o->side) {
+        if (objs->def->category == 3) {
+            if (ray->from->side == objs->side) {
                 dist = ScanLength3(d.x, d.y, d.z);
                 if (dist < 0x30000)
                     continue;
-                ray->end = o->pos;
+                ray->end = objs->pos;
             }
         } else {
-            if (!(o->flags & 8) || (model = (MODEL *)o->unknown2c) == 0)
-                if ((model = o->model) == 0)
+            if (!(objs->flags & 8) || (model = (MODEL *)objs->unknown2c) == 0)
+                if ((model = objs->model) == 0)
                     continue;
             mesh = model->mesh;
             if (!mesh || !SCANF(mesh, int, 0x60) || !SCANF(mesh, int, 0x58))
                 continue;
-            mats = model->matrix(mesh, o, 0);
+            mats = model->matrix(mesh, objs, 0);
             if (!mats)
                 continue;
             found = 0;
@@ -1282,7 +1289,7 @@ int RayParts(OBJECT *objs, int count, HITRAY *ray, int flags)
             if (!found)
                 continue;
         }
-        SCAN_HIT(o, i)
+        SCAN_HIT(objs, i)
     }
     return clear;
 }

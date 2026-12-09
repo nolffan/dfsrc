@@ -85,5 +85,6 @@ dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	ours	mcia0AC
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mdnl@9M
-dfbhd.exe	ours	pewep0M
+dfbhd.exe	ours	mdnl08M
+dfbhd.exe	ours	peweP/M
+dfbhd.exe	ours	prgt tF

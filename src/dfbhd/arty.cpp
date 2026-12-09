@@ -35,7 +35,9 @@ struct EWEP {
     int ammo;                                   // +0x04, OBJECT+0x190: -1, it does not run out
     char unknown08[0x18 - 0x08];
     WEAPON w;                                   // +0x18, OBJECT+0x1a4
-    char unknown78[0x80 - 0x78];
+    unsigned short yaw;                         // +0x78, OBJECT+0x204: the angles of the parts
+    unsigned short pitch;                       // +0x7a
+    char unknown7c[0x80 - 0x7c];
     int sound;                                  // +0x80
     char camera;                                // +0x84, the user point "CAMERA" + 1
     char seat;                                  // +0x85
@@ -1120,7 +1122,15 @@ WEAPON *TakeNearestGun(OBJECT *obj)
 // point of the seat (OBJECT+0x212) with the parts of the gun animated by
 // its angles (OBJECT+0x204..0x208), else at the point of its mesh
 // (+0x54). obj keeps its yaw and pitch.
-// near: registers (retail keeps obj in esi, gun in ebx, the model in edi).
+// near: registers (retail keeps obj, then the place, in esi, gun in ebx
+// and the model in edi; ours obj and the place in ebx, gun in esi). The
+// first different instruction is 0x4d4a6e (`push %esi` before the load of
+// obj). Retail's slots: the model in the slot of gun (0xc), the set in
+// the slot of obj (8), the place at -0x1c; ours: the model at -0x20, the
+// yaw in the slot of obj. Wave 4 found: the positions are copied through
+// pointer locals (`*d = *s`: no zero register, retail's load and store
+// order), and the point of the mesh is read field by field. Tried for
+// the registers: the EWEP fields of gun (the same code).
 void EwepAttach(OBJECT *obj, OBJECT *gun)
 {
     MODEL *model;
@@ -1130,6 +1140,7 @@ void EwepAttach(OBJECT *obj, OBJECT *gun)
     FMATRIX *parts;
     int i;
     int yaw, pitch;
+    VECTOR *s, *d;
     VECTOR v, v2;
     MATRIX m, m2;
     FMATRIX fm[64];
@@ -1142,34 +1153,40 @@ void EwepAttach(OBJECT *obj, OBJECT *gun)
     pitch = obj->pitch;
     yaw = obj->yaw;
     place = &obj->place;
-    if (OBJCHAR(gun, 0x212)) {
-        pt = &model->points[OBJCHAR(gun, 0x212) - 1];
+    if (EWEPOF(gun)->usegun) {
+        pt = &model->points[EWEPOF(gun)->usegun - 1];
         UpdateObjMatrix(gun);
         FMatrixFrom(&fm[0], OBJMATRIX(gun));
         set = model->set;
         for (i = 1; i < set->numgroups; i++)
             fm[i] = fm[0];
-        g_b5bbc8 = FIELD(gun, 0x204, unsigned short);
-        g_b5bbcc = FIELD(gun, 0x206, unsigned short);
+        g_b5bbc8 = EWEPOF(gun)->yaw;
+        g_b5bbcc = EWEPOF(gun)->pitch;
         g_b5bbd0 = FIELD(gun, 0x208, unsigned short);
         parts = AnimateParts(model->set, fm, 0);
         MatrixFromF(&m, &parts[FIELD(pt, 0x18, int)]);
         v = pt->pos;
         TransformPoint(&m, &v, &v);
         MatrixToPlace(place, &m);
-        place->pos = v;
+        d = &place->pos;
+        *d = v;
         place->angle.x = yaw;
         place->angle.y = pitch;
         return;
     }
-    place->pos = gun->place.pos;
+    s = &gun->place.pos;
+    d = &place->pos;
+    *d = *s;
     place->angle.x = gun->yaw;
     place->angle.y = 0;
     place->angle.z = 0;
     PlaceMatrix(&m2, place);
-    v2 = *FIELD(model->mesh, 0x54, VECTOR *);
+    v2.x = FIELD(model->mesh, 0x54, VECTOR *)->x;
+    v2.y = FIELD(model->mesh, 0x54, VECTOR *)->y;
+    v2.z = FIELD(model->mesh, 0x54, VECTOR *)->z;
     TransformPoint(&m2, &v2, &v2);
-    place->pos = v2;
+    d = &place->pos;
+    *d = v2;
     place->angle.x = yaw;
     place->angle.y = pitch;
 }
@@ -1307,20 +1324,21 @@ void EwepInit(OBJECT *obj, int event, int arg)
 
 // 0x4d41f0: the update of an emplaced weapon: the angles of its parts
 // follow its gunner; it is destroyed (event 4, or no health on the
-// server).
-// near: retail tests the flag 8 in memory and loads the angles of the
-// gunner into registers first (scheduling).
+// server). The angles are stored through a pointer to the EWEP: VC6 then
+// reads the gunner and the flags again after each store, as retail.
 void EwepUpdate(OBJECT *obj, int event, int arg)
 {
     EVENT *e;
+    EWEP *w;
 
+    w = EWEPOF(obj);
     if (obj->flags & 8) {
         obj->delay = 0x3e0;
         return;
     }
     if (OBJPTR(obj, 0x134)) {
-        OBJWORD(obj, 0x206) = (unsigned int)(obj->pitch - OBJPTR(obj, 0x134)->spin - OBJPTR(obj, 0x134)->pitch) >> 16;
-        OBJWORD(obj, 0x204) = (unsigned int)(obj->yaw - OBJPTR(obj, 0x134)->yaw) >> 16;
+        w->pitch = (unsigned int)(obj->pitch - OBJPTR(obj, 0x134)->spin - OBJPTR(obj, 0x134)->pitch) >> 16;
+        w->yaw = (unsigned int)(obj->yaw - OBJPTR(obj, 0x134)->yaw) >> 16;
         obj->delay = 1;
     }
     if (!g_Replay) {

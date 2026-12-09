@@ -139,7 +139,9 @@ extern "C" void SetCamera(VIEW *v, VIEWSPEC *c);
 #define VIEWF(v, T, off) (*(T *)((char *)(v) + (off)))
 
 // near: 21 bytes short; the order of the float terms of the planes (the
-// zeros are volatile here: retail adds them from the stack).
+// zeros are volatile here: retail adds them from the stack). Wave 4: the
+// constant of the angle is 0.01745329 / 65536.0 (the double of retail
+// at 0x6115b8), not pi / 180 / 65536.
 // 0x4181a0: sets up a view from a camera: the focal length from the field
 // of view, the planes of the view (2.22: near, left, right, top, bottom),
 // the size and the centre of the screen, the place, the matrix of the
@@ -177,7 +179,7 @@ void SetCamera(VIEW *v, VIEWSPEC *c)
     double b;
 
     half = c->fov >> 1;
-    a = half * (3.14159265358979 / 180.0 / 65536.0);
+    a = half * (0.01745329 / 65536.0);
     focal = (int)((c->right - c->left + 1) * 0.5 / tan(a) + 0.5);
     ca = (int)(cos(a) * 4194304.0);
     sa = (int)(sin(a) * 4194304.0);

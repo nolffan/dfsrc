@@ -999,19 +999,28 @@ GMaterial *g_TerrainMat;                                     // 0xe6d9ec
 
 // 0x53b6b0: draws the tiles of UpdateTerrain with their render targets (lit
 // by the lights near them), then the tiles near the eye.
+// near: the stack slots (the instruction count is the same, 970). Retail's
+// frame is 0x188 bytes, ours 0x198. Retail keeps i of the sort at -4 and
+// the count of the inner loop in the slot of v (8); in the loop of the
+// far tiles the pointer into g_FarTiles is in the slot of v and i at
+// -0x2c. Ours has i in the slot of v in the two loops. Wave 4 found: the
+// far tiles are read as g_FarTiles[i] (the base of retail's pointer is
+// +0x18, the node), tmp and the two tile records are block locals (they
+// share the slot -0x20), and the stage matrix is copied from the result
+// of FMulMatrix. Tried: the order of the declarations of i and j (the
+// same code), a different variable for the loop of the far tiles (the
+// base of the pointer goes back to +4).
 extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
 {
     IDirect3DDevice8 *dev;
-    int j;
-    DRAWTILE *t;
     int i;
+    int j;
     int nlights;
     int *lights;
     int vis;
     int first;
     NEARTILE *nt;
     float fx;
-    TILEINFO tile;
     D3DXVECTOR3 a;
     D3DXVECTOR3 b;
     VECTOR va;
@@ -1020,7 +1029,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     D3DXMATRIX m;
     D3DLIGHT8 light;
     D3DXMATRIX world;
-    DRAWTILE tmp;
+    D3DXMATRIX *pm;
     D3DVECTOR dir;
 
     dev = Ghw_GetDevice();
@@ -1043,8 +1052,9 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
         m._21 = 1.0f;
         m._31 = 0.0f;
         m._44 = 1.0f;
-        m = *FMulMatrix(&g_b808c8, &m);
-        g_StageMatrix[12] = m;
+        pm = FMulMatrix(&g_b808c8, &m);
+        m = *pm;
+        g_StageMatrix[12] = *pm;
         Ghw_SetAlphaRef(0x80);
     }
     Ghw_SetE9e6b4(1);
@@ -1054,6 +1064,8 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     for (i = 0; i < g_TerrainE70fe8; i++) {
         for (j = 0; j < i; j++) {
             if (*(float *)&g_FarTiles[j].unknown14 > *(float *)&g_FarTiles[j + 1].unknown14) {
+                DRAWTILE tmp;
+
                 tmp = g_FarTiles[j];
                 g_FarTiles[j] = g_FarTiles[j + 1];
                 g_FarTiles[j + 1] = tmp;
@@ -1061,24 +1073,25 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
         }
     }
     for (i = 0; i < g_TerrainE70fe8; i++) {
-        t = &g_FarTiles[i];
-        if (GetLodTile(t->level, t->key, t->lod, (LODINFO *)&tile))
+        TILEINFO tile;
+
+        if (GetLodTile(g_FarTiles[i].level, g_FarTiles[i].key, g_FarTiles[i].lod, (LODINFO *)&tile))
             continue;
-        g_TerrainE752dc[t->level]++;
-        D3DXMatrixTranslation(&world, (float)t->bx, 0.0f, (float)t->by);
+        g_TerrainE752dc[g_FarTiles[i].level]++;
+        D3DXMatrixTranslation(&world, (float)g_FarTiles[i].bx, 0.0f, (float)g_FarTiles[i].by);
         dev->SetTransform(D3DTS_WORLD, &world);
         if (!g_TerrainDrawing)
             continue;
         nlights = 0;
         if (g_TerrainStreams) {
-            fx = (float)t->bx;
-            a.x = fx + t->node->x0;
-            b.y = t->node->y0;
-            fx = (float)t->by;
-            b.z = fx + t->node->z0;
-            b.x = (float)t->bx + t->node->x1;
-            a.y = t->node->y1;
-            a.z = fx + t->node->z1;
+            fx = (float)g_FarTiles[i].bx;
+            a.x = fx + g_FarTiles[i].node->x0;
+            b.y = g_FarTiles[i].node->y0;
+            fx = (float)g_FarTiles[i].by;
+            b.z = fx + g_FarTiles[i].node->z0;
+            b.x = (float)g_FarTiles[i].bx + g_FarTiles[i].node->x1;
+            a.y = g_FarTiles[i].node->y1;
+            a.z = fx + g_FarTiles[i].node->z1;
             D3DToVec(&vb, &b);
             D3DToVec(&va, &a);
             lights = FindLights(&vb, &va, &nlights, 16);
@@ -1095,7 +1108,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
             dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
         dev->SetStreamSource(0, tile.vb, 0x20);
         dev->SetIndices(tile.ib, tile.base);
-        SelectTerrainTarget(t->level, t->key, t->bx, t->by);
+        SelectTerrainTarget(g_FarTiles[i].level, g_FarTiles[i].key, g_FarTiles[i].bx, g_FarTiles[i].by);
         if (nlights && !g_ViewNoSea) {
             first = 1;
             for (j = 0; j < nlights; j++) {
@@ -1121,7 +1134,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                 else
                     Ghw_SelectMaterial(g_TerrainLitMat, 0);
             }
-            mat.Ambient = *(D3DCOLORVALUE *)&g_FogWhite[t->level];
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogWhite[g_FarTiles[i].level];
             dev->SetMaterial(&mat);
             DRAW_TILEINFO_COUNT(dev, tile);
             if (!g_View60) {
@@ -1131,7 +1144,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                 else
                     Ghw_SelectMaterial(g_TerrainLitMat2, 0);
             }
-            mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[g_FarTiles[i].level];
             dev->SetMaterial(&mat);
             DRAW_TILEINFO_COUNT(dev, tile);
         } else {
@@ -1143,7 +1156,7 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
                     Ghw_SelectMaterial(g_TerrainMat, 0);
             }
             if (g_ViewNoSea || !g_View60) {
-                mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+                mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[g_FarTiles[i].level];
                 dev->SetMaterial(&mat);
             }
             DRAW_TILEINFO_COUNT(dev, tile);
@@ -1182,6 +1195,8 @@ extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
     for (i = 0; i < g_NumNearTiles; i++) {
         nt = &g_NearTiles[i];
         for (j = 0; j < 4; j++) {
+            TILEINFO tile;
+
             memset(&tile, 0, sizeof(tile));
             if (GetStreamTile(j, nt->key, nt->unknown08, (RTILEINFO *)&tile) || !tile.count)
                 continue;
@@ -1358,7 +1373,7 @@ extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
         return 0;
     ((SELECTFN)GTarget_Select)(g_TerrainTarget, -1, 0.99995f);
     Ghw_BeginScene();
-    dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+    dev->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
     Ghw_SetColor(0xff808080);
     Ghw_SetZ(0.5f);
     dir[0] = 0.0f;
@@ -1530,7 +1545,7 @@ extern "C" void DrawTile(int level, int key, int ox, int oy)
     dev->SetRenderState(D3DRS_COLORWRITEENABLE, 7);
     if (g_TerrainDrawOn) {
         Ghw_SelectMaterial(g_TileDetailMat, 0x700000);
-        dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+        dev->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
         pos[3] = pos[2] = (float)g_TargetSize - 0.5f;
         uv[0] = 0.0f;
         uv[1] = 0.0f;
@@ -1616,7 +1631,7 @@ extern "C" void DrawTile(int level, int key, int ox, int oy)
         Ghw_DrawRect(uv, pos);
     }
     if (g_TerrainB0 && shadows) {
-        dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 2);
+        dev->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
         Ghw_SelectMaterial(g_TileShadowMat, 0x700000);
         GTarget_SetTexture(g_TerrainTarget, 0);
         pos[3] = pos[2] = (float)g_TargetSize - 0.5f;
@@ -1632,7 +1647,7 @@ extern "C" void DrawTile(int level, int key, int ox, int oy)
             Ghw_SetColor(0xffffffff);
         Ghw_DrawRect(uv, pos);
     }
-    dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 2);
+    dev->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
     dev->SetRenderState(D3DRS_COLORWRITEENABLE, 0xf);
     Ghw_EndScene();
     GTarget_End(g_TerrainTargets[best].target);
@@ -2396,24 +2411,44 @@ error:
 
 unsigned char *g_DepthMips[10];                              // 0xe70f38, by the level (TerrainSight reads level 1)
 
+// The height of the texel x, y of the height map (the map wraps).
+inline int MapHeight(int x, int y)
+{
+    return g_HeightMap[(x & 0x3ff) + ((y & 0x3ff) << 10)];
+}
+
+// An entry of a level of g_DepthMips.
+struct MIPENTRY {
+    unsigned char lo;                           // +0, the lowest height
+    unsigned char hi;                           // +1, the highest height
+};
+
+// The entry x, y of a level that is w entries wide.
+inline MIPENTRY MipAt(MIPENTRY *level, int w, int x, int y)
+{
+    return level[y * w + x];
+}
+
 // 0x53e6f0: the mips of the height map: in each entry the lowest and the
 // highest height (in 1/128) of 3x3 texels, then of 2x2 entries of the
 // level before, down to 1x1; g_QuadHeights from the smallest level.
-// near: retail walks the entries of a level with pointers (the loops).
+// The loops go over the entries of the new level: VC6 makes the pointers.
+// `n = 0;` is the first statement that names a variable of the loops:
+// this sets the order in which VC6 loads n, the level pointer and size
+// again after the loop of y.
 extern "C" void MakeDepthMips(void)
 {
     unsigned char *levels[16];
     unsigned char *p;
     unsigned char *cur;
-    unsigned char *a, *b;
+    MIPENTRY *src;
     int size, n;
     int x, y;
-    int r0, r1, r2;
-    int c0, c1, c2;
     int h0, h1, h2, h3, h4, h5, h6, h7, h8;
     int lo, hi;
-    int i, j;
     unsigned char **q;
+    MIPENTRY e0, e1, e2, e3;
+    unsigned char ml, mh;
 
     g_TerrainE722b8 = fmem_AllocAlign(0xaaaac, 16, 0, "PolyTrn mips", 0xa100);
     if (!g_TerrainE722b8) {
@@ -2421,27 +2456,21 @@ extern "C" void MakeDepthMips(void)
         return;
     }
     cur = (unsigned char *)g_TerrainE722b8;
+    n = 0;
     size = 0x200;
     p = cur;
-    levels[0] = cur;
-    n = 1;
-    for (y = 2; y < 0x402; y += 2) {
-        r0 = (y - 2 & 0x3ff) << 10;
-        r1 = (y - 1 & 0x3ff) << 10;
-        r2 = (y & 0x3ff) << 10;
-        for (x = 2; x < 0x402; x += 2) {
-            c0 = x - 2 & 0x3ff;
-            h0 = g_HeightMap[c0 + r0];
-            h1 = g_HeightMap[c0 + r1];
-            h2 = g_HeightMap[c0 + r2];
-            c1 = x - 1 & 0x3ff;
-            h3 = g_HeightMap[c1 + r0];
-            h4 = g_HeightMap[c1 + r1];
-            h5 = g_HeightMap[c1 + r2];
-            c2 = x & 0x3ff;
-            h6 = g_HeightMap[c2 + r0];
-            h7 = g_HeightMap[c2 + r1];
-            h8 = g_HeightMap[c2 + r2];
+    levels[n++] = cur;
+    for (y = 0; y < 0x200; y++) {
+        for (x = 0; x < 0x200; x++) {
+            h0 = MapHeight(x * 2, y * 2);
+            h1 = MapHeight(x * 2, y * 2 + 1);
+            h2 = MapHeight(x * 2, y * 2 + 2);
+            h3 = MapHeight(x * 2 + 1, y * 2);
+            h4 = MapHeight(x * 2 + 1, y * 2 + 1);
+            h5 = MapHeight(x * 2 + 1, y * 2 + 2);
+            h6 = MapHeight(x * 2 + 2, y * 2);
+            h7 = MapHeight(x * 2 + 2, y * 2 + 1);
+            h8 = MapHeight(x * 2 + 2, y * 2 + 2);
             lo = h0;
             if (h1 < lo)
                 lo = h1;
@@ -2482,39 +2511,43 @@ extern "C" void MakeDepthMips(void)
         }
     }
     do {
-        a = cur;
+        src = (MIPENTRY *)cur;
+        cur = p;
         size >>= 1;
         levels[n++] = p;
-        cur = p;
-        b = a + size * 4;
-        for (i = size; i > 0; i--) {
-            for (j = 0; j < size; j++) {
-                lo = a[j * 4];
-                if (b[j * 4] < lo)
-                    lo = b[j * 4];
-                if (a[j * 4 + 2] < lo)
-                    lo = a[j * 4 + 2];
-                if (b[j * 4 + 2] < lo)
-                    lo = b[j * 4 + 2];
-                hi = a[j * 4 + 1];
-                if (b[j * 4 + 1] > hi)
-                    hi = b[j * 4 + 1];
-                if (a[j * 4 + 3] > hi)
-                    hi = a[j * 4 + 3];
-                if (b[j * 4 + 3] > hi)
-                    hi = b[j * 4 + 3];
-                p[1] = hi;
-                p[0] = lo;
+        for (y = 0; y < size; y++) {
+            for (x = 0; x < size; x++) {
+                e0 = MipAt(src, size * 2, x * 2, y * 2);
+                e1 = MipAt(src, size * 2, x * 2, y * 2 + 1);
+                e2 = MipAt(src, size * 2, x * 2 + 1, y * 2);
+                e3 = MipAt(src, size * 2, x * 2 + 1, y * 2 + 1);
+                ml = e0.lo;
+                if (e1.lo < ml)
+                    ml = e1.lo;
+                if (e2.lo < ml)
+                    ml = e2.lo;
+                if (e3.lo < ml)
+                    ml = e3.lo;
+                mh = e0.hi;
+                if (e1.hi > mh)
+                    mh = e1.hi;
+                if (e2.hi > mh)
+                    mh = e2.hi;
+                if (e3.hi > mh)
+                    mh = e3.hi;
+                p[0] = ml;
+                p[1] = mh;
                 p += 2;
             }
-            a += size * 8;
-            b += size * 8;
         }
     } while (size > 1);
-    q = g_QuadHeights;
-    for (i = n - 1; i >= 0; i--) {
-        *q++ = levels[i];
-        g_DepthMips[i] = levels[i];
+    n--;
+    if (n >= 0) {
+        q = g_QuadHeights;
+        do {
+            *q++ = levels[n];
+            g_DepthMips[n] = levels[n];
+        } while (--n >= 0);
     }
     g_DepthMipLevel = 0;
 }

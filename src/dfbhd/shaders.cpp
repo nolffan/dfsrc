@@ -997,7 +997,9 @@ void DrawScopeRing(void)
 // square targets: the colour, then four shifted samples), the dark ring
 // of the edge from the small target, the lens (DrawScopeLens) and the
 // camera at the zoom of the weapon. night: the green of the night view.
-// near: the registers and the x87 order.
+// near: the registers and the x87 order (59 bytes short, the same count
+// of instructions). Wave 4: the radii are fh times 0.5, 0.7, 0.705, 0.71,
+// 1 and 1.5 (retail's `fsts -0x68(%ebp)` stores fh itself as rad[5]).
 void DrawShaderPass(int night)
 {
     static RVERTS<130> s;
@@ -1037,8 +1039,8 @@ void DrawShaderPass(int night)
     rad[2] = fh * 0.7f;
     rad[3] = fh * 0.705f;
     rad[4] = fh * 0.71f;
-    rad[5] = fh * 0.71f;
-    rad[6] = fh * 0.71f * 1.5f;
+    rad[5] = fh;
+    rad[6] = fh * 1.5f;
     c1 = 0;
     c2 = 0;
     if (night) {
