@@ -934,7 +934,9 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
             break;
         case 2:
             f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
-            alpha = 0x10f - (int)(f * 0.75f * 255.0f);
+            // The parentheses are necessary: without them VC6 folds the
+            // two constants into one (retail has two multiplies).
+            alpha = 0x10f - (int)((f * 0.75f) * 255.0f);
             if (alpha < 0)
                 alpha = 0;
             else if (alpha > 0xff)
@@ -948,7 +950,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
                     g = 0x90;
                 rgb = g * 0x10101;
             }
-            spec = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
+            spec = 0xff - (int)(ta * 255.0) / (g_b63584 >> 16);
             if (spec < 0)
                 spec = 0;
             else if (spec > 0xff)
@@ -956,7 +958,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
             break;
         case 3:
             f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
-            alpha = (int)(f * 1.2f * 255.0f);
+            alpha = (int)((f * 1.2f) * 255.0f);
             if (alpha < 0)
                 alpha = 0;
             else if (alpha > 0xff)
@@ -1224,7 +1226,7 @@ void DrawSeaWaves(int water, int under)
         row[0x27] = vb;
         SEA_DEPTH(row + 0x20, tb);
         a = (float)fabs(db.z) / (float)sqrt(db.x * db.x + db.y * db.y + db.z * db.z);
-        alpha = (int)(a * 0.675f * 255.0f);
+        alpha = (int)((a * 0.675f) * 255.0f);
         if (alpha < 0)
             alpha = 0;
         else if (alpha > 0xff)

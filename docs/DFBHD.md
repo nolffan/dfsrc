@@ -1094,6 +1094,73 @@ file.
   does not have (`neticon.cpp` `BuildStateMsg` 0x428330, `units.cpp`
   `ServerUpdatePlayers`): `sizeof` for one of the lengths removes it
   but makes the length an immediate.
+* Wave 4 (ocean, srvgame, sysinfo, rstream, menus, aiplane):
+  * VC6 folds the constants of `x * c1 * c2` into one constant.
+    Parentheses stop this: `(x * c1) * c2` keeps the two multiplies
+    (`aiplane.cpp` `ParsePlane` 0x449900: `((atof(t) * 1000.0) * KMH)
+    * 65536.0`; `ocean.cpp` `DrawSeaPlane`: `(f * 1.2f) * 255.0f`). An
+    assignment between the multiplies does the same (`DrawSea`
+    0x520c50). Inline functions and `#pragma optimize("p", on)` do
+    not stop it. A constant that nearcheck shows as the product of two
+    retail constants is this.
+  * A constant that goes to a call through a register (`mov
+    $0x8060607f,eax; push eax`) is a 4-byte structure or union that is
+    passed by value (`DrawSeaPlane`'s colour, `SEACOLOR`). A scalar
+    local gives `push $imm`.
+  * After `test reg,reg; jne`, VC6 uses the register as the zero in the
+    path that follows: `mov %esi,mem` and `push %esi` there are stores
+    and arguments of a literal 0, not of the variable (`DrawSea`: the
+    parameter `under`).
+  * Stores of 0 with `movl $0x0,mem` where a zero register is free
+    are stores of `0.0f` to floats: float zeros do not share the
+    register of the integer zero (`DrawSea`: the four wave globals).
+  * Retail has a function's code inline in a function that is BEFORE
+    it in the image: the original had that code in an inline function
+    (or a macro), and the function with the address only calls it
+    (`srvgame.cpp` `ServerRespawnAll` 0x4a4e30 and `ServerReloadPlayer`
+    0x4a9540). The later caller that calls the function needs
+    `#pragma auto_inline(off)`: dead locals did not change the
+    decision there.
+  * An inline function that changes its pointer parameter (`names +=
+    0x28`) made VC6 keep a second pointer (`names + 1`) in the loop of
+    the caller. A local copy of the parameter (`p = names;`) gives one
+    pointer (`ListWeaponNames`, in `ServerRespawnAll`).
+  * The operand order of a product of two fields (`mov a; imul b`)
+    does not follow the order of the factors in the source. It changes
+    with other expressions of the function (`rstream2.cpp`
+    `RSTREAM::Reset` 0x5376b0: `g_StreamModels[index]` with the member
+    in one place and `[i]` in the others).
+  * Named locals for the arguments of a call (`start = ...; size =
+    ...; vb->Lock(start, size, ...)`), assigned in that order, change
+    the registers of the whole function (`rstream3.cpp`
+    `LODSTREAM::Find` 0x538490). A pointer local (`t = &tiles[n]`)
+    where retail addresses the fields from `this + n * size` shows in
+    nearcheck as a BIAS with the offset of the array.
+  * A parameter that is used again as a loop counter stays in its
+    register and pushes another local to the stack
+    (`LODSTREAM::Reset` 0x538380). `size = 0; count = 0;` together
+    after an if/else choose the zero register.
+  * In an inline function, arguments read into locals (`int x =
+    obj->pos.x, y = obj->pos.y;`) set the bias of the caller's loop
+    pointer. Each expansion in a switch takes edx and ecx in turn, in
+    the source order of the cases: the turns show the original order
+    of the cases (`srvgame.cpp` `CountVehicles` 0x4a5520).
+  * An unsigned accumulator gives `add $0x0ffffffd; shl 4` for `v * 16
+    + c - '0'`; a signed one gives `add $-3` (`sysinfo.cpp`
+    `HexNumber` 0x4c6e20). `return v` in place of `break` in a loop
+    after an early `return 0` stops VC6 from the late push of ebx.
+  * The stack slots of locals that `__asm` blocks use follow the
+    lifetimes, not the names: one variable that is used for three
+    things has one slot, three locals have three (`GetSysInfo`
+    0x4c6620).
+  * `if (a < 3) return;` before the last statements, a `return` after
+    them and the two parts as if/else all give the same code: VC6
+    makes one form of them (`DrawSea`). The exit that the conditional
+    returns jump to is then the last exit of the function; retail's
+    `DrawSea` and `ParsePlane` use an earlier one (open).
+  * fndiff and try.sh give the size of a function with a jump table
+    without the table in ours and with it in retail: trust the
+    identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
 
 ## The translation units
 
