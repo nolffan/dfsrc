@@ -701,7 +701,7 @@ void DrawViewCircle(VIEWPORT *view, VIEWCIRCLE *c)
         }
     }
     if (c->color) {
-        n = (int)(c->radius * 4.18879f);
+        n = (int)(c->radius * 4.188793f);
         if (!n)
             n = 1;
         step = ((0x10000000 / n) << 4) + 1;

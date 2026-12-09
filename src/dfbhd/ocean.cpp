@@ -49,10 +49,10 @@ int g_OceanShift;                                            // 0xd96864
 extern int g_Unknown9f3730;                                  // 0x9f3730, a count of frames
 GMaterial *g_OceanMat3c;                                     // 0xd9683c
 GMaterial *g_OceanMat40;                                     // 0xd96840
-int g_SeaWaveX;                                              // 0xd96854
-int g_SeaWaveY;                                              // 0xd96858
+float g_SeaWaveX;                                            // 0xd96854
+float g_SeaWaveY;                                            // 0xd96858
 float g_SeaWaveT;                                            // 0xd9685c
-int g_SeaWaveZ;                                              // 0xd96860
+float g_SeaWaveZ;                                            // 0xd96860
 float g_64d350 = 1.0000671f;                                 // 0x64d350, the depth of the sea in the fog
 float g_64d354 = 0.20001343f;                                // 0x64d354
 int g_SeaTris;                                               // 0xd4c6e0, the triangles of the sea
@@ -708,7 +708,12 @@ extern "C" {
 void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
 void SetUnknownb7a03c(int v);                                // 0x4fd440 (render1.h)
 void DrawSplashes(void);                                     // 0x4ebcd0 (P9)
-void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, int d, int kind); // 0x51f300
+// A colour: passed by value as a structure.
+union SEACOLOR {
+    DWORD dw;
+    unsigned char b[4];
+};
+void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float c, int d, int kind); // 0x51f300
 void DrawSeaWaves(int water, int under);                     // 0x520290
 }
 
@@ -803,7 +808,7 @@ struct SEAPLANEROWS {
 // second texture with the phase of the waves. The rows are drawn as
 // indexed strips of at most five rows; the texture coordinates are moved
 // near 0 for each strip.
-void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, int d, int kind)
+void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float c, int d, int kind)
 {
     static SEAPLANEROWS s;
     static unsigned short strip[] = {
@@ -924,7 +929,7 @@ void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, 
                 alpha = 0;
             else if (alpha > 0xff)
                 alpha = 0xff;
-            rgb = color & 0xffffff;
+            rgb = color.dw & 0xffffff;
             spec = alpha;
             break;
         case 2:
@@ -1325,13 +1330,22 @@ void DrawSeaWaves(int water, int under)
     } while (first < n);
 }
 
-// 0x520c50 (near): the sea, seen from over it (under 0) or from under it
+// 0x520c50: the sea, seen from over it (under 0) or from under it
 // (under 1): the waves of the frame, then a plane or the waves with the
 // material of the detail.
+// near: the instructions are equal but for one jump. The last test
+// (g_Detail < 3 under the sea) and all the other returns go in retail to
+// the exit after the DrawSplashes call of the detail 1 path (0x520de4, a
+// 6-byte jl), in ours to the exit at the end of the function (a 2-byte
+// jl): 4 bytes short. Tried: an early return before the waves, a return
+// after them, the two parts as if/else, the part under the sea first,
+// the splashes at the end of the function behind a goto, the part under
+// the sea as the else branch before the splashes: all give the same code.
 void DrawSea(int under)
 {
     GHWCAPS caps;
     float d;
+    SEACOLOR c;
 
     Unknown4fd330();
     SetUnknownb7a03c(0);
@@ -1347,17 +1361,19 @@ void DrawSea(int under)
     d = (float)(g_Sky.fogdist >> 16);
     d = d / (d - 0.2f);
     g_64d350 = d * 0.999969482421875f;
-    g_64d354 = d * 0.2f * 0.999969482421875f;
+    d = d * 0.2f;
+    g_64d354 = d * 0.999969482421875f;
     if (!under) {
         if (g_OceanMats[2]) {
             g_SeaWaveT = (g_Sky.cloudtime >> 10) * (1.0f / 1048576.0f);
-            g_SeaWaveX = under;
-            g_SeaWaveY = under;
-            g_SeaWaveZ = under;
+            g_SeaWaveX = 0.0f;
+            g_SeaWaveY = 0.0f;
+            g_SeaWaveZ = 0.0f;
             Ghw_GetDeviceCaps(&caps);
             if (g_Detail == 0) {
                 Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x100000);
-                DrawSeaPlane(g_Sky.water, 0x8060607f, 0, 0.015625f, 1.0f / 8192.0f, 0.1f,
+                c.dw = 0x8060607f;
+                DrawSeaPlane(g_Sky.water, c, under, 0.015625f, 1.0f / 8192.0f, 0.1f,
                              *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 2);
                 DrawSplashes();
                 return;
@@ -1365,14 +1381,16 @@ void DrawSea(int under)
             if (g_Detail == 1) {
                 Ghw_SelectMaterial(g_OceanMats[2], 0x100000);
                 Ghw_SetAlphaRef(0x20);
-                DrawSeaPlane(g_Sky.water, 0xc0808080, 0, 0.015625f, 1.0f / 8192.0f, 0.1f,
+                c.dw = 0xc0808080;
+                DrawSeaPlane(g_Sky.water, c, 0, 0.015625f, 1.0f / 8192.0f, 0.1f,
                              *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 2);
             } else if (g_Detail == 2) {
                 Ghw_SelectMaterial(g_OceanMat3c, 0x500000);
                 Ghw_SetAlphaRef(0x20);
-                DrawSeaPlane(g_Sky.water, 0x80606060, 0, 16.0f, 2.0f, 0.1f,
+                c.dw = 0x80606060;
+                DrawSeaPlane(g_Sky.water, c, 0, 16.0f, 2.0f, 0.1f,
                              *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 3);
-            } else if (g_Detail > 2) {
+            } else if (g_Detail >= 3) {
                 Ghw_SelectMaterial(g_OceanMat3c, 0x500000);
                 Ghw_SetAlphaRef(0x20);
                 DrawSeaWaves(g_Sky.water, 0);
@@ -1384,16 +1402,14 @@ void DrawSea(int under)
         return;
     }
     if (g_Detail < 2) {
-        DWORD c;
-
         if (!g_OceanMats[0])
             return;
-        c = g_Sky.unknown254;
-        g_SeaWaveX = 0;
-        g_SeaWaveY = 0;
-        g_SeaWaveT = 0;
-        g_SeaWaveZ = 0;
-        ((unsigned char *)&c)[3] = 0xff;
+        c.dw = g_Sky.unknown254;
+        g_SeaWaveX = 0.0f;
+        g_SeaWaveY = 0.0f;
+        g_SeaWaveT = 0.0f;
+        g_SeaWaveZ = 0.0f;
+        c.b[3] = 0xff;
         Ghw_SelectMaterial(g_OceanMats[0], 0x500000);
         DrawSeaPlane(g_Sky.water, c, under, 128.0f, 2.0f, 0.1f, 0, 2);
         return;
@@ -1401,7 +1417,8 @@ void DrawSea(int under)
     if (g_Detail == 2) {
         Ghw_SelectMaterial(g_OceanMat40, 0x500000);
         Ghw_SetAlphaRef(0x20);
-        DrawSeaPlane(g_Sky.water, 0x80606060, under, 16.0f, 2.0f, 0.1f,
+        c.dw = 0x80606060;
+        DrawSeaPlane(g_Sky.water, c, under, 16.0f, 2.0f, 0.1f,
                      *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 3);
         return;
     }
@@ -1409,6 +1426,7 @@ void DrawSea(int under)
         Ghw_SelectMaterial(g_OceanMat40, 0x500000);
         Ghw_SetAlphaRef(0x20);
         DrawSeaWaves(g_Sky.water, under);
+        return;
     }
 }
 
