@@ -1017,10 +1017,16 @@ struct SCARHIT {
     int size;                                   // +0x10
 };
 
-// 0x528f10 (near: the order of the float terms): the texture coordinates
-// (u at +0x18, v at +0x1c) of the vertices a, b and c of a scar: the hit,
-// in the space of the object, on the plane of the triangle, along the
-// largest axis of its normal.
+// 0x528f10: the texture coordinates (u at +0x18, v at +0x1c) of the
+// vertices a, b and c of a scar: the hit, in the space of the object, on
+// the plane of the triangle, along the largest axis of its normal.
+// near: 58 bytes short. Retail copies the y and the z of a, of b and then
+// of c into locals with integer moves (a: -0x8 and -0x4; b, then c:
+// -0x20 and -0x1c) before it subtracts them; it reads the x values from
+// the pointers (flds (ecx); flds (edx); fsub st(1); ... fsubrs (esi)).
+// Ours subtracts directly from the pointers. Tried: four float locals
+// for these copies (VC6 removes them: same code), two D3DXVECTOR3 copies
+// (the size is 823 for 824 but the x values are copied too).
 void ScarTexCoords(SCARHIT *h, OBJECT *obj, float *a, float *b, float *c)
 {
     D3DXMATRIX m;
@@ -1029,7 +1035,7 @@ void ScarTexCoords(SCARHIT *h, OBJECT *obj, float *a, float *b, float *c)
     float size;
     float e1x, e1y, e1z, e2x, e2y, e2z;
     float nx, ny, nz, k, d;
-    float ax, ay;
+    float ax, ay, az;
 
     VecToD3D((D3DVECTOR *)&v, &h->pos);
     FPlaceMatrix(&m, (PLACE *)((char *)obj + 8));
@@ -1057,14 +1063,15 @@ void ScarTexCoords(SCARHIT *h, OBJECT *obj, float *a, float *b, float *c)
     p.z = -(nz * d) + p.z;
     ax = (float)fabs(nx);
     ay = (float)fabs(ny);
-    if (ax >= ay && ax >= (float)fabs(nz)) {
+    az = (float)fabs(nz);
+    if (ax >= ay && ax >= az) {
         a[7] = (p.y - a[1]) / size + 0.5f;
         a[6] = (p.z - a[2]) / size + 0.5f;
         b[7] = (p.y - b[1]) / size + 0.5f;
         b[6] = (p.z - b[2]) / size + 0.5f;
         c[7] = (p.y - c[1]) / size + 0.5f;
         c[6] = (p.z - c[2]) / size + 0.5f;
-    } else if (ay >= ax && ay >= (float)fabs(nz)) {
+    } else if (ay >= ax && ay >= az) {
         a[6] = (p.x - a[0]) / size + 0.5f;
         a[7] = (p.z - a[2]) / size + 0.5f;
         b[6] = (p.x - b[0]) / size + 0.5f;

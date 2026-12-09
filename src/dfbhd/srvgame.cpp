@@ -2338,8 +2338,10 @@ void FinishObject(OBJECT *obj)
     FreeObject(obj);
 }
 
-// 0x4a9540: the weapons of a player are filled again.
-void ServerReloadPlayer(SVRPLAYER *pl)
+// The weapons of a player are filled again. Retail has this code in
+// ServerRespawnAll (0x4a4e30), which is before ServerReloadPlayer in the
+// image: thus the original had it in an inline function.
+static inline void ReloadPlayerWeapons(SVRPLAYER *pl)
 {
     if (!pl->unknownada44) {
         SlotsAmmo(pl->weapons, pl->ammo, pl->charid);
@@ -2349,6 +2351,16 @@ void ServerReloadPlayer(SVRPLAYER *pl)
     if (g_PlayerState.player == pl->obj && OBJ_FIELD(g_PlayerState.player, int, 0xdc))
         OBJ_FIELD(OBJ_FIELD(g_PlayerState.player, int, 0xdc), int, 0x30) = 0;
 }
+
+// 0x4a9540: the weapons of a player are filled again. Retail calls this
+// function from ServerRespawn (0x4a95f0) and does not inline it there:
+// the pragma gives that.
+#pragma auto_inline(off)
+void ServerReloadPlayer(SVRPLAYER *pl)
+{
+    ReloadPlayerWeapons(pl);
+}
+#pragma auto_inline(on)
 
 // 0x4a95c0
 void ServerResetGame(void)
@@ -2382,6 +2394,7 @@ extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_GameState;                                      // 0x9f3704
 extern int g_b635c0;                                         // 0xb635c0, the shake of the view
 extern int g_b635c4;                                         // 0xb635c4
+typedef void (*OBJFN1)(OBJECT *obj);
 static inline void ListWeaponNames(WEAPON *slots, char *names);
 static inline void GiveWeaponsOf(SVRPLAYER *pl);
 
@@ -2392,8 +2405,18 @@ static inline void GiveWeaponsOf(SVRPLAYER *pl);
 // PlacePlayer): its soldier is healed, gets its definition's functions
 // and its weapons again (the player of the host also its own weapon
 // state), and the players in the game get its place (message 0x10).
-// near: our compiler inlines ServerReloadPlayer (retail calls it; the
-// same dead locals that stop it here stop it in ServerRespawnAll too).
+// The weapons that the host kept (the soldier's +0x248) are only
+// selected again, and then the hud and the saved weapons are set.
+// near: two instructions. After the selection of the weapon, the path of
+// the new weapons ends in retail with its own xor edi,edi before the jump
+// to the common code (ours jumps to the xor of the other branch), and
+// the path of the kept weapons has add esp,0xc before the ResetHud call
+// and add esp,8 after LoadWeapons (ours has one add esp,0x14). Retail
+// thus has a block limit between the selection and ResetHud. Tried: the
+// selection one time with a local for +0x248 that is tested two times
+// (the local stays in ebx), a constant flag, a flag set in the two
+// branches, a goto, inline functions for the selection and for the hud:
+// all but the first give this same code.
 void ServerRespawn(SVRPLAYER *pl, int target)
 {
     int i;
@@ -2420,7 +2443,7 @@ void ServerRespawn(SVRPLAYER *pl, int target)
     pl->obj->model = OBJ_FIELD(pl->obj->def, MODEL *, 0xbc);
     pl->obj->unknown2c = OBJ_FIELD(pl->obj->def, int, 0xc0);
     if (g_Replay && g_9f2194) {
-        OBJ_FIELD(pl->obj->def, OBJFN, 0x11c)(pl->obj, 0, 0);
+        OBJ_FIELD(pl->obj->def, OBJFN1, 0x11c)(pl->obj);
         if (g_PlayerState.player == pl->obj)
             ResetCamera();
     }
@@ -2452,13 +2475,18 @@ void ServerRespawn(SVRPLAYER *pl, int target)
             ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
             GiveWeaponsOf(pl);
             ServerReloadPlayer(pl);
+            SelectWeaponId(g_PlayerState.unknown14c);
+            SelectWeapon(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc));
+            g_PlayerState.player->weapondef =
+                WeaponDefIndex(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def);
+        } else {
+            SelectWeaponId(g_PlayerState.unknown14c);
+            SelectWeapon(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc));
+            g_PlayerState.player->weapondef =
+                WeaponDefIndex(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def);
+            ResetHud();
+            LoadWeapons(g_PlayerState.weapons, g_PlayerState.save);
         }
-        SelectWeaponId(g_PlayerState.unknown14c);
-        SelectWeapon(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc));
-        g_PlayerState.player->weapondef =
-            WeaponDefIndex(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def);
-        ResetHud();
-        LoadWeapons(g_PlayerState.weapons, g_PlayerState.save);
     } else if (!pl->unknownada44) {
         SetNames(pl->wpnames[0], pl->unknownadb70);
         ClearWeapons(pl->weapons[0], pl->obj);
@@ -3152,17 +3180,21 @@ extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not de
 
 // The names of the weapons of slots (250) into the list names (60
 // entries of 0x28 bytes: a flag and a name).
+// The local copy of names is necessary: without it VC6 keeps a second
+// pointer (names + 1) in the loop.
 static inline void ListWeaponNames(WEAPON *slots, char *names)
 {
     int n;
     WEAPON *w;
+    char *p;
 
     memset(names, 0, 60 * 0x28);
+    p = names;
     for (n = 250, w = slots; n; n--, w++)
         if (w->def) {
-            strncpy(names + 1, (char *)w->def + 0x1e3, 0x20);
-            *names = 1;
-            names += 0x28;
+            strncpy(p + 1, (char *)w->def + 0x1e3, 0x20);
+            *p = 1;
+            p += 0x28;
         }
 }
 
@@ -3188,8 +3220,6 @@ static inline void GiveWeaponsOf(SVRPLAYER *pl)
 
 // 0x4a4e30: each player gets a new soldier with its weapons (a bot or a
 // player of the host without a list of weapons takes g_9f2f11).
-// near: our compiler keeps a second pointer of the loop (the player +
-// 0x118, the weapons); retail keeps one.
 void ServerRespawnAll(void)
 {
     int i;
@@ -3219,7 +3249,7 @@ void ServerRespawnAll(void)
         LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
         ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
         GiveWeaponsOf(pl);
-        ServerReloadPlayer(pl);
+        ReloadPlayerWeapons(pl);
     }
 }
 
@@ -4008,18 +4038,21 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 extern "C" int GroundHeight(int x, int y);                   // 0x5409a0
 
 // A vehicle at least 0x63 units above the ground flies (flag 0x20).
+// The locals x and y set the bias of the loop pointer of CountVehicles
+// (the address of pos.x) and the registers of the arguments.
 static inline void SetFlying(OBJECT *obj)
 {
-    if (obj->pos.z - GroundHeight(obj->pos.x, obj->pos.y) >= 0x630000)
+    int x = obj->pos.x, y = obj->pos.y;
+    if (obj->pos.z - GroundHeight(x, y) >= 0x630000)
         obj->flags |= 0x20;
 }
 
 // 0x4a5520: counts the vehicles of the mission by their kind; those that
 // are high above the ground fly.
-// near: our compiler merges the equal tails of the cases; retail keeps
-// them apart (other registers) but for the case 0x17c8. Tried: SetFlying
-// as a macro (with and without a block), with the height or the
-// difference in a local.
+// Each use of SetFlying has the difference in edx or in ecx in turn, in
+// the order of the cases in the source. The case 0x17c8 is thus between
+// 0x17cb and 0x17ce; VC6 joins its code with the equal tail of the case
+// 0x17d1.
 void CountVehicles(void)
 {
     OBJECT *obj;
@@ -4065,6 +4098,9 @@ void CountVehicles(void)
             g_9e05f0++;
             SetFlying(obj);
             break;
+        case 0x17c8:
+            SetFlying(obj);
+            break;
         case 0x17ce:
             g_9e05f8++;
             SetFlying(obj);
@@ -4079,9 +4115,6 @@ void CountVehicles(void)
             break;
         case 0x17d1:
             g_9e0600++;
-            SetFlying(obj);
-            break;
-        case 0x17c8:
             SetFlying(obj);
             break;
         case 0x17d2:

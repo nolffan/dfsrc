@@ -392,15 +392,17 @@ PLAYER *g_Pilot;                                             // 0xa34828
 void CopyString(char *dst, char *src, int size)
 {
     char *s = src;
+    char *d = dst;
     char last = 0;
     int i = 0;
 
-    if (dst && s) {
+    if (d && s) {
         for (; i < size; i++) {
-            dst[i] = *s;
+            *d = *s;
             if (*s == 0 && last == 0)
                 break;
             last = *s++;
+            d++;
         }
     }
 }
@@ -1123,9 +1125,12 @@ void SavePlayers(void)
 
 // 0x4da1d0: a new player: the default options, macros, loadouts and keys.
 // near: only the five inline CopyString copies: retail keeps dst in ecx
-// and indexes the store as (dst - src)[s] (mov ecx,edi; sub eax,edi;
-// mov cl,(edi,eax)), ours as dst[i] (cl,(esi,edi)); retail tests the first
-// dst with cmp edi(0),ecx. Tried: *(dst + i), src[i] in place of s (worse).
+// and copies it for the loop (mov ecx,edi; sub eax,edi), ours has dst in
+// edi from the start (lea ...,edi; sub eax,edi); retail tests the first
+// dst with cmp edi(0),ecx. CopyString has two pointers now (the store is
+// (d - s)[s] as in retail). Tried: *(dst + i), src[i] in place of s
+// (worse); the test on dst and d = dst after it (the store goes back to
+// dst[i]); the same body as a static inline function (worse).
 void InitPlayer(PLAYER *p, char *loadout)
 {
     char name[] = "MACRO_0";
@@ -1546,7 +1551,21 @@ int ibrowse_GetCookieBufferData(char *name, char *buf, int size); // IBrowse.dll
 
 extern "C" void ApplyGameOptions(void);
 
-// near: 4 bytes short (the order of the first stores).
+// near: the size is equal. The first difference: retail keeps the zero in
+// ebx from the first stores (xor ebx,ebx; mov ebx,0x9f209c) and the 1 in
+// edx only for the three early stores; ours keeps the 1 in ebx and the
+// zero in edx. The cause is later: in the path of a game that is not a
+// network game, retail keeps g_CurMission in ebx and its two inline
+// CopyString copies use esi and edi (mov $g_9f2f11,ecx; mov ecx,edi;
+// sub eax,edi; mov cl,(edi,eax)), ours keeps the mission in edi and the
+// copies store with 0x9f2f11(eax) and bl. The copies of the network path
+// agree with retail. Tried: a local for the mission, a switch for the
+// difficulty (gives a range check), unsigned, eight forms of a second
+// inline copy function for that path, orders of the first stores (the
+// NoBlood store is after the block copy in retail, but its position
+// follows the registers). A test with a global in place of the two late
+// constants 1 gave retail's registers for the head: the late 1 must not
+// win ebx.
 // 0x4daf30: sets the globals of the game from the options and the pilot:
 // the display, the sound, the controls, the character and the loadout (of
 // the class in a network game), the cookies of the browser (a game of
@@ -1600,11 +1619,7 @@ void ApplyGameOptions(void)
     g_9f2108 = g_Pilot->unknown2450;
     g_9f25a4 = g_Options.player_index;
     StrCopy(g_PlayerName, g_Pilot->name, 0x10);
-    if (!g_Multiplayer) {
-        if (!g_CurMission || ((*(int *)&g_9f2150 = PILOTF(g_CurMission, int, 0x728)) != 1
-                              && *(int *)&g_9f2150 != 2 && *(int *)&g_9f2150 != 3 && *(int *)&g_9f2150 != 4))
-            *(int *)&g_9f2150 = 1;
-    } else {
+    if (g_Multiplayer) {
         if (!g_MissionsOver) {
             if (g_Pilot->unknown14 < 5)
                 g_Pilot->unknown14 = 5;
@@ -1612,17 +1627,24 @@ void ApplyGameOptions(void)
                 g_Pilot->unknown14 = 12;
             *(int *)&g_9f2150 = g_Pilot->unknown14;
         }
-        if (g_Multiplayer) {
+    } else {
+        if (!g_CurMission || ((*(int *)&g_9f2150 = PILOTF(g_CurMission, int, 0x728)) != 1
+                              && *(int *)&g_9f2150 != 2 && *(int *)&g_9f2150 != 3 && *(int *)&g_9f2150 != 4))
+            *(int *)&g_9f2150 = 1;
+    }
+    if (g_Multiplayer) {
             if (g_MissionsOver)
                 goto skip;
             n = g_Pilot->unknown14;
             if (n >= 5 && n <= 8)
-                p = g_Pilot->loadout[n - 5];
+                p = g_Pilot->loadout[n - 4];
             else if (n >= 9 && n <= 12)
-                p = g_Pilot->loadout[n - 9];
+                p = g_Pilot->loadout[n - 8];
             else
                 p = g_NoText;
-            if (!*p) {
+            if (*p)
+                CopyString(g_9f2f11, p, 0x258);
+            else {
                 switch (*(int *)&g_9f2150) {
                 case 5:
                 case 9:
@@ -1641,11 +1663,9 @@ void ApplyGameOptions(void)
                     CopyString(g_9f2f11, g_DefLoadout[5], 0x258);
                     break;
                 }
-            } else
-                CopyString(g_9f2f11, p, 0x258);
+            }
             LoadoutAvail(g_SideState, g_Options.avail, 0);
             goto skip;
-        }
     }
     p = g_Pilot->loadout[0];
     if (!*p) {

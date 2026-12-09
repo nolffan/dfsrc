@@ -110,28 +110,27 @@ inline void CacheDescriptors(CPUSYSINFO *info, unsigned int r)
 // version of Windows. A retail bug: for the size of the second cache of
 // an AMD processor, it compares the signature of cpuid 0x80000001 (not the
 // highest function of cpuid 0x80000000) with 6.
-// near: the stack slots of the registers of cpuid (retail: a at -0x8, d
-// at -0x4; ours the other way) and the order of a few stores (amd3dnow
-// before simd; the store of n after the test). The order of the
-// declarations does not change the slots; a real store d = 0 at the start
-// gives d -0x4 (thus the slots follow the uses, not the declarations).
-// Tried also: simd after amd3dnow, if ((n = a & 0xff) > 0).
+// The stack slots of the locals that the __asm blocks use follow their
+// lifetimes, not their declarations or names: the pointer for the first
+// block (dst), the highest function (max) and the counter of the
+// descriptors (n, in a for loop) are three locals. The stores are in the
+// order of the fields (amd3dnow before simd; the major version first).
 void GetSysInfo(CPUSYSINFO *info)
 {
     unsigned int a;
     unsigned int d;
     unsigned int c;
-    int n;
+    int n, dst, max;
     unsigned int b;
     OSVERSIONINFO vi;
     SYSTEM_INFO si;
     MEMORYSTATUS ms;
 
-    n = (int)info;
+    dst = (int)info;
     memset(info, 0, sizeof(*info));
     __asm {
         pushad
-        mov edi, n
+        mov edi, dst
         mov eax, 0
         cpuid
         mov a, eax
@@ -140,7 +139,7 @@ void GetSysInfo(CPUSYSINFO *info)
         mov [edi+4], edx
         popad
     }
-    n = a;
+    max = a;
     if (!strcmp(info->vendor, "GenuineIntel")) {
 
         __asm {
@@ -156,10 +155,10 @@ void GetSysInfo(CPUSYSINFO *info)
         info->model = (a >> 4) & 0xf;
         info->stepping = a & 0xf;
         info->mmx = (d >> 23) & 1;
+        info->amd3dnow = 0;
         info->simd = (d >> 25) & 1;
         info->unknown4c = (d >> 18) & 1;
-        info->amd3dnow = 0;
-        if ((unsigned int)n >= 2) {
+        if ((unsigned int)max >= 2) {
             info->cache = 1;
             __asm {
                 pushad
@@ -171,25 +170,22 @@ void GetSysInfo(CPUSYSINFO *info)
                 mov d, edx
                 popad
             }
-            n = a & 0xff;
-            if (n > 0) {
-                do {
-                    __asm {
-                        pushad
-                        mov eax, 2
-                        cpuid
-                        mov a, eax
-                        mov b, ebx
-                        mov c, ecx
-                        mov d, edx
-                        popad
-                    }
-                    a &= 0xffffff00;
-                    CacheDescriptors(info, a);
-                    CacheDescriptors(info, b);
-                    CacheDescriptors(info, c);
-                    CacheDescriptors(info, d);
-                } while (--n);
+            for (n = a & 0xff; n > 0; n--) {
+                __asm {
+                    pushad
+                    mov eax, 2
+                    cpuid
+                    mov a, eax
+                    mov b, ebx
+                    mov c, ecx
+                    mov d, edx
+                    popad
+                }
+                a &= 0xffffff00;
+                CacheDescriptors(info, a);
+                CacheDescriptors(info, b);
+                CacheDescriptors(info, c);
+                CacheDescriptors(info, d);
             }
         }
     } else if (!strcmp(info->vendor, "AuthenticAMD")) {
@@ -256,10 +252,10 @@ void GetSysInfo(CPUSYSINFO *info)
     memset(&vi, 0, sizeof(vi));
     vi.dwOSVersionInfoSize = sizeof(vi);
     GetVersionEx(&vi);
-    info->minor = vi.dwMinorVersion;
     info->major = vi.dwMajorVersion;
-    info->os = vi.dwPlatformId;
+    info->minor = vi.dwMinorVersion;
     info->unknown80 = vi.dwBuildNumber;
+    info->os = vi.dwPlatformId;
     strcpy(info->csd, vi.szCSDVersion);
 }
 
@@ -308,23 +304,22 @@ void Decode(char *p, int n, unsigned int key)
 // first character that is not a hexadecimal digit. The tests of the loop
 // read the character through a short: retail reads *s again for the first
 // ISDIGIT (as grm.cpp CountLines).
-// near: retail pushes ebx (the constant 1 of the ctype tests) at the entry
-// and pops it in the `return 0`; ours pushes it after the first test (4
-// bytes). Tried: for (; *s; s++), while (*s) with and without the early
-// return (without it ebx is pushed first, but the return 0 copy is lost),
-// `return v` in the first test, the loop in an `if` with `return 0` after.
+// The value is unsigned: retail adds 0x0ffffffd before the shift for the
+// digit ('0' * -1 / 16 as an unsigned number). The exit from the loop is a
+// `return v`, not a `break`: then VC6 pushes ebx (the constant 1 of the
+// ctype tests) at the entry, as retail does.
 int HexNumber(char *s)
 {
-    int v;
+    unsigned int v;
 
     v = 0;
     if (!(*(short *)s & 0xff))
         return 0;
     do {
         if (!ISDIGIT(*s) && (*s < 'A' || *s > 'F') && (*s < 'a' || *s > 'f'))
-            break;
+            return v;
         if (ISDIGIT(*s))
-            v = (v - 3 + 0x10000000) * 16 + *s;
+            v = v * 16 + *s - '0';
         else if (ISUPPER(*s))
             v = v * 16 + *s - 'A' + 10;
         else

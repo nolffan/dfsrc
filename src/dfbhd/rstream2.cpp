@@ -174,11 +174,11 @@ void InitStreams(int size, int unused, unsigned short *heights)
 }
 
 // 0x5376b0: make the buffers of the stream i.
-// near: only the operands of the imul of ibsize: retail loads numindices
-// and multiplies by numtiles in memory; ours the other way. Tried: all
-// orders of the three factors, sizeof(short), parentheses, unsigned
-// fields, ib = 0 first. (size = 0 next to count = 0 gives retail's zero
-// register edi.)
+// The test of the model reads the table with the member index, not with
+// the parameter: this sets the order of the operands of the product of
+// ibsize (retail loads numindices and multiplies by numtiles in memory).
+// The order of the factors in the source does not change that order.
+// (size = 0 next to count = 0 gives retail's zero register edi.)
 void RSTREAM::Reset(int i)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -186,7 +186,7 @@ void RSTREAM::Reset(int i)
     GHWCAPS caps;
 
     index = i;
-    if (!g_StreamModels[i].model)
+    if (!g_StreamModels[index].model)
         return;
     numverts = g_StreamModels[i].numverts * 36;
     numindices = g_StreamModels[i].numindices * 36;
@@ -221,17 +221,28 @@ void RSTREAM::Reset(int i)
 
 // 0x5377e0: load the tiles of ids that are not in the stream, in the
 // place of the tiles that were used last.
-// near: as LODSTREAM::Find (rstream3.cpp).
+// The offset and the size of each lock are locals (start, then size):
+// this gives retail's registers (this in esi). count = 0 is before the
+// increment of the frame. There is no pointer to the tile: retail
+// addresses the fields from this + oldest * 0x10c.
+// near: 6 instructions in 2 places, the same size. (1) The arguments of
+// Fill: retail pushes ip and vp, then loads want[w] into eax and pushes
+// it; ours loads want[w] into edx before the push of vp. (2) After Fill
+// retail has `mov %edi,%edx; imul 0x18(%esi),%edx; mov %edx,0x34(%ebx)`;
+// ours has `mov 0x18(%esi),%eax; imul %edi,%eax; mov %eax,0x34(%ebx)`.
+// Tried for (2): the two orders of the factors, a local for the product
+// (start, j), oldest in a local first, casts, `start = oldest; start *=
+// numindices`, a callee that returns int.
 void RSTREAM::Find(int *ids, int n)
 {
-    RTILE *t;
     int k, count, w, j, id, age, best, oldest;
+    int start, size;
     BYTE *vp;
     unsigned short *ip;
     int want[64];
 
-    g_StreamFrame++;
     count = 0;
+    g_StreamFrame++;
     for (k = 0; k < numtiles; k++)
         tiles[k].used = 0;
     for (j = 0; j < n; j++) {
@@ -263,11 +274,14 @@ next:   ;
         }
         if (oldest == -1)
             return;
-        if (vb->Lock(numverts * oldest * 36, numverts * 36, &vp, lock) >= 0) {
-            if (ib->Lock(numindices * oldest * 2, numindices * 2, (BYTE **)&ip, lock) >= 0) {
-                t = &tiles[oldest];
-                Fill(want[w], vp, ip, &t->a, &t->count, &t->b);
-                t->start = oldest * numindices;
+        start = numverts * oldest * 36;
+        size = numverts * 36;
+        if (vb->Lock(start, size, &vp, lock) >= 0) {
+            start = numindices * oldest * 2;
+            size = numindices * 2;
+            if (ib->Lock(start, size, (BYTE **)&ip, lock) >= 0) {
+                Fill(want[w], vp, ip, &tiles[oldest].a, &tiles[oldest].count, &tiles[oldest].b);
+                tiles[oldest].start = numindices * oldest;
                 ib->Unlock();
             }
             vb->Unlock();
