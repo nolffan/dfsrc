@@ -696,6 +696,9 @@ Sources: `src/dfbhd/`.
   number it calls nothing, and uses a result variable that has no value:
   the value of the last operation, or for the first operation the pointer
   to the code. The script compiler does not write such a word (harmless).
+* `joy_Add` (0x56aab0) releases the DirectInput device when `malloc`
+  fails, but does not set `g_JoyDevice` (0xf64ebc) to 0 as its other
+  failure paths do. The pointer then refers to a released device.
 
 ### Calls with other arguments than the function takes
 
