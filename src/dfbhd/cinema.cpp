@@ -1817,10 +1817,22 @@ void PlayCinema(char *name)
 // 0x4ef500: the scene of the end of a mission: the script <mission>.end,
 // else the picture <mission>.pcx. Without a scene, a camera move of 600
 // frames from the player. Then the letterbox comes in and the scene
-// player (Unknown4ef9b0) starts. near: in ClearCinema retail calls the
-// scalar deleting destructors of CActor (0x4ef930) and GFont (0x4f07c0),
-// ours inlines them and calls ~CActor; retail also has an EH frame (C++
-// linkage; srvgame.cpp declares it extern "C").
+// player (Unknown4ef9b0) starts. near: (1) retail has an EH frame for
+// the two `new`. VC6 with /GX makes no EH frame in a function that is
+// defined extern "C": a test with C++ linkage gave the frame. Thus the
+// function has C++ linkage in retail; render1.h and srvgame.cpp declare
+// it extern "C" (not changed here: they are not files of this work).
+// (2) The inline decisions: in the ClearCinema part retail calls the
+// scalar deleting destructors of CActor (0x4ef930) and GFont (0x4f07c0)
+// where ours inlines them; in the delete loop retail calls ~CActor
+// (0x4f04b0) and operator delete where ours inlines ~CActor; in the
+// PlayCinema part retail calls SetCinemaColors where ours inlines it.
+// Tried with C++ linkage: ~CActor defined after this function (no
+// effect), #pragma inline_depth(1..3) (no effect; 0 stops all inlines),
+// the full body in one inline function (not inlined), PlayCinema in one
+// more inline function (gives the call of SetCinemaColors), ClearCinema
+// in one more inline function (FreeCinemaFont is then called: wrong),
+// the delete loop in an inline function (no effect).
 void StartMissionEnd(void)
 {
     CActor *a;

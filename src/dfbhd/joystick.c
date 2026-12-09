@@ -190,15 +190,26 @@ static __inline void joy_Free(JOYDEV *d)
 /* 0x56aab0: adds a joystick to the list: a device of DirectInput (its
  * axes and POV hats by GetObjectInfo, force feedback) or a joystick of
  * joyGetDevCaps; the two names follow the structure.
- * near: retail adds 0x89 and 1 apart in the size, sets the flag 0x80
- * through a register, and loads the Release slot into edx. Tried:
- * "+ (strlen(product) + 1)" (VC6 folds the constants to 0x8a again). */
+ * The two information structures are a union (retail has one area of
+ * the stack for the two). The local `size` keeps the constants 0x89 and
+ * 1 apart, as in retail.
+ * near: 449 of 452 instructions (1311 of 1321 bytes). In the four
+ * sums with a strlen retail has `lea 1(%edx,%ecx)` (the strlen is the
+ * index); ours has `lea 1(%ecx,%edx)`. Retail sets the flag 0x80 through
+ * eax (mov, or, mov); ours has `orl` on the field. Tried for the sums:
+ * the operands in the other sequence, parentheses, casts to int and to
+ * unsigned, a local for strlen + 1, &d->name[n] (the base and the index
+ * change with the allocation of the registers, not with the source).
+ * Tried for the flag: a local for the flags. */
 JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UINT id)
 {
     JOYDEV *d;
     DIDEVCAPS caps;
-    DIDEVICEOBJECTINSTANCE oi;
-    JOYCAPS jc;
+    union {
+        DIDEVICEOBJECTINSTANCE oi;
+        JOYCAPS jc;
+    } u;
+    unsigned size;
 
     if (!name || !product)
         return 0;
@@ -212,12 +223,13 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
             g_JoyDevice = 0;
             return 0;
         }
-        if (IDirectInputDevice8_SetCooperativeLevel(g_JoyDevice, s_Wnd, DISCL_EXCLUSIVE | DISCL_BACKGROUND) < 0) {
+        if (IDirectInputDevice8_SetCooperativeLevel(g_JoyDevice, s_Wnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND) < 0) {
             IDirectInputDevice8_Release(g_JoyDevice);
             g_JoyDevice = 0;
             return 0;
         }
-        d = malloc(strlen(name) + sizeof(JOYDEV) + 1 + strlen(product) + 1);
+        size = strlen(name) + sizeof(JOYDEV) + 1;
+        d = malloc(size + strlen(product) + 1);
         if (!d) {
             IDirectInputDevice8_Release(g_JoyDevice);
             return 0;
@@ -262,23 +274,23 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
         if (IDirectInputDevice8_GetCapabilities(g_JoyDevice, &caps) >= 0 && (caps.dwFlags & DIDC_ATTACHED))
             d->flags |= 1;
         if (d->flags & 1) {
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_SLIDER(0), DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_SLIDER(0), DIPH_BYOFFSET) >= 0)
                 d->flags |= 2;
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_RZ, DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_RZ, DIPH_BYOFFSET) >= 0)
                 d->flags |= 4;
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(0), DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_POV(0), DIPH_BYOFFSET) >= 0)
                 d->flags |= 8;
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(1), DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_POV(1), DIPH_BYOFFSET) >= 0)
                 d->flags |= 0x10;
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(2), DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_POV(2), DIPH_BYOFFSET) >= 0)
                 d->flags |= 0x20;
-            oi.dwSize = sizeof(oi);
-            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(3), DIPH_BYOFFSET) >= 0)
+            u.oi.dwSize = sizeof(u.oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &u.oi, DIJOFS_POV(3), DIPH_BYOFFSET) >= 0)
                 d->flags |= 0x40;
             if (caps.dwFlags & DIDC_FORCEFEEDBACK)
                 d->flags |= 0x80;
@@ -286,7 +298,8 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
         return d;
     }
     if (type == JOY_WINMM) {
-        d = malloc(strlen(name) + sizeof(JOYDEV) + 1 + strlen(product) + 1);
+        size = strlen(name) + sizeof(JOYDEV) + 1;
+        d = malloc(size + strlen(product) + 1);
         if (!d)
             return 0;
         d->name = (char *)(d + 1);
@@ -327,14 +340,14 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
         else
             s_Devices.tail = d;
         s_Devices.count++;
-        memset(&jc, 0, sizeof(jc));
-        if (!joyGetDevCaps(id, &jc, sizeof(jc))) {
+        memset(&u.jc, 0, sizeof(u.jc));
+        if (!joyGetDevCaps(id, &u.jc, sizeof(u.jc))) {
             d->flags |= 1;
-            if (jc.wCaps & JOYCAPS_HASZ)
+            if (u.jc.wCaps & JOYCAPS_HASZ)
                 d->flags |= 2;
-            if (jc.wCaps & JOYCAPS_HASR)
+            if (u.jc.wCaps & JOYCAPS_HASR)
                 d->flags |= 4;
-            if (jc.wCaps & JOYCAPS_HASPOV)
+            if (u.jc.wCaps & JOYCAPS_HASPOV)
                 d->flags |= 8;
         }
         if (d->flags & 1) {
