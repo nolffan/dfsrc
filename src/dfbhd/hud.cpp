@@ -350,12 +350,17 @@ DWORD g_MfdColors[4] = {                                     // 0x64b5e8
 
 // 0x5015a0: the corners of the four MFD screens, from the user points
 // MFD_<screen>_<corner> of the model of the player. The v of the screens
-// 2 and 3 keeps the values of screen 1. near: retail keeps i in a stack
-// slot and indexes the colours by it; ours makes i a pointer into the
-// colours (and replaces the tests of i by tests of that pointer). Retail
-// also computes &g_MfdVerts[i][0] again in each outer iteration. Tried in
-// wave 2: a pointer vt = g_MfdVerts[i] (that part then matches), a dead
-// use of &i (i in memory, but the frame is 4 bytes short), a switch on i.
+// 2 and 3 keeps the values of screen 1. near: retail keeps i (-0x4) and
+// i + 1 (-0x10) in stack slots, reads i again at the top of the loop,
+// computes &g_MfdVerts[i][0].pos.y (lea, shl, add) in each outer
+// iteration and indexes the colours by i from its slot; ours makes i a
+// pointer into the colours. The first difference: xor %esi,%esi; mov
+// %esi,-0x4(%ebp); jmp (retail) and mov $g_MfdColors,%ecx (ours).
+// Tried: a pointer vt = g_MfdVerts[i] (that part matches); a dead use of
+// &i (i, v0 and v1 get retail's slots, but there is no slot for i + 1
+// and no jump to the top); a local n = i + 1 with i = n (the frame is
+// 0x44, the row offset goes to a slot); these with a member copy of p or
+// a structure copy; a switch on i. No form gave all of them together.
 void InitMfdVerts(void)
 {
     MODEL *model;
@@ -1310,14 +1315,26 @@ extern HUDTEX g_CompassTex;                                  // 0xbf6b78, compri
 #define g_CompassMat (g_CompassTex.mat)
 int g_CompassNorth;                                          // 0xbf6ef4
 
+// The scale of the texture coordinates of the compass and of the hit
+// marks. Retail has the float 0x3ee66667 (one step above 0.45f): the
+// expression of the source is not known.
+#define ROSE_SCALE 0.45000002f
+
 // 0x503400: the picture of the compass in the box x1, y1 .. x2, y2 (1.25
-// times larger), turned by the heading of the map object. near: the x87
-// order (retail loads the four corners first and keeps y1 and x1 on the
-// stack).
+// times larger), turned by the heading of the map object. near: the
+// first difference is after the fildl of x1: retail loads y1, x2 and y2
+// too (fildl four times), stores only y2 (fstps -0x18(%ebp)) and keeps
+// x1, y1 and x2 on the x87 stack; ours stores x1. The frame of retail has
+// nine float slots (ours four); two of them (-0x1c, -0x24) have no
+// instruction. Retail keeps the sine in a slot and the cosine on the
+// stack; ours the opposite. Tried: an inline function with float, float &
+// or const float & parameters; the casts in the expressions; double
+// locals; dead locals (w, h); a structure of the four floats (four
+// fildl in sequence, but x1 goes to its slot); a local for the sine.
 void DrawCompassRose(int x1, int y1, int x2, int y2)
 {
     float fx1, fy1, fx2, fy2;
-    float cx, cy, r, a, s, c, t, b;
+    float cx, cy, r, a, sn, s, c, t, b;
     HUDVERT v[4];
 
     if (!g_CompassMat)
@@ -1338,10 +1355,10 @@ void DrawCompassRose(int x1, int y1, int x2, int y2)
     v[0].y = v[1].y = cy - r;
     v[2].y = v[3].y = r + cy;
     a = (float)((unsigned)(g_CompassNorth - g_MapObj->angle.x + 0x3fffffc0) >> 16) * 9.58738019107841e-05f;
-    s = (float)sin(a);
-    c = (float)cos(a) * 0.45f;
+    sn = (float)sin(a);
+    c = (float)cos(a) * ROSE_SCALE;
     t = 0.5f - c;
-    s *= 0.45f;
+    s = sn * ROSE_SCALE;
     v[0].u0 = s + t;
     b = 0.5f - s;
     v[0].v0 = b - c;
@@ -1366,7 +1383,7 @@ int g_HitBox[4];                                             // 0xbf6978: x1, x2
 
 // 0x5035f0: the marks of the hits in the 12 sectors around the box of the
 // hits (they blink): red for the hits of kind 0, yellow for kind 1. Not
-// in some game modes (flag 1). near: the x87 order (as DrawCompassRose).
+// in some game modes (flag 1). near: as DrawCompassRose (the four fildl).
 void DrawHitSectors(void)
 {
     int x1;
@@ -1376,7 +1393,7 @@ void DrawHitSectors(void)
     int i;
     unsigned int a;
     float fx1, fy1, fx2, fy2;
-    float cx, cy, r, f, s, c, t, b;
+    float cx, cy, r, f, sn, s, c, t, b;
     DWORD color;
     HUDVERT v[4];
 
@@ -1409,10 +1426,10 @@ void DrawHitSectors(void)
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
         f = (float)((a + 0xc0000040) >> 16) * 9.58738019107841e-05f;
-        s = (float)sin(f);
-        c = (float)cos(f) * 0.45f;
+        sn = (float)sin(f);
+        c = (float)cos(f) * ROSE_SCALE;
         t = 0.5f - c;
-        s *= 0.45f;
+        s = sn * ROSE_SCALE;
         v[0].u0 = s + t;
         b = 0.5f - s;
         v[0].v0 = b - c;

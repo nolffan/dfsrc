@@ -282,89 +282,175 @@ int WingmanMenuKey(int cmd, int a, int b, int c)
         return 0;
     switch (cmd) {
     case 0x15:
+        if (player == g_PlayerState.player) {
+            g_WingOpen = 0;
+            g_CmdFilter = 0;
+        }
+        r = 1;
+        break;
     case 300:
-        g_WingOpen = 0;
-        g_CmdFilter = 0;
+        if (player == g_PlayerState.player) {
+            g_WingOpen = 0;
+            g_CmdFilter = 0;
+        }
+        r = 1;
         break;
     case 0x12d:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             if (RoomPending())
                 AttackPendingRoom();
-        } else if (g_WingItem == 1)
+            r = 1;
+            break;
+        case 1:
             SetPlayerTeamFormation(3);
-        else if (g_WingItem == 2)
+            r = 1;
+            break;
+        case 2:
             SetPlayerTeamSpacing(2);
-        else
-            return 0;
+            r = 1;
+            break;
+        }
         break;
     case 0x12e:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             if (PlayerTeamSize() > 1)
                 SetPlayerTeamUnknown2c(PlayerTeamUnknown2c() == 0);
-        } else if (g_WingItem == 1)
+            r = 1;
+            break;
+        case 1:
             SetPlayerTeamFormation(1);
-        else if (g_WingItem == 2)
+            r = 1;
+            break;
+        case 2:
             SetPlayerTeamSpacing(5);
-        else
-            return 0;
+            r = 1;
+            break;
+        }
         break;
     case 0x12f:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             if (PlayerTeamSize() > 2)
                 SetPlayerTeamUnknown30(PlayerTeamUnknown30() == 0);
-        } else if (g_WingItem == 1)
+            r = 1;
+            break;
+        case 1:
             SetPlayerTeamFormation(4);
-        else if (g_WingItem == 2)
+            r = 1;
+            break;
+        case 2:
             SetPlayerTeamSpacing(10);
-        else
-            return 0;
+            r = 1;
+            break;
+        }
         break;
     case 0x130:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             if (PlayerTeamSize() > 1) {
-                if (!PlayerTeamFollows())
-                    SetPlayerTeamUnknown24(PlayerTeamUnknown24() == 0);
-                else
+                if (PlayerTeamFollows())
                     ClearPlayerTeamTask();
+                else
+                    SetPlayerTeamUnknown24(PlayerTeamUnknown24() == 0);
             }
-        } else if (g_WingItem == 1)
+            r = 1;
+            break;
+        case 1:
             SetPlayerTeamFormation(5);
-        else
-            return 0;
+            r = 1;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
         break;
     case 0x131:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             if (PlayerTeamSize() > 2)
                 SetPlayerTeamUnknown28(PlayerTeamUnknown28() == 0);
-        } else if (g_WingItem == 1)
+            r = 1;
+            break;
+        case 1:
             SetPlayerTeamFormation(6);
-        else
-            return 0;
+            r = 1;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
         break;
     case 0x132:
-        if (!g_WingItem) {
+        switch (g_WingItem) {
+        case 0:
             g_WingItem = 2;
             return 1;
+        case 1:
+            r = 0;
+            break;
+        case 2:
+            r = 0;
+            break;
         }
-        return 0;
+        break;
     case 0x133:
-        if (g_WingItem)
-            return 0;
-        ThrowTeamGrenade0();
+        switch (g_WingItem) {
+        case 0:
+            ThrowTeamGrenade0();
+            r = 1;
+            break;
+        case 1:
+            r = 0;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
         break;
     case 0x134:
-        if (g_WingItem)
-            return 0;
-        ThrowTeamGrenade1();
+        switch (g_WingItem) {
+        case 0:
+            ThrowTeamGrenade1();
+            r = 1;
+            break;
+        case 1:
+            r = 0;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
         break;
     case 0x135:
+        switch (g_WingItem) {
+        case 0:
+            r = 0;
+            break;
+        case 1:
+            r = 0;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
+        break;
     case 0x136:
-        return 0;
+        switch (g_WingItem) {
+        case 0:
+            r = 0;
+            break;
+        case 1:
+            r = 0;
+            break;
+        case 2:
+            r = 0;
+            break;
+        }
+        break;
     default:
         switch (g_KeyCmdDefs[cmd].key) {
-        case '0':
-            QueueCommand(0x136, g_Frame, a, b, c);
-            return 1;
         case '1':
             QueueCommand(0x12d, g_Frame, a, b, c);
             return 1;
@@ -392,19 +478,23 @@ int WingmanMenuKey(int cmd, int a, int b, int c)
         case '9':
             QueueCommand(0x135, g_Frame, a, b, c);
             return 1;
+        case '0':
+            QueueCommand(0x136, g_Frame, a, b, c);
+            return 1;
         }
         return 0;
     }
-    r = 1;
-    if (g_WingItem == 2) {
-        if (PlayerTeamUnknown24())
-            SetPlayerTeamUnknown24(PlayerTeamUnknown24() == 0);
-        if (PlayerTeamUnknown28())
-            SetPlayerTeamUnknown28(PlayerTeamUnknown28() == 0);
-    }
-    if (player == g_PlayerState.player && g_WingOpen) {
-        g_WingOpen = 0;
-        g_CmdFilter = 0;
+    if (r) {
+        if (g_WingItem == 2) {
+            if (PlayerTeamUnknown24())
+                SetPlayerTeamUnknown24(PlayerTeamUnknown24() == 0);
+            if (PlayerTeamUnknown28())
+                SetPlayerTeamUnknown28(PlayerTeamUnknown28() == 0);
+        }
+        if (player == g_PlayerState.player && g_WingOpen) {
+            g_WingOpen = 0;
+            g_CmdFilter = 0;
+        }
     }
     return r;
 }
