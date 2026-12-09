@@ -1150,6 +1150,20 @@ file.
 * The stride of a loop pointer (`add $0x34,%esi`) gives the size of
   the record: `glass.cpp` had `BLAST` with 0x2c bytes, the records are
   the 0x34 bytes of `HOLE`.
+* A frame that is larger than ours by a multiple of the size of a
+  local, with code that fills the same structure at some places: the
+  code is an inline function. Each expansion has its own slots for the
+  locals of the function; locals of the caller share one slot
+  (`glass.cpp` `UpdateBlasts` 0x493670: four tests, eight vectors, 72
+  bytes).
+* A case that ends with an `if (...) { ...; break; }` and falls into
+  the next case shares the code of that case: retail's block order
+  (2/5/6/7, 3, 0, 1, 4) gave the order of the cases in the source
+  (`UpdateBlasts`).
+* A function that is identical in `build/try.sh` and near in the
+  linked image: read out/progress/datarefs.csv. `Unknown4fe810` named
+  a global of its own at 0xb8078c; the address is the member `m_6c`
+  of `g_GSysCaps` (0xb80720).
 * Tools: two compiles at the same time in one Wine prefix fail (C1083
   on a temporary file): do not run `build/try.sh` while another
   compile runs in the same prefix. `build/try.sh` finds the address of
