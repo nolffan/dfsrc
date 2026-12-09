@@ -633,6 +633,8 @@ void ServerFireMsg(SVRPLAYER *pl, char *msg)
     }
 }
 
+// Retail calls ServerPlayerText in ServerChatMsg.
+#pragma auto_inline(off)
 // 0x49a2f0: the text of a player after its ':' to out, and to out2 with
 // the name of the player before it.
 void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, int n2)
@@ -656,6 +658,7 @@ void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, i
         StrCat(out2, p, n2);
     }
 }
+#pragma auto_inline(on)
 
 // A text of the kind 2 (the text t) to the players that send selects
 // (message 0xf): through PutText.
@@ -694,15 +697,27 @@ void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, i
 // most one in each second): 2 to its side, 4 to the side 2, 5 to the
 // side 1, 7 (an observer) the text without the name, else to all; the
 // players that mask pl do not get it; the bots get it too.
-// near: written from the decompilation.
+// near (1627 bytes, retail 1676): retail has the send to the bots (the
+// test of g_9f2194, SEND_BOT, PutText, ServerSend) two times, at the end
+// of the branch of the kind 2 with its own return, and at the end of the
+// branch of the kind 4; VC6 here merges the two (a `jmp` from the first
+// loop into the second copy). Tried: the statements in each branch, a
+// `return` after each, two `if`s in place of the else, a dead MSGTRACE
+// before the first return. After that: retail loads `data + 1` into ecx
+// before the store of the kind 2 (ours after it), and the order of the
+// stores of g_SendPlayer and of the kind in the loops.
+// Done in wave 4: retail calls ServerPlayerText (it is not inline); the
+// kind is read with MSGREAD from a copy of msg, as an int; these give
+// retail's registers (pl in edi, q in esi, i in ebx).
 void ServerChatMsg(SVRPLAYER *pl, char *msg)
 {
     SVRPLAYER *q;
     TEXTBUF b;
     unsigned int t;
-    char kind;
+    int kind;
     int i;
     char *p;
+    char *m;
     char text[0x400];
     char named[0x400];
 
@@ -712,12 +727,33 @@ void ServerChatMsg(SVRPLAYER *pl, char *msg)
     if (t - pl->unknownaf308 < 1000)
         return;
     pl->unknownaf308 = t;
-    ServerPlayerText(pl, msg + 1, text, sizeof(text), named, sizeof(named));
-    kind = msg[0];
+    m = msg;
+    kind = MSGREAD(m, unsigned char);
+    MSGTRACE(m);
+    ServerPlayerText(pl, m, text, sizeof(text), named, sizeof(named));
     if (kind == 2) {
         CHATTO(INGAME(q) && !(q->masks[pl->id] & 1) && (q->obj->side == pl->obj->side || q->unknownade09), named);
-    } else if (kind == 4) {
+        if (g_9f2194)
+            return;
+        g_SendFlags = SEND_BOT;
+        p = g_ServerMsg.data;
+        *p++ = 2;
+        PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), named);
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    if (kind == 4) {
         CHATTO(INGAME(q) && q->obj->side == 2, named);
+        if (g_9f2194)
+            return;
+        g_SendFlags = SEND_BOT;
+        p = g_ServerMsg.data;
+        *p++ = 2;
+        PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), named);
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        return;
     } else {
         if (kind == 5) {
             CHATTO(INGAME(q) && q->obj->side == 1, named);
@@ -757,16 +793,7 @@ void ServerChatMsg(SVRPLAYER *pl, char *msg)
         }
         g_ServerMsg.len = b.cur - b.start;
         ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
-        return;
     }
-    if (g_9f2194)
-        return;
-    g_SendFlags = SEND_BOT;
-    p = g_ServerMsg.data;
-    *p++ = 2;
-    PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), named);
-    g_ServerMsg.len = p - g_ServerMsg.data;
-    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // Retail calls TextBufAdd in ServerCommand.
@@ -789,19 +816,18 @@ char *TextBufAdd(TEXTBUF *b, char *s)
 #pragma auto_inline(on)
 
 // 0x49aa60: the respawn record of a player starts again at its place.
-// near: retail copies spawn.y and spawn.z through esi and loads pl->obj
-// after them; ours uses ecx and loads pl->obj first (registers; a local
-// for spawn.x does not change it).
+// The store of 1 to spawnnext comes before the copies: VC6 puts it with
+// the next store of 1, but it keeps ecx for the constant from here.
 void ServerSpawnReset(SVRPLAYER *pl, int *msg)
 {
     int n = *msg;
 
     pl->unknownada30 = 0;
     memset(pl->spawnrec, 0, sizeof(pl->spawnrec));
+    pl->spawnnext = 1;
     pl->spawnrec[0].x = pl->spawn.x;
     pl->spawnrec[0].y = pl->spawn.y;
     pl->spawnrec[0].z = pl->spawn.z;
-    pl->spawnnext = 1;
     pl->unknownaf28c = 0;
     pl->obj->pos.x = pl->spawn.x;
     pl->obj->pos.y = pl->spawn.y;
@@ -2002,7 +2028,9 @@ void ServerLoadoutRequest(SVRPLAYER *pl, char *msg)
             w6 = 0;
     }
     memset(pl->wpnames, 0, sizeof(pl->wpnames));
-    memset(pl->unknownadb70, 0, sizeof(pl->unknownadb70));
+    // Retail clears 0x258 bytes from +0xadb70 (server.h gives this field
+    // 0x20 bytes: the fields after it are a part of the same block).
+    memset(pl->unknownadb70, 0, 0x258);
     strcpy(&pl->wpnames[0][1], "WPN_KNIFE");
     pl->wpnames[0][0] = 1;
     n = 1;

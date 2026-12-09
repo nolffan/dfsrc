@@ -37,7 +37,9 @@ T	dfbhd.exe	??_7_AITeamTask@@6B@	7	50a92bc79b39bc4b8f63020b6fc17fac512247305f570
 T	dfbhd.exe	??_7_AITeamTaskAttackRoom@@6B@	7	957231c037f2be690972511574f6a4864df97c68c82d1a8aad86caf24588d351
 T	dfbhd.exe	??_7_AITeamTaskAutoAttackRoom@@6B@	7	b25f324f8727d807108fcd18ec7b6a17d878c3f6a281b9c6676f3081250f296b
 T	dfbhd.exe	??_7_AITeamTaskFollowLeader@@6B@	7	1afb4e79cf2fc749a746ce12f60745afa5afb7d9523ecb16dc70d48696b5c620
+T	dfbhd.exe	??_7_PtlEffectDef@@6B@	9	3adb3b41f2c2680322fa0ca6eef436b80a5d53f62bea5b2f906b298e4245254b
 T	dfbhd.exe	??_7_PtlEmitter@@6B@	17	51bdab0da5126ce3bcd293a910196316cac17995b5089e0625b414c910796a6d
+T	dfbhd.exe	??_7_PtlParticleDef@@6B@	9	06007ffad056befd87a4f9afd93a20d412b9dc195b4897e824907fe9efe32939
 T	dfbhd.exe	??_7_PtlTableDef@@6B@	9	c7e1b992321981069987c8a04b3b4bcc7e78aad6ce5c301d7b8da497601c7dc4
 T	dfbhd.exe	??_7bad_cast@std@@6B@	3	24245d8d69906fd918a9fcc1394b959c0b072b1eeb25ba5238be329453448f0a
 T	dfbhd.exe	??_7facet@locale@std@@6B@	1	3ef5fac33a556279c0eece0c9a93ab4f12204ccd8d2cc93b46d5b0daf18a0cf7
@@ -118,6 +120,7 @@ W	dfbhd.exe	??1_AITaskFollow@@UAE@XZ	7+0,26+0,36	b30aaba19770d1b367c44a45ebc2fab
 W	dfbhd.exe	??1_AITaskThrowGrenade@@UAE@XZ	9+0,24	5358ba681573f5c4f2359df70c87068753b4be34a6d5e7b80adfcd4def3b6fc9
 W	dfbhd.exe	??1_AITeamTaskFollowLeader@@UAE@XZ	7+0,17	8529943f505bf13a6c0c2732e256f008c7cdf55c9aede50b0ec90e8601c18710
 W	dfbhd.exe	??1_ParticleEffect@@QAE@XZ	125,163	0d3730f2f2a61923e71c427325b2a95025b38d559ae5465072140a071308b5f9
+W	dfbhd.exe	??1_ParticleManager@@QAE@XZ	48,73,96+0,101,118,139,161,179,196,217,239,257+0,273,294,316,334,350,368,383,410,428,443,470,488,503,530,548,563,578,593,608,619,634,649,660,673,686,699,711	c84348b88381b2226b180a5bc05e559bb2f3b4b4e64abb8901cd7f79824dee18
 W	dfbhd.exe	??1_PtlEmitter@@UAE@XZ	10+0,27	0b96a614ff17ec9e8da84e8aa8e1e52de8538cda1856d806db0b732c35f52ca6
 W	dfbhd.exe	??1locale@std@@QAE@XZ	7	7e0a7e4d98b9dcc84d513bda4b0462bbb869971ef9477c42257e27b02e46a513
 W	dfbhd.exe	??4?$_Tree@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UPDEFSECTION@@@2@U_Kfn@?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UPDEFSECTION@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@UPDEFSECTION@@@2@@2@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@UPDEFSECTION@@@2@@std@@QAEAAV01@ABV01@@Z	47+0,64,76,87+0,136,148,178+0,203,225,241,253+0,298+0,334+0	d6103e5e2005d180ad4523edb95c2b6463120af11c187078b08ceff248521411
@@ -2052,6 +2055,7 @@ W	dfbhd.exe	_ServerSetWeapons	22+0,106,130,155,172	34dc21e57facfdc431a111e4cfe12
 W	dfbhd.exe	_ServerShutdown	13,19+0,61+0,88+0,94+0,99+0,104,112,118+0,129+0,134+0,158+0,165+0,185+0,248+0,259+0,287+0,302+0	09d52bff4b60cc61d3e397e39b5791904500a5fd8078fee75ba3cc4956395103
 W	dfbhd.exe	_ServerSmoke	4+0,40+0,46+0,55,61+0,72+1024,77,89	8bb4025d1b8dce114d2c4182d74899eadd912876e36ee303865dd961f7439561
 W	dfbhd.exe	_ServerSoundRequest	28+0,33,43+1024,54+0,66+0,76+0,81	7590c668aa7acb3e67af4ca3febd09627ccd9f246958cf1b043a32efafd2d75f
+W	dfbhd.exe	_ServerSpawnReset	140+20	db918c4702e97534d748020db59aff1c71798415ef68d7fd9e29809b32932b24
 W	dfbhd.exe	_ServerStatusReport	14+0,28+0,40+0,87+0,124+0,153+0,166+0,185+0,250+0,261+0,287+0,300+0,313+0,326+0,339+0,352+0,365+0,378+0,391+0,404+0,468+0,483+0,489+4,532+0,549+12,584+0,601+16,636+0,653+20,665+0,705+24,740+0,752+28,784+0,796+32,828+0,857+36,870+0,899+0,912+0,924+68,944+0,968+72,1000+0,1037+0,1066+0,1079,1085+0,1090+0,1108+0,1113	7856ea0c7812b891307df7a6008724aa51a3debdf47faa84fed030967428d00a
 W	dfbhd.exe	_ServerSyncStart	16+0,85+0,96+0,106+1024,112+0,118+0,123,136+0,156+0,190+0,195+1024,201+0,207+0,212	7b50790c8e30d9cf3cb436a8ae23e3d033f0a032f08f948f171bf50a6e6cf7a8
 W	dfbhd.exe	_ServerTeamHurt	33+0,181,194,223+0,229+0,282+0,287,293+0,304+1024,309	08abc1e554733c9e6161b02369a84caeb05dfd01e2ad354be8d0f9ce6fc96d1d
