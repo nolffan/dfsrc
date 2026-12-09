@@ -65,8 +65,6 @@ extern int g_NumPffs;                                        // 0x63b698 (main.c
 #define MAPHDR_FLAGS(h) (*(unsigned int *)((h) + 0x088))
 #define MAPHDR_BRIEF(h) ((h) + 0x128)
 
-// near: 36 bytes over; the registers of the loop over the packs (retail
-// keeps the entry offset in edi and the record in ebx).
 // 0x4df180: the list of the missions (g_Saves) for the game types in mask:
 // the maps of the packs, then the maps (*.bms) of the disk. The title and
 // the briefing come from the text file of the map (<map>.bin), else from
@@ -75,14 +73,12 @@ int ListMissions(unsigned int mask)
 {
     int n;
     int i;
-    int off;
     int j;
     PFF *pff;
     HANDLE h;
     char *p;
     STRINGPRIM *none;
     TEXTENTRY *e;
-    SAVEGAME *s;
     char hdr[0x268];
     WIN32_FIND_DATA fd;
 
@@ -92,103 +88,100 @@ int ListMissions(unsigned int mask)
         pff = file_GetPff(i);
         if (!pff)
             continue;
-        for (j = 0, s = &g_Saves[n], off = 0; j < (int)pff->hdr.count; j++, off += sizeof(PFFENTRY)) {
-            if (!HasExtension(((PFFENTRY *)((char *)pff->entries + off))->name, ".bms"))
+        for (j = 0; j < (int)pff->hdr.count; j++) {
+            if (!HasExtension(((PFFENTRY *)pff->entries)[j].name, ".bms"))
                 continue;
-            ReadMapHeader(((PFFENTRY *)((char *)pff->entries + off))->name, hdr);
+            ReadMapHeader(((PFFENTRY *)pff->entries)[j].name, hdr);
             if (!(mask & MAPHDR_FLAGS(hdr)))
                 continue;
-            strncpy(s->name, ((PFFENTRY *)((char *)pff->entries + off))->name, 0x104);
-            s->valid = 0;
-            strcpy(s->desc, s->name);
-            SetExtension(s->desc, "bin");
-            if (pff_Exists(s->desc, pff))
-                s->image = text_Load(s->desc, 0x2000);
-            if (s->image) {
-                e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+            strncpy(g_Saves[n].name, ((PFFENTRY *)pff->entries)[j].name, 0x104);
+            g_Saves[n].valid = 0;
+            strcpy(g_Saves[n].desc, g_Saves[n].name);
+            SetExtension(g_Saves[n].desc, "bin");
+            if (pff_Exists(g_Saves[n].desc, pff))
+                g_Saves[n].image = text_Load(g_Saves[n].desc, 0x2000);
+            if (g_Saves[n].image) {
+                e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "TITLE");
                 if (e && e->text) {
-                    strcpy(s->text, e->text);
+                    strcpy(g_Saves[n].text, e->text);
                 } else {
-                    p = strchr(s->desc, '.');
+                    p = strchr(g_Saves[n].desc, '.');
                     if (p)
                         *p = 0;
-                    s->text[0] = 0;
+                    g_Saves[n].text[0] = 0;
                 }
-                e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "BRIEFING");
                 if (e && e->text) {
-                    s->brief2 = e->text;
+                    g_Saves[n].brief2 = e->text;
                 } else {
                     none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                     if (none && none->text)
-                        s->brief2 = none->text;
+                        g_Saves[n].brief2 = none->text;
                 }
             } else {
                 if (MAPHDR_NAME(hdr)[0]) {
-                    strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                    strncpy(g_Saves[n].desc, MAPHDR_NAME(hdr), 0xff);
                 } else {
-                    p = strchr(s->desc, '.');
+                    p = strchr(g_Saves[n].desc, '.');
                     if (p)
                         *p = 0;
-                    s->text[0] = 0;
+                    g_Saves[n].text[0] = 0;
                 }
                 none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                 if (none && none->text)
-                    s->brief2 = none->text;
+                    g_Saves[n].brief2 = none->text;
             }
             n++;
-            s++;
         }
     }
     h = FindFirstFile("*.bms", &fd);
     if (h != INVALID_HANDLE_VALUE) {
-        s = &g_Saves[n];
         do {
             ReadPackMapHeader(fd.cFileName, hdr);
             if (mask & MAPHDR_FLAGS(hdr)) {
-                strncpy(s->name, fd.cFileName, 0x104);
-                s->valid = 1;
-                strcpy(s->desc, s->name);
-                SetExtension(s->desc, "bin");
-                if (file_Exists(s->desc))
-                    s->image = text_Load(s->desc, 0x2000);
-                if (s->image) {
-                    e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                strncpy(g_Saves[n].name, fd.cFileName, 0x104);
+                g_Saves[n].valid = 1;
+                strcpy(g_Saves[n].desc, g_Saves[n].name);
+                SetExtension(g_Saves[n].desc, "bin");
+                if (file_Exists(g_Saves[n].desc))
+                    g_Saves[n].image = text_Load(g_Saves[n].desc, 0x2000);
+                if (g_Saves[n].image) {
+                    e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "TITLE");
                     if (e && e->text) {
-                        strcpy(s->text, e->text);
+                        strcpy(g_Saves[n].text, e->text);
                     } else {
-                        p = strchr(s->desc, '.');
+                        p = strchr(g_Saves[n].desc, '.');
                         if (p)
                             *p = 0;
-                        s->text[0] = 0;
+                        g_Saves[n].text[0] = 0;
                     }
-                    e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                    e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "BRIEFING");
                     if (e && e->text) {
-                        s->brief2 = e->text;
+                        g_Saves[n].brief2 = e->text;
                     } else {
                         none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                         if (none && none->text)
-                            s->brief2 = none->text;
+                            g_Saves[n].brief2 = none->text;
                     }
                 } else {
                     if (MAPHDR_NAME(hdr)[0]) {
-                        strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                        strncpy(g_Saves[n].desc, MAPHDR_NAME(hdr), 0xff);
                     } else {
-                        p = strchr(s->desc, '.');
+                        p = strchr(g_Saves[n].desc, '.');
                         if (p)
                             *p = 0;
-                        s->text[0] = 0;
+                        g_Saves[n].text[0] = 0;
                     }
                     if (MAPHDR_BRIEF(hdr)[0]) {
-                        strncpy(s->brief, MAPHDR_BRIEF(hdr), 0xff);
+                        strncpy(g_Saves[n].brief, MAPHDR_BRIEF(hdr), 0xff);
                     } else {
                         none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                         if (none && none->text)
-                            s->brief2 = none->text;
+                            g_Saves[n].brief2 = none->text;
                     }
                 }
                 n++;
-                s++;
-            }
+                }
         } while (FindNextFile(h, &fd));
         FindClose(h);
     }
@@ -552,8 +545,8 @@ void SetCampaign_chooser(BUTTONPRIM *b, int state)
     }
 }
 
-// 0x4e0010 (near: esi and edi change places in the search loop, and the
-// store of g_9f1fc4 comes later; tried: the two stores in the other order,
+// 0x4e0010 (near: esi and edi change places in the search loop, 9
+// instructions; SetMission has the same loop and is identical. Tried:
 // the operands of the tests, a local copy of kind): the hover of a button of the list of the missions (as
 // SetMission): the mission of the line becomes the current mission, its
 // briefing goes into the text PARAM2, its loadout to the pilot. Retail
@@ -606,9 +599,9 @@ found:
     text = s->brief[0] ? s->brief : s->brief2;
     txt_SetBuffer(b->param2, text, strlen(text), menus_TextDone, menus_TextDone);
     strcpy(g_9f1f62, s->name);
-    g_CurMission = s;
     g_9f1fc4 = s->valid;
-    camp = SAVECAMPAIGN(s);
+    g_CurMission = s;
+    camp = SAVECAMPAIGN(g_CurMission);
     if (camp > 0) {
         g_Pilot->campaign = camp;
         if (g_Pilot->campaign > g_Pilot->numCampaigns)
@@ -819,7 +812,16 @@ int ParseMisList(TOKENS *t)
 #define MISSIONDONE(r, c, m) \
     ((r)->used == (c) && (r)->unknown01 == (m) && (r)->unknown02 > (r)->unknown03)
 
-// near: the registers and the order of some blocks.
+// near (15 bytes less). Wave 4: g_Saves[n], g_Campaigns[idx] and the
+// records of the pilot are indexed (no pointer locals); the campaigns are
+// a `for` loop; one `locked` label. Left: (1) the pointer of the records
+// is at +3 in retail (`lea 0xd7(%ecx)`), at +1 here; the order of the
+// tests in MISSIONDONE and an inline function do not give it. (2) Retail
+// loads the campaign and the mission of the save into edi at each turn
+// (`mov -0x410(%ebx),%edi; cmp %edi,%ecx`), ours compares with memory.
+// (3) After FindClose retail loads n into edi and returns it from a
+// second epilogue; its zero register is esi. (4) In the first loop
+// retail loads the flags before hdr[0x22a].
 // 0x4e08d0: the list of the missions (g_Saves): the maps (*.bms) of the
 // disk that are not of a type in mask, then the missions of the campaigns
 // of MisList.txt that are in the packs, with their state for the pilot
@@ -832,18 +834,14 @@ int ListCampaignMissions(int mask)
     int super;
     int i;
     PFF *pff;
-    CAMPAIGN *c;
     int idx;
     int maxnum;
     int done;
     int j;
     int k;
-    CAMPAIGN *p;
-    MISSIONREC *r;
     char *dot;
     STRINGPRIM *none;
     TEXTENTRY *e;
-    SAVEGAME *s;
     char block[0x258];
     WIN32_FIND_DATA fd;
     char hdr[0x268];
@@ -853,60 +851,58 @@ int ListCampaignMissions(int mask)
     maxnum = -1;
     h = FindFirstFile("*.bms", &fd);
     if (h != INVALID_HANDLE_VALUE) {
-        s = &g_Saves[0];
         do {
             block[0] = 0;
-            ReadPackMapHeaderBlocks(fd.cFileName, hdr, s->loadout, block);
+            ReadPackMapHeaderBlocks(fd.cFileName, hdr, g_Saves[n].loadout, block);
             if (mask & MAPHDR_FLAGS(hdr))
                 continue;
-            strncpy(s->name, fd.cFileName, 0x104);
-            s->unknown518 = *(short *)(hdr + 0x242);
-            LoadoutAvail((int *)(s->loadout + 0x100), 0, block);
-            s->flags |= 1;
-            *(int *)(s->unknown728 + 0) = (unsigned char)hdr[0x22a];
-            s->valid = 1;
-            *(int *)(s->unknown728 + 4) = (unsigned char)hdr[0x22b];
-            strcpy(s->desc, s->name);
-            SetExtension(s->desc, "bin");
-            if (file_Exists(s->desc))
-                s->image = text_Load(s->desc, 0x2000);
-            if (s->image) {
-                e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+            strncpy(g_Saves[n].name, fd.cFileName, 0x104);
+            g_Saves[n].unknown518 = *(short *)(hdr + 0x242);
+            LoadoutAvail((int *)(g_Saves[n].loadout + 0x100), 0, block);
+            *(int *)(g_Saves[n].unknown728 + 0) = (unsigned char)hdr[0x22a];
+            g_Saves[n].flags |= 1;
+            g_Saves[n].valid = 1;
+            *(int *)(g_Saves[n].unknown728 + 4) = (unsigned char)hdr[0x22b];
+            strcpy(g_Saves[n].desc, g_Saves[n].name);
+            SetExtension(g_Saves[n].desc, "bin");
+            if (file_Exists(g_Saves[n].desc))
+                g_Saves[n].image = text_Load(g_Saves[n].desc, 0x2000);
+            if (g_Saves[n].image) {
+                e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "TITLE");
                 if (e && e->text) {
-                    strcpy(s->text, e->text);
+                    strcpy(g_Saves[n].text, e->text);
                 } else {
-                    dot = strchr(s->desc, '.');
+                    dot = strchr(g_Saves[n].desc, '.');
                     if (dot)
                         *dot = 0;
-                    s->text[0] = 0;
+                    g_Saves[n].text[0] = 0;
                 }
-                e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "BRIEFING");
                 if (e && e->text) {
-                    s->brief2 = e->text;
+                    g_Saves[n].brief2 = e->text;
                 } else {
                     none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                     if (none && none->text)
-                        s->brief2 = none->text;
+                        g_Saves[n].brief2 = none->text;
                 }
             } else {
                 if (MAPHDR_NAME(hdr)[0]) {
-                    strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                    strncpy(g_Saves[n].desc, MAPHDR_NAME(hdr), 0xff);
                 } else {
-                    dot = strchr(s->desc, '.');
+                    dot = strchr(g_Saves[n].desc, '.');
                     if (dot)
                         *dot = 0;
-                    s->text[0] = 0;
+                    g_Saves[n].text[0] = 0;
                 }
                 if (MAPHDR_BRIEF(hdr)[0]) {
-                    strncpy(s->brief, MAPHDR_BRIEF(hdr), 0xff);
+                    strncpy(g_Saves[n].brief, MAPHDR_BRIEF(hdr), 0xff);
                 } else {
                     none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                     if (none && none->text)
-                        s->brief2 = none->text;
+                        g_Saves[n].brief2 = none->text;
                 }
             }
             n++;
-            s++;
         } while (FindNextFile(h, &fd));
         FindClose(h);
     }
@@ -919,99 +915,96 @@ int ListCampaignMissions(int mask)
         super = 1;
     for (i = 0; i < g_NumPffs; i++) {
         pff = file_GetPff(i);
-        if (!pff || !g_Campaigns[0].name[0])
+        if (!pff)
             continue;
-        s = &g_Saves[n];
-        idx = -1;
-        c = g_Campaigns;
-        do {
-            if (c->num > maxnum)
-                maxnum = c->num;
-            if (pff_Exists(c->name, pff)) {
+        for (idx = 0; g_Campaigns[idx].name[0]; idx++) {
+            if (g_Campaigns[idx].num > maxnum)
+                maxnum = g_Campaigns[idx].num;
+            if (pff_Exists(g_Campaigns[idx].name, pff)) {
                 block[0] = 0;
-                ReadMapHeaderBlocks(c->name, hdr, s->loadout, block);
-                strncpy(s->name, c->name, 0x20);
-                s->unknown518 = *(short *)(hdr + 0x242);
-                LoadoutAvail((int *)(s->loadout + 0x100), 0, block);
-                *(int *)(s->unknown728 + 0) = (unsigned char)hdr[0x22a];
-                SAVECAMPAIGN(s) = c->num;
-                *(int *)(s->unknown728 + 4) = (unsigned char)hdr[0x22b];
-                *(int *)(s->name + 0x108) = c->needed;
-                s->flags = c->flags;
-                s->valid = 0;
-                strcpy(s->unknown110, c->param1);
+                ReadMapHeaderBlocks(g_Campaigns[idx].name, hdr, g_Saves[n].loadout, block);
+                strncpy(g_Saves[n].name, g_Campaigns[idx].name, 0x20);
+                g_Saves[n].unknown518 = *(short *)(hdr + 0x242);
+                LoadoutAvail((int *)(g_Saves[n].loadout + 0x100), 0, block);
+                *(int *)(g_Saves[n].unknown728 + 0) = (unsigned char)hdr[0x22a];
+                SAVECAMPAIGN(&g_Saves[n]) = g_Campaigns[idx].num;
+                *(int *)(g_Saves[n].unknown728 + 4) = (unsigned char)hdr[0x22b];
+                *(int *)(g_Saves[n].name + 0x108) = g_Campaigns[idx].needed;
+                g_Saves[n].flags = g_Campaigns[idx].flags;
+                g_Saves[n].valid = 0;
+                strcpy(g_Saves[n].unknown110, g_Campaigns[idx].param1);
                 done = 0;
-                r = PLAYERMISSIONS(g_Pilot);
-                for (j = 0; j < 128; j++, r++)
-                    if (MISSIONDONE(r, SAVECAMPAIGN(s), *(int *)(s->name + 0x108))) {
+                for (j = 0; j < 128; j++)
+                    if (MISSIONDONE(&PLAYERMISSIONS(g_Pilot)[j], SAVECAMPAIGN(&g_Saves[n]), *(int *)(g_Saves[n].name + 0x108))) {
                         done = 1;
                         break;
                     }
                 if (super || done)
-                    s->flags |= 1;
-                if (!(s->flags & 1)) {
-                    s->flags |= 2;
-                    if (*(int *)(s->name + 0x108) != 1 && !(c->flags & 0x10)) {
-                        if (c->flags & 0x20) {
-                            for (k = idx, p = c - 1; k >= 0; k--, p--) {
-                                if (p->num != maxnum || (p->flags & 0x20))
+                    g_Saves[n].flags |= 1;
+                if (!(g_Saves[n].flags & 1)) {
+                    g_Saves[n].flags |= 2;
+                    if (*(int *)(g_Saves[n].name + 0x108) != 1 && !(g_Campaigns[idx].flags & 0x10)) {
+                        if (g_Campaigns[idx].flags & 0x20) {
+                            for (k = idx - 1; k >= 0; k--) {
+                                if (g_Campaigns[k].num != maxnum || (g_Campaigns[k].flags & 0x20))
                                     break;
-                                r = PLAYERMISSIONS(g_Pilot);
-                                for (j = 0; j < 128; j++, r++)
-                                    if (MISSIONDONE(r, p->num, p->needed))
+                                done = 0;
+                                for (j = 0; j < 128; j++)
+                                    if (MISSIONDONE(&PLAYERMISSIONS(g_Pilot)[j], g_Campaigns[k].num, g_Campaigns[k].needed)) {
+                                        done = 1;
                                         break;
-                                if (j >= 128) {
-                                    s->flags |= 0x80000000;
-                                    break;
-                                }
+                                    }
+                                if (!done)
+                                    goto locked;
                             }
                         } else {
-                            r = PLAYERMISSIONS(g_Pilot);
-                            for (j = 0; j < 128; j++, r++)
-                                if (MISSIONDONE(r, SAVECAMPAIGN(s), *(int *)(s->name + 0x108) - 1))
+                            done = 0;
+                            for (j = 0; j < 128; j++)
+                                if (MISSIONDONE(&PLAYERMISSIONS(g_Pilot)[j], SAVECAMPAIGN(&g_Saves[n]), *(int *)(g_Saves[n].name + 0x108) - 1)) {
+                                    done = 1;
                                     break;
-                            if (j >= 128)
-                                s->flags |= 0x80000000;
+                                }
+                            if (!done) {
+locked:
+                                g_Saves[n].flags |= 0x80000000;
+                            }
                         }
                     }
                 }
-                strcpy(s->desc, s->name);
-                SetExtension(s->desc, "bin");
-                if (pff_Exists(s->desc, pff))
-                    s->image = text_Load(s->desc, 0x2000);
-                if (s->image) {
-                    e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                strcpy(g_Saves[n].desc, g_Saves[n].name);
+                SetExtension(g_Saves[n].desc, "bin");
+                if (pff_Exists(g_Saves[n].desc, pff))
+                    g_Saves[n].image = text_Load(g_Saves[n].desc, 0x2000);
+                if (g_Saves[n].image) {
+                    e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "TITLE");
                     if (e && e->text) {
-                        strcpy(s->text, e->text);
+                        strcpy(g_Saves[n].text, e->text);
                     } else {
-                        dot = strchr(s->desc, '.');
+                        dot = strchr(g_Saves[n].desc, '.');
                         if (dot)
                             *dot = 0;
-                        s->text[0] = 0;
+                        g_Saves[n].text[0] = 0;
                     }
-                    e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                    e = text_Find((TEXTRES *)g_Saves[n].image, "Info", "BRIEFING");
                     if (e && e->text) {
-                        s->brief2 = e->text;
+                        g_Saves[n].brief2 = e->text;
                     } else {
                         none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                         if (none && none->text)
-                            s->brief2 = none->text;
+                            g_Saves[n].brief2 = none->text;
                     }
                 } else {
-                    dot = strchr(s->desc, '.');
+                    dot = strchr(g_Saves[n].desc, '.');
                     if (dot)
                         *dot = 0;
-                    s->text[0] = 0;
+                    g_Saves[n].text[0] = 0;
                     none = (STRINGPRIM *)string_Find("NO_BRIEFING");
                     if (none && none->text)
-                        s->brief2 = none->text;
+                        g_Saves[n].brief2 = none->text;
                 }
                 n++;
-                s++;
-            }
-            c++;
-            idx++;
-        } while (c->name[0]);
+                }
+        }
     }
     return n;
 }

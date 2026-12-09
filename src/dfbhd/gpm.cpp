@@ -2860,15 +2860,15 @@ GMaterial *CModel::MakeSurfBuffers2(GPMSURFDESC *s)
             n = 2;
             break;
         case 4:
-            if (!env) {
-                perm[41] = g_PShadere088b8;
-                st[0].mat = Ghw_NewColorStageMaterial(3, 1, 0, 0, PERM(perm), pass);
-                STAGEI(&st[0], 0x08) = g_VShadere0ca38;
-                STAGEB(&st[0], 0x07) = fog0;
-            } else {
+            if (env) {
                 perm[41] = g_PShadere088bc;
                 st[0].mat = Ghw_NewColorStageMaterial(3, 1, 2, 0, PERM(perm), pass);
                 STAGEI(&st[0], 0x08) = g_VShadere088b4;
+                STAGEB(&st[0], 0x07) = fog0;
+            } else {
+                perm[41] = g_PShadere088b8;
+                st[0].mat = Ghw_NewColorStageMaterial(3, 1, 0, 0, PERM(perm), pass);
+                STAGEI(&st[0], 0x08) = g_VShadere0ca38;
                 STAGEB(&st[0], 0x07) = fog0;
             }
             st[0].mat->ClearFlag4();

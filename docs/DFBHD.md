@@ -1280,6 +1280,82 @@ file.
   two tests jumps back to the second test at the head
   (`~_ParticleManager`).
 
+* Wave 4 (r2). The type of the destination sets the constant of a
+  mask or an addition. `g = ((r - 0x100) << 8 ...)` into an `int`
+  global keeps `add $0xffffff00`; into an `unsigned` global VC6 makes
+  it 0xff00 (`farp.cpp` `ParseFarp`, the colours of the file are
+  `int`). `cw += (size >> 2) & ~3` keeps the mask 0xfffffffc when `cw`
+  is an `int` and makes it 0x3ffffffc when `cw` is `unsigned`
+  (`gfont.cpp` `GFont::Create`).
+* A loop that fills a global array from a count: index the array
+  (`g_Saves[n].field`, `entries[j].name`) and do not keep a pointer
+  local (`s = &g_Saves[n]; s++`). VC6 then makes one pointer to a
+  field of the record and adds the size of the record at the end of
+  the loop, as retail does; a pointer local gives a second counter and
+  a larger frame (`mnusingle.cpp` `ListMissions` 0x4df180, identical
+  with this change only; `ListCampaignMissions` 0x4e08d0). An `if
+  (!array[0].name[0]) continue;` before a `do ... while
+  (c->name[0])` loop in a draft is the guard of a `for (idx = 0;
+  array[idx].name[0]; idx++)` loop.
+* The stack slots of spilled scalar locals can follow the order of
+  the statements that use them first. In `clientutil.cpp` `MsgSoldier`
+  the order of the statements `obj->field = local;` set the slots of
+  the locals; retail's slots gave the order of the statements.
+* Locals that are declared in the block that uses them (`for (int j =
+  0; ...)`, `int i = 0; int reg = 0x16;` at the start of a case,
+  `IDirect3DDevice8 *dev2 = Ghw_GetDevice();` in each block) give
+  retail's slots, the shared slots and the locals that get the dead
+  parameter slots (`mdtcache.cpp` `Unknown4fe810` 0x4fe810,
+  `Unknown500050` 0x500050: all the slots were correct at once). A
+  structure that only one block uses is declared in that block
+  (`glass.cpp` `BlastObject`: `IMPACT e` is the lowest slot of the
+  frame).
+* `&array[pass]` with the test `pass > 0` gives a signed compare of
+  the address (`cmpl $array,-8(%ebp); jle`); a pointer local `mp >
+  array` gives `jbe` (`Unknown4fe810`).
+* When retail reads a pointer member again at each use
+  (`d->pmat->...`), the source has a macro or the full expression,
+  not a local (`#define QPRIM(d) ((MDTPRIM *)(d)->pmat)`).
+* An exchange through two pointer locals (`a = &l[0]; n = &l[1]; t =
+  *a; *a = *n; *n = t;`) keeps the stores in the order of the source;
+  `t = l[0]; l[0] = l[1]; l[1] = t;` moves one store up.
+* `v >= 1.0f ? 0xff : v <= 0.0f ? 0 : calc` puts the zero arm before
+  the calculation; `v > 0.0f ? calc : 0` puts it after (`mdtcache.cpp`
+  `SetStageLight` 0x4fcec0).
+* A copy of three members (`c.x = o->pos.x; ...`) loads through the
+  base register; a copy of the structure (`c = o->pos;`) first makes
+  a pointer (`lea 0x8(%esi),%ecx; mov (%ecx),%edx; ...`). Retail has
+  the second form in `BlastObject` (0x492f70).
+* An `__asm` inline function whose result is not used stays in the
+  code. A function that is much shorter than retail's can lack such
+  calls: `BlastObject` lacked three `RowDot22` calls (270 bytes).
+* VC6 keeps the constant of a compare as the source has it: `x >=
+  0x100` is `cmp $0x100; jae`, `x > 0xff` is `cmp $0xff; ja`; `z <
+  -0x10000` is `cmpl $0xffff0000; jge`. nearcheck shows these as IMM
+  findings.
+* The stride of a loop pointer (`add $0x34,%esi`) gives the size of
+  the record: `glass.cpp` had `BLAST` with 0x2c bytes, the records are
+  the 0x34 bytes of `HOLE`.
+* A frame that is larger than ours by a multiple of the size of a
+  local, with code that fills the same structure at some places: the
+  code is an inline function. Each expansion has its own slots for the
+  locals of the function; locals of the caller share one slot
+  (`glass.cpp` `UpdateBlasts` 0x493670: four tests, eight vectors, 72
+  bytes).
+* A case that ends with an `if (...) { ...; break; }` and falls into
+  the next case shares the code of that case: retail's block order
+  (2/5/6/7, 3, 0, 1, 4) gave the order of the cases in the source
+  (`UpdateBlasts`).
+* A function that is identical in `build/try.sh` and near in the
+  linked image: read out/progress/datarefs.csv. `Unknown4fe810` named
+  a global of its own at 0xb8078c; the address is the member `m_6c`
+  of `g_GSysCaps` (0xb80720).
+* Tools: two compiles at the same time in one Wine prefix fail (C1083
+  on a temporary file): do not run `build/try.sh` while another
+  compile runs in the same prefix. `build/try.sh` finds the address of
+  a function only when the `// 0xADDR` line is not more than 15 lines
+  above it: put a long `// near:` note above the address line.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

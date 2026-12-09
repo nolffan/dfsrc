@@ -333,6 +333,12 @@ Sources: `src/dfbhd/`.
   velocity along the surface (`w + n * k`) and does not keep the result.
   It only multiplies the old velocity by the bounce factor. The particle
   thus keeps its direction into the surface.
+* `BlastObject` (0x492f70, `glass.cpp`), an object that is not a
+  soldier: after the loop over the parts it makes the inverse matrix of
+  the object, adds its translation to the position of the blast and
+  calculates the three dot products with the rows of the matrix (the
+  position of the blast in the space of the object). It does not keep
+  the results (harmless: lost work).
 * `_PtlEmitter::Vf28` (0x554960, `particle.cpp`) and the two draw
   functions of `ptlfiles.cpp` interpolate the size table of a particle in
   the wrong direction: the fraction `t` of the age multiplies the current

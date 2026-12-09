@@ -1612,8 +1612,13 @@ extern unsigned char g_9f2150;                               // 0x9f2150 (links.
 // starts a definition, "end" ends an action or the definition, the other
 // keys set the fields of the definition; the lines of an action go to the
 // parser of the actions). 1 stops the parse.
-// near: written from the Ghidra draft. The angles of "pos" and "tpos" all
-// come from the token 5 (docs/RETAIL_BUGS.md).
+// near (398 bytes less): written from the Ghidra draft. The angles of
+// "pos" and "tpos" all come from token[4] (docs/RETAIL_BUGS.md). Wave 4:
+// the token indexes were one too high (the key is token[0], +4). Left:
+// retail reads g_WeaponParse.unknown08 again at each use (`mov ABS,%edx;
+// add $0x1e3,%edx` for the name), where ours keeps `def` in ebx; the
+// "action" loop ends with a test `i < 9` after the loop; retail has fewer
+// copies of the epilogue (an if / else-if chain).
 int ParseWeapon(TOKENS *tokens, int line)
 {
     char *key;
@@ -1632,13 +1637,13 @@ int ParseWeapon(TOKENS *tokens, int line)
 
     if (!tokens)
         return 0;
-    key = tokens->token[1];
+    key = tokens->token[0];
     if (!_stricmp(key, "weapon")) {
         if (g_WeaponParse.unknown08) {
             WeaponError(((WEAPONDEF *)g_WeaponParse.unknown08)->name, 0, 0, "weapon didn't have an end");
             return 1;
         }
-        i = FindWeaponIndex(tokens->token[2]);
+        i = FindWeaponIndex(tokens->token[1]);
         if (i != -1)
             def = WeaponDef(i);
         else {
@@ -1651,7 +1656,7 @@ int ParseWeapon(TOKENS *tokens, int line)
         }
         g_WeaponParse.unknown08 = (int)def;
         if (!def) {
-            WeaponError(tokens->token[2], 0, 0, "need more space in table");
+            WeaponError(tokens->token[1], 0, 0, "need more space in table");
             return 1;
         }
         memset(def, 0, sizeof(WEAPONDEF));
@@ -1670,7 +1675,7 @@ int ParseWeapon(TOKENS *tokens, int line)
         def->animobj = 0;
         def->unknown17c = 0;
         def->unknownbc = 80.0f;
-        strcpy(((WEAPONDEF *)g_WeaponParse.unknown08)->name, tokens->token[2]);
+        strcpy(((WEAPONDEF *)g_WeaponParse.unknown08)->name, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "end")) {
@@ -1694,12 +1699,12 @@ int ParseWeapon(TOKENS *tokens, int line)
         return 0;
     }
     if (!_stricmp(key, "ammoclass_max_carry")) {
-        n = AmmoClass(tokens->token[2]);
+        n = AmmoClass(tokens->token[1]);
         if (!n) {
-            WeaponError(0, "ammoclass_max_carry", tokens->token[2], "unrecognized ammo class");
+            WeaponError(0, "ammoclass_max_carry", tokens->token[1], "unrecognized ammo class");
             return 0;
         }
-        g_MaxAmmo[n] = abs(atoi(tokens->token[3]));
+        g_MaxAmmo[n] = abs(atoi(tokens->token[2]));
     }
     def = (WEAPONDEF *)g_WeaponParse.unknown08;
     if (!def)
@@ -1710,184 +1715,184 @@ int ParseWeapon(TOKENS *tokens, int line)
     }
     if (!_stricmp(key, "action")) {
         for (i = 0; i < 9; i++)
-            if (!_stricmp(tokens->token[2], g_WeaponModes[i].name)) {
+            if (!_stricmp(tokens->token[1], g_WeaponModes[i].name)) {
                 g_WeaponParse.unknown00 = 1;
                 ParseAction(tokens, line, def->name);
                 def->actions[i] = CurrentAction();
                 g_WeaponParse.unknown04 = (int)def->actions[i];
                 return 0;
             }
-        name = tokens->token[2];
+        name = tokens->token[1];
         text = "invalid action";
         goto error;
     }
     if (!_stricmp(key, "category")) {
-        n = atoi(tokens->token[2]);
+        n = atoi(tokens->token[1]);
         if (n < 0 || n > 9) {
-            WeaponError(def->name, key, tokens->token[2], "category out of range, reset to zero");
+            WeaponError(def->name, key, tokens->token[1], "category out of range, reset to zero");
             n = 0;
         }
         def->slot = n;
         return 0;
     }
     if (!_stricmp(key, "rank")) {
-        n = atoi(tokens->token[2]);
+        n = atoi(tokens->token[1]);
         if (n < 0 || n > 24) {
-            WeaponError(def->name, key, tokens->token[2], "rank out of range, reset to zero");
+            WeaponError(def->name, key, tokens->token[1], "rank out of range, reset to zero");
             n = 0;
         }
         def->index = n;
         return 0;
     }
     if (!_stricmp(key, "statid")) {
-        def->id = atoi(tokens->token[2]);
+        def->id = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "clipsize")) {
-        def->unknown0c = atoi(tokens->token[2]);
+        def->unknown0c = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "startrounds")) {
-        def->unknown10 = atoi(tokens->token[2]);
+        def->unknown10 = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "classrounds")) {
         for (i = 0; i < 4; i++)
-            if (!_stricmp(tokens->token[2], g_ClassIndexes[i].name)) {
+            if (!_stricmp(tokens->token[1], g_ClassIndexes[i].name)) {
                 n = g_ClassIndexes[i].value;
                 if (n < 0 || n >= 4)
                     break;
-                def->classrounds[n] = atoi(tokens->token[3]);
+                def->classrounds[n] = atoi(tokens->token[2]);
                 return 0;
             }
-        name = tokens->token[2];
+        name = tokens->token[1];
         key = "classrounds";
         text = "unrecognized character type";
         goto error;
     }
     if (!_stricmp(key, "error_hip")) {
-        def->errorhip = (int)(atof(tokens->token[2]) * 65536.0);
+        def->errorhip = (int)(atof(tokens->token[1]) * 65536.0);
         return 0;
     }
     if (!_stricmp(key, "error_up")) {
-        def->errorup = (int)(atof(tokens->token[2]) * 65536.0);
+        def->errorup = (int)(atof(tokens->token[1]) * 65536.0);
         return 0;
     }
     if (!_stricmp(key, "round_type")) {
-        n = FindAmmoDef(tokens->token[2]);
+        n = FindAmmoDef(tokens->token[1]);
         if (n) {
             def->item = n;
             return 0;
         }
-        name = tokens->token[2];
+        name = tokens->token[1];
         text = "unknown round";
         key = "round_type";
         goto error;
     }
     if (!_stricmp(key, "special_hold")) {
-        def->specialhold = atoi(tokens->token[2]);
+        def->specialhold = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "attack_anim")) {
-        def->attackanim = atoi(tokens->token[2]);
+        def->attackanim = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "run_anim")) {
-        def->runanim = atoi(tokens->token[2]);
+        def->runanim = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "animadm")) {
-        strcpy(g_WeaponParse.text, tokens->token[2]);
+        strcpy(g_WeaponParse.text, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "animcal")) {
-        strcpy(g_WeaponParse.text, tokens->token[2]);
+        strcpy(g_WeaponParse.text, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "flags")) {
         for (i = 0; i < 15; i++)
-            if (!_stricmp(tokens->token[2], g_WeaponFlags[i].name)) {
+            if (!_stricmp(tokens->token[1], g_WeaponFlags[i].name)) {
                 def->flags |= g_WeaponFlags[i].value;
                 if (i < 15)
                     return 0;
                 break;
             }
-        WeaponError(def->name, "flag", tokens->token[2], "unrecognized flag");
+        WeaponError(def->name, "flag", tokens->token[1], "unrecognized flag");
         return 0;
     }
     if (!_stricmp(key, "charfilter")) {
         for (i = 0; i < 4; i++)
-            if (!_stricmp(tokens->token[2], g_ClassMasks[i].name)) {
+            if (!_stricmp(tokens->token[1], g_ClassMasks[i].name)) {
                 def->unknown2c |= g_ClassMasks[i].value;
                 if (i < 4)
                     return 0;
                 break;
             }
-        WeaponError(def->name, "charfilter", tokens->token[2], "unrecognized character type");
+        WeaponError(def->name, "charfilter", tokens->token[1], "unrecognized character type");
         return 0;
     }
     if (!_stricmp(key, "clipslot")) {
-        def->ammoslot = abs(atoi(tokens->token[2]));
+        def->ammoslot = abs(atoi(tokens->token[1]));
         return 0;
     }
     if (!_stricmp(key, "ammoclass")) {
-        def->ammoclass = AmmoClass(tokens->token[2]);
-        def->ammoper = abs(atoi(tokens->token[3]));
+        def->ammoclass = AmmoClass(tokens->token[1]);
+        def->ammoper = abs(atoi(tokens->token[2]));
         if (!def->ammoclass)
-            WeaponError(def->name, "ammoclass", tokens->token[2], "unrecognized ammo class");
+            WeaponError(def->name, "ammoclass", tokens->token[1], "unrecognized ammo class");
         return 0;
     }
     if (!_stricmp(key, "hudclipgfx")) {
-        if (file_ExistsEx(tokens->token[4])) {
-            WDF(def, int, 0x18c) = atoi(tokens->token[2]);
-            WDF(def, int, 0x190) = atoi(tokens->token[3]);
-            LoadHudTex(tokens->token[4], &WDF(def, int, 0x180));
+        if (file_ExistsEx(tokens->token[3])) {
+            WDF(def, int, 0x18c) = atoi(tokens->token[1]);
+            WDF(def, int, 0x190) = atoi(tokens->token[2]);
+            LoadHudTex(tokens->token[3], &WDF(def, int, 0x180));
             return 0;
         }
-        name = tokens->token[4];
+        name = tokens->token[3];
         text = "could not find file";
         goto error;
     }
     if (!_stricmp(key, "hudrndgfx")) {
-        if (!file_ExistsEx(tokens->token[7])) {
-            WeaponError(def->name, key, tokens->token[7], "could not find file");
+        if (!file_ExistsEx(tokens->token[6])) {
+            WeaponError(def->name, key, tokens->token[6], "could not find file");
             return 0;
         }
-        WDF(def, int, 0x1a0) = atoi(tokens->token[2]);
-        WDF(def, int, 0x1a4) = atoi(tokens->token[3]);
-        WDF(def, int, 0x1a8) = atoi(tokens->token[4]);
-        WDF(def, int, 0x1ac) = atoi(tokens->token[5]);
-        def->unknown1e2 = atoi(tokens->token[6]);
-        LoadHudTex(tokens->token[7], &WDF(def, int, 0x194));
+        WDF(def, int, 0x1a0) = atoi(tokens->token[1]);
+        WDF(def, int, 0x1a4) = atoi(tokens->token[2]);
+        WDF(def, int, 0x1a8) = atoi(tokens->token[3]);
+        WDF(def, int, 0x1ac) = atoi(tokens->token[4]);
+        def->unknown1e2 = atoi(tokens->token[5]);
+        LoadHudTex(tokens->token[6], &WDF(def, int, 0x194));
         return 0;
     }
     if (!_stricmp(key, "targetpitchmax")) {
-        WDF(def, int, 0xac) = atoi(tokens->token[2]) * 0xb60b60;
+        WDF(def, int, 0xac) = atoi(tokens->token[1]) * 0xb60b60;
         return 0;
     }
     if (!_stricmp(key, "targetpitchmin")) {
-        WDF(def, int, 0xb0) = atoi(tokens->token[2]) * -0xb60b60;
+        WDF(def, int, 0xb0) = atoi(tokens->token[1]) * -0xb60b60;
         return 0;
     }
     if (!_stricmp(key, "targetyawrange")) {
-        WDF(def, int, 0xb4) = atoi(tokens->token[2]) * 0xb60b60;
-        WDF(def, int, 0xb8) = atoi(tokens->token[2]) * -0xb60b60;
+        WDF(def, int, 0xb4) = atoi(tokens->token[1]) * 0xb60b60;
+        WDF(def, int, 0xb8) = atoi(tokens->token[1]) * -0xb60b60;
         return 0;
     }
     if (!_stricmp(key, "launchuserpoint")) {
-        strcpy(def->pointname, tokens->token[2]);
+        strcpy(def->pointname, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "soundfireloop")) {
-        strcpy(def->sound1name, tokens->token[2]);
+        strcpy(def->sound1name, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "soundtrailoff")) {
-        strcpy(def->sound2name, tokens->token[2]);
+        strcpy(def->sound2name, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "soundhead")) {
-        strcpy(def->soundsetname, tokens->token[2]);
+        strcpy(def->soundsetname, tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "pos")) {
@@ -1897,14 +1902,14 @@ int ParseWeapon(TOKENS *tokens, int line)
             goto error;
         }
         p = &WDF(def, int, 0x64);
-        p[0] = atoi(tokens->token[2]);
-        p[1] = atoi(tokens->token[3]);
-        p[2] = atoi(tokens->token[4]);
-        line = atoi(tokens->token[5]);
+        p[0] = atoi(tokens->token[1]);
+        p[1] = atoi(tokens->token[2]);
+        p[2] = atoi(tokens->token[3]);
+        line = atoi(tokens->token[4]);
         p[3] = (int)(line * 11930464.0f);
-        line = atoi(tokens->token[5]);
+        line = atoi(tokens->token[4]);
         p[4] = (int)(line * 11930464.0f);
-        line = atoi(tokens->token[5]);
+        line = atoi(tokens->token[4]);
         p[5] = (int)(line * 11930464.0f);
         memcpy(&WDF(def, int, 0x7c), &WDF(def, int, 0x64), 0x18);
         return 0;
@@ -1915,19 +1920,19 @@ int ParseWeapon(TOKENS *tokens, int line)
             return 0;
         }
         p = &WDF(def, int, 0x94);
-        p[0] = atoi(tokens->token[2]);
-        p[1] = atoi(tokens->token[3]);
-        p[2] = atoi(tokens->token[4]);
-        line = atoi(tokens->token[5]);
+        p[0] = atoi(tokens->token[1]);
+        p[1] = atoi(tokens->token[2]);
+        p[2] = atoi(tokens->token[3]);
+        line = atoi(tokens->token[4]);
         p[3] = (int)(line * 11930464.0f);
-        line = atoi(tokens->token[5]);
+        line = atoi(tokens->token[4]);
         p[4] = (int)(line * 11930464.0f);
-        line = atoi(tokens->token[5]);
+        line = atoi(tokens->token[4]);
         p[5] = (int)(line * 11930464.0f);
         return 0;
     }
     if (!_stricmp(key, "renderfov")) {
-        line = atoi(tokens->token[2]);
+        line = atoi(tokens->token[1]);
         def->unknownbc = (float)line;
         return 0;
     }
@@ -1935,23 +1940,23 @@ int ParseWeapon(TOKENS *tokens, int line)
         || !_stricmp(key, "gfx3") || !_stricmp(key, "gfxhands") || !_stricmp(key, "gfx1_sa")
         || !_stricmp(key, "gfx1_sb")) {
         loaded = 0;
-        depth = _stricmp(tokens->token[3], "nocheckdepth");
+        depth = _stricmp(tokens->token[2], "nocheckdepth");
         nopoint = g_Player9f1f38 == 2 && g_Multiplayer;
         team = (*(int *)&g_9f2150 > 8 && *(int *)&g_9f2150 < 13 && g_Multiplayer)
                || *(int *)&g_9f2150 == 4;
         if (!depth) {
             SetLoadFlags(0x300000, 0);
-            m = (char *)LoadGpmModel(tokens->token[2], &loaded);
+            m = (char *)LoadGpmModel(tokens->token[1], &loaded);
             SetLoadFlags(0, 0);
         } else
-            m = (char *)LoadGpmModel(tokens->token[2], &loaded);
+            m = (char *)LoadGpmModel(tokens->token[1], &loaded);
         if (!m) {
             text = "load failed";
-            name = tokens->token[2];
+            name = tokens->token[1];
             goto error;
         }
         if (!loaded)
-            WeaponError(def->name, key, tokens->token[2], "gfx already loaded");
+            WeaponError(def->name, key, tokens->token[1], "gfx already loaded");
         else {
             GetModelFns(*(int *)(m + 0x40), m + 0x70, &len);
             GetModelFns(*(int *)(m + 0x44), m + 0x74, &len);
@@ -1995,99 +2000,99 @@ int ParseWeapon(TOKENS *tokens, int line)
         return 0;
     }
     if (!_stricmp(key, "crosshair")) {
-        if (!file_ExistsEx(tokens->token[2])) {
-            WeaponError(def->name, key, tokens->token[2], "could not find file");
+        if (!file_ExistsEx(tokens->token[1])) {
+            WeaponError(def->name, key, tokens->token[1], "could not find file");
             return 0;
         }
-        LoadHudTex(tokens->token[2], &WDF(def, int, 0xd4));
+        LoadHudTex(tokens->token[1], &WDF(def, int, 0xd4));
         return 0;
     }
     if (!_stricmp(key, "hudicon")) {
-        if (file_ExistsEx(tokens->token[2])) {
-            LoadHudTex(tokens->token[2], &WDF(def, int, 0xe0));
+        if (file_ExistsEx(tokens->token[1])) {
+            LoadHudTex(tokens->token[1], &WDF(def, int, 0xe0));
             return 0;
         }
-        name = tokens->token[2];
+        name = tokens->token[1];
         text = "could not find file";
         goto error;
     }
     if (!_stricmp(key, "sights")) {
-        if (file_ExistsEx(tokens->token[2])) {
+        if (file_ExistsEx(tokens->token[1])) {
             p = &WDF(def, int, 0xec + def->unknown17c++ * 0x24);
-            LoadWeaponTexture(tokens->token[2], (WPNTEXTURE *)p, tokens->token[7]);
-            p[2] = atoi(tokens->token[3]);
-            p[3] = atoi(tokens->token[4]);
-            p[4] = atoi(tokens->token[5]);
-            p[5] = atoi(tokens->token[6]);
+            LoadWeaponTexture(tokens->token[1], (WPNTEXTURE *)p, tokens->token[6]);
+            p[2] = atoi(tokens->token[2]);
+            p[3] = atoi(tokens->token[3]);
+            p[4] = atoi(tokens->token[4]);
+            p[5] = atoi(tokens->token[5]);
             p[7] = 0;
             if (tokens->count < 8)
                 return 0;
-            if (!_stricmp(tokens->token[8], "scale"))
+            if (!_stricmp(tokens->token[7], "scale"))
                 p[7] = 1;
-            if (!_stricmp(tokens->token[8], "slide")) {
+            if (!_stricmp(tokens->token[7], "slide")) {
                 p[8] = 1;
-                p[6] = atoi(tokens->token[9]);
+                p[6] = atoi(tokens->token[8]);
             }
             return 0;
         }
-        name = tokens->token[2];
+        name = tokens->token[1];
         text = "could not find file";
         goto error;
     }
     if (!_stricmp(key, "loadout_menu_icon")) {
-        if (file_ExistsEx(tokens->token[2])) {
-            name = tokens->token[2];
+        if (file_ExistsEx(tokens->token[1])) {
+            name = tokens->token[1];
             len = strlen(name) < 0x20 ? strlen(name) : 0x20;
             strncpy(&WDF(def, char, 0x25b), name, len);
             return 0;
         }
-        name = tokens->token[2];
+        name = tokens->token[1];
         text = "could not find file";
         goto error;
     }
     if (!_stricmp(key, "loadout_menu_textid")) {
-        def->title = MenuText("WepDes", tokens->token[2]);
+        def->title = MenuText("WepDes", tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "weapon_class")) {
-        if (!_stricmp(tokens->token[2], "primary")) {
+        if (!_stricmp(tokens->token[1], "primary")) {
             WDF(def, int, 0x288) = 1;
             return 0;
         }
-        if (!_stricmp(tokens->token[2], "secondary")) {
+        if (!_stricmp(tokens->token[1], "secondary")) {
             WDF(def, int, 0x288) = 2;
             return 0;
         }
-        if (!_stricmp(tokens->token[2], "grenade")) {
+        if (!_stricmp(tokens->token[1], "grenade")) {
             WDF(def, int, 0x288) = 3;
             return 0;
         }
-        if (!_stricmp(tokens->token[2], "accessory")) {
+        if (!_stricmp(tokens->token[1], "accessory")) {
             WDF(def, int, 0x288) = 0;
             return 0;
         }
         return 0;
     }
     if (!_stricmp(key, "attachtextid")) {
-        WDF(def, char *, 0x284) = MenuText("overlays", tokens->token[2]);
+        WDF(def, char *, 0x284) = MenuText("overlays", tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "loadout_selectable")) {
-        WDF(def, int, 0x28c) = atoi(tokens->token[2]);
+        WDF(def, int, 0x28c) = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "loadout_subclasses")) {
-        WDF(def, int, 0x290) = atoi(tokens->token[2]);
+        WDF(def, int, 0x290) = atoi(tokens->token[1]);
         return 0;
     }
     if (!_stricmp(key, "scope_max_zero")) {
-        def->unknown30 = atoi(tokens->token[2]);
-        def->clipsize = atoi(tokens->token[3]);
-        def->rounds = atoi(tokens->token[4]);
+        def->unknown30 = atoi(tokens->token[1]);
+        def->clipsize = atoi(tokens->token[2]);
+        def->rounds = atoi(tokens->token[3]);
         return 0;
     }
     if (!_stricmp(key, "scope_max_mag")) {
-        def->unknown34 = atoi(tokens->token[2]);
+        def->unknown34 = atoi(tokens->token[1]);
         return 0;
     }
     return 0;
