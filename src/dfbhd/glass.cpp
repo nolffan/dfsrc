@@ -1410,6 +1410,43 @@ typedef void (*BLASTFN)(OBJECT *obj, BLAST *b, int dist, int radius);
     if ((c) < (a) - (h)) \
         d = (a) - (h) - (c)
 
+// 1 when the blast b sees the object o (both points 0x4000 higher).
+// Inline functions: each use has its own two vectors in retail's frame.
+inline int BlastSees(OBJECT *o, BLAST *b)
+{
+    VECTOR a;
+    VECTOR c;
+
+    a.x = o->pos.x;
+    a.y = o->pos.y;
+    c.x = b->pos.x;
+    c.y = b->pos.y;
+    a.z = o->pos.z + 0x4000;
+    c.z = b->pos.z + 0x4000;
+    return VisibleParts(o, 0, (AINODE *)&a, &c, 0, 1, 0);
+}
+
+inline int BlastSees2(OBJECT *o, BLAST *b)
+{
+    VECTOR a;
+    VECTOR c;
+
+    a.x = o->pos.x;
+    a.y = o->pos.y;
+    c.x = b->pos.x;
+    c.y = b->pos.y;
+    a.z = o->pos.z + 0x4000;
+    c.z = b->pos.z + 0x4000;
+    return VisibleParts2(o, 0, &a, &c, 0);
+}
+
+// near (12 bytes more; retail's frame, 0xb4). Wave 4: the order of the
+// cases of the switch (2/5/6/7, 3 that falls into 0, 1, 4), the inline
+// functions BlastSees and BlastSees2, the limits as retail has them.
+// Left: in the loop over the objects retail keeps d in edi and adx in
+// ecx (`lea (%ecx,%edx,2),%edi; sub (%esi),%eax`); ours loads b->pos.x
+// into ecx and keeps d in a slot. One variable for ady and hit does not
+// change it. The slots of fn, cone and r are 4 or 8 bytes lower.
 // 0x493670: the blasts of this frame (the marks of g_Holes; g_NumHoles is
 // set to 0): each kind (1 the soldiers, 2 and 4..7 the objects, 3 a hit
 // of the own side) has its radius (AMMODEF+0x48, the radius of the source
@@ -1441,13 +1478,24 @@ void UpdateBlasts(void)
     int hz;
     int hw;
     PARTICLE pt;
-    VECTOR a;
-    VECTOR c;
 
     b = (BLAST *)g_Holes;
     for (i = 0; i < g_NumHoles; i++, b++) {
         cone = b->ammo ? FIELD(b->ammo, 0x4c, int) : 0;
         switch (b->kind) {
+        case 2:
+        case 5:
+        case 6:
+        case 7:
+            fn = BlastObject;
+            radius = FIELD(b->ammo, 0x48, int);
+            break;
+        case 3:
+            if (HasCharAttr(FIELD(b->src, 0x244, char), 8)) {
+                radius = FIELD(b->ammo, 0x48, int);
+                fn = (BLASTFN)FriendlyHit;
+                break;
+            }
         case 0:
             fn = 0;
             radius = 0;
@@ -1458,22 +1506,6 @@ void UpdateBlasts(void)
             if (HasCharAttr(FIELD(b->src, 0x244, char), 4))
                 radius += 0x10000;
             break;
-        case 2:
-        case 5:
-        case 6:
-        case 7:
-            radius = FIELD(b->ammo, 0x48, int);
-            fn = BlastObject;
-            break;
-        case 3:
-            if (!HasCharAttr(FIELD(b->src, 0x244, char), 8)) {
-                fn = 0;
-                radius = 0;
-                break;
-            }
-            radius = FIELD(b->ammo, 0x48, int);
-            fn = (BLASTFN)FriendlyHit;
-            break;
         case 4:
             radius = FIELD(b->ammo, 0x48, int);
             fn = BlastObject;
@@ -1481,8 +1513,8 @@ void UpdateBlasts(void)
                 radius = b->src->radius;
             break;
         }
-        if (FIELD(b, 0x2c, float) != 0.0f)
-            radius = (int)(FIELD(b, 0x2c, float) * 65536.0f);
+        if (b->unknown2c != 0.0f)
+            radius = (int)(b->unknown2c * 65536.0f);
         if (!radius)
             continue;
         if (!(b->ammo->unknown00 & 0x1000000)) {
@@ -1507,7 +1539,7 @@ void UpdateBlasts(void)
                     continue;
                 if (!FIELD(o, 0xf8, int)) {
                     if (b->kind == 1) {
-                        if (!g_Multiplayer || FIELD(b->ammo, 0x44, int) < hit)
+                        if (!g_Multiplayer || hit > FIELD(b->ammo, 0x44, int))
                             if (abs((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - b->angle.x) > cone)
                                 continue;
                     } else if (cone) {
@@ -1529,26 +1561,14 @@ void UpdateBlasts(void)
                     if (g_Multiplayer && (g_GameFlags & 0x200) && (src = b->src) != 0
                         && o->side == src->side && o != src && b->kind != 3)
                         continue;
-                    if (b->kind == 1 || b->kind == 3) {
-                        a.x = o->pos.x;
-                        a.y = o->pos.y;
-                        c.x = b->pos.x;
-                        c.y = b->pos.y;
-                        a.z = o->pos.z + 0x4000;
-                        c.z = b->pos.z + 0x4000;
-                        if (!VisibleParts(o, 0, (AINODE *)&a, &c, 0, 1, 0))
-                            continue;
-                    } else {
+                    if (b->kind != 1 && b->kind != 3) {
                         if (radius > 0x10000) {
-                            a.x = o->pos.x;
-                            a.y = o->pos.y;
-                            c.x = b->pos.x;
-                            c.y = b->pos.y;
-                            a.z = o->pos.z + 0x4000;
-                            c.z = b->pos.z + 0x4000;
-                            if (!VisibleParts2(o, 0, &a, &c, 0))
+                            if (!BlastSees2(o, b))
                                 continue;
                         }
+                    } else {
+                        if (!BlastSees(o, b))
+                            continue;
                     }
                 }
                 FIELD(o, 0x15e, short) = (short)b->unknown28;
@@ -1634,13 +1654,7 @@ hurt:
                 if (hit > d)
                     continue;
                 if (radius > 0x10000) {
-                    a.x = o->pos.x;
-                    a.y = o->pos.y;
-                    c.x = b->pos.x;
-                    c.y = b->pos.y;
-                    a.z = o->pos.z + 0x4000;
-                    c.z = b->pos.z + 0x4000;
-                    if (!VisibleParts2(o, 0, &a, &c, 0))
+                    if (!BlastSees2(o, b))
                         continue;
                 }
                 if (g_Multiplayer && (o->def->flags & 0x8000) && b->src && o->side == b->src->side)
@@ -1702,13 +1716,7 @@ hurt:
                 if (hit > radius)
                     continue;
                 if (radius > 0x10000) {
-                    a.x = o->pos.x;
-                    a.y = o->pos.y;
-                    c.x = b->pos.x;
-                    c.y = b->pos.y;
-                    a.z = o->pos.z + 0x4000;
-                    c.z = b->pos.z + 0x4000;
-                    if (!VisibleParts2(o, 0, &a, &c, 0))
+                    if (!BlastSees2(o, b))
                         continue;
                 }
                 BlastGlass(o, b, FIELD(b->ammo, 0x48, int), "GLASS1");
