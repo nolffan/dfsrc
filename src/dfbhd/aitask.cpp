@@ -1054,8 +1054,8 @@ int _AITeamTaskAttackRoom::Update()
             x = lobj->pos.x;
             yaw = (unsigned int)lobj->yaw >> 24;
             b = &g_AINodes.data[tn->e.data[0]];
-            d0 = ((unsigned int)(int)(atan2((double)(y - b->y), (double)(x - b->x)) * (2147483648.0 / 3.14159265358979)) >> 24) - yaw;
-            d1 = ((unsigned int)(int)(atan2((double)(y - a->y), (double)(x - a->x)) * (2147483648.0 / 3.14159265358979)) >> 24) - yaw;
+            d0 = ((unsigned int)(int)(atan2((double)(y - b->y), (double)(x - b->x)) * RAD2ANGLE) >> 24) - yaw;
+            d1 = ((unsigned int)(int)(atan2((double)(y - a->y), (double)(x - a->x)) * RAD2ANGLE) >> 24) - yaw;
             side = abs(d1) <= abs(d0);
             m = team->members.size();
             for (i = 0; i < m; i++) {

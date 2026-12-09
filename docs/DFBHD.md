@@ -488,6 +488,53 @@ file.
   closes loops with a second exit at the end (`if (cover >= 1.0f)
   break;`): `FindCoverPath` 0x408a30.
 
+* Inlining is all-or-nothing for one callee in one file: with 8 dead
+  locals in `ExpandAB` (`clientmsg.cpp`) VC6 expands all its 47 uses in
+  `MsgCanned`, with 9 it expands none. 400 more calls in the caller or a
+  cast of the function do not change this. When retail expands some uses
+  and calls others, the source has two functions: an inline copy
+  (`ExpandNames`) and the function that retail calls, with `#pragma
+  auto_inline(off)` around it.
+* VC6 joins the tails of two blocks only when their code names the same
+  symbols. A buffer declared in each block (`char name1[0x200];` after
+  the `char *text = ...` of each case), not one buffer for the function,
+  keeps apart the tails that retail does not join, and the buffers share
+  their stack slots (`MsgCanned` 0x41d6d0).
+* `if (a != P && !g) break; if (a == P) c = -1; else c = K;` (two `if`s)
+  gives retail's threaded tests with the `c = -1; jmp` block after the
+  next jump; `c = a == P ? -1 : K;` gives `setne; dec; and; add`. Retail
+  has the two forms in one function (`MsgCanned`).
+* `snd = DEFAULT;` before a `switch` whose cases set snd (with `default:
+  vx = 0; break;`) moves the load of the default before the jump table
+  (`MsgCanned`, case 19).
+* VC6 makes one constant of `x * c1 * c2` (doubles also). When retail has
+  two products (`fmull 1/360; fmull 4294967295.0`), the source has a
+  local between them: `double turns = atof(s) * (1.0 / 360.0); v =
+  (int)(turns * 4294967295.0);` (`ParseItemDef` 0x464350, "max_angle").
+* In a float product VC6 loads a global operand first: `l->r *
+  l->intensity * g_LightColor[0]` starts with `flds g_LightColor`. For
+  retail's `flds l->r; fmuls l->intensity; fmuls g_LightColor` write
+  `g_LightColor[0] * (l->r * l->intensity)` (`DrawLightHalos` 0x50de30).
+* `v *= f` (D3DXVECTOR3, an inline with a float parameter) with a
+  variable f multiplies from memory (`fmuls f` three times). When retail
+  keeps the factor on the FPU stack (`fmul %st(1),%st` three times, then
+  `fstp %st(0)`), the argument is an expression: `right *= (hr = rad *
+  0.5f); up *= rad * 0.5f;` (the second is retail's `flds hr` from the
+  common subexpression) (`DrawLightHalos`).
+* `(f() ? 2 : 3) + (g() ? 0 : 1)` gives `neg; sbb; add $3` and `neg; sbb;
+  inc`; `4 - (f() != 0) - (g() != 0)` gives `setne` and two `sub`
+  (`UpdateDialogSounds` 0x4bdbf0).
+* Two global arrays that retail reads from one pointer in a loop
+  (`mov (%ebx)` and `mov -0x18(%ebx)`) are one structure; two globals
+  give two indexed operands (`g_DlgVoices`, `UpdateDialogSounds`).
+* A local of an `__asm` block that retail loads, shifts in a register and
+  stores (`mov len,%ecx; shl $8,%ecx; mov %ecx,n`) is a second local (`n
+  = len << 8;`); `len <<= 8` shifts in memory, and the registers of the
+  code that follows change (`DrawRainSplashes` 0x50f5a0).
+* A pointer loop over a global array that retail ends with a signed
+  compare (`cmp $end,%ebx; jl`) is an index loop (`for (i = 0; i < 256;
+  i++)` with `g_Splashes[i]`); `s < &g_Splashes[256]` gives `jb`
+  (`DrawRainSplashes`).
 * `(float)(a + b) + (float)g` gives `fiadd g`. When retail loads g with
   `fild` and adds with `faddp`, the source converts g first into the
   float local: `t = (float)g; t = (float)(a + b) + t;` (`MissionRating`

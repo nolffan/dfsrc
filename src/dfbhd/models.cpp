@@ -551,9 +551,16 @@ void DrawRainSplashes(void);
 
 // 0x50f5a0: the splashes that face the sun less than 0.98: each at its
 // place from the eye, its value a random step towards base.
-// near: the schedule of the loop (retail loads the angles of the eye first
-// and keeps the copy of &sun before the start of s), and `len <<= 8' is a
-// shift in memory for us, in ecx for retail.
+// near: one operand pair is left (442 bytes, retail 441). At 0x50f68f
+// retail loads the x of the eye into eax and adds the x of the splash
+// from memory (`mov 0x715934,%eax` ... `add (%ebx),%eax`); ours loads the
+// x of the splash and adds the x of the eye. Tried for that sum: the two
+// orders of the operands, `=` then `+=`, a copy of the eye position
+// (`p.pos = g_EyePos`, a local VECTOR, three int locals), casts
+// (unsigned, int pointers), g_Splashes[i] without the macro. Wave 4
+// found the other forms: an index loop (retail compares with `jl`), the
+// length in a second local (`n = len << 8`), model set after the test,
+// the angles before the position.
 void DrawRainSplashes(void)
 {
     CModel *model;
@@ -562,9 +569,9 @@ void DrawRainSplashes(void)
     D3DXMATRIX m;
     int r;
 
-    model = g_Splash;
-    if (!model)
+    if (!g_Splash)
         return;
+    model = g_Splash;
     SunDir(&sun);
     {
         int len;
@@ -588,41 +595,45 @@ void DrawRainSplashes(void)
             fsqrt
             fistp len
         }
-        if ((len <<= 8) != 0) {
+        int n;
+
+        n = len << 8;
+        if (n) {
             __asm {
                 mov eax, 0x10000
-                mov ecx, len
+                mov ecx, n
                 cdq
                 shld edx, eax, 16
                 shl eax, 16
                 idiv ecx
-                mov len, eax
+                mov n, eax
                 mov eax, sun.x
-                imul len
+                imul n
                 shrd eax, edx, 16
                 mov sun.x, eax
                 mov eax, sun.y
-                imul len
+                imul n
                 shrd eax, edx, 16
                 mov sun.y, eax
                 mov eax, sun.z
-                imul len
+                imul n
                 shrd eax, edx, 16
                 mov sun.z, eax
             }
         }
     }
     {
-        SPLASH *s;
+        int i;
 
-        for (s = g_Splashes; s < &g_Splashes[256]; s++) {
+        for (i = 0; i < 256; i++) {
+#define s (&g_Splashes[i])
             if (WeatherDot(&s->normal, &sun) <= 0xfae1) {
-                p.pos.x = g_EyePos.x + s->pos.x;
-                p.pos.y = g_EyePos.y + s->pos.y;
-                p.pos.z = g_EyePos.z + s->pos.z;
                 p.angle.x = g_EyeAngle.x;
                 p.angle.y = g_EyeAngle.y;
                 p.angle.z = 0;
+                p.pos.x = g_EyePos.x + s->pos.x;
+                p.pos.y = g_EyePos.y + s->pos.y;
+                p.pos.z = g_EyePos.z + s->pos.z;
                 __asm {
                     mov eax, g_WeatherSeed
                     rol eax, 11
@@ -638,6 +649,7 @@ void DrawRainSplashes(void)
                 m = *FMulMatrix(&g_ViewFMatrix, &m);
                 DrawModels((int)model->verts, &m);
             }
+#undef s
         }
     }
 }

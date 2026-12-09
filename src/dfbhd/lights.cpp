@@ -1088,7 +1088,16 @@ inline int HaloDist(int x, int y, int z)
 // 0x50de30: the halos of the lights: three quads that face the eye at
 // each light that can be seen (masked: only the lights of the objects
 // that are drawn), faded by the fog, in batches of 32 quads.
-// near: the x87 order of the corners.
+// near: the x87 order of the corners. Wave 4 (2140 of 2220 bytes):
+// retail keeps the factor of `right *=` and `up *=` on the FPU stack
+// (`fmul %st(1),%st`, 0x50e18b): the argument is an expression, not a
+// variable (done for these two: `right *= (hr = rad * 0.5f); up *= rad *
+// 0.5f;`). The colour product starts with l->r (0x50e087): `g_LightColor[0]
+// * (l->r * l->intensity)` (done). Not done: the same check for `dir *=
+// off`, `right *= 0.66f` and the code after 0x50e1c2 (the direction: retail
+// keeps dir.y in a slot, ours keeps other terms), and the zero stores of
+// the prologue (retail has 7 more at 0x50de5f: probably a larger local
+// aggregate that is set to 0).
 void DrawLightHalos(int masked)
 {
     HALOVTX verts[0xc0];
@@ -1156,9 +1165,9 @@ void DrawLightHalos(int masked)
         if (HaloDepth(CAMROW0, &p) + CAMROW0T <= CAMNEAR)
             continue;
         rad = l->radius * (1.0f / 65536.0f);
-        col[0] = l->r * l->intensity * g_LightColor[0] * 0.0625f;
-        col[1] = l->g * l->intensity * g_LightColor[1] * 0.0625f;
-        col[2] = l->b * l->intensity * g_LightColor[2] * 0.0625f;
+        col[0] = g_LightColor[0] * (l->r * l->intensity) * 0.0625f;
+        col[1] = g_LightColor[1] * (l->g * l->intensity) * 0.0625f;
+        col[2] = g_LightColor[2] * (l->b * l->intensity) * 0.0625f;
         if (l->flicker) {
             g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
             fc = FlickerColor(l->flicker);
@@ -1169,9 +1178,8 @@ void DrawLightHalos(int masked)
         VecToD3D((D3DVECTOR *)&c, &p);
         MatrixRow0((MATRIX *)&g_b808c8, (VECTOR *)&right);
         MatrixRow1((MATRIX *)&g_b808c8, (VECTOR *)&up);
-        hr = rad * 0.5f;
-        right *= hr;
-        up *= hr;
+        right *= (hr = rad * 0.5f);
+        up *= rad * 0.5f;
         dir.x = g_b808c8._41 - c.x;
         dir.y = g_b808c8._42 - c.y;
         dir.z = g_b808c8._43 - c.z;

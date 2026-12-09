@@ -1149,7 +1149,9 @@ void ReloadObjects(int show)
 }
 
 // 0x4b5740: starts the effects of the user points of all the things and
-// vehicles whose definition names one.
+// vehicles whose definition names one. Retail does not expand it in
+// StartMission.
+#pragma auto_inline(off)
 void StartAllPointEffects(void)
 {
     int i;
@@ -1163,6 +1165,7 @@ void StartAllPointEffects(void)
             && !(g_Objects2[i].def->flags & 2))
             StartPointEffects(&g_Objects2[i]);
 }
+#pragma auto_inline(on)
 
 // 0x4b57e0: loads the fonts of the game for a screen width.
 void LoadGameFonts(int width)
@@ -3086,7 +3089,7 @@ inline void LoadMissionTerrain(int full)
         LoadPolytrn(&MHF(char, 0x44), &MHF(char, 0xdc));
         InitTerrain((g_715720 & 1) ? (MHF(int, 0x98) | 0xffff0000) << 15 : 0, g_715720 & 0x100000);
         LoadMessage(g_NoText, 0xff8040, 25);
-        Ghw_SetClearZ(0.99999f);
+        Ghw_SetClearZ(0.99996948f);
     }
 }
 
@@ -3095,7 +3098,15 @@ inline void LoadMissionTerrain(int full)
 // and its terrain, the definitions (ammunition, weapons, powerups), the
 // objects, the textures and the targets of the graphics, the music; waits
 // for a key after the load; then the player, the cinema and the triggers.
-// near: written from the Ghidra draft; not compared in detail.
+// near: written from the Ghidra draft; not compared in detail. Wave 4:
+// retail calls StartAllPointEffects (ours expanded it: 184 bytes more;
+// now 47 bytes more, 13035 of 12988). The values of the load screen
+// agree with retail's (the nearcheck IMM findings are alignment noise).
+// The first differences that are left: 0x4b95b1 (the order of the
+// blocks of the texts of the first load message: retail has the tests
+// of +0x2464 and +0x51c after the block that ours has first) and
+// 0x4b9d71 (retail has the code of LoadMissionTerrain in another
+// place).
 void StartMission(int restart)
 {
     int full;
