@@ -275,8 +275,15 @@ extern "C" int FindAmmoDef(char *name);                      // 0x40f520 (ammode
 // priorities, the two weapons, the chase, patrol and combat values, the
 // alert and the flags of the evasion and of the combat. The angles are
 // in degrees, the times in seconds (62.5 frames), the speeds in km/h.
-// near: retail pushes ebx after the test of tokens, and the order of the
-// tails that the compiler shares.
+// The parentheses around the products are necessary: without them VC6
+// folds the constants (1000.0, KMH, 65536.0) into one, and retail does
+// each multiply apart.
+// near: 6 bytes short. Retail pushes ebx after the test of tokens: its
+// first return has its own exit (pop edi; xor eax,eax; pop esi; pop ebp;
+// ret), ours jumps to the exit at the end of the function and thus
+// pushes ebx first; all the exits then pop in another order. Tried: the
+// type block and the switch as if/else with one return, a goto to the
+// last return (both 7156 bytes).
 int ParsePlane(TOKENS *tokens, int line)
 {
     if (!tokens)
@@ -369,9 +376,9 @@ int ParsePlane(TOKENS *tokens, int line)
         else if (!_stricmp(tokens->token[0], "max_chase_dist"))
             PLANEDEF(int, 0xbc) = (int)(atof(tokens->token[1]) * 65536.0);
         else if (!_stricmp(tokens->token[0], "patrol_speed"))
-            PLANEDEF(int, 0xc0) = (int)(atof(tokens->token[1]) * 1000.0 * KMH * 65536.0);
+            PLANEDEF(int, 0xc0) = (int)(((atof(tokens->token[1]) * 1000.0) * KMH) * 65536.0);
         else if (!_stricmp(tokens->token[0], "combat_speed"))
-            PLANEDEF(int, 0xc4) = (int)(atof(tokens->token[1]) * 1000.0 * KMH * 65536.0);
+            PLANEDEF(int, 0xc4) = (int)(((atof(tokens->token[1]) * 1000.0) * KMH) * 65536.0);
         else if (!_stricmp(tokens->token[0], "drive_skill")) {
             PLANEDEF(int, 0x20) = atoi(tokens->token[1]);
             if (PLANEDEF(int, 0x20) > 4)
@@ -494,15 +501,15 @@ int ParsePlane(TOKENS *tokens, int line)
         } else if (!_stricmp(tokens->token[0], "hunt_limit"))
             PLANEDEF(int, 0xc4) = (int)(atof(tokens->token[1]) * FRAMES);
         else if (!_stricmp(tokens->token[0], "patrol_climb"))
-            PLANEDEF(int, 0xd0) = (int)(atof(tokens->token[1]) * CLIMB * 65536.0);
+            PLANEDEF(int, 0xd0) = (int)((atof(tokens->token[1]) * CLIMB) * 65536.0);
         else if (!_stricmp(tokens->token[0], "patrol_speed"))
-            PLANEDEF(int, 0xc8) = (int)(atof(tokens->token[1]) * 1000.0 * KMH * 65536.0);
+            PLANEDEF(int, 0xc8) = (int)(((atof(tokens->token[1]) * 1000.0) * KMH) * 65536.0);
         else if (!_stricmp(tokens->token[0], "patrol_altitude"))
             PLANEDEF(int, 0xcc) = atoi(tokens->token[1]) << 16;
         else if (!_stricmp(tokens->token[0], "combat_climb"))
-            PLANEDEF(int, 0xdc) = (int)(atof(tokens->token[1]) * CLIMB * 65536.0);
+            PLANEDEF(int, 0xdc) = (int)((atof(tokens->token[1]) * CLIMB) * 65536.0);
         else if (!_stricmp(tokens->token[0], "combat_speed"))
-            PLANEDEF(int, 0xd4) = (int)(atof(tokens->token[1]) * 1000.0 * KMH * 65536.0);
+            PLANEDEF(int, 0xd4) = (int)(((atof(tokens->token[1]) * 1000.0) * KMH) * 65536.0);
         else if (!_stricmp(tokens->token[0], "combat_altitude"))
             PLANEDEF(int, 0xd8) = atoi(tokens->token[1]) << 16;
         else if (!_stricmp(tokens->token[0], "flight_skill") || !_stricmp(tokens->token[0], "drive_skill")) {
@@ -518,7 +525,7 @@ int ParsePlane(TOKENS *tokens, int line)
         else if (!_stricmp(tokens->token[0], "min_agl"))
             PLANEDEF(int, 0xe8) = (int)(atof(tokens->token[1]) * 65536.0);
         else if (!_stricmp(tokens->token[0], "min_speed"))
-            PLANEDEF(int, 0xec) = (int)(atof(tokens->token[1]) * 1000.0 * KMH * 65536.0);
+            PLANEDEF(int, 0xec) = (int)(((atof(tokens->token[1]) * 1000.0) * KMH) * 65536.0);
         else if (!_stricmp(tokens->token[0], "radio_distance"))
             PLANEDEF(int, 0xf0) = atoi(tokens->token[1]);
         else if (!_stricmp(tokens->token[0], "radio_delay"))

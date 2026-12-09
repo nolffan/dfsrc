@@ -418,7 +418,7 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
         return -ray.t;
     if (!(m = RayObjects(g_ObjectsB, g_NumObjectsB, &ray)))
         return -ray.t;
-    n = n - 1 + m - 1;
+    n = n - 1 + m;
     if (g_Sky.water && (a->z <= g_Sky.water || b->z <= g_Sky.water))
         n++;
     return n + 1;
