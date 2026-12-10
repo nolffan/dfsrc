@@ -406,6 +406,15 @@ void DrawOverlay(int unknown)
 // Tried in the m7 round, without result: the order of the declarations,
 // other names for q and next, the test written the other way, next in the
 // block of the loop, q set before e.
+// Wave 5: retail has a nop after `g_7f2c28 = 0` (`__asm nop`, now in the
+// source: the size is exact). Left (first difference at retail 0x425429):
+// retail keeps q in esi (pushed before the loop) and next in edi, and
+// computes `len + 10` in edx and the room in ecx; ours has q in edi, next
+// in esi, the length in ecx and the room in edx. No change from: a `for`,
+// a do-while, q set first, a local for the end, for the room or for the
+// length, the compare written the other way, `&pkt.data[n]`, `&pkt + 1`,
+// int and unsigned casts. A loop on `cur = e; e = e->next` gives q in esi
+// but other code for the test.
 void SendQueued(void)
 {
     unsigned long now;
@@ -442,6 +451,7 @@ void SendQueued(void)
     if (g_7f2c28) {
         GetTickCount();
         g_7f2c28 = 0;
+        __asm nop;
     }
     g_71f4ed = 0;
     g_71f4ee = 0;

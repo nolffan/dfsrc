@@ -139,14 +139,10 @@ void screen_DestroyAll(void)
     Print("[SCREEN] - %d primatives were destroyed.", prim_Destroy(&g_Screens));
 }
 
-/* near (610/610 bytes): retail puts the block of BMS and CINE (the call of
- * u.bms.fn) after the test of SCR_CINE; ours puts it at the end of the chain.
- * "(BMS || CINE) && fn" in one test puts it in retail's place, but then the
- * pointer goes in ecx (not eax) and a null fn goes on to the next tests.
- * Tried: an empty "if (!fn) ;", "else continue", "if (!fn) goto" the
- * end of the loop body, fn in a local. The p++ that only occurs
- * when !g_ScreenChanged gives retail's registers and its jump past the
- * add. */
+/* SCR_BMS and SCR_CINE have each their own branch with the same call:
+ * VC6 joins the two blocks at the place of the second. The p++ that only
+ * occurs when !g_ScreenChanged gives retail's registers and its jump past
+ * the add. */
 /* 0x5704b0: starts the items of the screen. */
 void screen_Open(char *name, int value)
 {
@@ -161,7 +157,10 @@ void screen_Open(char *name, int value)
         if (s && !_stricmp(s->name, name)) {
             if (s->type == SCR_WND)
                 wnd_Open(s->u.name);
-            else if (s->type == SCR_BMS || s->type == SCR_CINE) {
+            else if (s->type == SCR_BMS) {
+                if (s->u.bms.fn)
+                    s->u.bms.fn(&s->u);
+            } else if (s->type == SCR_CINE) {
                 if (s->u.bms.fn)
                     s->u.bms.fn(&s->u);
             } else if (s->type == SCR_MUSIC)

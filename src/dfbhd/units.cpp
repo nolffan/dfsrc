@@ -1487,6 +1487,14 @@ check:
 // `-(*(char *volatile *)&b.start - b.cur)` too, but both change the
 // registers (ListUnits, UnitJoin) and none makes a function identical.
 // Ten plain forms of the subtraction all give mov cur; sub start.
+// Wave 5: at the first site of UnitJoin retail loads start into ecx and
+// ours into edx (after `lea edx; lea eax; lea ecx` in both); at the second
+// site ours agrees. Plain forms with inline members (Len, Cur() - Start(),
+// two locals, a local len, the assignment in the argument, a MSGTRACE of
+// b.start or b.cur) give `sub mem`. `ServerSend(0xf, 1, 0x50, b.start,
+// b.cur - b.start)` gives retail's `mov start,%ecx; mov cur,%eax; sub
+// %ecx,%eax`, but then pushes ecx where retail pushes the constant
+// address of g_ServerMsg.data.
 // The text senders of this file (a note for UnitCreate, UnitJoin,
 // UnitInvite, UnitDisband, ListUnits). In retail each sender site is the
 // same sequence: the stores of the text buffer (start, size 0x400, end,
