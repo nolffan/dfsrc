@@ -2103,6 +2103,11 @@ void FindObjectPlane(OBJECT *obj)
 // Tried: IOTRACE(&name) (gives ebx and the slot, 3 bytes shorter); a
 // do-while in an if; name computed from j; char *volatile name; the
 // increments in the other order; obj->unknown1e0 = j in the else.
+// Wave 5: id used again for the name gives the same code as name. With
+// IOTRACE(&id) the name is in the slot of id as in retail (153 bytes): then
+// retail loads it again at the top of the loop, and adds 0x30 after the
+// load of numpoints; a cast `*(char **)&id` is folded, a volatile cast
+// gives other code.
 void AttachTo(OBJECT *obj, int id)
 {
     int j;
