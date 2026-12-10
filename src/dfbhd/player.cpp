@@ -718,8 +718,19 @@ int SelectWeaponId(int n)
 // 0x489680: the player takes the next weapon of the slot of n (slot * 25
 // + place) that he can fire; without a weapon in his hands, first the
 // weapon n or his first weapon. The dry sound when the slot has none.
-// near: retail keeps the player in ebx and n in its stack slot, and does
-// not keep slot * 25 in a register (registers).
+// near (455 of 470 bytes): retail keeps the player in ebx and n in its
+// stack slot, and does not keep slot * 25: it computes slot * 25 + n
+// again at each use (`lea (%esi,%esi,4),%eax; lea (%ecx,%eax,4),%ecx; add
+// %ecx,%eax`) and base only before the loop (-4). Wave 6: a dead trace of
+// &n (SLOTTRACE) gives retail's n in its slot and the player in ebx (426
+// bytes without it). Left: VC6 keeps slot * 25 of the first statement in
+// -4 for all uses. Tried, all with that common subexpression: `n -= (n /
+// 25) * 25`, `25 * slot`, `slot * 5 * 5`, an unsigned product, the trace
+// before the division. `n %= 25` stops it but gives `idiv` where retail
+// has `lea; lea; sub`. An inline function that takes &n, and the weapons
+// as a table of [10][25], give the 426 bytes again.
+void SlotTrace(const void *p);
+#define SLOTTRACE(p) { int slottrace = 0; if (slottrace) SlotTrace(p); }
 void SelectSlotWeapon(int n, int unused)
 {
     WEAPON *w;
@@ -734,6 +745,7 @@ void SelectSlotWeapon(int n, int unused)
         return;
     slot = n / 25;
     n -= slot * 25;
+    SLOTTRACE(&n);
     g_FireReadyFrame = 0;
     w = CURWEAPON(g_PlayerState.player);
     if (w && w->def && w->mode == 4 && w->def->slot == slot)
@@ -1406,7 +1418,11 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
 // near: block order (retail puts the block without a move before the
 // switch, and the cases 3, 12, 15 and 1, 13 jump into it). Tried: the test
 // written the other way (!dir && !(g_872360 & 1)) with the block first;
-// a goto to the block from the cases 3, 12, 15. No change.
+// a goto to the block from the cases 3, 12, 15. No change. Wave 6: the
+// two zero values set before the test and no else (708 bytes, but VC6
+// then sets them before the tests and keeps 0x872360 in edx; retail has
+// it in ecx, which becomes the speed, and has `xor %eax,%eax` for the
+// move at the start of the switch: the else block is in the source).
 void TroopKeys(void)
 {
     int dir;
