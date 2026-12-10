@@ -1464,6 +1464,38 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+  * A product index that VC6 strength-reduces (`pt.z - i * n`) gives
+    `mov n,%reg; add %reg,%acc` with the zero of the accumulator after
+    the other set-up of the loop; an explicit `len += n` adds from
+    memory (`attach.cpp` `DrawRope` 0x44c380).
+  * A double copy of a float local in a block (`double td = t;`) that
+    is used four times gives `flds t; fld %st(0)` copies and keeps t
+    out of the dead parameter slot (`DrawRope`).
+  * `float l = (float)sqrt(..); if (l != 0.0f) { double inv = 1.0f /
+    l; v->x *= inv; ... }` keeps the reciprocal on the FPU stack
+    (`fdivrs; fmul %st(1),%st`). `l = 1.0f / l` (float) stores it; a
+    double l gives double constants (`DrawRope`).
+  * An inline function made of an `__asm` block is a barrier for the
+    scheduler: `m = FixedMul22(..); fi = (float)i;` gives `fildl;
+    fsts` at the use, not earlier (`DrawRope`).
+  * `v++` after each of two vertices gives two `add $0x24`; `v += 2`
+    gives one `add $0x48`. In `a.x + c2v.x` VC6 loads the right
+    operand first.
+  * The names of locals whose addresses go to calls decide their stack
+    slots; the order of the declarations does not (`DrawRope`: `cs,
+    sn, cy, sy`).
+  * A local for a field that is read before the pushes of a call
+    (`heap = b->heap; q = mm_Alloc(heap, size, name, id);`) gives the
+    load before the pushes and moves the scratch registers
+    (`memmap.c` `mm_Realloc` 0x56ef80).
+  * VC6 puts a block that is reached only by `goto` after the LAST
+    jumper in the layout. Conditional jumps to a `return 1` go to the
+    first copy of that return in layout order, whatever the form of
+    the source (`break`, `goto`, an inline function, a dead trace)
+    (`attach.cpp` `VehLinkCommand` 0x44d9f0, open).
+  * VC6 folds `(d << 11) + eye - eye` for int locals; with the sum in
+    a member of a VECTOR local it does not (`models.cpp` `SunOnWater`
+    0x50edd0).
 
 ## The translation units
 

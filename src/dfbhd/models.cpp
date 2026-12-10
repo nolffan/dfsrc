@@ -171,7 +171,12 @@ void ClearWeatherModels(void)
 // 0x50e7f0 (near, the same size: retail loads normal.y before it stores
 // the z argument of WeatherDot3; ours after. Tried: volatile stores or
 // reads of each of x, y, z, the store of normal.z in the argument, a
-// VECTOR pointer to the normal (another bias of the loop pointer)): the
+// VECTOR pointer to the normal (another bias of the loop pointer). Wave
+// 5: retail does load, shift, store for each part of the normal in
+// sequence, then loads normal.y and normal.x again with plain loads, not
+// z. Tried: no volatile (VC6 loads the three parts first), stores through
+// an int pointer, stores to g_Splashes[i].normal, an inline function with
+// the pointers of the two vectors, two VECTOR pointers: all worse): the
 // splashes at random places around the eye, their sizes,
 // their values and their normals.
 void InitWeather(void)
@@ -308,37 +313,45 @@ void DrawSun(void)
     }
 }
 
+// near: 190 bytes, retail has 189 (73 and 72 instructions). The end
+// point is a VECTOR (thus VC6 does not fold `end.x - eye.x`), the result
+// is made in the copy of the eye and copied to out, and the height is the
+// eye mirrored at the water (eye.z). Left: (1) retail loads the water
+// level one time into edx (`lea (%edx,%edx,1),%esi; sub g_EyePos.z,%esi;
+// sub depth,%esi`); ours keeps eye.z in edx and loads the water level two
+// times. (2) Before the last product retail has `fxch %st(1)` (dz * f in
+// the place of dz); ours multiplies in the place of f. Tried for (1): a
+// volatile read of g_EyePos.z, the mirror statement before the copy of
+// the eye, eye.z in place of the global, a partial copy of the eye (x and
+// y only), a local for the water level. A VECTOR for the result (no change
+// of the eye) gives retail's code for (1), but VC6 then reads eye.x and
+// eye.y again from g_EyePos after the ftol calls. Tried for (2): f * dz,
+// `h += ...`.
 // 0x50edd0: where the line from the eye to the sun meets the water, depth
 // under it.
-// near: retail computes the three ends before the test and subtracts the
-// eye again; our compilers fold (d << 11) + eye - eye. A dead use of x, y
-// and z after their computation (`{ int t = 0; if (t) SunTrace(x, y, z);
-// }`, SunTrace not defined) and the test written as `if (h < water) {
-// ...; return 1; } return 0;` give 185 of 189 bytes, but then `make
-// progress` finds the cinema.cpp and render.cpp nears at 0x4f0d70 and
-// 0x521620 nowhere (unwritten 1 -> 2), thus it is not kept. Left: retail
-// keeps the three results in ebx, edi, esi and stores them after the last
-// ftol.
 int SunOnWater(int depth, VECTOR *out)
 {
-    VECTOR d, eye;
-    int x, y, z, h;
+    VECTOR d, eye, end;
+    int h;
     float dz, f;
 
     SunDir(&d);
     eye = g_EyePos;
-    x = (d.x << 11) + eye.x;
-    y = (d.y << 11) + eye.y;
-    z = (d.z << 11) + eye.z;
-    h = g_Sky.water * 2 - g_EyePos.z - depth;
-    if (h >= g_Sky.water)
-        return 0;
-    dz = (float)(z - h);
-    f = (g_Sky.water - h) / dz;
-    out->x = eye.x + (int)((x - eye.x) * f);
-    out->y = eye.y + (int)((y - eye.y) * f);
-    out->z = h + (int)(dz * f);
-    return 1;
+    end.x = (d.x << 11) + eye.x;
+    end.y = (d.y << 11) + eye.y;
+    end.z = (d.z << 11) + eye.z;
+    eye.z = g_Sky.water * 2 - g_EyePos.z - depth;
+    h = eye.z;
+    if (h < g_Sky.water) {
+        dz = (float)(end.z - h);
+        f = (g_Sky.water - h) / dz;
+        eye.x += (int)((end.x - eye.x) * f);
+        eye.y += (int)((end.y - eye.y) * f);
+        eye.z = h + (int)(dz * f);
+        *out = eye;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x50ee90 (near: as DrawSun): the glare of the reflection of the sun on

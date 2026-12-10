@@ -730,7 +730,10 @@ void SendLoadout(char id, char *list)
 // near: retail loads the mark byte with xor %ecx,%ecx; mov ...,%cl; mov
 // %ecx,%eax (8 forms of the bit read give mov ...,%al). Also tried: a MARK
 // pointer, an int or unsigned local, an inline helper, ?:, a volatile
-// read, a positive if. Only a signed % 2 gives the xor form.
+// read, a positive if. Only a signed % 2 gives the xor form. Wave 5 (no
+// change): a MARK copy as a local, a MARK argument by value of an inline
+// function, an inline function that returns the byte as an unsigned int,
+// two unsigned locals, an unsigned % 2.
 int IsMarked2(OBJECT *obj)
 {
     if (!obj)

@@ -2087,7 +2087,8 @@ void VehicleMode10d(OBJECT *obj)
 // ai->def into ecx, ours into edx (2 instructions). The two arms have the
 // same text. Tried in the second arm: a local for the definition or for
 // the value, the assignment in the test, a goto, the two stores in the
-// other order, VEHAI_OF(obj) for ai. The zero in ebx for the compares,
+// other order, VEHAI_OF(obj) for ai, one inline function for the two
+// arms (wave 5; no change). The zero in ebx for the compares,
 // the push and the stores comes from `else t = 0;` (not `t = 0` at the
 // declaration). A vehicle looks for a target (it attacks it: the state 8, and
 // the bits of the triggers of the two groups and paths); a dead vehicle
@@ -2217,14 +2218,23 @@ int VehicleCommand450960(OBJECT *obj, int *msg)
 
 extern "C" VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x436d80 (helicopter.cpp)
 
+// The end of a command that changes the state of the vehicle.
+#define LINKSTATE(ai) if ((ai)->laststate != 0x10) (ai)->state = 0x10; return 1;
+
+// near: one pair of instructions. Retail's `je` of the state test goes to
+// the `return 1` that follows the store of the state (after case 14); ours
+// goes to the `return 1` of case 13, and the copy after the store has
+// `pop edi` before the store. All forms below keep case 13's return as the
+// target: `break` to a last `return 1` for the cases 13 and 18 or for each
+// return, a dead trace before the return of case 13 or between the state
+// change and its return, an inline function for case 13, case 13 as a
+// `goto` to a block at the end of the function. A label in case 14 for the
+// state change and one for `return 1`, with a `goto` in each other case,
+// gives retail's code, but VC6 puts that block after case 19 (the last
+// `goto`), not after case 14; the same with the block after `return 0`.
 // 0x44d9f0: the commands 13..19 of a vehicle with a link (to the player):
 // none, 1, escort the player or its target, follow the target of the
 // player, go to the player or back to the start. 1: the command is used.
-// near: retail puts the change of the state after case 14, ours after the
-// last case. Tried: a label in case 14 that the other cases go to (VC6
-// moves it to the end); the change of the state and "return 1" in each
-// case (the tail then comes after case 14, but the return of case 13 is
-// the shared one and "pop edi" moves before the store: 2 blocks).
 int VehLinkCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai;
@@ -2246,7 +2256,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         ai->unknown98 = 0;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     case 15:
         VEHLINK_OF(ai)->mode = 3;
         if (VEHLINK_OF(ai)->target == g_PlayerState.player)
@@ -2254,7 +2264,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         VEHLINK_OF(ai)->target = g_PlayerState.player;
         ai->unknown98 = 0;
-        break;
+        LINKSTATE(ai)
     case 16:
         VEHLINK_OF(ai)->mode = 3;
         HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
@@ -2263,7 +2273,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         VEHLINK_OF(ai)->target = o;
         ai->unknown98 = 0;
-        break;
+        LINKSTATE(ai)
     case 17:
         VEHLINK_OF(ai)->mode = 2;
         HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
@@ -2272,7 +2282,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, o);
         ai->unknown98 = (int)o;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     case 18:
         VEHLINK_OF(ai)->mode = 4;
         VEHLINK_OF(ai)->goal = g_PlayerState.player->place;
@@ -2285,13 +2295,11 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         ai->unknown98 = 0;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     default:
     none:
         return 0;
     }
-    if (ai->laststate != 0x10)
-        ai->state = 0x10;
     }
     return 1;
 }

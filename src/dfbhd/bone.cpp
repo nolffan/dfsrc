@@ -403,7 +403,12 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
 // the register of anim); ours loads it after the fild of the frames.
 // Tried: locals for the two fields (no change), an inline function for
 // the speed (no change), volatile reads of the two fields (the loads are
-// retail's, but the pushes of esi and edi move up).
+// retail's, but the pushes of esi and edi move up). Wave 5, forms of
+// ANIMSPEED: a double or a float cast of unknown0c, no cast, `/ (rate *
+// unknown0c)`, `1.0f / rate * frames / unknown0c`; `frames / unknown0c /
+// rate` (the loads are retail's, the order of the divisions is not); a
+// volatile read of unknown0c only (as an int it drops the store of the
+// zero high part: the field is unsigned).
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
 {
     c->anim = anim;
