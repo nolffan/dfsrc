@@ -1501,6 +1501,15 @@ file.
     on a local `int` gives `add $-C`, and each form with a local z is
     made into the same code (`dlgitems.cpp` `ReturnFlag` 0x43e3d0,
     open).
+  * VC6 merges the equal tails of two calls. A call that is written
+    one time in each branch, each with its own ternary (`f(i, a,
+    g_ForceB[i] ? ... : 0)` and `f(i, a, m_StageB[i] ? ... : 0)`),
+    gives a byte load in each branch and one shared test, widening and
+    call. A pointer or a byte local for the value that the branches
+    choose gives one load after the branches or a spill
+    (`gpermute.cpp` `GMaterial::SetStageStates` 0x5b2b30). VC6 does
+    not merge two calls of an import with thirteen arguments
+    (`GTexture::InitFromFile`).
 
 ## The translation units
 
