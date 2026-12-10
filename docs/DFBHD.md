@@ -1547,6 +1547,13 @@ file.
     not used, show a `VECTOR` and not three `int` locals (`tiles.cpp`
     `PointHidden` 0x543370). Three `int` locals take home slots of
     dead parameters first.
+  * Two stores that are the arms of an if/else with one call after
+    them (`if (c) { obj->pitch = want; } else { ...; obj->pitch =
+    pitch - d; } F(obj);`) and the same code with the call written two
+    times (`F(obj); return;` in the first arm) give the same
+    instructions with different registers and a different order of the
+    first loads. VC6 copies the call in the two forms (`explode.cpp`
+    `TurnPitch` 0x457e10).
 
 ## The translation units
 

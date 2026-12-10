@@ -716,13 +716,11 @@ void VehicleLight(OBJECT *obj)
     }
 }
 
-// 0x457e10: near: retail keeps obj in edi and the pitch in esi (registers).
-// Initialisers in the declarations, an if/else chain and no locals (the
-// same code) do not change it. Tried in wave 2: the orders of the
-// declarations and of the two loads, obj->pitch -= d, register, a local
-// copy of obj.
-// Turns the pitch of an object to the wanted pitch (at most
-// 0x16c16c0 in a step); it stops there.
+// 0x457e10: turns the pitch of an object to the wanted pitch (at most
+// 0x16c16c0 in a step); it stops there. The two stores of the pitch are
+// the arms of an if/else with one call of MoveDeathEffects after them:
+// this gives retail's registers (obj in edi, the pitch in esi). The call
+// written two times (with a return after the first) gives obj in esi.
 void TurnPitch(OBJECT *obj)
 {
     int pitch;
@@ -739,14 +737,13 @@ void TurnPitch(OBJECT *obj)
     }
     if (abs(d) < 0x2d82d80) {
         obj->pitch = want;
-        MoveDeathEffects(obj);
-        return;
+    } else {
+        if (d < -0x16c16c0)
+            d = -0x16c16c0;
+        else if (d > 0x16c16c0)
+            d = 0x16c16c0;
+        obj->pitch = pitch - d;
     }
-    if (d < -0x16c16c0)
-        d = -0x16c16c0;
-    else if (d > 0x16c16c0)
-        d = 0x16c16c0;
-    obj->pitch = pitch - d;
     MoveDeathEffects(obj);
 }
 
