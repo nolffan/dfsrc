@@ -1373,10 +1373,6 @@ int ErrorCount(void)
 #pragma auto_inline(off)
 // 0x469f70: the 3D devices (at most 3); 0 and a message if there is
 // none.
-// near: retail puts the "else if (g_NumCards == 0)" block after n = 3 (which
-// jumps to the test of the loop); ours puts it at the end and jumps back.
-// Tried: two separate ifs, the message in the else-if block, the test
-// written the other way (if <= 3 ... else), a goto from n = 3 to the loop.
 int ListDevices(void)
 {
     int caps[0x21];
@@ -1405,17 +1401,16 @@ int ListDevices(void)
     g_NumCards = Ghw_GetAdapterCount();
     if (g_NumCards > 3)
         g_NumCards = 3;
-    else if (g_NumCards == 0)
-        goto none;
-    for (i = 0; i < g_NumCards; i++) {
-        strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
-        Ghw_GetCaps(i, caps);
-        memcpy(g_Devices[i].caps, caps, sizeof(caps));
-        Ghw_GetAdapterInfo(i, &guid);
-        strcpy(g_Devices[i].guid, GuidText(&guid));
+    if (g_NumCards) {
+        for (i = 0; i < g_NumCards; i++) {
+            strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
+            Ghw_GetCaps(i, caps);
+            memcpy(g_Devices[i].caps, caps, sizeof(caps));
+            Ghw_GetAdapterInfo(i, &guid);
+            strcpy(g_Devices[i].guid, GuidText(&guid));
+        }
+        return 1;
     }
-    return 1;
-none:
     MessageBox(0, MenuText("Vidtest", "NO_3DCARDS"),
                MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
     return 0;

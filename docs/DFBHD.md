@@ -2065,6 +2065,17 @@ file.
   sequence in `GameInit` does not follow from its code with this rule:
   not solved.)
 
+- A test that stays in the line of the code while its block is at the end
+  of the function shows a block that follows an `if`: `if (n > 3) n = 3;
+  if (n) { loop; return 1; } message; return 0;` gives `jle L; n = 3; jmp
+  test; L: cmp; je message; test:` (the jump from `n = 3` goes past the
+  test of 0, because 3 is not 0). `else if (n == 0) goto none;` moves the
+  test to the end of the function (`ListDevices` 0x469f70).
+- A local `short` that is the upper half of a 4-byte union (`union { int
+  all; struct { short lo, hi; } w; }`) gives 16-bit stores at offset 2 of
+  the slot, and the slot can be that of a dead parameter (`MsgObjLinks`
+  0x431310: `mov %dx,0xe(%ebp)`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

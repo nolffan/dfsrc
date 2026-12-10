@@ -732,14 +732,18 @@ struct LINKMSG {
 // 0x431310: the message of the server: the links of an object. The client
 // asks for the objects that it does not know, and for the next linked
 // object of g_ObjectsB.
-// near: retail keeps id in the upper half of the slot of m (16-bit
-// stores); ours stores 32 bits. Tried: unsigned short (no change); a
-// short pair (16-bit stores, but a new slot). Retail also keeps 0xffff in
-// %ebx for the masks of g_NextLink.i and its last store.
+// near: retail keeps 0xffff in %ebx for the three masks of g_NextLink.i
+// and for its last store; ours uses immediates and keeps 0x60 in %bl in
+// the loop. All other instructions are retail's. The identifier is the
+// upper half of a 4-byte union: this gives the 16-bit stores in the upper
+// half of the slot of m. The loop start calculates p before i.
+// Tried for the 0xffff register: unsigned short, a short pair (a new
+// slot), explicit masks of an int, a 16-bit bit-field (worse), the last
+// store written in the two branches.
 void MsgObjLinks(int from, LINKMSG *m)
 {
     OBJECT *obj, *carrier, *attach, *link, *p;
-    short id;
+    union { int all; struct { short lo; short hi; } w; } u;
     int i;
 
     obj = OBJAT(m->obj);
@@ -747,33 +751,33 @@ void MsgObjLinks(int from, LINKMSG *m)
     attach = m->attach ? OBJAT(m->attach - 1) : 0;
     link = m->link ? OBJAT(m->link - 1) : 0;
     if (obj->unknown134 && (OBJECT *)obj->unknown134 != link) {
-        id = OBJINDEX(obj->unknown134);
-        NetSend(0x2a, 1, -1, &id, 2);
+        u.w.hi = OBJINDEX(obj->unknown134);
+        NetSend(0x2a, 1, -1, &u.w.hi, 2);
     }
     if (obj->attached && obj->attached != attach) {
-        id = OBJINDEX(obj->attached);
-        NetSend(0x2a, 1, -1, &id, 2);
+        u.w.hi = OBJINDEX(obj->attached);
+        NetSend(0x2a, 1, -1, &u.w.hi, 2);
     }
     obj->attached = attach;
     obj->unknown134 = (int)link;
     obj->carrier = carrier;
     if (attach && (OBJECT *)attach->unknown134 != obj) {
-        id = OBJINDEX(attach);
-        NetSend(0x2a, 1, -1, &id, 2);
+        u.w.hi = OBJINDEX(attach);
+        NetSend(0x2a, 1, -1, &u.w.hi, 2);
     }
     if (obj->unknown134 && ((OBJECT *)obj->unknown134)->attached != obj) {
-        id = OBJINDEX(obj->unknown134);
-        NetSend(0x2a, 1, -1, &id, 2);
+        u.w.hi = OBJINDEX(obj->unknown134);
+        NetSend(0x2a, 1, -1, &u.w.hi, 2);
     }
     if (g_NextLink.i < g_NumObjectsB) {
         g_NextLink.i++;
-        for (i = g_NextLink.i, p = &g_ObjectsB[i]; i <= g_NumObjectsB; i++, p++) {
+        for (p = &g_ObjectsB[g_NextLink.i], i = g_NextLink.i; i <= g_NumObjectsB; i++, p++) {
             if (p->def && (p->def->flags & 0x60)) {
-                id = OBJINDEX(p);
-                NetSend(0x2a, 1, -1, &id, 2);
+                u.w.hi = OBJINDEX(p);
+                NetSend(0x2a, 1, -1, &u.w.hi, 2);
                 if (p->unknown134) {
-                    id = OBJINDEX(p->unknown134);
-                    NetSend(0x2a, 1, -1, &id, 2);
+                    u.w.hi = OBJINDEX(p->unknown134);
+                    NetSend(0x2a, 1, -1, &u.w.hi, 2);
                 }
                 g_NextLink.i = i;
                 break;
