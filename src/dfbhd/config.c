@@ -630,27 +630,41 @@ int cfg_CompareName(const void *name, const void *l)
     return _stricmp((char *)name, ((CFGLABEL *)l)->name);
 }
 
-/* The label of a name in the labels that are not sorted. */
-static __inline CFGLABEL *cfg_Search(char *name, CFGLABEL *l, unsigned int n)
+/* The label of a name in the labels that are not sorted. first and l are
+ * the same array: the first loop does nothing (as retail). */
+static __inline CFGLABEL *cfg_Search(char *name, CFGLABEL *first, CFGLABEL *l, unsigned int n)
 {
-    unsigned int i;
+    unsigned int i = 0;
+    CFGLABEL *p;
 
-    if (!l)
+    if (!first)
         return 0;
-    for (i = 0; i < n; i++, l++)
-        if (!_stricmp(name, l->name))
-            return l;
+    while (first != l) {
+        i++;
+        if (i >= n)
+            return 0;
+    }
+    for (p = l; i < n; i++, p++)
+        if (!_stricmp(name, p->name))
+            return p;
     return 0;
 }
 
-/* near: retail has a dead loop (cmp eax,eax) in the search of the labels
- * that are not sorted. Retail's shape: i = 0; if the labels are 0, no
- * label; a first loop `for (; i < n; i++) if (p == p) break;` (when it
- * ends without the break: no label); then `if (n > 0)` and the search
- * loop, which continues with the same i and a new pointer (ebx). Retail
- * also tests f after the pushes and returns through the shared exit.
- * Tried (wave 3): a second pointer p = l with `if (p == l) break;` and
- * `if (i >= n) return 0;`: VC6 removes the loop. */
+/* near (273 of 272 bytes): only two registers are exchanged. Retail has f
+ * in ebp and the pointer p of the search loop in ebx (first difference:
+ * retail 0x5663e7 `push %ebp; mov 0x90(%esp),%ebp`, ours `mov
+ * 0x8c(%esp),%ebx` before the push). Wave 5 found the shape: the search
+ * is an inline function that gets f->labels two times (first and l); VC6
+ * joins the two loads late, thus the dead loop `cmp %eax,%eax` stays.
+ * The copy and the lower-case conversion are one statement (retail keeps
+ * the address of buf in edx), and the function has one `return 0`.
+ * Tried for the registers: p declared before i, p set in the
+ * declaration, p set from first, the operands of the comparison in the
+ * other order, the parameters of the inline function in the other order,
+ * no p (l or first counted up: other code), an index in place of p
+ * (larger frame), f as the parameter of the inline function, the body as
+ * an inline function with the parameters in the two orders, `goto out`
+ * for `if (f)`, a second result local (ebx is then pushed late). */
 /* 0x5663e0: finds a label. A parsed file makes it the current label (1);
  * otherwise the current line is the line after it. */
 int CfgFindSection(char *name, CFGFILE *f)
@@ -658,27 +672,26 @@ int CfgFindSection(char *name, CFGFILE *f)
     char buf[128];
     CFGLABEL *l;
 
-    if (!f)
-        return 0;
-    strcpy(buf, name);
-    _strlwr(buf);
-    if (g_CfgSorted)
-        l = bsearch(buf, f->labels, f->numLabels, sizeof(CFGLABEL), cfg_CompareName);
-    else
-        l = cfg_Search(buf, f->labels, f->numLabels);
-    if (!l) {
+    if (f) {
+        _strlwr(strcpy(buf, name));
+        if (g_CfgSorted)
+            l = bsearch(buf, f->labels, f->numLabels, sizeof(CFGLABEL), cfg_CompareName);
+        else
+            l = cfg_Search(buf, f->labels, f->labels, f->numLabels);
+        if (l) {
+            if (f->parsed) {
+                l->key = l->keys;
+                l->next = 0;
+                f->label = l;
+                return 1;
+            }
+            f->line = l->line;
+            f->cur = l->text;
+            return (int)f->cur;
+        }
         f->label = 0;
-        return 0;
     }
-    if (f->parsed) {
-        l->key = l->keys;
-        l->next = 0;
-        f->label = l;
-        return 1;
-    }
-    f->line = l->line;
-    f->cur = l->text;
-    return (int)f->cur;
+    return 0;
 }
 
 /* 0x5664f0 */

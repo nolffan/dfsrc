@@ -1464,6 +1464,36 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+  * Wave 5. A binary search as `while (!found && hi >= lo)` with `else
+    found = 1` makes VC6 join `hi = mid - 1` with the first `hi = n -
+    1` (`socket_IsBanned` 0x5c01a0).
+  * A counting loop that skips with `continue` keeps the counter in a
+    callee-saved register. `for (pl = base, n = count; ...)` in this
+    order gives `mov` then `lea` for the biased pointer
+    (`ServerStatusStart` 0x498f10). In an inline copy function, copies
+    of the parameters that are set before the test (`d = dst; k = n;
+    if (!d) return;`) give retail's order.
+  * Two `else if` branches with the same body are joined at the place
+    of the second branch. `a || b` puts the block at the end
+    (`screen_Open` 0x5704b0). The same is true for three loops that
+    each have their own store and `return 0`: VC6 joins them, and the
+    registers are not those of a `goto found` (`ScSSNHP` 0x496210).
+  * Direct jump tables with `nop` instructions: the empty cases have a
+    dead trace (`{ int t = 0; if (t) Trace(); }`), the switch ends
+    with `default: __asm nop;` and one more `__asm nop;` follows
+    (`SetPlayerState` 0x4b1690). A size that is one byte short where
+    retail has a `nop` is a missing `__asm nop` (`SendQueued`
+    0x4253c0).
+  * A length read that is followed by a conditional copy of text is
+    the inline `ReadText` of `client.h` (`MsgNewDcb` 0x41b2c0).
+  * `cmp %eax,%eax` in a loop that does nothing: an inline function
+    got the same expression (`f->labels`) for two parameters. VC6
+    joins the two loads late, after the loop phase, thus the dead
+    comparison stays. `_strlwr(strcpy(buf, name))` keeps the address
+    of buf in one register (`CfgFindSection` 0x5663e0).
+  * nearcheck CONST and CALL findings in a function with instructions
+    in another order can be alignment noise: the source has the right
+    constants (`DrawShaderPass`, `DrawTeamScores`).
 
 ## The translation units
 
