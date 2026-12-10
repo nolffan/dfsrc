@@ -2574,6 +2574,10 @@ inline int ShadowIndex(int x, int y)
 // `h -= 0x10000`, the height in the test, an unsigned index, `p +=` in the
 // argument, a local pointer to the height map; the index written two times
 // gives retail's registers but a common `idx * 2`.
+// Wave 5 (no change, or 592 bytes): the index assigned in the subscript,
+// `p +=` in the call, the height through an inline function, the shift by
+// 10 in the initialiser of ix or as `ix <<= 10`, `iy += ix`, the
+// parameters used as the locals.
 extern "C" void LoadShadowMap(void)
 {
     char path[0x104];

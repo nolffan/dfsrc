@@ -330,6 +330,9 @@ dfbhd.exe	hull.obj	_AddHull	244	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f
 dfbhd.exe	hull.obj	_AddHull	250	4	6881c0486fb25b1ff84322054e6c895cb5839906132984cc5221b94c6ee03831
 dfbhd.exe	hull.obj	_AddHull	295	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f61bd17673263de04ee
 dfbhd.exe	hull.obj	_AddHull	301	4	6881c0486fb25b1ff84322054e6c895cb5839906132984cc5221b94c6ee03831
+dfbhd.exe	hull.obj	_HullUpdate	252	4	35c2b904d71646198c08e2d1ccff53400e0fa8a1e82612147078feef74491159
+dfbhd.exe	hull.obj	_HullUpdate	319	4	1db1f0f344b58605d168fb4a2fc7df167d331adc0dc13979949425d10bb577bf
+dfbhd.exe	hull.obj	_HullUpdate	351	4	1db1f0f344b58605d168fb4a2fc7df167d331adc0dc13979949425d10bb577bf
 dfbhd.exe	sky.obj	_ParseSky	1378	8	962b9b484dbe0e4b254d53508edb68b1a3561d3d71ccaa9e9a84070897a6e1f4
 dfbhd.exe	sky.obj	_ApplySkyFog	29	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
 dfbhd.exe	grm.obj	?Unknown4f6260@GRMINST@@QAEXXZ	12	4	31b67dba7cfd6e2d7540f9c96d90a45b8f2d44956620723024d4e1beeacd4602

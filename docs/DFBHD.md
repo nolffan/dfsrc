@@ -1806,6 +1806,64 @@ file.
   n > 0; n--`) counts in the register of the count (`StartStats`
   0x4a51f0).
 
+* (wave 5, s4) Facts from the near functions of the menus, the map and
+  the scars:
+  * A local that a loop uses and that later gets `&x` for a call cannot
+    stay in a register. Retail has it in a register: the loop locals
+    are block locals, and an inline function with value parameters
+    takes the addresses (`VonButton` in `cmap.cpp`: `CmapVonPage`
+    0x42bb10, `CmapPlayersPage` 0x42c000).
+  * In an index loop on a global array (`array[i].field`) the base of
+    the loop pointer is the field that the body reads most. A block
+    local `char *name = array[i].text` (the address of an array field)
+    makes its offset the base. This is also true for a pointer loop
+    (`for (i = n, b = array; i; i--, b++)`): in `DrawButtons`
+    (0x429000) `b->image` read in each expression, with no local copy,
+    gives retail's bias +0x24.
+  * Stores through pointer locals to fields of an object (`p = &b->x1;
+    q = &b->x2; q[0] = p[0] + 16;`) are alias barriers: VC6 then does
+    the statements before and after in source order and reads the
+    other fields again (`b->flags |= 4` and `b->flags &= ~1` are not
+    merged). Without such a store the order of direct stores to one
+    object does not show in the code (`CmapPlayersPage`).
+  * A function that retail's caller ignores can return a value: `lea
+    ...,%eax` for the last global store, where ours used ecx, and the
+    store of the pointer before the store of the count show `return
+    g_CurScroll;` (`AddScrollBar` 0x429470).
+  * A compare loop on two strings where retail keeps `*a` in al, tests
+    `*b` in memory and calls toupper on `*a` first is an inline
+    function `(char *a, char *b)`; the same loop on locals of the
+    caller reads the other string first (`NameSame` in
+    `novaworld.cpp`, `NameValueFind` 0x486340).
+  * A constant that retail keeps in edi or ebx across a call (`mov
+    $0xff7f7f7f,%edi ... call ... push %edi`) is a local object: `GCOLOR
+    c(color);` in an inline function with an `unsigned long` parameter.
+    An inline function with a `GCOLOR` parameter is not expanded (the
+    class has a constructor). Two expansions of one inline function
+    have two sets of local arrays (`DrawButtonImage` in `neticon.cpp`).
+  * `mov %ecx,%edx` where retail has a second register for a value that
+    ours changes in place shows a second variable (`left = width + 2 +
+    x;` then `x = left;` in the last else) (`DrawButtons`).
+  * `x >>= 1` on a field through an unsigned cast (`*(unsigned int
+    *)&h->spin[0] >>= 1;`) and `x = (unsigned int)x >> 1` give the same
+    instructions with other registers (`HullUpdate` 0x4f3fb0).
+  * A read through a pointer local after a store to the same object
+    (`h->place.pos.z = ...; MapCrater(pos->x, ...)`) comes after the
+    store; the read through the object itself (`h->place.pos.x`) comes
+    before it (`HullUpdate`).
+  * An inline allocator with `return p` in its retry loop and an early
+    `return 0`, and nested ifs with the failure code at the end, give
+    retail's exits; `goto fail` puts the failure block at the first
+    goto. A macro argument is computed after the test that the macro
+    has before its use; an inline parameter is computed before it
+    (`ScarAlloc`, `SCAR_REALLOC` in `scorch.cpp`).
+  * `cmp $0xffff` on a full register after `xor; mov %cx` is a compare
+    of an `unsigned short` (the indices of `AddScarTriangle`).
+  * The linked score gives a global of ours to a retail address that
+    is one after the end of an array, when a loop compares its pointer
+    with that end and our next global is another one. One more element
+    in the array keeps the end address in the array (`g_VonLines`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

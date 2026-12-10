@@ -1262,6 +1262,10 @@ void Ele0Update(OBJECT *obj, int event, int arg)
 // local for wantyaw or pos.z, five names for d. Wave 3: locals for the
 // two sums and for the tests (204 bytes: no copy to eax), a local for one
 // sum (205 or 206, the same registers), a pointer to one field (200).
+// Wave 5 (all 205 with the same two registers, or larger): the sum of
+// pos.z in a local that also holds the 1 of speed, the tests on a local or
+// on d, the copy of the place in each position and as a memcpy, one
+// expression for motion[2], pointers to the two fields (196).
 void Ele1Update(OBJECT *obj, int event, int arg)
 {
     int d;

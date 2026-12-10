@@ -771,6 +771,9 @@ void SetPlayer29(PLAYER *p, char v)
 // the first loop; ours keeps it in a register. Tried: s from (PLAYER *)(l
 // + 1), a volatile read for the loop (the load comes, but VC6 then keeps
 // it after the stores), an inline function that clears the chains (worse).
+// Wave 5: an inline function for the six zero stores or for the four
+// sizes with the list as its parameter (no change), a pointer to a chain
+// or to the sizes (292 bytes), memset for the chains (273 bytes).
 PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
 {
     PLAYERLIST *l;
@@ -966,7 +969,7 @@ BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click);
 void SizeButton(BUTTON *b, int w, int h);
 void DrawButtons(VIEWPORT *v);
 void HoverButtons(int x, int y);
-void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN changed);
+SCROLLBAR *AddScrollBar(VIEWPORT *v, char *text, int x, int y, int y2, SCROLLFN changed);
 void PlaceThumb(SCROLLBAR *s);
 void DrawScrollBars(VIEWPORT *v);
 void ScrollClick(int count);
@@ -1198,16 +1201,39 @@ void SizeButton(BUTTON *b, int w, int h)
         b->y2 = b->y1 + h;
 }
 
+// Draws the frame of the image of a button at x, y. An inline function:
+// each expansion has its own rectangles, and the colour object is a
+// local, thus VC6 keeps the colour in a register across the first call.
+inline void DrawButtonImage(BUTTONIMG *img, int x, int y, int frame, unsigned long color)
+{
+    float uv[4];
+    float rc[4];
+    GCOLOR c(color);
+
+    uv[0] = 0;
+    uv[1] = frame * 0.25f;
+    uv[2] = 1.0f;
+    uv[3] = (frame + 1) * 0.25f;
+    rc[0] = x + 0.5f;
+    rc[1] = y + 0.5f;
+    rc[2] = img->width + (float)x + 0.5f;
+    rc[3] = img->height + (float)y + 0.5f;
+    Ghw_SelectMaterial((GMaterial *)img->tex, 0x300000);
+    Ghw_SetColor(c);
+    Ghw_DrawRect(uv, rc);
+}
+
+// near (777 of 777 bytes, 4 instructions): in the arm without 0x80,
+// retail loads the width of the image, then x2, then x1, and subtracts
+// the width first; ours loads x1, x2, the width and subtracts x1 first.
+// Found in wave 5: the image is read from the button each time (this
+// gives the bias +0x24 of the loop pointer), the inline function above,
+// `left` for the start of the text, `x = b->x1 + 2` before `y += 2`,
+// `&=` and a new read for the flags at the end, y1 read again for the
+// centre. Tried for the rest (no change): a local for the image, for the
+// width or for the two sizes, the terms of the difference in each order,
+// two statements, x1 in x first (other registers).
 // 0x429000
-// near: three differences. (1) Retail's loop pointer has the bias of
-// `image` (+0x24); ours has the bias of `state` (+0x28). (2) Retail loads
-// the image in each arm of the test of 0x80; ours loads it before the
-// test (with `y += 2;` first in the arm, ours loads it in each arm too,
-// but the function is 6 bytes too long). (3) Retail keeps y in ebx and
-// 0xff7f7f7f in edi or ebx. Tried: the index loop `for (i = 0; i < 0x100;
-// i++)` with `b = &g_Buttons[i]` and with `g_Buttons[i].field` for each
-// access (8 bytes too short, the same bias), a read of the image at the
-// top of the body.
 void DrawButtons(VIEWPORT *v)
 {
     BUTTON *b;
@@ -1217,12 +1243,8 @@ void DrawButtons(VIEWPORT *v)
     int x;
     int y;
     int w;
+    int left;
     unsigned int flags;
-    BUTTONIMG *img;
-    float uv[4];
-    float rc[4];
-    float uv2[4];
-    float rc2[4];
 
     for (i = 0x100, b = g_Buttons; i; i--, b++) {
         if (!b->used)
@@ -1238,49 +1260,28 @@ void DrawButtons(VIEWPORT *v)
             if (b->hover == 1)
                 frame += 2;
             if (flags & 0x80) {
-                img = b->image;
                 y += 2;
-                x = (b->x2 + b->x1 - img->width) >> 1;
+                x = (b->x2 + b->x1 - b->image->width) >> 1;
             } else {
-                img = b->image;
-                x = (b->x2 - img->width - b->x1 + 1) / 2 - 1 + b->x1;
-                y = (b->y2 - img->height - y + 1) / 2 - 1 + y;
+                x = (b->x2 - b->image->width - b->x1 + 1) / 2 - 1 + b->x1;
+                y = (b->y2 - b->image->height - b->y1 + 1) / 2 - 1 + b->y1;
             }
-            uv[0] = 0;
-            uv[1] = frame * 0.25f;
-            uv[2] = 1.0f;
-            uv[3] = (frame + 1) * 0.25f;
-            rc[0] = x + 0.5f;
-            rc[1] = y + 0.5f;
-            rc[2] = img->width + (float)x + 0.5f;
-            rc[3] = img->height + (float)y + 0.5f;
-            Ghw_SelectMaterial((GMaterial *)img->tex, 0x300000);
-            Ghw_SetColor(GCOLOR(0xff7f7f7f));
-            Ghw_DrawRect(uv, rc);
+            DrawButtonImage(b->image, x, y, frame, 0xff7f7f7f);
         } else if ((flags & 5) == 5) {
             frame = b->state;
             if (b->hover == 1)
                 frame += 2;
-            y += 2;
-            img = b->image;
             x = b->x1 + 2;
-            uv2[0] = 0;
-            uv2[1] = frame * 0.25f;
-            uv2[2] = 1.0f;
-            uv2[3] = (frame + 1) * 0.25f;
-            rc2[0] = x + 0.5f;
-            rc2[1] = y + 0.5f;
-            rc2[2] = img->width + (float)x + 0.5f;
-            rc2[3] = img->height + (float)y + 0.5f;
-            Ghw_SelectMaterial((GMaterial *)img->tex, 0x300000);
-            Ghw_SetColor(GCOLOR(0xff7f7f7f));
-            Ghw_DrawRect(uv2, rc2);
-            x = b->image->width + 2 + x;
+            y += 2;
+            DrawButtonImage(b->image, x, y, frame, 0xff7f7f7f);
+            left = b->image->width + 2 + x;
             w = TextWidth(b->text, &g_GameFonts[3]);
             if (b->flags & 0x40)
                 x = b->x2 - g_ButtonRight - w;
             else if (b->flags & 0x20)
-                x = (b->x2 - w + x) >> 1;
+                x = (b->x2 - w + left) >> 1;
+            else
+                x = left;
             DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
         } else if ((flags & 5) == 1) {
             w = TextWidth(b->text, &g_GameFonts[3]);
@@ -1293,9 +1294,8 @@ void DrawButtons(VIEWPORT *v)
             y += 2;
             DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
         }
-        flags = b->flags;
-        b->flags = flags & ~0x1000;
-        if (!(flags & 0x80))
+        b->flags &= ~0x1000;
+        if (!(b->flags & 0x80))
             DrawFrame(v, b->x1, b->y1, b->x2 + 1, b->y2 + 1, 0, 0xff00);
     }
 }
@@ -1304,6 +1304,8 @@ void DrawButtons(VIEWPORT *v)
 // in edx (ours: the other way), and reloads the two globals in the other
 // order. Tried: a pointer to the button (as a local, as the loop
 // variable), the operands of the compares.
+// Wave 5: a local for the hover button with the global set after the
+// loop (341 bytes: the second store goes), with a pointer loop (336).
 // 0x429310: the mouse is at x, y.
 void HoverButtons(int x, int y)
 {
@@ -1357,13 +1359,8 @@ void HoverButtons(int x, int y)
 
 // 0x429470: a scroll bar of five buttons: the arrows, the track above
 // and below the thumb, and the thumb.
-// near: the last two stores are exchanged (retail stores g_CurScroll, then
-// g_NumScrollBars). The local s with the increment before the store gives
-// the rest. Tried: g_CurScroll = &g_ScrollBars[g_NumScrollBars++], the
-// store before the increment (with and without s; the "and" of the flags
-// of the down button moves), s also for changed, a local for the count,
-// the index g_NumScrollBars - 1 after the increment.
-void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN changed)
+// It returns the scroll bar: this gives the order of the last two stores.
+SCROLLBAR *AddScrollBar(VIEWPORT *v, char *text, int x, int y, int y2, SCROLLFN changed)
 {
     BUTTON *b;
 
@@ -1407,12 +1404,9 @@ void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN change
     b->scroll = &g_ScrollBars[g_NumScrollBars];
     g_ScrollBars[g_NumScrollBars].down = b;
     g_ScrollBars[g_NumScrollBars].changed = changed;
-    {
-        SCROLLBAR *s = &g_ScrollBars[g_NumScrollBars];
-
-        g_NumScrollBars++;
-        g_CurScroll = s;
-    }
+    g_CurScroll = &g_ScrollBars[g_NumScrollBars];
+    g_NumScrollBars++;
+    return g_CurScroll;
 }
 
 // 0x4296e0: places the thumb and the track buttons at the position.

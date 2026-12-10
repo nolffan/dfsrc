@@ -389,6 +389,17 @@ inline void GlassBlastEffect(PARTICLE *p, char *name)
     }
 }
 
+// The model that an object shows: its other model when it has one and
+// the flag 8 is set.
+inline MODEL *ObjectModel(OBJECT *obj)
+{
+    MODEL *m;
+
+    if ((obj->flags & 8) && (m = (MODEL *)obj->unknown2c) != 0)
+        return m;
+    return obj->model;
+}
+
 // 0x527240: a hit at (x, y, z) on the part name of the glass of obj: each
 // user point of the glass that is near the hit breaks (BreakGlass) or
 // gets a scar, with the effects of the glass. Returns the points hit.
@@ -1108,66 +1119,87 @@ void *mem_HeapRealloc(void *heap, void *p, int size, int unused); // 0x563e60 (n
             FreeObjectScars(old_);                                                 \
     }
 
-// p = size bytes of the heap of the scars, cleared: when the heap is
-// full, the oldest scars are freed, up to four times.
-#define SCAR_ALLOC(p, size, name)                                                  \
-    if (!g_ScarHeapOk) {                                                           \
-        p = 0;                                                                     \
-    } else {                                                                       \
+// size bytes of the heap of the scars, cleared: when the heap is full,
+// the oldest scars are freed, up to four times.
+inline void *ScarAlloc(int size, char *name)
+{
+    void *p;
+    int tries = 4;
+
+    if (!g_ScarHeapOk)
+        return 0;
+    p = mem_HeapAlloc(g_ScorchHeap, size, 4, 0, name);
+    while (!p) {
+        if (!tries)
+            return p;
+        FREE_OLDEST_SCARS();
+        if (!--tries)
+            Unknown5382e0();
+        p = mem_HeapAlloc(g_ScorchHeap, size, 4, 0, name);
+    }
+    memset(p, 0, size);
+    return p;
+}
+
+// p = old with size bytes. A macro: retail computes the size after the
+// test of the heap.
+#define SCAR_REALLOC(p, old, size)                                                 \
+    {                                                                              \
         int tries_ = 4;                                                            \
-        p = mem_HeapAlloc(g_ScorchHeap, size, 4, 0, name);                         \
-        while (!p && tries_) {                                                     \
-            FREE_OLDEST_SCARS();                                                   \
-            if (!--tries_)                                                         \
-                Unknown5382e0();                                                   \
-            p = mem_HeapAlloc(g_ScorchHeap, size, 4, 0, name);                     \
+        if (!g_ScarHeapOk) {                                                       \
+            p = 0;                                                                 \
+        } else {                                                                   \
+            p = mem_HeapRealloc(g_ScorchHeap, old, size, 4);                       \
+            while (!p && tries_) {                                                 \
+                FREE_OLDEST_SCARS();                                               \
+                if (!--tries_)                                                     \
+                    Unknown5382e0();                                               \
+                p = mem_HeapRealloc(g_ScorchHeap, old, size, 4);                   \
+            }                                                                      \
         }                                                                          \
-        if (p)                                                                     \
-            memset(p, 0, size);                                                    \
     }
 
-// p = old with size bytes.
-#define SCAR_REALLOC(p, old, size)                                                 \
-    if (!g_ScarHeapOk) {                                                           \
-        p = 0;                                                                     \
-    } else {                                                                       \
-        int tries_ = 4;                                                            \
-        p = mem_HeapRealloc(g_ScorchHeap, old, size, 4);                           \
-        while (!p && tries_) {                                                     \
-            FREE_OLDEST_SCARS();                                                   \
-            if (!--tries_)                                                         \
-                Unknown5382e0();                                                   \
-            p = mem_HeapRealloc(g_ScorchHeap, old, size, 4);                       \
-        }                                                                          \
-    }
+#define SCAR_ALLOC(p, size, name) p = ScarAlloc(size, name)
 
 // The vertex v of a triangle at the level lod of blk: when out is not set
 // yet, a new vertex of the block.
 #define SCAR_VERTEX(blk, lod, v, out)                                              \
-    if ((out) == -1) {                                                             \
-        int n_ = (blk)->nverts[lod];                                               \
+    if ((out) == 0xffff) {                                                           \
         void *p_ = (blk)->verts[lod];                                              \
-        if (!p_) {                                                                 \
-            SCAR_ALLOC(p_, (n_ + 1) * (int)sizeof(SCARVTX), "SCAR RVERTS");        \
-        } else {                                                                   \
-            SCAR_REALLOC(p_, p_, (n_ + 1) * (int)sizeof(SCARVTX));                 \
+        int n_ = (blk)->nverts[lod];                                               \
+        if (!p_)                                                                   \
+            (blk)->verts[lod] = (SCARVTX *)ScarAlloc((n_ + 1) * (int)sizeof(SCARVTX), "SCAR RVERTS"); \
+        else {                                                                     \
+            void *q_;                                                              \
+            SCAR_REALLOC(q_, p_, (n_ + 1) * (int)sizeof(SCARVTX));                 \
+            (blk)->verts[lod] = (SCARVTX *)q_;                                     \
         }                                                                          \
-        (blk)->verts[lod] = (SCARVTX *)p_;                                         \
         if ((blk)->verts[lod]) {                                                   \
             (blk)->verts[lod][n_] = v;                                             \
             (out) = n_;                                                            \
-            (blk)->nverts[lod] = n_ + 1;                                           \
+            n_++;                                                                  \
+            (blk)->nverts[lod] = n_;                                               \
         }                                                                          \
     }
 
-extern "C" void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, short *out, int lod, SCARVTX *a, SCARVTX *b,
+extern "C" void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, unsigned short *out, int lod, SCARVTX *a, SCARVTX *b,
                                 SCARVTX *c);                 // 0x529250
 
+// near: the registers. Retail keeps blk in ebx and lod in edi (here blk
+// in edi and lod in ebx), loads blk again after each search of the
+// oldest scars, and keeps the count n in the slot of c (here n + 1 in a
+// register in some places). Wave 5 made the structure equal to retail's:
+// the array is stored in each branch, ScarAlloc is an inline function
+// with `tries = 4` before the test of the heap and `return p` in its
+// loop, the realloc is a macro (retail computes its size after the test
+// of the heap). Tried: the realloc as an inline function, the loop of
+// ScarAlloc as `while (!p && tries)` and with `return 0`, the size as
+// `n * size + size`, `n_++` for the new count: all change the registers
+// and none gives retail's.
 // 0x529250: the three vertices of a triangle of a scar of obj at the
 // level lod of blk (with their texture coordinates): out gets their
-// indices.
-// near: the registers.
-void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, short *out, int lod, SCARVTX *a, SCARVTX *b, SCARVTX *c)
+// indices. The indices are unsigned (retail stores and compares 0xffff).
+void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, unsigned short *out, int lod, SCARVTX *a, SCARVTX *b, SCARVTX *c)
 {
     SCARVTX va;
     SCARVTX vb;
@@ -1185,7 +1217,7 @@ void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, short *out, int lod, SCARVTX *
     vc.y = c->y;
     vc.z = c->z;
     ScarTexCoords((SCARHIT *)blk, obj, (float *)&va, (float *)&vb, (float *)&vc);
-    out[0] = out[1] = out[2] = -1;
+    out[0] = out[1] = out[2] = 0xffff;
     v = blk->verts[lod];
     if (v) {
         for (i = 0; i < blk->nverts[lod]; i++, v++) {
@@ -1209,19 +1241,30 @@ void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, short *out, int lod, SCARVTX *
 }
 
 // A face of a scar: three vertices of its block.
-#define SCAR_FACE(f, blk, lod)                                                     \
+#define SCAR_FAIL(obj)                                                             \
     {                                                                              \
-        int n_ = (blk)->nfaces[lod];                                               \
+        FreeObjectScars(obj);                                                      \
+        return 0;                                                                  \
+    }
+
+#define SCAR_FACE(f, blk, lod, fail)                                               \
+    {                                                                              \
         void *p_ = (blk)->faces[lod];                                              \
-        if (!p_) {                                                                 \
-            SCAR_ALLOC(p_, 6, "SCAR RFACES");                                      \
-        } else {                                                                   \
-            SCAR_REALLOC(p_, p_, (n_ + 1) * 6);                                    \
+        int n_ = (blk)->nfaces[lod];                                               \
+        if (!p_)                                                                   \
+            p_ = ScarAlloc(6, "SCAR RFACES");                                      \
+        else {                                                                     \
+            void *q_;                                                              \
+            SCAR_REALLOC(q_, p_, (n_ + 1) * 6);                                    \
+            p_ = q_;                                                               \
         }                                                                          \
-        (blk)->faces[lod] = (short *)p_;                                           \
-        f = p_ ? (blk)->faces[lod] + n_ * 3 : 0;                                   \
-        if (p_)                                                                    \
-            (blk)->nfaces[lod]++;                                                  \
+        (blk)->faces[lod] = (short *)p_;                                  \
+        if (!p_)                                                                   \
+            fail                                                                   \
+        f = (unsigned short *)p_ + n_ * 3;                                         \
+        (blk)->nfaces[lod]++;                                                      \
+        if (!f)                                                                    \
+            fail                                                                   \
     }
 
 // A list of the triangles of a GPM model (0x28 bytes, then the indices).
@@ -1236,19 +1279,52 @@ struct GPMTRIS {
     unsigned short idx[1];                      // +0x28
 };
 
+// Makes the list of the scars of obj when it has none. Returns 0 when
+// the heap is full.
+inline int ScarListOf(OBJECT *obj)
+{
+    void *p;
+
+    if (!OBJSCARS(obj)) {
+        p = ScarAlloc(8, "SCAR RNDR INFO");
+        OBJSCARS(obj) = (SCARLIST *)p;
+        if (!p)
+            return 0;
+        ((SCARLIST *)p)->count = 0;
+        ((SCARLIST *)p)->first = 0;
+    }
+    return 1;
+}
+
+// near: the registers; the calls and the exits are in retail's order.
+// Retail keeps obj in memory: edx up to the model, a new load for each
+// later use (here ebx from the start), z in edi up to the search of the
+// blocks, and the model in ebx. Retail's frame is 0x6c bytes (here
+// 0x78). Retail's exits: two blocks for the failures in the loops (the
+// first for a face that is not made in the list loop and for an index
+// that is not made in the strip loop; the second for a face in the strip
+// loop), then `return 1`, then the failure of the first part, which the
+// index test of the list loop also uses. Here the failures in the loops
+// are all after `return 1` (other registers for obj, thus other
+// merges). Wave 5 made the structure equal to retail's: the triangles
+// through the index (retail's pointer is at idx[t + 2]), the failures
+// of the first part as nested ifs with one failure at the end, the
+// inline functions ScarAlloc, ScarListOf and ObjectModel, the face
+// stored before its test, unsigned indices. Tried: a label `fail` with
+// `goto` for all failures or for the first three (VC6 puts the block at
+// the first goto, or before `return 1`), the forms of ScarAlloc and of
+// the realloc that the note of AddScarTriangle lists.
 // 0x529a00: the block of the scars of the hit at (x, y, z) on obj: the
 // triangles of each level of detail of its model near the hit, with the
 // texture of the kind kind. rnd: the size of the kind, else 0x8000.
 // Returns 0 when it cannot be made. Retail bug: on a failure
 // g_ScarObject is still obj, thus FreeObjectScars does not free them.
-// near: the registers.
 int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
 {
     MATRIX m;
     GPMRECLIST *rl;
     int g;
     int k;
-    unsigned short *ip;
     MESHVERT *nv;
     SCARVTX *vc;
     SCARVTX *vb;
@@ -1265,7 +1341,7 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
     int idx, face;
     int lod;
     int t;
-    short *fc;
+    unsigned short *fc;
     void *p;
     char *o;
     SCARVTX *verts;
@@ -1276,8 +1352,7 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
         return 0;
     if (z <= g_Sky.water)
         return 0;
-    if (!(obj->flags & 8) || !(model = (MODEL *)obj->unknown2c))
-        model = obj->model;
+    model = ObjectModel(obj);
     if (!model)
         return 0;
     mesh = model->mesh;
@@ -1321,31 +1396,16 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
     }
     g_ScarObject = obj;
     OBJSCARS2(obj) = g_Frame;
-    if (!OBJSCARS(obj)) {
-        SCAR_ALLOC(p, 8, "SCAR RNDR INFO");
-        OBJSCARS(obj) = (SCARLIST *)p;
-        if (!p) {
-            FreeObjectScars(obj);
-            return 0;
-        }
-        ((SCARLIST *)p)->count = 0;
-        ((SCARLIST *)p)->first = 0;
-    }
+    if (ScarListOf(obj)) {
     list = OBJSCARS(obj);
     SCAR_ALLOC(p, 0xa0, "SCAR RDATA");
     blk = (SCARBLOCK *)p;
-    if (!blk) {
-        FreeObjectScars(obj);
-        return 0;
-    }
+    if (blk) {
     blk->next = list->first;
     list->first = blk;
     list->count++;
     blk->tex = GlassTex((unsigned char)kind);
-    if (!blk->tex) {
-        FreeObjectScars(obj);
-        return 0;
-    }
+    if (blk->tex) {
     blk->nlods = *(int *)((char *)model + 0x1c);
     blk->pos.x = x;
     blk->pos.y = y;
@@ -1361,32 +1421,28 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
                     continue;
                 verts = *(SCARVTX **)((char *)model + 0x8c);
                 if (!rec->strip) {
-                    for (t = 0, ip = rec->idx; t < rec->count; t += 3, ip += 3) {
-                        va = &verts[ip[0] + rec->base];
-                        vb = &verts[ip[1] + rec->base];
-                        vc = &verts[ip[2] + rec->base];
+                    for (t = 0; t < rec->count; t += 3) {
+                        va = &verts[rec->idx[t] + rec->base];
+                        vb = &verts[rec->idx[t + 1] + rec->base];
+                        vc = &verts[rec->idx[t + 2] + rec->base];
                         if (va == vb || va == vc || vb == vc)
                             continue;
                         if (!ScarTriangle(&blk->pos, rnd ? blk->size : 0x8000, &m, (SCARVERT *)va, (SCARVERT *)vb,
                                           (SCARVERT *)vc, &nv->x))
                             continue;
-                        SCAR_FACE(fc, blk, lod);
-                        if (!fc) {
-                            FreeObjectScars(obj);
-                            return 0;
-                        }
+                        SCAR_FACE(fc, blk, lod, SCAR_FAIL(obj));
                         AddScarTriangle(obj, blk, fc, lod, va, vb, vc);
-                        if (fc[0] == -1 || fc[1] == -1 || fc[2] == -1) {
+                        if (fc[0] == 0xffff || fc[1] == 0xffff || fc[2] == 0xffff) {
                             FreeObjectScars(obj);
                             return 0;
                         }
                     }
                 } else if (rec->strip == 1) {
                     flip = 0;
-                    for (t = 0, ip = rec->idx; t < rec->count - 2; t++, ip++) {
-                        va = &verts[ip[0] + rec->base];
-                        vb = &verts[ip[1] + rec->base];
-                        vc = &verts[ip[2] + rec->base];
+                    for (t = 0; t < rec->count - 2; t++) {
+                        va = &verts[rec->idx[t] + rec->base];
+                        vb = &verts[rec->idx[t + 1] + rec->base];
+                        vc = &verts[rec->idx[t + 2] + rec->base];
                         if (flip) {
                             SCARVTX *s = va;
 
@@ -1396,13 +1452,9 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
                         if (va != vb && va != vc && vb != vc
                             && ScarTriangle(&blk->pos, blk->size, &m, (SCARVERT *)va, (SCARVERT *)vb,
                                             (SCARVERT *)vc, &nv->x)) {
-                            SCAR_FACE(fc, blk, lod);
-                            if (!fc) {
-                                FreeObjectScars(obj);
-                                return 0;
-                            }
+                            SCAR_FACE(fc, blk, lod, SCAR_FAIL(obj));
                             AddScarTriangle(obj, blk, fc, lod, va, vb, vc);
-                            if (fc[0] == -1 || fc[1] == -1 || fc[2] == -1) {
+                            if (fc[0] == 0xffff || fc[1] == 0xffff || fc[2] == 0xffff) {
                                 FreeObjectScars(obj);
                                 return 0;
                             }
@@ -1415,6 +1467,11 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
     }
     g_ScarObject = 0;
     return 1;
+    }
+    }
+    }
+    FreeObjectScars(obj);
+    return 0;
 }
 
 // 0x52a510: draws the glass scars of the object at the level of detail

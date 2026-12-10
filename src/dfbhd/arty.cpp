@@ -1020,6 +1020,9 @@ end:
 // near: retail saves ebx and edi before the first test (no shrink-wrapping)
 // and keeps w in ebx. Tried: w set before the test of veh->def, w declared
 // after the tests, one positive guard `if (veh && veh->def) {...}` (worse).
+// Wave 5 (no change): `return (int)veh` or a zero local for the first
+// return, else-if for the second guard; w set in its declaration gives
+// 200 bytes. This is the open case of docs/DFBHD.md (SetGameMenu).
 int EwepLeave(OBJECT *obj, OBJECT *veh)
 {
     WEAPON *w;

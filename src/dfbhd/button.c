@@ -80,7 +80,9 @@ void button_DrawRect(int x0, int y0, int x1, int y1, unsigned long color)
  * `*x = cw + unknownd4` and the operands in the other order (these put b
  * in ebx and x in ebp, 17 bytes more), `*x = *x + unknownd4`, a block
  * local for the sum, the order of the declarations. The same statement
- * gives retail's code in button_DrawText. */
+ * gives retail's code in button_DrawText. Wave 5: a block local for the
+ * old *x (668 bytes), a local for unknownd4 (647), the image test as a
+ * nested if (no change). */
 void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
 {
     int align;
