@@ -238,13 +238,11 @@ GMaterial *g_HudScanMat;                                     // 0xbf6d08
 GMaterial *g_Unknownbea820;                                  // 0xbea820
 GMaterial *g_Unknownbf5d14;                                  // 0xbf5d14
 
-// 0x501020 (near: in the loop of the scan lines retail keeps x in ebx and
-// y & 1 in edi; ours the reverse. The ternary for the pixel gives
-// retail's single store. Tried in wave 2: the orders of the declarations,
-// x up from 0, x > 0, a block local for y & 1 or for x, the arms of the
-// ternary swapped): the textures,
-// the pictures and the font of the HUD; the
-// noise (HudNz) and the scan lines (HudScn) are made here.
+// 0x501020: the textures, the pictures and the font of the HUD; the
+// noise (HudNz) and the scan lines (HudScn) are made here. The scan lines
+// are written with the index (pixels[y * 0x20 + x]): this gives retail's
+// registers (x in ebx, y & 1 in edi). The ternary for the pixel gives
+// retail's single store.
 void LoadHudTextures(void)
 {
     DWORD pixels[0x400];
@@ -289,10 +287,9 @@ void LoadHudTextures(void)
     }
     g_HudNoise = Ghw_CreateTexture("HudNz", pixels, 0x20, 0x20, 0, 0x40000);
     g_HudNoiseMat = Ghw_CreateMaterial(g_HudNoise, 0x602);
-    p = pixels;
     for (y = 0; y < 0x20; y++) {
-        for (x = 0x20; x; x--) {
-            *p++ = (y & 1) ? (rand() & 0x3f) * 0x10101 - 0x3f3f40 : 0xff000000;
+        for (x = 0; x < 0x20; x++) {
+            pixels[y * 0x20 + x] = (y & 1) ? (rand() & 0x3f) * 0x10101 - 0x3f3f40 : 0xff000000;
         }
     }
     g_HudScan = Ghw_CreateTexture("HudScn", pixels, 0x20, 0x20, 0, 0x40000);
@@ -793,16 +790,15 @@ void DrawTargetMarks(OBJECT *player)
 }
 
 // 0x503c80: the rounds (and the clips) of the weapon as text, and the
-// name of the weapon. near: retail keeps none in esi and clips in edi;
-// ours the reverse. The name in a local gives retail's call before the
-// pushes. Tried in wave 2: five orders of the three initialised locals,
-// other names for none, clips and rounds.
+// name of the weapon. The name in a local gives retail's call before the
+// pushes. `none` gets its zero in an else branch: this gives the zero
+// register for the whole function.
 void DrawAmmoText(void)
 {
     int y, x, w, h;
     char text[0x10];
     int rounds = g_HudRounds;
-    int none = 0;
+    int none;
     int clips = g_HudClips;
     int single, mode;
     char *name;
@@ -818,6 +814,8 @@ void DrawAmmoText(void)
     single = mode == 0 || mode == 1;
     if (rounds == -1 || mode == -1)
         none = 1;
+    else
+        none = 0;
     if (clips != -1 && !single)
         sprintf(text, "%d/%d", clips, rounds);
     else if (!none)

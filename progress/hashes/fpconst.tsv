@@ -85,6 +85,8 @@ dfbhd.exe	attach.obj	_VehOrderCommand	401	4	c57897b6c9d44e8cb9a73227a9e206cdb59c
 dfbhd.exe	guns.obj	?VehAttack@@YAHPAUOBJECT@@@Z	88	8	88ce105dd7ac99d1fc036d803e54a4f8973517bb88ce61b103b391df3ed8327a
 dfbhd.exe	guns.obj	?VehMode451810@@YAHPAUOBJECT@@@Z	288	8	88ce105dd7ac99d1fc036d803e54a4f8973517bb88ce61b103b391df3ed8327a
 dfbhd.exe	guns.obj	?VehMode451650@@YAHPAUOBJECT@@@Z	208	8	88ce105dd7ac99d1fc036d803e54a4f8973517bb88ce61b103b391df3ed8327a
+dfbhd.exe	explode.obj	_ShipBurnObject	101	4	87e2f7bf058af2e1864bb8d20622940396484f1d8fab1da5e3c63ae693a4914a
+dfbhd.exe	explode.obj	_ShipBurnObject	151	4	87e2f7bf058af2e1864bb8d20622940396484f1d8fab1da5e3c63ae693a4914a
 dfbhd.exe	helpmenu.obj	_DrawHudIcon	25	4	f53d2dff1a4694d60c41d719e2a4e27dd022930ca5f123bbb433d740870b18de
 dfbhd.exe	helpmenu.obj	_DrawMapLegend	178	4	140efb356462f70dd1c7f1dfb10bcc07d0f14d439043fb9e9d50f4d7be71ea96
 dfbhd.exe	helpmenu.obj	_DrawMapLegend	298	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57

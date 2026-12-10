@@ -1579,6 +1579,97 @@ file.
     loads; the local stays in its register before the calls
     (`MsgCounter`).
 
+  * A `x = 0;` statement before a structure copy (`rep movs`) is a
+    `movl $0` to the slot, and the zero register starts later. After
+    the copy, VC6 starts the zero register there and uses it for the
+    pointer tests that follow (`explode.cpp` `ShipSinkObject`
+    0x459b40).
+  * `obj->pos.x += obj->motion[0];` three times with the motion read
+    directly loads x, y and z into three registers first. Locals for
+    the motion change this schedule (`ShipBurnObject` 0x45a870).
+  * `if (r < 0 ? a < t : r > 0 && a > t) { X }` gives setcc code. Two
+    branches come from `if (r < 0) { if (a < t) { X } } else if (r > 0
+    && a > t) { X }`: X is written two times and VC6 merges the copies
+    with a backward jump (`ShipBurnObject`).
+  * A loop over parts of 0x80 bytes that is written with the index
+    (`base + i * 0x80`, `i > 8`, `i < 4`, `array[i]`) is
+    strength-reduced to an offset register with the tests `cmp $0x400`
+    and `cmp $0x200`. A hand-written offset and pointer give other
+    registers (`ShipBurnObject`). `ShipBurnSink` 0x459f90 has the
+    separate offset and pointer in retail.
+  * A vector local that is declared in each block that uses it shares
+    one stack slot (the lowest) between the blocks. The order of the
+    declarations of the function-level vectors does not change their
+    slots (`ShipBurnObject`).
+  * `else { EFFECT *fx = *e; if (fx) { ... } }` keeps the pointer in
+    eax and does not load it again.
+  * `model = a ? a : b;` gives one of two forms: a store in each arm
+    and a load after, or the value in a register with one store after
+    the join. `model = a; if (!model) model = b;` gives a store after
+    each load and a threaded jump. Which ternary form VC6 makes was not
+    found (`ShipBurnObject` got retail's form; `ShipSinkObject`,
+    `ShipBurnSink` and `VehSinkObject` are open).
+  * `s = a; if (s) F(s); else if (d && (s = d->f) != 0) F(s); else
+    G();` gives the merged call of F first (`ShipBurnSink`).
+  * A flag that gets `= 1` in an if and `= 0` in the else (no
+    initialiser) lets VC6 start the zero register at the function top
+    and keep it. `int none = 0;` at the declaration gives the zero in
+    the register of the flag itself, and other registers for the
+    locals after it (`hud.cpp` `DrawAmmoText` 0x503c80).
+  * A fill of a pixel buffer with two loops is `pixels[y * 0x20 + x]`
+    in source: VC6 makes the running pointer. A hand-written `*p++`
+    with a count-down x exchanges the registers of x and `y & 1`
+    (`LoadHudTextures` 0x501020).
+  * An assignment in an argument (`sprintf(text, fmt, def->name, id,
+    (old = &g_ObjDefs[i])->name)`) keeps the register of the pointer
+    in use during the pushes: the arguments before it get ecx and edx
+    (`weapon.cpp` `MakeWeaponPowerup` 0x4ca7c0).
+  * `a += (int)(256.0f / x * n * y * 0.015625);` moves a negation to
+    the first constant: `-256.0`, `fmul 0.015625`, `sub`. `a +=
+    (int)((256.0f / x * n * y) / 64.0);` gives retail's `256.0`, `fmul
+    -0.015625`, `sub` (`ptlfiles.cpp` the two `Vf28`).
+  * `WORD w = (BYTE)vk;` as a local before the stores that use it
+    gives `xor %ax,%ax; mov %dl,%al` and vk in edx. `(BYTE)vk` in each
+    store gives `movzbw %al,%ax` (`keyboard.c` `key_SetToggle`
+    0x56a490).
+  * An if/else of two calls with the same arguments pushes the
+    arguments before the test when the test is on memory (`explode.cpp`
+    `DrawVehicle`). When the test is on a local that got constants,
+    VC6 threads the jumps and does not do this (`weapon.cpp`
+    `WeaponActionEnd` 0x4ca4e0, open).
+  * A `goto done;` from a loop to the last call of the function makes
+    VC6 copy that call (and the exit) at the place of the goto. The
+    argument is then read from the stack each time and the callee-saved
+    registers are saved after the first tests. The call written two
+    times in source (`F(obj, arg); return;`) keeps the argument in a
+    callee-saved register and saves the registers at the entry
+    (`explode.cpp` `KillObjectBy` 0x45bfb0).
+  * An inline function with two exits that each do the last store
+    (`if (!dst) return; if (!src) { *dst = 0; return; } ... *dst =
+    0;`) makes VC6 save ebx together with esi and edi. The same
+    function with one store in an `if (dst) { }` block saves ebx at
+    the place of the inline code (`ammodef.cpp` `NewAmmoDef`
+    0x40f750).
+  * `for (more = A && B; more; more = A && B) { }` with a flag gives
+    the saves of the registers in the prologue and a full copy of the
+    two tests at the bottom of the loop. `while (A && B) { }` shares
+    the code of B between the top and the bottom; `if (A && B) do { }
+    while (A && B);` saves the registers after the first tests
+    (`text.c` `txt_Keys` 0x574e20).
+  * A member of a local structure whose address is not taken can stay
+    in a register: its stack slot is allocated and not used. Three
+    slots in ascending order under the other aggregates, one of them
+    not used, show a `VECTOR` and not three `int` locals (`tiles.cpp`
+    `PointHidden` 0x543370). Three `int` locals take home slots of
+    dead parameters first.
+  * Two stores that are the arms of an if/else with one call after
+    them (`if (c) { obj->pitch = want; } else { ...; obj->pitch =
+    pitch - d; } F(obj);`) and the same code with the call written two
+    times (`F(obj); return;` in the first arm) give the same
+    instructions with different registers and a different order of the
+    first loads. VC6 copies the call in the two forms (`explode.cpp`
+    `TurnPitch` 0x457e10).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

@@ -1158,14 +1158,22 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
     return 0;
 }
 
-// 0x4ca4e0: the step of an action of w. The particle of the player's
-// weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
-// definition) or in the third person view.
-// near: retail pushes the arguments once, before the test of particle, and
+// WeaponActionEnd, near: retail pushes the arguments once, before the test of particle, and
 // keeps the call for the other objects apart (ours merges it with the
 // first call). Tried: a ternary of the two calls, if/else, the test the
 // other way, a local for the result, an inline function for the choice
 // (no change); a ternary of the two functions (an indirect call).
+// Ours also threads the two `particle = 1` to the call (no test of
+// particle after them). The if / else of DrawVehicle (explode.cpp, the two
+// DrawModels) gives pushes before the test: there the test is on memory.
+// Tried in wave 5 (no change): the result in a local with one return in
+// the block, and with one return for the function; an inline function
+// that computes particle; an inline function with particle as parameter;
+// `if (!particle) return WeaponActionStep2(...);` in the block and one
+// call of WeaponActionStep after it.
+// 0x4ca4e0: the step of an action of w. The particle of the player's
+// weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
+// definition) or in the third person view.
 int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
 {
     int particle;
@@ -1277,15 +1285,12 @@ int CanFire(WEAPON *w, OBJECT *obj)
 
 
 
-// The item definition with the id id, as 1 (found) or 0.
-static int ObjDefFind(int id, OBJDEF **out)
+// The index of the item definition with the id id: 1 (found) or 0.
+static int ObjDefIndex(int id, int *out)
 {
-    int i;
-
-    i = FindObjDef(id);
-    if (!i)
+    *out = FindObjDef(id);
+    if (!*out)
         return 0;
-    *out = &g_ObjDefs[i];
     return 1;
 }
 
@@ -1293,20 +1298,18 @@ static int ObjDefFind(int id, OBJDEF **out)
 // 0x4ca7c0: makes the item definition of the powerup of def
 // ("<name>-pwrup") with an item id that is free. Retail does not inline
 // it into FinishWeaponDef.
-// near: only the scratch registers of the sprintf arguments (retail: the
-// old item in eax, the name in ecx, the text in edx; ours uses eax again
-// for the name). The text is 256 bytes and the frame has two slots: the
-// item and the pointer that the inline search fills (its store is
-// removed). The search returns 1 or 0: retail tests the index, not the
-// pointer. Tried for the registers: the pointer of the search in item, in
-// a block local, as `(char *)old`; a search that stores a ternary (worse);
-// the index in the function (VC6 copies the head of the loop).
+// The text is 256 bytes and the frame has two slots: the item and the
+// index that the inline search fills. The search returns 1 or 0: retail
+// tests the index. The pointer to the old item is assigned in the argument
+// of sprintf: its register (eax) then stays in use during the pushes, and
+// the name and the text get ecx and edx, as retail.
 void MakeWeaponPowerup(WEAPONDEF *def)
 {
     char text[256];
     OBJDEF *item;
     OBJDEF *old;
     int id;
+    int i;
 
     if (g_WeaponsLoaded)
         return;
@@ -1316,10 +1319,10 @@ void MakeWeaponPowerup(WEAPONDEF *def)
         return;
     }
     do {
-        if (!ObjDefFind(id, &old))
+        if (!ObjDefIndex(id, &i))
             break;
         sprintf(text, "weapon2: %s unable to assign type_id %i, item %s was there, trying higher",
-            def->name, id, old->unknown00);
+            def->name, id, (old = &g_ObjDefs[i])->unknown00);
         Error(text);
         id++;
         g_NextItemId++;

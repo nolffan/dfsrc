@@ -373,7 +373,10 @@ struct LODQUARTER {
 // near (851 of 851 bytes): the schedule in the loop (retail loads bit
 // before pos in the first Read, and compares flat after the last store).
 // Tried: the index of g_LodParam in the other order, bx before ay, the
-// bit in a local in Read (worse).
+// bit in a local in Read (worse). Tried in wave 5, all in the inline Read
+// and all not better: pos + data, &data[pos], the mask shifted before the
+// shift, the sum bit + nbits in a local before the load, pos and bit in
+// locals, the value made in three statements (load, >>=, &=).
 void LodStorageStream::FillVerts(int key, void *verts)
 {
     int x = key & 0xfff;

@@ -718,8 +718,8 @@ void _PtlEmitterA::Vf28(int pass, unsigned short *idx, int n)
             if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
                 frame = (((unsigned int)p >> 3) + (unsigned int)p)
                         % (*(PTLPARTDEF **)(p + 0x14))->frames;
-            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
-                           * *(float *)(p + 0x30) * -0.015625);
+            frame += (int)((256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                            * *(float *)(p + 0x30)) / 64.0);
             tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
         } else
             tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];
@@ -856,8 +856,8 @@ void _PtlEmitterB::Vf28(int pass, unsigned short *idx, int n)
             if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
                 frame = (((unsigned int)p >> 3) + (unsigned int)p)
                         % (*(PTLPARTDEF **)(p + 0x14))->frames;
-            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
-                           * *(float *)(p + 0x30) * -0.015625);
+            frame += (int)((256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                            * *(float *)(p + 0x30)) / 64.0);
             tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
         } else
             tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];

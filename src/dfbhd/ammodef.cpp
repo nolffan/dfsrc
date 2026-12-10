@@ -225,23 +225,22 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
 // Copies at most n - 1 characters of src to dst, with the end 0.
 inline void CopyName(char *dst, char *src, int n)
 {
-    if (dst) {
-        if (src)
-            while (n > 1 && *src) {
-                *dst++ = *src++;
-                n--;
-            }
+    if (!dst)
+        return;
+    if (!src) {
         *dst = 0;
+        return;
     }
+    while (n > 1 && *src) {
+        *dst++ = *src++;
+        n--;
+    }
+    *dst = 0;
 }
 
-// near: retail saves ebx with esi and edi at the start; ours saves it at
-// the name copy (shrink-wrapping). Tried in CopyName (no change): an
-// early "if (!dst) return;", a for loop, a char local for *src; "if (dst
-// && src)" and a second "if (dst)" is 4 bytes longer.
-// Wave 3 (no change): the copy written out in NewAmmoDef with name, a
-// local copy of name set at the top or before a, a local in CopyName
-// that is 0 or dst before the test of dst.
+// The inline CopyName has two exits that each store the end 0: this
+// gives retail's save of ebx with esi and edi. With one store in an
+// `if (dst)` block, VC6 saves ebx at the name copy.
 // 0x40f750: the next free definition, cleared, with the name.
 AMMODEF *NewAmmoDef(char *name)
 {
