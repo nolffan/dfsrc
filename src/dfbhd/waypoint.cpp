@@ -145,10 +145,6 @@ void SelectWeapon(WEAPON *w)
         g_View.weapon = w->def->slot == 2 ? w : 0;
 }
 
-// near: retail computes the address of the name (lea -0x1d4) before the
-// test of name, and loads the return value 0 into eax before the second
-// loop (its pointer in esi). Tried: a local o = 0 returned at the end, a
-// default name set before strcpy (worse).
 // 0x4873a0: a waypoint (the object 0x17c9) at x, y with name, from owner;
 // it takes the place of the waypoint of owner of the same place and name.
 // A waypoint of another player is told.
@@ -165,7 +161,10 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
     wp.pos.x = x;
     wp.pos.y = y;
     wp.pos.z = GroundHeight(x, y);
-    strcpy(&FIELD(&wp, 0xc8, char), name ? name : "Unknown");
+    if (name)
+        strcpy(&FIELD(&wp, 0xc8, char), name);
+    else
+        strcpy(&FIELD(&wp, 0xc8, char), "Unknown");
     wp.unknown134 = (int)owner;
     FIELD(&wp, 0xe6, short) = 3;
     wp.side = 0;
@@ -178,18 +177,19 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
             memset(&g_ObjectsEnd[i], 0, sizeof(OBJECT));
         }
     }
+    o = 0;
     for (i = 0; i < 128; i++) {
         if (!g_ObjectsEnd[i].used) {
             g_ObjectsEnd[i] = wp;
             o = &g_ObjectsEnd[i];
-            if (o && owner != g_PlayerState.player) {
-                sprintf(text, "Waypoint \"%s\" received from %s.", name, &FIELD(owner, 0xc8, char));
-                Report(text, -1, 0x3a2);
-            }
-            return o;
+            break;
         }
     }
-    return 0;
+    if (o && owner != g_PlayerState.player) {
+        sprintf(text, "Waypoint \"%s\" received from %s.", name, &FIELD(owner, 0xc8, char));
+        Report(text, -1, 0x3a2);
+    }
+    return o;
 }
 
 // 0x487570: the range of the sight of the weapon of the player (in steps
@@ -517,6 +517,12 @@ done:
 // epilogue. Also tried: early returns for the tests of the weapon, a
 // do-while with both tests (worse). Wave 3: a dead trace after the last
 // statement, before and after the return of the loop (no change).
+// Wave 5: the first difference is after `cmp %edx,%eax` at the end of the
+// loop: retail has `jne top` and then `pop; pop; pop; pop; ret`, ours has
+// `je epilogue; jmp top`. The same code as now: do-while with `goto
+// found` and `return` after it, do-while with the select and a `return`
+// in the loop, `while (1)`. Worse: `w = 0` for "not found" and `if (w &&
+// i != start)` after the loop (three forms; 153 to 163 bytes).
 void CycleWeapon(int dir)
 {
     WEAPONDEF *def;

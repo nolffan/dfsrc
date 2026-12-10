@@ -545,13 +545,14 @@ extern "C" int PutQueued(char *buf, int flags, char type, int unused, void *data
 // 0x4a4030: sends the waiting messages of the player pl in one packet
 // (as the client's SendQueued 0x4253c0); a player in the game (states
 // 8, 9) with the bytes +0xad9bc and +0xad9bd gets a message 0x3a instead.
-// near (454 of 454 bytes): the volatile reads give retail's second loads
-// of the bytes +0xad9bc and +0xad9bd, and ++ gives the increment in two
-// registers. Left: retail stores the sequence number in pl just after the
-// load of the ack (ours after the pushes of ebx and esi), and in the loop
-// it loads e->len before pl's sequence number. Tried: a volatile ++ (the
-// store goes first), n = e->len before the store of e->seq (worse), a
-// local n for the new number (worse).
+// The sequence number is changed through a pointer to the connection:
+// thus VC6 loads the bytes +0xad9bc and +0xad9bd again after that store.
+// near (454 of 454 bytes): one pair of instructions in the loop: retail
+// loads e->len (movswl 0x14(%esi),%eax) before the sequence number of the
+// connection (mov 0x6980(%edi),%edx), ours after it. Tried (wave 5): the
+// store of e->seq in a comma expression in each argument of PutQueued, a
+// local for e->len, a pointer to e->len, a volatile read of the number,
+// pl->net in place of net, pkt.seq as the source (much worse).
 void ServerSendQueued(SVRPLAYER *pl)
 {
     SVRPACKET pkt;
@@ -561,15 +562,17 @@ void ServerSendQueued(SVRPLAYER *pl)
     char m[0x40];
     int *w;
     int n;
+    CNetClient *net;
 
     if (!pl->used || pl->net.full)
         return;
     if (!(pl->unknownad9bd && pl->unknownad9bc) && !pl->net.changed && !pl->net.unknown19)
         return;
-    pkt.seq = ++pl->net.unknown1c;
-    pkt.ack = pl->net.unknown20;
+    net = &pl->net;
+    pkt.seq = ++net->unknown1c;
+    pkt.ack = net->unknown20;
     q = pkt.data;
-    if ((pl->state == 8 || pl->state == 9) && *(volatile char *)&pl->unknownad9bc && *(volatile char *)&pl->unknownad9bd) {
+    if ((pl->state == 8 || pl->state == 9) && pl->unknownad9bc && pl->unknownad9bd) {
         w = (int *)m;
         *w++ = pl->unknownad9c0;
         n = (char *)w - m;
@@ -584,7 +587,7 @@ void ServerSendQueued(SVRPLAYER *pl)
                 if ((char *)&pkt + sizeof(pkt) - q < e->len + 10)
                     next = 0;
                 else {
-                    e->seq = pl->net.unknown1c;
+                    e->seq = net->unknown1c;
                     q += PutQueued(q, e->flags, e->type, e->sent, e->data, e->len);
                     if (g_KeepStats)
                         AddIdKey((IDTABLE *)g_StatsBlock, e->type, e->len);
@@ -2964,7 +2967,12 @@ static inline unsigned int FlatDistance(OBJECT *a, OBJECT *b)
 // near: retail keeps best in edi and me in a stack slot (it loads me again
 // in each turn); ours the reverse. The local dx of FlatDistance gives
 // retail order of the two differences. Tried: the differences in the
-// function (no inline), VECTOR parameters, best set before me.
+// function (no inline), VECTOR parameters, best set before me. Wave 5:
+// retail loads g_Server first, then me, then the count, and has a down
+// counter in a stack slot that is not the count (eax). A loop that counts
+// up (`n < g_Server->count`: 218 bytes, it reads the count in each turn;
+// `n < cnt` with five orders of the first statements: 205 or 206 bytes,
+// me stays in a register).
 OBJECT *NearestEnemy(SVRPLAYER *pl)
 {
     unsigned int bestd;
@@ -3961,12 +3969,11 @@ extern "C" void CountVehicles(void);                         // 0x4a5520
 
 // 0x4a51f0: the statistics of a new game: the counts of the objects of
 // some kinds and of the two sides, the time, the artillery strikes.
-// near: registers (retail keeps the count of g_ObjectsB for the third loop
-// in edx and counts in esi; ours the reverse). Tried: a counter for each
-// loop, the count in a local.
+// The loops count up (`i < g_NumObjectsB`); VC6 makes a down counter in
+// a second register of them.
 void StartStats(void)
 {
-    int n;
+    int i;
     OBJECT *obj;
 
     memset(&g_Stats, 0, sizeof(g_Stats));
@@ -3979,7 +3986,7 @@ void StartStats(void)
     }
     g_9ddca4 = 0;
     g_9ddca8 = 0;
-    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
         if (!obj->used || !obj->def)
             continue;
         if (obj->def->kind == 0xffb)
@@ -3989,7 +3996,7 @@ void StartStats(void)
     }
     g_9ddcb0 = 0;
     g_9ddcac = 0;
-    for (n = g_NumObjects2, obj = g_Objects2; n > 0; n--, obj++) {
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++) {
         if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
             continue;
         if (obj->side == 1)
@@ -3997,7 +4004,7 @@ void StartStats(void)
         if (obj->side == 2)
             g_9ddcac++;
     }
-    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
         if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
             continue;
         if (obj->side == 1)

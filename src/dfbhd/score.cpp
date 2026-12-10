@@ -260,14 +260,8 @@ int PLAYERSTATS::Get(int what, int def)
     return 0;
 }
 
-// near: VC6 merges the tails "dirty = 1; return 0" of the cases 25 and
-// 26 with the next case (retail keeps them).
 // 0x4bf5c0: counts an event (1..27) of the player; -1 for an unknown
 // event.
-// near (576 of 576 bytes): case 25 compares with cmp %edx,%eax, retail
-// cmp %eax,%edx. stat[26] != old gives retail's operands, but then VC6
-// joins the tail of case 25 to the tail of case 26 (16 bytes less).
-// Tried: == with break, a sum local, an else break, a dead ScoreTrace.
 int PLAYERSTATS::Event(int event, int value)
 {
     int old;
@@ -369,20 +363,16 @@ int PLAYERSTATS::Event(int event, int value)
     case 25:
         old = stat[26];
         stat[26] += value;
-        if (old != stat[26]) {
+        if (stat[26] != old)
             dirty = 1;
-            return 0;
-        }
         break;
     case 26:
         old = stat[27];
         stat[27] += value;
         if (stat[27] < 0)
             stat[27] = 0;
-        if (stat[27] != old) {
+        if (stat[27] != old)
             dirty = 1;
-            return 0;
-        }
         break;
     case 27:
         stat[28]++;
@@ -1511,31 +1501,44 @@ int ScoreValue(int unused, int i)
     return t->values[i];
 }
 
+// A dead use of a value: a call in a branch that only the optimizer
+// removes. ScoreUseTrace is not defined.
+void ScoreUseTrace(const void *p);
+
+// The number of the players of the server (n records of 0xaf33c bytes at
+// p) that are in use and have the byte +0x68c5. CSCORE::Make does not use
+// the result: only the load of the byte +0x68c4 and its store stay.
+static inline int CountUsed(int n, char *p)
+{
+    char used;
+    int cnt = 0;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        used = p[i * 0xaf33c + 0x68c4];
+        { int t = 0; if (t) ScoreUseTrace(&used); }
+        if (used && p[i * 0xaf33c + 0x68c5])
+            cnt++;
+    }
+    return cnt;
+}
+
 // 0x4c2250: the score of the game that ends (in a game that the server
 // records): the name, the mission, the time, the values of the game type
-// and the scores of the sides. The loop over the players of the server
-// has no effect (a local that is not used).
-// near (560 of 560 bytes): the dead loop: retail reads the byte through
-// a pointer 1 byte after it (lea 0x68c5; mov -1(%eax)). Tried: a
-// structure of 0xaf33c bytes, *p++ with a step. The value v read first in
-// the cases gives retail's shared store of pairs[0].value.
+// and the scores of the sides. The count of the players of the server has
+// no effect (the result is not used). The value v read first in the cases
+// gives retail's shared store of pairs[0].value.
 void CSCORE::Make(void)
 {
-    volatile char used2;
-    int i, n, v;
-    char *p;
+    int i, v;
     SCORETEAM *t;
 
     memset(this, 0, sizeof(*this));
     used = 0;
     if (!g_Replay)
         return;
-    if (g_Server) {
-        n = *(int *)g_Server;
-        p = *(char **)((char *)g_Server + 4);
-        for (i = 0; i < n; i++)
-            used2 = p[i * 0xaf33c + 0x68c4];
-    }
+    if (g_Server)
+        CountUsed(*(int *)g_Server, *(char **)((char *)g_Server + 4));
     StrCopy(name, g_OptGameName, sizeof(name));
     StrCopy(mission, g_MissionFile, sizeof(mission));
     unknown64 = g_GameType;

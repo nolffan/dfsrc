@@ -19,6 +19,9 @@ dfbhd.exe	objtype.obj	?PrnhAttack@@YAXPAUOBJECT@@@Z	297	8	88ce105dd7ac99d1fc036d
 dfbhd.exe	aipath.obj	_FindCoverPath	104	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	aipath.obj	_FindCoverPath	568	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
 dfbhd.exe	aipath.obj	_FindCoverPath	990	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	aitask.obj	?ChooseTeamTask@@YAPAV_AITeamTask@@PAVCAITeam@@PAV1@@Z	39	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	aitask.obj	?ChooseTeamTask@@YAPAV_AITeamTask@@PAVCAITeam@@PAV1@@Z	52	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
+dfbhd.exe	aitask.obj	?ChooseTeamTask@@YAPAV_AITeamTask@@PAVCAITeam@@PAV1@@Z	85	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	8	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	20	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	177	4	9a8208635e00348ab64aac2b759e76391fd47089e9a749bbcec770d9eb5c6421

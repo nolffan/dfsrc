@@ -572,25 +572,24 @@ int NetRecv(void *buf, int size, int *len, int *from, int *source)
 }
 
 // 0x432210: sends a message to the host (to the replay queue in a replay).
-// near (174 of 174 bytes): only the targets of the two jumps of the
-// failures of the inline Put: retail jumps to the return -1 of the test
-// of 100, ours to the return -1 of the rand() test. Tried: one combined
-// loss test, the replay as the else, a result local r (several forms).
+// The loss test is in an else: without it the two failures of the inline
+// Put jump to the second "return -1".
 int SendToHost(void *data, int size)
 {
     if (g_Replay) {
         if (g_ReplayQueue.Put(data, size))
             return -1;
         return 0;
+    } else {
+        if (g_ClientLossOut) {
+            if (g_ClientLossOut == 100)
+                return -1;
+            if ((rand() >> 2) % 101 < g_ClientLossOut)
+                return -1;
+        }
+        g_NetAPI.Send(data, size);
+        return 0;
     }
-    if (g_ClientLossOut) {
-        if (g_ClientLossOut == 100)
-            return -1;
-        if ((rand() >> 2) % 101 < g_ClientLossOut)
-            return -1;
-    }
-    g_NetAPI.Send(data, size);
-    return 0;
 }
 
 // 0x4322c0: adds a line to the network log file.
@@ -1005,20 +1004,20 @@ int UnpackInt(short v)
 
 // 0x432ab0: lists the sequence numbers of the files that did not come
 // (after the last one that the connection took). Returns the count.
-// near: ids and left are in the other registers (retail: ids in eax, left in
-// ebx). Tried: the order of the first statements, *ids = seq; ids++.
 int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all)
 {
     int seq, n, left, last;
     FILEENTRY *f, *best;
+    int *p;
 
     seq = net->unknown20 + 1;
-    *ids++ = seq;
+    p = ids;
+    *p++ = seq;
     left = max - 1;
     n = 1;
     if (left > 0) {
         if (all) {
-            *ids++ = 0;
+            *p++ = 0;
             n = 2;
             left--;
         }
@@ -1035,7 +1034,7 @@ int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all)
             if (best) {
                 for (seq++; left && seq < best->seq; seq++) {
                     if (!FindFile(files, seq)) {
-                        *ids++ = seq;
+                        *p++ = seq;
                         n++;
                         left--;
                     }
@@ -1046,28 +1045,44 @@ int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all)
     return n;
 }
 
+// A dead use of a value: a call in a branch that only the optimizer
+// removes (client.h has the same macro). MsgReadTrace is not defined.
+void MsgReadTrace(const void *p);
+#define MSGTRACE(p) { int msgtrace = 0; if (msgtrace) MsgReadTrace(p); }
+#define MSGREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
+
+// The handler of a message type, or 0.
+static inline MSGHANDLER *FindHandler(MSGHANDLER **table, unsigned int n, unsigned int type)
+{
+    if (table && type < n)
+        return table[type];
+    return 0;
+}
+
 // 0x432b70: gives each message of a packet to the handler of its type.
-// near (210 of 197 bytes): retail keeps end in a stack slot (frame 0x10)
-// and compares p with it in memory, keeps flags & 0x100 in eax and the
-// result of the flag tests in edx, and computes f & 8 in cl. Tried: locals
-// for flags & 0x100 and f & 8 (closer, 203 bytes, but not retail's
-// order).
+// The end of the data is a member of a local structure of 0x10 bytes (the
+// other members are not known), as in server.cpp.
 void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC deflt,
                  int from, char *data, int len, unsigned int flags)
 {
-    char *p, *end;
+    char *p;
+    struct {
+        int unknown00;
+        int unknown04;
+        char *end;
+        int unknown0c;
+    } w;
     unsigned char f, type;
     int size, ok;
+    MSGHANDLER *h;
 
     p = data;
-    end = data + len;
-    for (;;) {
-        if (p >= end)
+    w.end = data + len;
+    while (1) {
+        if (p >= w.end)
             break;
-        f = *p;
-        p++;
-        type = *p;
-        p++;
+        f = MSGREADU(p, unsigned char);
+        type = MSGREADU(p, unsigned char);
         if ((f & 0xc0) == 0x80) {
             p++;
             size = ((unsigned char *)p)[-1];
@@ -1076,6 +1091,7 @@ void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC de
             size = ((unsigned short *)p)[-1];
         } else
             size = 0;
+        MSGTRACE(&w);
         if (f & 0x10)
             net->unknown19 = 1;
         ok = 1;
@@ -1084,17 +1100,16 @@ void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC de
                 ok = 0;
         } else if (flags & 0x100)
             ok = 0;
-        if (((flags & 0x100) && !(f & 8)) || !ok) {
-            p += size;
-            continue;
+        if (!(((flags & 0x100) && !(f & 8)) || !ok)) {
+            h = FindHandler(table, n, type);
+            if (h) {
+                h->fn(from, p, size);
+                p += size;
+                continue;
+            }
+            if (deflt)
+                deflt(from, p, size);
         }
-        if (table && type < n && table[type]) {
-            table[type]->fn(from, p, size);
-            p += size;
-            continue;
-        }
-        if (deflt)
-            deflt(from, p, size);
         p += size;
     }
 }
@@ -1211,22 +1226,19 @@ void CFileList::Reset()
 
 // 0x432f50: takes the first message of the queue into buf (size bytes at
 // most). Returns 0, -1 (no room) or -2 (the queue is empty).
-// near (189 of 186 bytes): retail keeps next in eax up to the copy loop
-// (it loads it again from its slot only after the memcpy) and loads got
-// into ecx; ours keeps next only in its slot. Tried: next = s, then
-// next += n; the order of the assignments; other names for next.
 int NETQUEUE::Get(void *buf, int size, int *got)
 {
-    int n, rest, ret;
+    int n, rest, ret, i;
     char *next;
     char *s;
 
     if (!count)
         return -2;
     n = *(int *)data;
-    s = data + 4;
     ret = 0;
-    next = s + n;
+    next = data + 4;
+    s = next;
+    next += n;
     if (got)
         *got = n;
     if (n > 0) {
@@ -1238,13 +1250,8 @@ int NETQUEUE::Get(void *buf, int size, int *got)
             memcpy(buf, s, n);
     }
     rest = len - n - 4;
-    if (rest > 0) {
-        s = data;
-        do {
-            *s = s[next - data];
-            s++;
-        } while (--rest);
-    }
+    for (i = 0; i < rest; i++)
+        data[i] = next[i];
     len += -4 - n;
     count--;
     return ret;
