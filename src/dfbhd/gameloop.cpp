@@ -857,6 +857,31 @@ menu:
     return 1;
 }
 
+// The files of the terrain of the mission. Retail calls MenuText and
+// LoadMessage here (it expands them at each other place of StartMission).
+char *MenuText(char *section, char *key);
+extern "C" {
+void LoadPolytrn(char *trn, char *env);                      // 0x5419b0
+void InitTerrain(int water, int b);                          // 0x542300
+}
+#define g_715720 (*(int *)((char *)&g_MapHeader + 0x88))     // 0x715720
+inline void LoadTerrainFiles2(void)
+{
+    char *text = MenuText("LoadingText", "STRLTEXT5");
+
+    LoadMessage(text, 0xff8040, 10);
+    LoadPolytrn(&*((char *)&g_MapHeader + 0x44), &*((char *)&g_MapHeader + 0xdc));
+    if (g_715720 & 1)
+        InitTerrain((*(int *)((char *)&g_MapHeader + 0x98) | 0xffff0000) << 15, g_715720 & 0x100000);
+    else
+        InitTerrain(0, g_715720 & 0x100000);
+}
+
+inline void LoadTerrainFiles(void)
+{
+    LoadTerrainFiles2();
+}
+
 // The texts of the game: the text of a key of a section of the string
 // tables. With the flag 0x10000 of g_DebugFlags the game shows "&" for
 // each text.
@@ -1007,6 +1032,8 @@ done:
     TouchObject(obj);
 }
 
+// Retail does not expand this function in StartMission.
+#pragma auto_inline(off)
 // 0x4b5100: the objects (things and vehicles) whose model has ... (+0xb8).
 void Unknown4b5100(void)
 {
@@ -1024,6 +1051,7 @@ void Unknown4b5100(void)
             Unknown4ec190(obj);
     }
 }
+#pragma auto_inline(on)
 
 // The index of an object in the object block.
 #define OBJINDEX(obj) (((char *)(obj) - (char *)g_Objects) / sizeof(OBJECT))
@@ -2919,8 +2947,8 @@ void SetupWeaponDefs(void);                                  // 0x4ccb40
 void InitWingmanMenu(void);                                  // 0x4cd9e0
 void CopyString(char *dst, char *src, int size);             // 0x4d7590
 void ApplyGameOptions(void);                                 // 0x4daf30
-void *NewImage(char *name, char *a, char *b, char *c);       // 0x4ea580
-void LoadBoxImage(void *image);                             // 0x4ea6e0
+struct BOXIMAGE *NewImage(char *name);                       // 0x4ea580
+void LoadBoxImage(struct BOXIMAGE *img, char *frame, char *tile, char *mono); // 0x4ea6e0
 void InitWakeBuffers(void);                                  // 0x4ebb30
 void LoadWakeTextures(void);                                 // 0x4ebb60
 int LoadTGA(IMAGE *img, char *name);                         // 0x4ecd70
@@ -3060,37 +3088,50 @@ extern char g_SoundBank[];                                   // 0x9fb900 (dbf.cp
 #define SYSF(T, off) (*(T *)((char *)&g_Sys + (off)))        // a field of g_Sys (nlib.h)
 
 // The texts of the mission: the header of the mission and its file of
-// texts (<mission>.bin, or medmssn.bin).
-inline void LoadMissionTexts(void)
-{
-    char hdr[0x3c8];
-    char name[0x10];
-
-    if (g_GameTexts) {
-        fmem_Free(g_GameTexts);
-        g_GameTexts = 0;
-    }
-    ReadMapHeader(g_9f1f62, hdr);
-    g_9f1fc8[0] = 0;
-    if (g_f656e4 < 5)
-        strcpy(g_9f1fc8, *g_f656e8 + 4);
-    strcpy(name, g_9f1f62);
-    SetExtension(name, "bin");
-    g_GameTexts = text_Load(file_ExistsEx(name) ? name : "medmssn.bin", 0x3000);
-}
+// texts (<mission>.bin, or medmssn.bin). It uses the locals hdr and name
+// of StartMission (retail has one slot for each in its two copies).
+#define LoadMissionTexts() \
+    if (g_GameTexts) { \
+        fmem_Free(g_GameTexts); \
+        g_GameTexts = 0; \
+    } \
+    ReadMapHeader(g_9f1f62, hdr); \
+    g_9f1fc8[0] = 0; \
+    if (g_f656e4 < 5) \
+        strcpy(g_9f1fc8, *g_f656e8 + 4); \
+    strcpy(name, g_9f1f62); \
+    SetExtension(name, "bin"); \
+    if (file_ExistsEx(name)) \
+        g_GameTexts = text_Load(name, 0x3000); \
+    else \
+        g_GameTexts = text_Load("medmssn.bin", 0x3000)
 
 // The terrain of the mission (full: from the files, else reset).
-inline void LoadMissionTerrain(int full)
+#define LoadMissionTerrain(full) \
+    if (full) { \
+        LoadTerrainFiles(); \
+        LoadMessage(g_NoText, 0xff8040, 25); \
+        Ghw_SetClearZ(0.99996948f); \
+    } else \
+        ResetTerrain2()
+
+// The user stopped the load (the Escape key), or the game state is 2.
+inline int LoadAborted(void)
 {
-    if (!full)
-        ResetTerrain2();
-    else {
-        LoadMessage(MenuText("LoadingText", "STRLTEXT5"), 0xff8040, 10);
-        LoadPolytrn(&MHF(char, 0x44), &MHF(char, 0xdc));
-        InitTerrain((g_715720 & 1) ? (MHF(int, 0x98) | 0xffff0000) << 15 : 0, g_715720 & 0x100000);
-        LoadMessage(g_NoText, 0xff8040, 25);
-        Ghw_SetClearZ(0.99996948f);
+    int key;
+
+    if (g_GameState == 2) {
+        g_Abort = 1;
+        return 1;
     }
+    sys_Pump();
+    key = key_Any();
+    if (key && (char)key == 0x1b) {
+        g_Abort = 1;
+        g_GameState = 1;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x4b9460: starts the mission (restart: again, without the load of the
@@ -3098,15 +3139,30 @@ inline void LoadMissionTerrain(int full)
 // and its terrain, the definitions (ammunition, weapons, powerups), the
 // objects, the textures and the targets of the graphics, the music; waits
 // for a key after the load; then the player, the cinema and the triggers.
-// near: written from the Ghidra draft; not compared in detail. Wave 4:
-// retail calls StartAllPointEffects (ours expanded it: 184 bytes more;
-// now 47 bytes more, 13035 of 12988). The values of the load screen
-// agree with retail's (the nearcheck IMM findings are alignment noise).
-// The first differences that are left: 0x4b95b1 (the order of the
-// blocks of the texts of the first load message: retail has the tests
-// of +0x2464 and +0x51c after the block that ours has first) and
-// 0x4b9d71 (retail has the code of LoadMissionTerrain in another
-// place).
+// near: 12939 of 12988 bytes (wave 6 compared the whole function with
+// retail and made its structure agree: the order of the if/else arms, the
+// one exit `done`, the inline LoadAborted, the macros that use the
+// locals of this function, the calls that retail does not expand). What
+// is left:
+// 1. 0x4b9594: retail has `movb $0,g_MissionFile` after the memset
+//    (ours: `mov %al`).
+// 2. 0x4b95f5: retail puts the end of the `full` arm (the tests of
+//    g_Unknown9f20bc == 1, InitGSys, sys_Pump) after the else arm, and
+//    does not merge the two calls of LoadoutAvail. Tried: a conditional
+//    expression as the argument (it gives setne).
+// 3. 0x4b9828 and 0x4b99ec: the registers of the constants (retail
+//    loads 0x10000 into ebx in the two arms of the first MenuText, and
+//    keeps 0 in ebx and -1 in edi from 0x4b99ec).
+// 4. 0x4bb863: retail has the block of `abort` there and one more copy
+//    of the call of SetGameMenu at 0x4bc0b9 (ours merges the two). At
+//    0x4bc058 retail keeps 0 in esi through the start of the loop of the
+//    errors and sets esi to 0 again after that loop (0x4bc08e); the
+//    counter of the Sleep loop is in edi and Sleep in ebx.
+// 5. The stack slots: the frame is 0x914 as in retail, but retail has
+//    crc, script, mus, line, hdr, buf, load (ours: script, hdr, crc, mus,
+//    line, buf, load) and w, h, tick, sy, rect2, name, img (ours: name
+//    is before sy). The order of the declarations does not change them
+//    (the names can: docs/DFBHD.md).
 void StartMission(int restart)
 {
     int full;
@@ -3117,28 +3173,21 @@ void StartMission(int restart)
     unsigned int used;
     unsigned int wasted;
     int restore;
-    int x, z;
-    int w, h;
     unsigned int flags;
     int detail;
     int n;
     int sound;
     char *text;
-    GImage *arrow;
     OBJECT *obj;
-    unsigned long tick;
-    float sx, sy;
-    int a, b;
     int rect[4];
-    int rect2[4];
-    IMAGE img;
     char name[0x10];
-    char mus[0x100];
+    char crc[0x80];
     char script[0x80];
+    char mus[0x100];
     char line[0x100];
     char hdr[0x68];
     char buf[0x100];
-    char load[0x420];
+    char load[0x428];
 
     full = restart == 0;
     g_9fb3d8 = 1;
@@ -3177,16 +3226,7 @@ void StartMission(int restart)
     }
     if (g_JoyOn)
         joy_SetDeadZone(0x3f);
-    if (!full) {
-        text = (char *)g_Pilot + 0x2464;
-        if (!*text && (!g_CurMission || !*(text = (char *)g_CurMission + 0x51c)))
-            text = g_DefLoadout[1];
-        CopyString(g_9f2f11, text, 600);
-        if (!g_CurMission)
-            LoadoutAvail(g_SideState, 0, 0);
-        else
-            LoadoutAvail(g_SideState, (int *)((char *)g_CurMission + 0x61c), 0);
-    } else {
+    if (full) {
         ApplyGameOptions();
         flags = 0;
         g_Unknown9f36c8 = 1;
@@ -3196,14 +3236,24 @@ void StartMission(int restart)
             flags |= 4;
         SetGSysFlags(flags);
         if (g_Unknown9f20bc == 2)
-            detail = 0;
+            SetGSysUnknown64b4fc(0);
         else if (g_Unknown9f20bc == 1)
-            detail = 1;
+            SetGSysUnknown64b4fc(1);
         else
-            detail = 2;
-        SetGSysUnknown64b4fc(detail);
+            SetGSysUnknown64b4fc(2);
         InitGSys(0x400);
         sys_Pump();
+    } else {
+        if (*((char *)g_Pilot + 0x2464))
+            CopyString(g_9f2f11, (char *)g_Pilot + 0x2464, 600);
+        else if (g_CurMission && *((char *)g_CurMission + 0x51c))
+            CopyString(g_9f2f11, (char *)g_CurMission + 0x51c, 600);
+        else
+            CopyString(g_9f2f11, g_DefLoadout[1], 600);
+        if (g_CurMission)
+            LoadoutAvail(g_SideState, (int *)((char *)g_CurMission + 0x61c), 0);
+        else
+            LoadoutAvail(g_SideState, 0, 0);
     }
     if (g_Multiplayer && g_Replay) {
         if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
@@ -3253,65 +3303,7 @@ void StartMission(int restart)
     }
     g_ReplayTime = -1;
     ServerSendAll();
-    if (!restart) {
-        if (!g_Multiplayer) {
-            if (g_9f2f0d != 1)
-                ServerSetHost(g_9f1f28, g_Player9f1f38, g_Player9f1f3c, g_9f2150);
-        } else if (!g_Replay) {
-            LoadMessage(MenuText("LoadingText", "STRLTEXT2"), 0xff8040, 5);
-            n = ClientLeave();
-            if (n == 1)
-                goto loop;
-            if (n == 2 || n == 3 || n == 4)
-                goto post;
-            LoadMissionTerrain(full);
-            LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
-            n = ClientConnect();
-            if (n == 1) {
-loop:
-                SetGameMenu("Game Loop");
-                g_9fb3d8 = 0;
-                return;
-            }
-            if (n == 2 || n == 3 || n == 4) {
-post:
-                g_GameState = 1;
-                SetGameMenu("Post Menu");
-                g_9fb3d8 = 0;
-                return;
-            }
-            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
-            LoadMissionTexts();
-            goto loaded;
-        }
-        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 5);
-        LoadMissionTexts();
-        if (!LoadMapHeader(g_9f1f62, g_9f1fc4)) {
-            sprintf(line, "Unable to load mission file \"%s\"!", g_9f1f62);
-            FatalError2(line);
-        }
-        ServerSendAll();
-        LoadMissionTerrain(full);
-        ServerSendAll();
-        if (!g_Multiplayer) {
-            if (!g_9f214c)
-                SetSun(MHF(int, 0x100), MHF(int, 0xfc));
-            else if (g_9f214c == 1)
-                SetSun(0, 0);
-            else if (g_9f214c == 2)
-                RandomSun();
-        } else if (!g_9f21dc)
-            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
-        else if (g_9f21dc == 1)
-            SetSun(0, 0);
-        else if (g_9f21dc == 2)
-            RandomSun();
-        LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
-        LoadMapItems(g_9f1f62, g_9f1fc4);
-        if (g_Multiplayer && g_GameType != 2 && g_9f21b4)
-            g_ReplayTime = g_9f21b4 * 0xe88;
-        ServerSendAll();
-    } else {
+    if (restart) {
         if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
             FatalError2("Unable to load mission file!");
         if (!g_9f214c)
@@ -3325,6 +3317,62 @@ post:
         LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
         if (!LoadMapItems(g_9f1f62, g_9f1fc4))
             FatalError2("Error while loading mission file!");
+    } else {
+        if (g_Multiplayer) {
+            if (!g_Replay) {
+                LoadMessage(MenuText("LoadingText", "STRLTEXT2"), 0xff8040, 5);
+                n = ClientLeave();
+                if (n == 1)
+                    goto loop;
+                if (n == 2 || n == 3 || n == 4)
+                    goto post;
+                LoadMissionTerrain(full);
+                LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
+                n = ClientConnect();
+                if (n == 1) {
+loop:
+                    SetGameMenu("Game Loop");
+                    goto done;
+                }
+                if (n == 2 || n == 3 || n == 4)
+                    goto post;
+                SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+                LoadMissionTexts();
+                goto loaded;
+post:
+                g_GameState = 1;
+                SetGameMenu("Post Menu");
+                goto done;
+            }
+        } else if (g_9f2f0d != 1)
+            ServerSetHost(g_9f1f28, g_Player9f1f38, g_Player9f1f3c, g_9f2150);
+        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 5);
+        LoadMissionTexts();
+        if (!LoadMapHeader(g_9f1f62, g_9f1fc4)) {
+            sprintf(line, "Unable to load mission file \"%s\"!", g_9f1f62);
+            FatalError2(line);
+        }
+        ServerSendAll();
+        LoadMissionTerrain(full);
+        ServerSendAll();
+        if (g_Multiplayer) {
+            if (!g_9f21dc)
+                SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+            else if (g_9f21dc == 1)
+                SetSun(0, 0);
+            else if (g_9f21dc == 2)
+                RandomSun();
+        } else if (!g_9f214c)
+            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+        else if (g_9f214c == 1)
+            SetSun(0, 0);
+        else if (g_9f214c == 2)
+            RandomSun();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
+        LoadMapItems(g_9f1f62, g_9f1fc4);
+        if (g_Multiplayer && g_GameType != 2 && g_9f21b4)
+            g_ReplayTime = g_9f21b4 * 0xe88;
+        ServerSendAll();
     }
 loaded:
     sprintf(buf, "Mission:\"%s\" - \"%s\" - \"%s\" - \"%s\"\n", g_9f1f62, g_9f1f82, g_Unknown9f1fe8,
@@ -3357,14 +3405,12 @@ loaded:
         ResetGpmModels(flags);
     }
     SetLodScale(g_Unknown9f20bc);
-    if (!full)
-        ResetUnknownb6a210();
-    else
+    if (full)
         ResetModels();
+    else
+        ResetUnknownb6a210();
     InitAnimMaps();
-    if (!full)
-        ResetWeaponAnims();
-    else {
+    if (full) {
         LoadMessage(g_NoText, 0xff8040, 31);
         LoadMissionSounds("dfvgame.lwf", "cdfvnew.lwf");
         fmem_Stats(&count, &used, &wasted);
@@ -3375,32 +3421,26 @@ loaded:
         fmem_Stats(&count, &used, &wasted);
         LoadWeaponDefs("weapon.def");
         fmem_Stats(&count, &used, &wasted);
-    }
+    } else
+        ResetWeaponAnims();
     fmem_Stats(&count, &used, &wasted);
     ReloadObjects(full);
     if (full)
         LoadMessage(g_NoText, 0xff8040, 32);
     fmem_Stats(&count, &used, &wasted);
     if (full) {
-        if (g_GameState == 2)
+        if (LoadAborted())
             goto abort;
-        sys_Pump();
-        n = key_Any();
-        if (n && (char)n == 0x1b) {
-            g_GameState = 1;
-            goto abort;
-        }
         LoadDefSounds();
     }
-    if (!g_9f1fc8[0])
-        PlayMusic("GAMEMUS.SBF", "GAMEMUS.BIN", "dfvmusic");
-    else {
+    if (g_9f1fc8[0]) {
         strcpy(mus, g_9f1fc8);
         SetExtension(mus, "sbf");
         strcpy(script, g_9f1fc8);
         SetExtension(script, "bin");
         PlayMusic(mus, script, "dfvmusic");
-    }
+    } else
+        PlayMusic("GAMEMUS.SBF", "GAMEMUS.BIN", "dfvmusic");
     SetMusicVolume(g_a34378);
     SetMusicVar(1, MHF(int, 0x110));
     SetMusicVar(2, 0);
@@ -3424,8 +3464,8 @@ loaded:
     StartObjects();
     if (full)
         LoadMessage(g_NoText, 0xff8040, 37);
-    sprintf(line, "Weapon Table CRC: %x", WeaponCount());
-    Error(line);
+    sprintf(crc, "Weapon Table CRC: %x", WeaponCount());
+    Error(crc);
     if (LoadPowerups("powerup.def"))
         Error("Unable to load powerup.def");
     if (full)
@@ -3487,14 +3527,8 @@ loaded:
     InitScores();
     if (!full)
         goto start;
-    if (g_GameState == 2)
+    if (LoadAborted())
         goto abort;
-    sys_Pump();
-    n = key_Any();
-    if (n && (char)n == 0x1b) {
-        g_GameState = 1;
-        goto abort;
-    }
     fmem_Stats(&count, &used, &wasted);
     LoadMessage(MenuText("LoadingText", "STRLTEXT9"), 0xff8040, 50);
     fmem_Stats(&count, &used, &wasted);
@@ -3550,25 +3584,12 @@ loaded:
     LoadMessage(g_NoText, 0xff8040, 70);
     ServerSendAll();
     ClientPoll();
-    if (g_GameState == 2) {
+    if (LoadAborted()) {
 abort:
-        g_Abort = 1;
         SetGameMenu("Post Menu");
-        g_9fb3d8 = 0;
-        return;
+        goto done;
     }
-    sys_Pump();
-    n = key_Any();
-    if (n && (char)n == 0x1b) {
-        g_GameState = 1;
-        goto abort;
-    }
-    if (restore) {
-        LoadTerrainPart(0);
-        LoadMessage(g_NoText, 0xff8040, 73);
-        RestoreModels();
-        LoadMessage(g_NoText, 0xff8040, 79);
-    } else {
+    if (!restore) {
         LoadWakeTextures();
         Unknown4f92c0();
         LoadMessage(g_NoText, 0xff8040, 72);
@@ -3602,10 +3623,15 @@ abort:
         LoadMessage(g_NoText, 0xff8040, 87);
         ((CNetIcon *)&g_NetTimer)->Load();
         LoadMessage(g_NoText, 0xff8040, 88);
+    } else {
+        LoadTerrainPart(0);
+        LoadMessage(g_NoText, 0xff8040, 73);
+        RestoreModels();
+        LoadMessage(g_NoText, 0xff8040, 79);
     }
     LoadGameFonts(g_Viewport.width);
     LoadMessage(g_NoText, 0xff8040, 90);
-    LoadBoxImage(NewImage("stdbox", "border.tga", "boxtile.tga", "monogram.tga"));
+    LoadBoxImage(NewImage("stdbox"), "border.tga", "boxtile.tga", "monogram.tga");
     g_9f5298 = (int)Ghw_CreateMaterial(0, 0x600221);
     ServerSendAll();
     ClientPoll();
@@ -3613,7 +3639,6 @@ abort:
     if (ErrorCount()) {
         errors = ErrorCount();
         Ghw_BeginScene();
-        i = 0;
         Ghw_Clear(0, 3);
         if (g_Unknown9fb148) {
             rect[2] = g_ScreenW;
@@ -3622,168 +3647,182 @@ abort:
             rect[1] = 0;
             GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
         }
-        for (y = 0xac; i < errors; i++, y += 0x18)
-            DrawViewText(&g_Viewport, 0x40, y, 0, ErrorText(i), &g_GameFonts[1], 0xffffff7f, 0);
+        for (i = 0, y = 0xac; i < errors; i++, y += 0x18) {
+            text = ErrorText(i);
+            DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_GameFonts[1], 0xffffff7f, 0);
+        }
         Ghw_EndScene();
         Ghw_Present();
-        for (i = 10; i; i--) {
+        for (i = 0; i < 10; i++) {
             sys_Pump();
             Sleep(500);
         }
-        g_GameState = 1;
-        g_Unknown9fa938 = 1;
+        g_Unknown9fa938 = g_GameState = 1;
         SetGameMenu("Post Menu");
-        g_9fb3d8 = 0;
-        return;
-    }
+    } else {
 start:
-    if (g_9f2194) {
-        g_7c7250 = 0;
-        g_7c7254 = 0;
-        sys_Pump();
-        ClearPair(&a, &b);
-        g_Unknown71e4b8 = BuildText3(g_Unknown71e0b8, 0x400, g_9f1f51, a, b, g_GameVersion);
-        NetSend(9, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
-        ClientNetFrame();
-        sys_Pump();
-    }
-    if (full)
-        LoadMessage(g_NoText, 0xff8040, 95);
-    g_9f3714 = !g_Multiplayer;
-    g_GameState = 0;
-    g_DebugFlags = 0;
-    g_Unknown9f36a4 = 0;
-    g_9f36d8 = 0;
-    if (g_Replay) {
-        g_NumEventRecs = 0;
-        g_EventRecNext = 0;
-        RunTriggers2();
-        CountGroups();
-        StartStats();
-    }
-    g_Score.Make();
-    g_Frame = 0;
-    InitCommands();
-    ResetClock();
-    ServerRespawnAll();
-    ((STARTPLAYER1)StartPlayer)(restart);
-    InitMfdVerts();
-    g_DebugFlags &= ~0x80;
-    g_9f371c &= ~0x3e;
-    ClearButtons();
-    if (g_PlayerState.player)
-        ResetCamera();
-    if (g_95b9e0)
-        StartRecord();
-    ResetCommands();
-    if (g_PlayerState.player) {
-        g_PlayerState.player->flags &= ~0x10;
-        OBJFIELD(g_PlayerState.player, 0x248) = 0;
-        g_PlayerState.player->flags &= ~2;
-    }
-    ResetObjects();
-    if (g_PlayerState.player)
-        g_PlayerState.player->flags |= 2;
-    if (g_Replay)
-        JoinWaiting();
-    SetTerrainColors();
-    Unknown4b5100();
-    if (!restart)
-        LoadMessage(g_NoText, 0xff8040, 100);
-    if (full && g_9f2f10 && !g_Multiplayer) {
-        sx = SYSF(int, 0x40) * 0.0015625f;
-        sy = SYSF(int, 0x44) * 0.0020833334f;
-        InitImage(&img);
-        key_Flush();
-        mouse_SetHandler(0);
-        LoadTGA(&img, "newarow1.tga");
-        w = img.width * SYSF(int, 0x40) / 800;
-        h = img.height * SYSF(int, 0x44) / 600;
-        arrow = (GImage *)GImage_New();
-        GImage_CreateFrames(arrow, img.data, img.width, img.height, img.height, 0x431, 0x140000);
-        GImage_SetName((int)arrow, ":newarow1.tga");
-        FreeImage(&img);
-        PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
-        while (!key_Any()) {
-            x = (int)(sx * 0x2ac);
-            z = (int)(sy * 0x220);
-            tick = GetTickCount();
-            text = MenuText("LoadingText", "LT_Continue");
+        if (g_9f2194) {
+            int a, b;
+
+            g_7c7250 = 0;
+            g_7c7254 = 0;
+            sys_Pump();
+            ClearPair(&a, &b);
+            g_Unknown71e4b8 = BuildText3(g_Unknown71e0b8, 0x400, g_9f1f51, a, b, g_GameVersion);
+            NetSend(9, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
+            ClientNetFrame();
+            sys_Pump();
+        }
+        if (full)
+            LoadMessage(g_NoText, 0xff8040, 95);
+        g_9f3714 = !g_Multiplayer;
+        g_GameState = 0;
+        g_DebugFlags = 0;
+        g_Unknown9f36a4 = 0;
+        g_9f36d8 = 0;
+        if (g_Replay) {
+            g_NumEventRecs = 0;
+            g_EventRecNext = 0;
+            RunTriggers2();
+            CountGroups();
+            StartStats();
+        }
+        g_Score.Make();
+        g_Frame = 0;
+        InitCommands();
+        ResetClock();
+        ServerRespawnAll();
+        ((STARTPLAYER1)StartPlayer)(restart);
+        InitMfdVerts();
+        g_DebugFlags &= ~0x80;
+        g_9f371c &= ~0x3e;
+        ClearButtons();
+        if (g_PlayerState.player)
+            ResetCamera();
+        if (g_95b9e0)
+            StartRecord();
+        ResetCommands();
+        if (g_PlayerState.player) {
+            g_PlayerState.player->flags &= ~0x10;
+            OBJFIELD(g_PlayerState.player, 0x248) = 0;
+            g_PlayerState.player->flags &= ~2;
+        }
+        ResetObjects();
+        if (g_PlayerState.player)
+            g_PlayerState.player->flags |= 2;
+        if (g_Replay)
+            JoinWaiting();
+        SetTerrainColors();
+        Unknown4b5100();
+        if (!restart)
+            LoadMessage(g_NoText, 0xff8040, 100);
+        if (full && g_9f2f10 && !g_Multiplayer) {
+            GImage *arrow;
+            float sx;
+            int w, h;
+            unsigned long tick;
+            float sy;
+            int x, z;
+            int rect2[4];
+            IMAGE img;
+
+            sx = SYSF(int, 0x40) * 0.0015625f;
+            sy = SYSF(int, 0x44) * 0.0020833334f;
+            InitImage(&img);
+            key_Flush();
+            mouse_SetHandler(0);
+            LoadTGA(&img, "newarow1.tga");
+            w = img.width * SYSF(int, 0x40) / 800;
+            h = img.height * SYSF(int, 0x44) / 600;
+            arrow = (GImage *)GImage_New();
+            GImage_CreateFrames(arrow, img.data, img.width, img.height, img.height, 0x431, 0x140000);
+            GImage_SetName((int)arrow, ":newarow1.tga");
+            FreeImage(&img);
+            PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
+            while (!key_Any()) {
+                x = (int)(SYSF(int, 0x100) * sx);
+                z = (int)(SYSF(int, 0x104) * sy);
+                tick = GetTickCount();
+                text = MenuText("LoadingText", "LT_Continue");
+                Ghw_BeginScene();
+                Ghw_Clear(0, 3);
+                if (g_Unknown9fb148) {
+                    rect[0] = 0;
+                    rect[1] = 0;
+                    rect[2] = g_ScreenW;
+                    rect[3] = g_ScreenH;
+                    GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+                }
+                if (tick & 0x200)
+                    DrawViewText(&g_Viewport, 0x200, 0x2da, 0, text, &g_GameFonts[2], 0xffffffff, 2);
+                else
+                    DrawViewText(&g_Viewport, 0x200, 0x2da, 0, text, &g_GameFonts[2], 0xffff8080, 2);
+                rect2[0] = x;
+                rect2[1] = z;
+                rect2[2] = x + w;
+                rect2[3] = z + h;
+                GImage_DrawFrame(arrow, rect2, 0xffffffff, 0);
+                Ghw_EndScene();
+                Ghw_Present();
+                sys_Pump();
+                if (SYSF(int, 0x108))
+                    break;
+            }
             Ghw_BeginScene();
             Ghw_Clear(0, 3);
             if (g_Unknown9fb148) {
-                rect[0] = 0;
-                rect[1] = 0;
                 rect[2] = g_ScreenW;
                 rect[3] = g_ScreenH;
+                rect[0] = 0;
+                rect[1] = 0;
                 GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
             }
-            DrawViewText(&g_Viewport, 0x200, 0x2da, 0, text, &g_GameFonts[2],
-                         (tick & 0x200) ? 0xffffffff : 0xffff8080, 2);
-            rect2[2] = x + w;
-            rect2[3] = z + h;
-            rect2[0] = x;
-            rect2[1] = z;
-            GImage_DrawFrame(arrow, rect2, 0xffffffff, 0);
             Ghw_EndScene();
             Ghw_Present();
-            sys_Pump();
-            if (SYSF(int, 0x108))
-                break;
+            GImage_Delete((int)arrow);
         }
-        Ghw_BeginScene();
-        Ghw_Clear(0, 3);
         if (g_Unknown9fb148) {
-            rect[2] = g_ScreenW;
-            rect[3] = g_ScreenH;
-            rect[0] = 0;
-            rect[1] = 0;
-            GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+            GImage_Delete(g_Unknown9fb148);
+            g_Unknown9fb148 = 0;
         }
-        Ghw_EndScene();
-        Ghw_Present();
-        GImage_Delete((int)arrow);
+        Set9dda30(1);
+        InitStats();
+        mouse_SetHandler((MOUSEHANDLER)PlayerKeyEvent);
+        if (!restart)
+            Hook467940();
+        StartCinema(restart);
+        if (restart)
+            Unknown5382e0();
+        StartAllPointEffects();
+        PowerupObjects();
+        FindMarks();
+        ClearRadio();
+        if (full)
+            PrepareRender();
+        VIEWPORTF(6) = 1;
+        if (g_Replay && (g_SvrStatus.SetState((unsigned)g_9dae04 > 0 ? 2 : 3), g_Replay))
+            ServerInitTeams();
+        for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+            if (obj->used && OBJFIELD(obj, 0x224) != (int)Unknown5382e0 && OBJFIELD(obj, 0x224))
+                ((void (*)(OBJECT *))OBJFIELD(obj, 0x224))(obj);
+        g_SaveCounts[0] = MHF(unsigned char, 0x22b);
+        if (g_SaveCounts[0] < 1)
+            g_SaveCounts[0] = 1;
+        else if (g_SaveCounts[0] > 9)
+            g_SaveCounts[0] = 9;
+        g_SaveCounts[1] = g_SaveCounts[0];
+        Unknown4bd120();
+        if (g_a35884 != -1) {
+            RequestLoadSlot(g_a35884);
+            g_a35884 = -1;
+        }
+        if (g_7fab10 && !g_Multiplayer)
+            SendUnknown30();
+        ReportLoadError();
+        if (g_Replay)
+            ClearServerCounts();
     }
-    if (g_Unknown9fb148) {
-        GImage_Delete(g_Unknown9fb148);
-        g_Unknown9fb148 = 0;
-    }
-    Set9dda30(1);
-    InitStats();
-    mouse_SetHandler((MOUSEHANDLER)PlayerKeyEvent);
-    if (!restart)
-        Hook467940();
-    StartCinema(restart);
-    if (restart)
-        Unknown5382e0();
-    StartAllPointEffects();
-    PowerupObjects();
-    FindMarks();
-    ClearRadio();
-    if (full)
-        PrepareRender();
-    VIEWPORTF(6) = 1;
-    if (g_Replay && (g_SvrStatus.SetState(3 - (g_9dae04 != 0)), g_Replay))
-        ServerInitTeams();
-    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
-        if (obj->used && OBJFIELD(obj, 0x224) != (int)Unknown5382e0 && OBJFIELD(obj, 0x224))
-            ((void (*)(OBJECT *))OBJFIELD(obj, 0x224))(obj);
-    g_SaveCounts[0] = MHF(unsigned char, 0x22b);
-    if (!g_SaveCounts[0])
-        g_SaveCounts[0] = 1;
-    else if (g_SaveCounts[0] > 9)
-        g_SaveCounts[0] = 9;
-    g_SaveCounts[1] = g_SaveCounts[0];
-    Unknown4bd120();
-    if (g_a35884 != -1) {
-        RequestLoadSlot(g_a35884);
-        g_a35884 = -1;
-    }
-    if (g_7fab10 && !g_Multiplayer)
-        SendUnknown30();
-    ReportLoadError();
-    if (g_Replay)
-        ClearServerCounts();
+done:
     g_9fb3d8 = 0;
 }
 
@@ -3944,6 +3983,8 @@ IDNAME *FindNameId(IDNAME *list, char *name)
     return 0;
 }
 
+// Retail does not expand this function in StartMission.
+#pragma auto_inline(off)
 // 0x4bd120: in a game of type 6, finds the first vehicle or thing whose
 // definition has the flag 0x8000: 1 when it is of the side of the player,
 // else 2.
@@ -3966,6 +4007,7 @@ void Unknown4bd120(void)
 found:
     g_Unknown96d0d4 = (obj->side != g_PlayerState.player->side) + 1;
 }
+#pragma auto_inline(on)
 
 // 0x4bd1c0: the sum of the first half of the bytes of a block.
 int ByteSum(unsigned char *p, unsigned int size)
