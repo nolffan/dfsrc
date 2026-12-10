@@ -201,7 +201,13 @@ for l in open(miss):
     # a member's class from the decorated name (?Load@CTextFade@@...): the
     # qualified name first, the short one only when one function has it
     cm = re.match(r'^\?(\w+)@(\w+)@@', sym)
-    addr = names.get(cm.group(2) + '::' + cm.group(1)) if cm else None
+    ct = re.match(r'^\?\?([01])(\w+)@@', sym)    # ??0X@@ constructor, ??1X@@ destructor
+    if ct:
+        short = ('~' if ct.group(1) == '1' else '') + ct.group(2)
+        addr = names.get(ct.group(2) + '::' + short)
+        short = short.lstrip('~')
+    else:
+        addr = names.get(cm.group(2) + '::' + cm.group(1)) if cm else None
     if not addr and len(shorts.get(short, ())) == 1:
         addr = next(iter(shorts[short]))
     if not addr:
