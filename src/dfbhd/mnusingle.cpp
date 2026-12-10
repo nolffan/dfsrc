@@ -1322,6 +1322,13 @@ void Unknown4e1020(int pos, char *name, int kind)
 // first block, a pointer to the weapon, a second local, an index local,
 // a ternary, "!= NULL", the else first.
 // 0x4e1180: the names of the weapons of the loadout (NONE for none).
+// near: in the third block retail calculates the index into ecx (ours:
+// in eax) and loads the text of NONE into edx (ours: ecx). Tried in wave
+// 6, all with the same code: a second name local, the assignment in the
+// test, an early return, a pointer to the entry, a local for the index,
+// `name = none->text` in the else block, the text of NONE in a local
+// before the test (other code). The form of the second block (one
+// sprintf) gives one call.
 void Unknown4e1180(char *loadout)
 {
     STRINGPRIM *none;

@@ -2089,6 +2089,12 @@ file.
   `add` cannot be changed from the expression (`ReloadAction` 0x4c9d70,
   not solved).
 
+- `WeaponActionEnd` (0x4ca4e0, not solved): VC6 threads the jump of a
+  local that got a constant for all forms of `if (particle)`. A test
+  that it cannot fold (`particle & 1`) gives the pushes of the two calls
+  one time before the branch, as retail has them, but not retail's `test
+  %ecx,%ecx`. The tests in an inline function give retail's registers.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
