@@ -292,7 +292,13 @@ static __inline FFDEV *ff_Find(GUID *g)
  * a or of the first bytes, the order of the increments, a for loop with
  * the increments in its step, unsigned char, a dead use of b after the
  * loop, a separate inline compare function, b + 1 on an unsigned, a
- * dead use of b in the loop. */
+ * dead use of b in the loop.
+ * Tried in wave 5, each with our code again (182 bytes): for (;;) with
+ * two breaks, a do-while in an if, `*a == *b && n > 0` as the condition,
+ * b incremented as an integer, a[0] == b[0] with a = &a[1]. With the
+ * parameter g as the second pointer (no b), the function has 174 bytes.
+ * Not tried: the compare as a function of another object that the
+ * compiler cannot change (a different count of pointers in the loop). */
 int ff_Open(void)
 {
     FFDEV *d;

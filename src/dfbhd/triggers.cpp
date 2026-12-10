@@ -619,6 +619,12 @@ void ResolveAreas(void)
 // "t->actions + j", the type in a local, a made after the test,
 // g_Areas[k], ar set before the loop or first in the for, a declared
 // in the loop, a made from a byte offset.
+// Tried in wave 5: the area loop as a do-while in `if (g_NumAreas > 0)`
+// (273 bytes), ar = &g_Areas[k] in the loop (254 bytes, more
+// differences), a while loop with k and ar set before it (our code
+// again), the id compared through t->actions[j] (254 bytes, more
+// differences). Retail sets ar after the first test of the count; no
+// form gave that.
 void ResolveActionAreas(void)
 {
     TRIGGER *t;

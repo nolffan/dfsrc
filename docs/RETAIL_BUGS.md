@@ -706,6 +706,15 @@ Sources: `src/dfbhd/`.
   fails, but does not set `g_JoyDevice` (0xf64ebc) to 0 as its other
   failure paths do. The pointer then refers to a released device.
 
+* `VehCombat` (0x4523c0, the combat of a ground vehicle): in the branch
+  for the combat flag 0x80, a vehicle that also has the flag 1 calls
+  `PlaneFollowPath` (0x44dbf0), the function of the aircraft. The other
+  branches of the function call `VehFollowPath` (0x451a40). Thus the path
+  code of the aircraft runs for such a ground vehicle.
+* `VehCombat`, the ATEAM_LOCK burst: the test that clears the fire flag
+  of the secondary weapon uses the rate of the primary weapon (`rate -
+  rate / 4` of weapon 0), as the branch of the primary weapon does.
+
 ### Calls with other arguments than the function takes
 
 The link of our build shows calls whose callers and callee disagree; each

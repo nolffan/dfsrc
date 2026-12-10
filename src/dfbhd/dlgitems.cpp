@@ -488,12 +488,29 @@ void SetScriptTimer(int n, int seconds)
         g_ScriptTimers[n].time = seconds * 256000 / 60 * 256 / 60;
 }
 
-// 0x43e3d0: near: retail keeps the height in edi for the two points
-// (registers). A flag that is not at its home goes back to it (when it is
-// near its home, it is only put there again). 1 if it moved.
+// A flag that is not at its home goes back to it (when it is near its
+// home, it is only put there again). 1 if it moved.
+// near: only the two points of the ray. Retail loads x, y, z into ecx,
+// edx, eax, copies z to edi, adds 0x8000 to eax (from.z, stored first) and
+// subtracts 0xa0000 from edi (`sub`, to.z, stored last). Ours loads into
+// eax, ecx, edi, makes from.z with `lea` and to.z with `add` of the
+// negative constant (one instruction less).
 // Tried in the m7 round, without result: z -= 0xa0000, to.z -= 0xa0000,
 // struct copies of the position, no x/y/z locals, the stores of to before
 // from, a dead use of z.
+// Tried in wave 5: (1) Each form where z is a local gives our code again
+// (a second local for the copy, `+=`/`-=` on the local or on from.z/to.z
+// after the stores, an unsigned subtraction, a local VECTOR). (2) Forms
+// without a z local (`to.z = from.z = place->pos.z; from.z += 0x8000;
+// to.z -= 0xa0000;`) give retail's `sub` and the copy, but then z stays
+// in edi, the copy gets the `sub`, and x and y are loaded late. (3) Two
+// struct copies (`from = place->pos; to = place->pos;` and the two
+// changes of z) give retail's last eight instructions, but the position
+// is read two times (420 bytes). (4) `to = place->pos;` with from made
+// of the fields of to gives `sub` on edi but from.z with `lea`.
+// (5) The two points as members of one structure, and an inline function
+// that fills a point: our code again.
+// 0x43e3d0
 int ReturnFlag(OBJECT *obj)
 {
     OBJINFO *info;
@@ -2260,8 +2277,15 @@ int LoadObjectInfo(OBJECT *obj, char *save, int event)
     return 0;
 }
 
-// 0x441f00: near: retail keeps save in ebx and obj in esi from the entry
-// (one more saved register). The save (event 1) and the load (event 0) of a soldier that can
+// near: retail keeps save in ebx and obj in esi from the entry (it saves
+// ebx, esi and edi in the prologue, before the jump of the event test);
+// ours loads obj and save again in each branch (esi and ecx, then edx and
+// esi) and saves the registers after the test. Tried (wave 5, no change):
+// `return 0` at the end of the event 0 branch and a separate `if (event ==
+// 1)`, local copies of obj and save with initialisers (VC6 removes them);
+// a switch (worse: sub, dec). This is the open class of docs/DFBHD.md
+// (SetGameMenu, FreeParticles).
+// 0x441f00: the save (event 1) and the load (event 0) of a soldier that can
 // use a weapon of a vehicle: its weapon, and the vehicle and the weapon that
 // it uses.
 int SaveGunner(OBJECT *obj, char *save, int event)

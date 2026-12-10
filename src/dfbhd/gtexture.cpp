@@ -684,6 +684,13 @@ void GTexture::CreatePaletted(int width, int height, const BYTE *data,
 // the next instruction (2 bytes); if/else, a switch, a goto pair, an empty
 // if, the inverted test and a dead local in the two branches lose the
 // test (6 bytes short). The rest is identical.
+// Tried in wave 5: a constant local in a ternary, an enum or a static
+// const for the second format, nested ternaries, an inline function that
+// picks the format, `fmt + 0`, a dead `if (k)` in the body, the test
+// before the assignment (all lose the test: 193 bytes); two assignments
+// in the body and `fmt | A8R8G8B8` (keep the `je`: 201 bytes); the call
+// of D3DX written in each branch (VC6 does not merge the calls: 224 and
+// 284 bytes). GTexture::Create (0x5b7e30) has the same difference.
 // Loads the texture from a file with D3DX (flag 0x10000000:
 // not at all; 0x40000: one level; 0x80000: three levels at most;
 // 0x80000000: one level in the format of the file).

@@ -344,17 +344,11 @@ int GMaterial::SetLighting(DWORD flags)
     return 0;
 }
 
-// 0x5b2b30. near (150/152 bytes): retail tests the byte of a stage
-// before it widens it. With b a pointer to the byte (this form), only the
-// load differs: retail loads the byte in each branch, ours makes the
-// address in each branch and loads it once after them. With b an int,
-// VC6 widens the byte at the load; with b (or a and b) an unsigned char,
-// it spills b; a BYTE temporary for the test of a spills it too.
-// The states of the four stages.
+// 0x5b2b30. The states of the four stages: the forced values of a stage
+// (g_ForceA, g_ForceB), else those of the material.
 int GMaterial::SetStageStates()
 {
     int i, a;
-    BYTE *b;
 
     if (!(m_Flags & 4)) {
         GMaterial_Draw2D(0, 1, 0);
@@ -366,14 +360,11 @@ int GMaterial::SetStageStates()
     for (i = 0; i < 4; i++) {
         if (g_ForceA[i]) {
             a = g_ForceA[i];
-            b = &g_ForceB[i];
-        } else {
-            if (!m_StageA[i])
-                continue;
+            GMaterial_Draw2D(i, a, g_ForceB[i] ? (int)&g_StageMatrix[g_ForceB[i]] : 0);
+        } else if (m_StageA[i]) {
             a = m_StageA[i];
-            b = &m_StageB[i];
+            GMaterial_Draw2D(i, a, m_StageB[i] ? (int)&g_StageMatrix[m_StageB[i]] : 0);
         }
-        GMaterial_Draw2D(i, a, *b ? (int)&g_StageMatrix[*b] : 0);
     }
     return 0;
 }
@@ -545,12 +536,20 @@ void SelectBlend(GPERMDATA *perm)
     g_DestBlend = perm->color[2];
 }
 
-// 0x5b3090. near (125/124 bytes): retail keeps 2 in eax and 1 in edx and
-// does the three stores of 2 before the push; ours does the reverse, and
-// the store of 1 to m_ForceStates is "mov %eax" (5 bytes). The load of
-// m_ForceStates after the first memset is correct. Tried: about ten orders
-// of the stores (2s first, reversed, retail's order, force first or last).
 // Sets all the states of the device again (after a reset).
+// near (125/124 bytes): retail loads 2 into eax and 1 into edx together,
+// stores the three 2s, pushes &p, and then stores the 1s (edx) and the 0s
+// (ecx) mixed, in the order of the statements below. Ours (the statements
+// in the order of retail's stores) loads 1 into eax after the stores of 2
+// and puts the five stores of 1 together before the push. Tried (wave 5,
+// 12 orders): when a store of 1 comes before the last store of 2 in the
+// source, VC6 loads 1 first into eax and 2 into ecx or edx (the constant
+// with more stores gets eax), in each order of the statements; the
+// m_ForceStates store first, last and between the 2s; the natural orders
+// (colour 0..3, the two blocks of the stage in both orders, descending).
+// Not tried: other types for the fields (a constant of another type is
+// another constant for VC6), an inline function that fills the stage.
+// 0x5b3090
 void GMaterial_ResetStates()
 {
     GPERMDATA p;
@@ -559,17 +558,17 @@ void GMaterial_ResetStates()
     memset(g_StageTex, 0, sizeof(g_StageTex));
     force = g_Ghw.m_ForceStates;
     memset(&p, 0, sizeof(p));
-    p.color[0] = 1;
     p.color[1] = 2;
-    p.color[2] = 1;
-    p.color[3] = 0;
-    p.stage0.state[0] = 2;
-    p.stage0.state[2] = 0;
-    p.stage0.state[3] = 1;
     p.stage0.state[4] = 2;
+    p.stage0.state[0] = 2;
+    g_Ghw.m_ForceStates = 1;
+    p.color[3] = 0;
+    p.color[2] = 1;
+    p.color[0] = 1;
     p.stage0.state[6] = 0;
     p.stage0.state[7] = 1;
-    g_Ghw.m_ForceStates = 1;
+    p.stage0.state[2] = 0;
+    p.stage0.state[3] = 1;
     SelectPermutation(&p);
     g_Ghw.m_ForceStates = force;
 }
