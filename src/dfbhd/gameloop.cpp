@@ -357,7 +357,7 @@ extern DATABLOCK g_ServerLock2;                              // 0x9ea7b8 (server
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
 extern int g_Unknowna02210;                                  // 0xa02210
 extern int g_Unknowna0220c;                                  // 0xa0220c
-extern int g_Unknown96d0d4;                                  // 0x96d0d4 (powerup.cpp)
+#define g_Unknown96d0d4 (*(int *)((char *)&g_PlayerState + 0xe44)) // 0x96d0d4, the last field of g_PlayerState
 extern int g_LoadLines;                                      // 0x9ededc
 extern char g_LoadText[][256];                               // 0x9f52c0
 extern int g_LoadLine[];                                     // 0x9fb200
@@ -1833,9 +1833,11 @@ extern int g_a033bc;                                         // 0xa033bc (dbf.cp
 extern int g_Unknown9f20c8;                                  // 0x9f20c8 (links.cpp), the detail of the particles
 extern int g_9f2134;                                         // 0x9f2134 (links.cpp), the camera of the vehicle
 extern int g_7fab10;                                         // 0x7fab10 (dlgitems.cpp)
-extern int g_b63584;                                         // 0xb63584, the range of the near objects
-extern int g_b63444;                                         // 0xb63444, the clear colour of the view
-extern int g_b635a0;                                         // 0xb635a0, the field of view
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b63584 (*(int *)((char *)&g_Sky + 0x264)) // 0xb63584, g_Sky.fogdist, the range of the near objects
+#define g_b63444 (*(int *)((char *)&g_Sky + 0x124)) // 0xb63444, g_Sky.fades[4].cur, the clear colour of the view
+#define g_b635a0 (*(int *)((char *)&g_Sky + 0x280)) // 0xb635a0, g_Sky.unknown280, the field of view
 #define g_715720 (*(int *)((char *)&g_MapHeader + 0x88))     // 0x715720
 #define g_7c72d0 (*(int *)((char *)&g_Clock + 0x18))         // 0x7c72d0, the time
 #define g_GameFlags (*(int *)((char *)&g_Session + 0x2c))    // 0x9fb17c
@@ -3083,8 +3085,8 @@ extern int g_a35884;                                         // 0xa35884 (mnusin
 struct SAVEGAME;
 extern SAVEGAME *g_CurMission;                               // 0xa3f680 (mnusingle.cpp)
 extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp), the default loadouts
-extern int g_b6341c;                                         // 0xb6341c
-extern int g_b63ddc;                                         // 0xb63ddc
+#define g_b6341c (*(int *)((char *)&g_Sky + 0xfc)) // 0xb6341c, g_Sky.fades[3].base
+#define g_b63ddc (*(int *)((char *)&g_Sky + 0xabc)) // 0xb63ddc, g_Sky.unknownabc
 extern int g_f656e4;                                         // 0xf656e4
 extern char **g_f656e8;                                      // 0xf656e8
 extern char g_SoundBank[];                                   // 0x9fb900 (dbf.cpp)

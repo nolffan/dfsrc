@@ -1650,7 +1650,7 @@ void DrawHelpKey(void)
 
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
-extern int g_Unknown96d0d4;                                  // 0x96d0d4
+#define g_Unknown96d0d4 (*(int *)((char *)&g_PlayerState + 0xe44)) // 0x96d0d4, the last field of g_PlayerState
 extern char g_HudTeam;                                       // 0xbf01ca
 int g_TeamTextX;                                             // 0xbf6b18
 int g_TeamTextY;                                             // 0xbf6b1c

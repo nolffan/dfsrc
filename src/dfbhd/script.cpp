@@ -395,7 +395,9 @@ extern int g_VarBadSSN;
 extern int g_VarBadMove;
 extern int g_VarBadGroup;
 extern int g_VarTSSN;                                        // 0x9d7b20
-extern int g_b635d0;                                         // 0xb635d0, the wind (not defined yet)
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b635d0 (*(int *)((char *)&g_Sky + 0x2b0)) // 0xb635d0, g_Sky.unknown2b0, the wind
 extern int g_ScriptResult;
 extern SCRIPTSTATE g_ScriptState;
 extern int g_9dadbc;
@@ -2629,7 +2631,7 @@ int g_VarTSSN;                                               // 0x9d7b20, "TSSN"
 OBJECT *g_DeadObj;                                           // 0x9d7b24, the nearest dead soldier
 OBJECT *g_BadObj;                                            // 0x9d7b64, the nearest enemy (side 2)
 int g_9dadbc;                                                // 0x9dadbc
-extern int g_b63584;                                         // 0xb63584, the range of the near objects
+#define g_b63584 (*(int *)((char *)&g_Sky + 0x264)) // 0xb63584, g_Sky.fogdist, the range of the near objects
 // The faces of the soldiers (0x64 bytes each; the index is OBJECT+0x15c).
 struct SCRIPTFACE {
     int id;

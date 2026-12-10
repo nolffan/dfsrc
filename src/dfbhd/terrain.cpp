@@ -127,7 +127,9 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
 }
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Waterb63374;                                    // 0xb63374, the height of the water (not defined yet)
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_Waterb63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_PathObjects;                                // 0x71590c (items.cpp)

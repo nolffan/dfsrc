@@ -730,7 +730,9 @@ struct SEAWAVEROWS {
 };
 
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse of the view
-extern int g_b63584;                                         // 0xb63584, the range of the near objects
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b63584 (*(int *)((char *)&g_Sky + 0x264)) // 0xb63584, g_Sky.fogdist, the range of the near objects
 extern "C" {
 D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
 void MatrixRow2(D3DXMATRIX *m, D3DXVECTOR3 *v);              // 0x55e2d0 (fixmath.cpp)

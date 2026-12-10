@@ -1308,7 +1308,9 @@ int RoundDamage(OBJECT *r, OBJECT *obj, HITRAY2 *hit);       // 0x4907e0 (rounds
 int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 }
 extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
-extern int g_b63374;                                         // 0xb63374, the height of the water
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
 
 // The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).

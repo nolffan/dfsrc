@@ -33,8 +33,10 @@ struct VEC4 {
 extern int g_ControlKeys;                                    // 0x87236c
 extern int g_ShotFlags;                                      // 0x95b9e8 (main.cpp)
 extern int g_Frame;                                          // 0x9f374c
-extern int g_b63374;                                         // 0xb63374, the height of the water (not defined yet)
-extern int g_b635d4;                                         // 0xb635d4, a random number of the frame (not defined yet)
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
+#define g_b635d4 (*(int *)((char *)&g_Sky + 0x2b4)) // 0xb635d4, g_Sky.unknown2b4, a random number of the frame
 #define g_CamShake (*(int *)((char *)&g_PlayerState + 0x190)) // 0x96c420, the shake of the view
 
 extern "C" {

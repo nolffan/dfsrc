@@ -2398,8 +2398,10 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 // g_96c774: a field of g_PlayerState (player.h)
 extern int g_GameState;                                      // 0x9f3704
-extern int g_b635c0;                                         // 0xb635c0, the shake of the view
-extern int g_b635c4;                                         // 0xb635c4
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b635c0 (*(int *)((char *)&g_Sky + 0x2a0)) // 0xb635c0, g_Sky.unknown2a0, the shake of the view
+#define g_b635c4 (*(int *)((char *)&g_Sky + 0x2a4)) // 0xb635c4, g_Sky.unknown2a4
 typedef void (*OBJFN1)(OBJECT *obj);
 static inline void ListWeaponNames(WEAPON *slots, char *names);
 static inline void GiveWeaponsOf(SVRPLAYER *pl);

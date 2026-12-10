@@ -183,8 +183,10 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
-extern int g_b635c0;                                         // 0xb635c0, the shake of the view (not defined yet)
-extern int g_b635c4;                                         // 0xb635c4
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b635c0 (*(int *)((char *)&g_Sky + 0x2a0)) // 0xb635c0, g_Sky.unknown2a0, the shake of the view
+#define g_b635c4 (*(int *)((char *)&g_Sky + 0x2a4)) // 0xb635c4, g_Sky.unknown2a4
 // The message to send (client.h's MSGBUF, which this file does not include).
 struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
@@ -2746,7 +2748,7 @@ extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server
 #define g_ServerMsgData ((char *)&g_ServerMsg)               // 0x9e47b0
 #define g_ServerMsgLen (*(int *)((char *)&g_ServerMsg + 0x400)) // 0x9e4bb0
 extern "C" int g_AnimEvents;                                 // 0x683f04 (animmap.c), the events of the animation step
-extern int g_b63374;                                         // 0xb63374, the height of the water
+#define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
 extern int g_Snd_BODYWATER1;                                 // 0xa021ec (dbf.cpp)
 extern int g_Snd_SURFACE_WTR;                                // 0xa021f0 (dbf.cpp)
 extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
@@ -4948,7 +4950,7 @@ extern char g_TokenClass[256];                               // 0x9d7b94 (script
 // g_96c768: a field of g_PlayerState (player.h)
 // g_96c76c: a field of g_PlayerState (player.h)
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
-extern int g_b63584;                                         // 0xb63584, the range of the near objects
+#define g_b63584 (*(int *)((char *)&g_Sky + 0x264)) // 0xb63584, g_Sky.fogdist, the range of the near objects
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the next map
 extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
 extern int g_GameState;                                      // 0x9f3704 (gameloop.cpp)

@@ -1244,7 +1244,9 @@ extern "C++" int g_9f212c;                                         // 0x9f212c (
 extern "C++" int g_9f2174;                                         // 0x9f2174, the flight model is simple
 extern "C++" int g_9f2178;                                         // 0x9f2178
 extern "C++" int g_9f2180;                                         // 0x9f2180, the rotor damage is high
-extern "C++" int g_b63374;                                         // 0xb63374, the height of the water (not defined yet)
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
 extern int g_a34384;                                         // 0xa34384, the volume of the engine (not defined yet)
 extern "C++" int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
 extern "C++" int g_872360;                                         // 0x872360 (overlay.cpp), the keys

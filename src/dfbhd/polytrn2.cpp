@@ -2014,7 +2014,9 @@ extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags); // 0x4f9f
 extern int g_9f52a4;                                         // 0x9f52a4 (gameloop.cpp), the sum of the detail map
 extern int g_9f52a8;                                         // 0x9f52a8 (gameloop.cpp), the sum of the colour map
 extern int g_9f52b0;                                         // 0x9f52b0 (gameloop.cpp)
-extern int g_WaterLevel;                                     // 0xb63374 (16.16)
+struct SKYINFO;
+extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
+#define g_WaterLevel (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, (16.16)
 extern GTexture *g_TerrainTex3;                              // 0xe7533c
 extern unsigned int *g_TerrainColors;                        // 0xe6d920
 extern void *g_TerrainE70fec;                                // 0xe70fec
