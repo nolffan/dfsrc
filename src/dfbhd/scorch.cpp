@@ -586,17 +586,30 @@ void Cross(VECTOR *out, VECTOR *a, VECTOR *b);               // 0x55e8b0 (fixmat
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_Frame;                                          // 0x9f374c
 
+// The length of a vector of doubles.
+inline double ScarLen(double x, double y, double z)
+{
+    return sqrt(x * x + y * y + z * z);
+}
+
+// near (1472 of 1471 bytes, 448 instructions): one difference is left.
+// Retail keeps obj in ecx and the temporary values (the end of the array,
+// the definition, the set, the matrix function) in eax, from 0x527e2c to
+// the `call *%eax` at 0x527e8a; ours has obj in eax and the others in ecx
+// (`call *%ecx`). Tried: "g_Objects2 + n", the test of the range written
+// with &&, "(*model->matrix)(...)", the tests of the model in other
+// forms. Wave 6, without result: three `if` for the range, the test of
+// kind in the same condition, the operands of the comparisons exchanged,
+// a local for the mesh, a conditional expression for the model.
+// Done in wave 6: the length is an inline function of three doubles (its
+// arguments are loaded z, y, x, and VC6 keeps the conversion of u.x in a
+// slot for the later product); the vector of the second cross product is
+// also the copy of u (one variable, thus the stores of its fields are
+// not moved after the next loads); u and v are copied field by field.
 // 0x527e10: a scar of the kind kind at (x, y, z) on the face of obj that
 // the hit hit (+0x7c: the part of the mesh, +0x80: the face); rnd turns
-// it at random. The scars are used in a ring. t, and u and v, are in
-// their own blocks (retail's frame of 0x2c bytes: t and u share a slot).
+// it at random. The scars are used in a ring.
 // The part (+0x7c of hit) is read again in each expression.
-// near: retail keeps obj in ecx and the matrix function in eax up to the
-// call (here: obj in eax); retail keeps fx in a frame slot (-0x10, fstl and
-// fldl) and n at -0x20 (here n at -0x14, fx only on the FPU stack).
-// Tried: "g_Objects2 + n", the test of the range written with &&,
-// "(*model->matrix)(...)", the tests of the model in other forms, fx and
-// len in a block, the terms of the sum in other orders.
 void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
 {
     MODEL *model;
@@ -608,9 +621,9 @@ void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
     int face;
     VECTOR n;
     int ax, ay, az;
-    double fx;
     double len;
     int sn, cs;
+    VECTOR u;
 
     if (!kind)
         return;
@@ -684,34 +697,33 @@ void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
         g_ScarList->u.y = -n.z;
         g_ScarList->u.z = n.y;
     }
-    fx = g_ScarList->u.x;
-    len = sqrt(fx * fx + (double)g_ScarList->u.y * g_ScarList->u.y + (double)g_ScarList->u.z * g_ScarList->u.z);
+    len = ScarLen(g_ScarList->u.x, g_ScarList->u.y, g_ScarList->u.z);
     if (len != 0.0) {
         len = 65536.0 / len;
-        g_ScarList->u.x = (int)(fx * len);
+        g_ScarList->u.x = (int)(g_ScarList->u.x * len);
         g_ScarList->u.y = (int)(g_ScarList->u.y * len);
         g_ScarList->u.z = (int)(g_ScarList->u.z * len);
     }
     Cross(&g_ScarList->v, &g_ScarList->n, &g_ScarList->u);
-    {
-    VECTOR t;
-
-    Cross(&t, &g_ScarList->v, &g_ScarList->u);
-    if (ScarDot(&t, &g_ScarList->n) < 0) {
+    Cross(&u, &g_ScarList->v, &g_ScarList->u);
+    if (ScarDot(&u, &g_ScarList->n) < 0) {
         g_ScarList->u.x = -g_ScarList->u.x;
         g_ScarList->u.y = -g_ScarList->u.y;
         g_ScarList->u.z = -g_ScarList->u.z;
-    }
     }
     if (rnd)
         SinCos2(rand() << 16, &sn, &cs);
     else
         SinCos2(0, &sn, &cs);
     {
-    VECTOR u, v;
+    VECTOR v;
 
-    u = g_ScarList->u;
-    v = g_ScarList->v;
+    u.x = g_ScarList->u.x;
+    u.y = g_ScarList->u.y;
+    u.z = g_ScarList->u.z;
+    v.x = g_ScarList->v.x;
+    v.y = g_ScarList->v.y;
+    v.z = g_ScarList->v.z;
     g_ScarList->u.x = FixedMul22(cs, u.x) - FixedMul22(sn, v.x);
     g_ScarList->u.y = FixedMul22(cs, u.y) - FixedMul22(sn, v.y);
     g_ScarList->u.z = FixedMul22(cs, u.z) - FixedMul22(sn, v.z);

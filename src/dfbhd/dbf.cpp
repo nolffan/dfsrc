@@ -828,7 +828,10 @@ inline int DbfLength(int x, int y, int z)
 //    for the compare and subtracts with `sub %cx,(%ebx)`; ours loads it
 //    one time (`mov; and $0xffff`) and stores the difference. A volatile
 //    read gives retail's `sub` but not the load. Tried: `<`, `<=`, casts
-//    of dt and of the field, goto.
+//    of dt and of the field, goto. Wave 6, without result: a pointer to
+//    the channel for the subtraction only (1512 bytes, the loop pointer
+//    moves to esi), a cast lvalue `*(unsigned short *)((char *)&CH +
+//    0x26)` for the compare or for the subtraction (same code).
 // 2. 0x4bdd0d: retail has range in ecx and its slot -0x14, min in edi,
 //    adx in esi, ady in a slot; ours has range in edi and min in a slot.
 //    Tried: the order of the two assignments, `<<= 16` as statements,

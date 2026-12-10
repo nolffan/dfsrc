@@ -420,11 +420,8 @@ MENUMODEL *LoadMenuModel(char *name, char *file)
 // START=, END=, DELTA=, RATE=, LOOP=, INITIAL=) and "CAMERA=" (X=, Y=,
 // Z=, TX=, TY=, TZ=, FOV=), the fields separated by ';'. A retail bug: the
 // camera adds one to the count of the MOUSE_IN_CTRLREG registers.
-// near: retail does not keep 0 in a register (edi) for the LIGHT= loop:
-// it zeroes pos with ecx, stores color = 0 as an immediate and tests tok
-// with test. Found: memcpy (not strcpy) for the three copies. Tried: a
-// volatile store of color, pos[0] = pos[1] = pos[2] = 0, tok != 0 and
-// strtok(NULL).
+// The three copies are memcpy (not strcpy); pos is set to zero with
+// memset after the defaults of the colour and the radius.
 void init_3di(char *name, char *file, int n, char **lines)
 {
     unsigned long color;
@@ -445,12 +442,10 @@ void init_3di(char *name, char *file, int n, char **lines)
             buf = (char *)fmem_Alloc(strlen(lines[i] + 6) + 1, 1, 0);
             if (buf) {
                 memcpy(buf, lines[i] + 6, strlen(lines[i] + 6) + 1);
-                pos[0] = 0;
-                pos[1] = 0;
                 color = 0;
                 ((unsigned char *)&color)[3] = 0xff;
                 radius = 1024.0f;
-                pos[2] = 0;
+                memset(pos, 0, sizeof(pos));
                 for (tok = strtok(buf, ";"); tok; tok = strtok(0, ";")) {
                     if (!_strnicmp(tok, "RED=", 4))
                         ((unsigned char *)&color)[2] = (unsigned char)atol(tok + 4);
