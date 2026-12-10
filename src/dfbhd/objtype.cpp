@@ -1826,6 +1826,13 @@ move:
 // for the product (the product goes to -0x1c, but scale then moves to the
 // slot of dz, -0x10), other locals for the product, the order of the
 // declarations, a ternary for scale, scale in the block.
+// Wave 6: retail's product is in the slot of w and is the first operand
+// of the second FixedMul (`w = FixedMul(scale, w); s = FixedMul(w, t)` in
+// meaning). With the product in a new local p, in s, in dist or in h,
+// all instructions agree but the slot of scale (ours -0x10, the slot of
+// dz; retail -0x4, the slot of the fild temporary of dx). No change to
+// that slot from: the place of the declarations of p, scale and w, a
+// nested FixedMul, an inline function or a ternary for the division.
 // 0x405620: the best target of obj: an object of another side in front of
 // obj (within 16/256 of a turn in yaw and pitch, nearer than 1000) that obj
 // can see. The score falls with the distance and the angle. *score gets

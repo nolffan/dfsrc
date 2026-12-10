@@ -627,7 +627,12 @@ void CModel::CountRecords(int *a, int *b)
 // 0x511c50 (near: the volatile store of mat keeps it before the load of
 // tex for the second material, as retail; but retail then loads tex into
 // eax, ours into ecx. A volatile read of tex does not change it;
-// o->surf[j] in place of the surf pointer is 33 bytes longer):
+// o->surf[j] in place of the surf pointer is 33 bytes longer. Wave 6:
+// the three scratch registers are rotated from that load to the end
+// (retail eax, ecx, edx; ours ecx, edx, eax). Without the volatile store
+// the object pointer goes to ebx and the top of the loop changes; the
+// store through o->surf[j] or the second read through &o->surf[j] is
+// more than 100 instructions different):
 // makes the vertex and index buffers of the surfaces again (the
 // memory of the vertex buffers in id[1]) and loads the textures and the
 // materials of the surfaces.
