@@ -2967,7 +2967,12 @@ static inline unsigned int FlatDistance(OBJECT *a, OBJECT *b)
 // near: retail keeps best in edi and me in a stack slot (it loads me again
 // in each turn); ours the reverse. The local dx of FlatDistance gives
 // retail order of the two differences. Tried: the differences in the
-// function (no inline), VECTOR parameters, best set before me.
+// function (no inline), VECTOR parameters, best set before me. Wave 5:
+// retail loads g_Server first, then me, then the count, and has a down
+// counter in a stack slot that is not the count (eax). A loop that counts
+// up (`n < g_Server->count`: 218 bytes, it reads the count in each turn;
+// `n < cnt` with five orders of the first statements: 205 or 206 bytes,
+// me stays in a register).
 OBJECT *NearestEnemy(SVRPLAYER *pl)
 {
     unsigned int bestd;
@@ -3964,12 +3969,11 @@ extern "C" void CountVehicles(void);                         // 0x4a5520
 
 // 0x4a51f0: the statistics of a new game: the counts of the objects of
 // some kinds and of the two sides, the time, the artillery strikes.
-// near: registers (retail keeps the count of g_ObjectsB for the third loop
-// in edx and counts in esi; ours the reverse). Tried: a counter for each
-// loop, the count in a local.
+// The loops count up (`i < g_NumObjectsB`); VC6 makes a down counter in
+// a second register of them.
 void StartStats(void)
 {
-    int n;
+    int i;
     OBJECT *obj;
 
     memset(&g_Stats, 0, sizeof(g_Stats));
@@ -3982,7 +3986,7 @@ void StartStats(void)
     }
     g_9ddca4 = 0;
     g_9ddca8 = 0;
-    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
         if (!obj->used || !obj->def)
             continue;
         if (obj->def->kind == 0xffb)
@@ -3992,7 +3996,7 @@ void StartStats(void)
     }
     g_9ddcb0 = 0;
     g_9ddcac = 0;
-    for (n = g_NumObjects2, obj = g_Objects2; n > 0; n--, obj++) {
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++) {
         if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
             continue;
         if (obj->side == 1)
@@ -4000,7 +4004,7 @@ void StartStats(void)
         if (obj->side == 2)
             g_9ddcac++;
     }
-    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
         if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
             continue;
         if (obj->side == 1)

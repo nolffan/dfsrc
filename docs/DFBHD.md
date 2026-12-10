@@ -1464,6 +1464,63 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+* (wave 5) A copy of a parameter in a local with an initializer
+  (`_AITeamTask *t = task;`) is loaded at the entry, before the first
+  call, and a float local then gets the dead slot of the parameter
+  (`ChooseTeamTask` 0x40b680).
+* (wave 5) A `switch` whose cases assign the result and `break` gives
+  the cases in source order and the shared return last; cases that
+  `return` put the return copy before the cases (`ChooseTeamTask`).
+* (wave 5) The same block written two times (`if (!t) {A} else if (c)
+  {A} else if (d) goto done;`) is merged and comes first, with a `je` to
+  it from the first test (`ChooseTeamTask`).
+* (wave 5) A message reader: a local record with the end pointer, a
+  `while (1) { if (p >= w.end) break; ... }` loop, and an inline search
+  of the handler table that loads the type before the test of the table
+  (`NetDispatch`). A message that is skipped is an `if` block that falls
+  to the shared `p += size`, not a `continue`.
+* (wave 5) The failures of an inline `Put` jump to the first `return
+  -1` when the rest is in an `else { }` and the result of the inline
+  function is tested (`if (Put()) return -1; return 0;`, `SendToHost`).
+* (wave 5) A local copy of a pointer parameter (`p = ids; *p++ = ...`)
+  changes the choice between a scratch and a saved register
+  (`ListMissing`).
+* (wave 5) An index loop `for (i = 0; i < rest; i++) data[i] = next[i];`
+  gives one pointer and the hoisted difference `next - data`
+  (`NETQUEUE::Get`).
+* (wave 5) A store through a pointer local to a part of a structure
+  (`net = &pl->net; ++net->seq;`) makes VC6 load the other fields of
+  the structure again after it. Use this, not `volatile`
+  (`ServerSendQueued` 0x4a4030).
+* (wave 5) `if (x != old) dirty = 1; break;` in two cases gives each
+  case its own copy of the store and return. The form `{ dirty = 1;
+  return 0; }` is merged between the cases (`PLAYERSTATS::Event`).
+* (wave 5) A dead loop in retail that only loads a byte is an inline
+  function whose result is not used. The parameter of the inline
+  function gives the `lea` of the biased pointer (`CSCORE::Make`: the
+  count of the used players).
+* (wave 5) `if (name) strcpy(d, name); else strcpy(d, "Unknown");` gives
+  the `lea` of d before the choice. A result pointer set to 0 before a
+  search loop that ends with `break` gives `xor eax,eax` before the loop
+  (`AddWaypoint` 0x487e00).
+* (wave 5) Each branch of an if/else that stores its own count in a
+  global (`g_NumKeys = p.numKeys;` / `g_NumKeys = n;`) keeps n in memory
+  in the loop of the else branch; one store after the join keeps it in a
+  register (`LoadKeyDefs` 0x4e45c0).
+* (wave 5) A value in a local before the stores of zeros
+  (`r = FixedDiv(...) >> 16; c.a = 0; c.b = 0; c.radius = r;`) moves
+  the load of a parameter after the zeros; the direct store does not
+  (`DrawMapArea` 0x46bf60).
+* (wave 5) `m = o->model; abs(m->mesh->parts->a) - abs(m->mesh->parts
+  ->b)` (the common part written two times) gives other registers than
+  a local for the last pointer: the local m gets eax again (`CraneFall`
+  0x46c5b0).
+* (wave 5) A loop that counts up and does not use its index (`for (i =
+  0, obj = list; i < g_Count; i++, obj++)`) becomes a down counter in a
+  second register (`mov %edx,%esi ... dec %esi`), and the count stays in
+  the first for a later loop. A down loop in the source (`n = g_Count;
+  n > 0; n--`) counts in the register of the count (`StartStats`
+  0x4a51f0).
 
 ## The translation units
 

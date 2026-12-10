@@ -483,12 +483,8 @@ void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
     }
 }
 
-// 0x46bf60: the circle of an area on the map.
-// near: retail loads v after the zero register of the last stores (the
-// order of the last loads). Tried: the two zeros in one statement or
-// before the radius, v through a local in a block. Wave 3: the color
-// after x and y or before the zeros, x and y first (217 bytes), a pointer
-// local to c.
+// 0x46bf60: the circle of an area on the map. The radius is in a local
+// before the zeros (thus v is loaded after them).
 void DrawMapArea(MAPVIEW *v, MAPAREA *a)
 {
     int dz;
@@ -497,6 +493,7 @@ void DrawMapArea(MAPVIEW *v, MAPAREA *a)
     int x;
     int y;
     MAPCIRCLE c;
+    int r;
 
     if (a) {
         color = g_ReportColor2;
@@ -507,9 +504,10 @@ void DrawMapArea(MAPVIEW *v, MAPAREA *a)
             y = FixedDiv(dz, g_MapScale);
             x = (x >> 16) + g_MapX0;
             y = g_MapZ0 - (y >> 16);
-            c.radius = FixedDiv(a->radius, g_MapScale) >> 16;
+            r = FixedDiv(a->radius, g_MapScale) >> 16;
             c.unknown14 = 0;
             c.unknown08 = 0;
+            c.radius = r;
             c.color = color;
             c.x = x;
             c.y = y;
@@ -957,18 +955,17 @@ void TurnToTarget(OBJECT *obj)
 // faster each frame to the ground (under its partner, by the box of the
 // model of the partner); there it is dead and its update becomes
 // ObjectEffects.
-// near: retail loads the model of the partner into eax (registers).
-// Tried: locals for the partner, the model, the mesh and part (also in the
-// block), the two abs in locals, h = h + ..., h initialised.
+// The model is in a local and each abs reads m->mesh->parts (this gives
+// the model in eax).
 void CraneFall(OBJECT *obj, int event, int arg)
 {
     int h;
-    MESHPART *part;
+    MODEL *m;
 
     h = GroundHeight(obj->pos.x, obj->pos.y);
     if (obj->partner) {
-        part = obj->partner->model->mesh->parts;
-        h += abs(FIELD(part, 0x50, int)) - abs(FIELD(part, 0x54, int));
+        m = obj->partner->model;
+        h += abs(FIELD(m->mesh->parts, 0x50, int)) - abs(FIELD(m->mesh->parts, 0x54, int));
     }
     obj->vel.z -= 0x10000;
     obj->pos.z += obj->vel.z;
@@ -1172,6 +1169,15 @@ flags:
 // Retail stores the first difference of each rotation (t) at once and
 // uses its slot as the new rx. Tried: dx, dy, dz again for rx, ry, rz;
 // new locals for each step of the first three rotations (smaller).
+// Wave 5: retail has one more stack slot (0x34). It keeps products and
+// adds them later (cy*ry goes to a slot, the sum with sy*rx is made in
+// the second rotation; the difference of the second rotation is made
+// after the three calls of SinCos2). rz is in edi (the register of dz) to
+// the second rotation, then it is copied to a slot. Tried: an inline
+// function for a rotation (reference and pointer parameters: 975, 973
+// bytes), a new local for each result and no copies (940 bytes: VC6 then
+// makes each sum at once), dz for the first rz with and without a copy
+// (937, 940, 977 bytes).
 void RideCarrier(OBJECT *obj)
 {
     OBJECT *c;
