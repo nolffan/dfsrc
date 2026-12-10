@@ -573,7 +573,10 @@ void DrawRainSplashes(void);
 // (unsigned, int pointers), g_Splashes[i] without the macro. Wave 4
 // found the other forms: an index loop (retail compares with `jl`), the
 // length in a second local (`n = len << 8`), model set after the test,
-// the angles before the position.
+// the angles before the position. Wave 6 (no change): the x sum alone
+// with the operands in the other order and the y and z sums alone, an
+// inline function for the three sums (pointers to the two vectors, in the
+// two orders), the camera as a structure with VECTOR members.
 void DrawRainSplashes(void)
 {
     CModel *model;
