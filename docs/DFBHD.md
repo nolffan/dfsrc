@@ -2005,6 +2005,50 @@ file.
   `index * size` in one register and the base added last; the same
   function with a pointer to the element as its parameter adds the base
   first (`NewDeathFx` in `ParseItemDef`).
+* The order of two calls in one expression (`GetTickCount() + rand()`)
+  does not follow the source. VC6 calls first the function that has the
+  LATER declaration in the translation unit, for `a() + b()` and
+  `b() + a()` and also for `-`. Thus the order of two calls in retail
+  shows the order of the `#include` lines: `ServerFrame` (0x4aabd0,
+  `srvgame.cpp`) calls `GetTickCount` first, thus `<stdlib.h>` is before
+  `<windows.h>` there.
+* A value that is kept across a call gets a callee-saved register
+  BEFORE a constant that VC6 keeps in a register when the value has a
+  name (a local, a local of an inline function or a parameter of an
+  inline function). A value with no name (an expression temporary) gets
+  its register AFTER the constant. In `ServerFrame` the named key
+  (`key = GetTickCount(); key += rand();`, or the parameter of
+  `SVRKEYS::Add`) got esi and moved the constant 3 to ebx; that changed
+  the registers of the full function (26 different blocks). The sum as
+  one expression put the constant in esi and the key in ebx, as retail.
+  When a constant is in the "wrong" callee-saved register, look for a
+  named local that must be an expression.
+* A second (biased) pointer in a loop on an array of structures
+  (`lea 0xaee54(%ebx),%esi`, then all the fields through esi) shows
+  inline functions with a pointer to a member as their parameter
+  (`StartStats(&q->stats)`). The accesses through the parameters set
+  the bias; an access through the loop pointer itself does not count.
+  With one inline function the bias is its second access with an offset
+  that is not zero (the order of the statements in the function moves
+  the bias; an access with offset 0 does not count). With a nested
+  inline function the parameter of the inner function sets the bias.
+  With two inline functions one after the other the rule is not known:
+  in `ServerFrame` the function that clears the statistics gave a bias
+  on `stats.countc` (+0x0c), and the same function with
+  `Sent(&q->stats, 0x200)` (`s->count8 += n; s->count10++;`) after the
+  send gave retail's bias on `stats.count` (+0x14). When the bias is
+  wrong, make inline functions of the other accesses to the same member
+  in the loop body.
+* `for (q = g_Server->players, i = g_Server->count; ...)` (the pointer
+  first) gives a new load of `g_Server` for the count; the count first
+  gives one load for the two fields.
+* Three equal sequences `mov f,%eax; cmp %edi,%eax; jle; dec; store; jmp;
+  store 0` where our code loads the next field before it stores the
+  previous one are calls of one inline function with a pointer parameter
+  (`CountDown(&q->unknown78)`), not three `if/else` statements.
+* A local that is declared in an inner block (`QUEUED *m, *next;`) can
+  share a stack slot with a local of the function; the frame is smaller
+  by 4 bytes (`ServerFrame`).
 
 ## The translation units
 
