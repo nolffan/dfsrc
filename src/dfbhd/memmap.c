@@ -414,10 +414,8 @@ void mm_Free(void *p)
 /* Retail calls memcpy in mm_Realloc (not the intrinsic). */
 #pragma function(memcpy)
 /* 0x56ef80: grows the block into the free block after it, or moves it
- * (sizes in steps of 32 bytes).
- * near (452 of 452 bytes): registers in the inline mm_Free and before
- * the call of mm_Alloc (eax, ecx and edx in another order). The reads of
- * name and id in the other order do not help. */
+ * (sizes in steps of 32 bytes). The heap is read into a local before the
+ * call of mm_Alloc: retail loads it before the pushes of id and name. */
 void *mm_Realloc(void *p, int size)
 {
     MEMBLOCK *b, *n;
@@ -426,6 +424,7 @@ void *mm_Realloc(void *p, int size)
     char *name;
     int total;
     void *q;
+    HEAP *heap;
 
     size += -size & 31;
     b = (MEMBLOCK *)p - 1;
@@ -448,7 +447,8 @@ void *mm_Realloc(void *p, int size)
             return p;
         }
     }
-    q = mm_Alloc(b->heap, size, name, id);
+    heap = b->heap;
+    q = mm_Alloc(heap, size, name, id);
     if (!q) {
         mm_Free(p);
         return 0;
