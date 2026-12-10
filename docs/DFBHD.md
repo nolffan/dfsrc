@@ -1964,6 +1964,33 @@ file.
   the globals members of one structure; do not use `volatile`. pcx.c's
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
+* (wave 6, t3) An inline `__asm` function whose arguments retail copies
+  to the stack from the last to the first (`mov 0x24(%edi),%eax; mov
+  0x20(%edi),%ecx; mov 0x1c(%edi),%edx`, then three stores) has scalar
+  parameters (`int x, int y, int z`). A structure by value gives a `lea`
+  of the source and a copy from the first member to the last
+  (`explode.cpp` `UpdateDebris` 0x4594e0).
+* (wave 6, t3) All the forms of `x * -12` (`-(x * 12)`, `-x * 12`, a
+  local for the product) give `lea 0(,%eax,4); sub; neg; shl $2`.
+  Retail's `lea 0(,%eax,4),%ecx; lea (%ecx,%eax,8),%eax; neg %eax` is
+  `-((x << 2) + (x << 3))` (`GroundVehicleUpdate` 0x455050).
+* (wave 6, t3) Two locals that compete for the last register: one more
+  real read of the loser changes the choice; the order and the names of
+  the declarations, a dead use, initialisers and inline helpers do not
+  (`UpdateDebris`: h and def). The loser stays in a dead parameter slot
+  and is loaded again before each use.
+* (wave 6, t3) `next = e; ...; next++;` with e not used after the
+  increment is one variable for VC6. With e used after the increment
+  (`next++; memcpy(e->buffer, ...)`) VC6 makes `lea 0x10(%esi),%edx` at
+  the increment. When the loaded variable is the one that is incremented
+  and a copy of it is used for the fields (`next = q->tail; ...; e =
+  next; ...; next++;`), VC6 copies the register at once (`mov`), adds
+  later, and the zero register that had the register of the copy ends
+  there (`que.cpp` `que_Add` 0x5c19e0, not identical yet: the registers
+  are rotated).
+* (wave 6, t3) A `volatile` read stops VC6 from moving a later compare
+  above it (`neticon.cpp` `NewPlayerList` 0x4288d0: the compare of the
+  loop entry stays after the volatile load of the loop pointer).
 
 ## The translation units
 

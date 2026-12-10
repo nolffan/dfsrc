@@ -767,13 +767,20 @@ void SetPlayer29(PLAYER *p, char v)
 }
 
 // 0x4288d0: one block for the list, its entries and their texts.
-// near: retail stores l->players first and reads it again from memory for
-// the first loop; ours keeps it in a register. Tried: s from (PLAYER *)(l
-// + 1), a volatile read for the loop (the load comes, but VC6 then keeps
-// it after the stores), an inline function that clears the chains (worse).
-// Wave 5: an inline function for the six zero stores or for the four
-// sizes with the list as its parameter (no change), a pointer to a chain
-// or to the sizes (292 bytes), memset for the chains (273 bytes).
+// near (size exact, one instruction out of place): retail stores
+// l->players at once, makes s from the register, and loads l->players
+// again from memory after the store of size1c; the compare of the loop
+// entry (`cmp %edx,%ebx`) is before that store, ours is after the load.
+// Wave 6: `p++, i++` in the first loop, `i = 0` before the store of
+// size1c and a volatile read of l->players after it give all but the
+// place of the compare (the volatile read stops VC6 from moving the
+// compare up). Thus retail's load is probably not a volatile one. Tried
+// to get a plain load that VC6 does not forward (all forwarded, 266 or
+// 268 bytes): the store through a cast (`*(int *)((char *)l + 0x28)`), a
+// volatile store, s from `(PLAYER *)(l + 1)`, a dead trace call between
+// the stores and the loop. Earlier: s from (PLAYER *)(l + 1), an inline
+// function for the zero stores or the sizes (no change), a pointer to a
+// chain or to the sizes (292 bytes), memset for the chains (273 bytes).
 PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
 {
     PLAYERLIST *l;
@@ -799,7 +806,9 @@ PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
     s = (char *)(l->players + count);
     l->namesize = namesize;
     l->size18 = size18;
+    i = 0;
     l->size1c = size1c;
+    p = *(PLAYER *volatile *)&l->players;
     l->count = count;
     l->used.head = 0;
     l->used.tail = 0;
@@ -807,7 +816,7 @@ PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
     l->avail.head = 0;
     l->avail.tail = 0;
     l->avail.count = 0;
-    for (i = 0, p = l->players; i < l->count; i++, p++) {
+    for (; i < l->count; p++, i++) {
         p->index = i;
         p->name = s;
         p->list = l;

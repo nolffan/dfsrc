@@ -51,13 +51,27 @@ void que_Free(QUE *q)
     }
 }
 
-// 0x5c19e0 (near: register allocation; retail keeps 0 in ebp only until
-// the entry is found, then the copy of e that becomes next. Tried: next = e
-// before the stores and next++ (worse: another function of the file
-// changes too); wave 5: `next = e` in each place from the load of e to
-// the copy, with `next++` after the copy: no change, VC6 makes one
-// variable of e and next). Adds a copy of data. With limit 1, a queue of 0x800 or more
+// 0x5c19e0: adds a copy of data. With limit 1, a queue of 0x800 or more
 // messages takes no more.
+// near: register allocation. Retail: q in ebx, 0 in ebp (`xor %ebp,%ebp`
+// is its first instruction after `push %ebp`), size in edi, e in esi.
+// After the store of user1 and the load of e->buffer it copies e to ebp
+// (`mov %esi,%ebp`); thus it has no zero register from there
+// (`test %eax,%eax`, `movl $0x0,(%esi)`, `movl $0x0,0x10(%ebx)` at the
+// end, and the early exits are not joined with the end). It adds 0x10 to
+// ebp after the call of net_Alloc. Ours keeps 0 in a register to the end.
+// Wave 6 found two forms that each give a part of retail's code:
+// (1) `next = e;` after the store of user1 and `next++;` BEFORE the
+// memcpy: retail's registers (ebx, ebp, esi, edi), but VC6 makes
+// `lea 0x10(%esi),%edx` of the copy and the increment, keeps 0 in ebp and
+// joins the exits (239 bytes).
+// (2) `next = q->tail; if (!next) ...; next->user1 = user1; e = next;`
+// and `next++;` before the memcpy: the copy, the tests and the stores of
+// 0 as retail (257 bytes), but the registers are rotated (q in ebp, 0 and
+// then the copy in edi, size in esi, the entry in ebx).
+// Not found: a form with the copy of (2) and the registers of (1).
+// Earlier: next = e before the stores and next++ after the memcpy (no
+// change: VC6 makes one variable of e and next).
 void que_Add(void *data, int size, QUE *q, int user1, int user2, int limit)
 {
     QUEENTRY *e;
