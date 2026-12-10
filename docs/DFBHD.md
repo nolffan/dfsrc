@@ -1965,6 +1965,43 @@ file.
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
 
+* (wave 6) The members of a local structure with two or more members are
+  not register variables. VC6 keeps them in their stack slots and reads
+  them into a register for one block only; an array index that is a member
+  is not made into a stepped pointer (`lea (%esi,%esi,8); shl $4; add
+  $array` in each pass of the outer loop, and the index read again from
+  its slot in the inner loop); a store to a member is done at its place
+  in the source. When the address of one member goes to a function, VC6
+  reads the other members of that structure again after each call. Use
+  this when retail keeps a loop variable or a pointer in a stack slot,
+  reads it again at the top of the loop (`mov -0x4(%ebp),%esi` with a
+  `jmp` over it at the entry) and has free registers. The local
+  structures are put in the frame in the sequence of their sizes (the
+  smallest at the highest address), below the spilled scalars
+  (`hud.cpp` `InitMfdVerts` 0x5015a0: `struct { float v1, v0; int i; } s;
+  struct { D3DVECTOR p; MODEL *model; int n; } t;` is identical). A
+  structure or a union with one member of 4 bytes, and an array of one
+  element, are the same as a scalar. The dead use of an address
+  (`{ int t = 0; if (t) f(&i); }`) is not the same: VC6 then reads the
+  variable again after each call, and expressions with it are not moved
+  out of a loop with calls.
+* (wave 6) Four `fildl` in sequence, then a store of the last value only
+  (`fstps`), the other three kept on the x87 stack until `fstp %st(0)`:
+  a local structure of four floats whose address goes to an inline
+  function (`f.x1 = (float)x1; ... BoxCenter(&f, &cx, &cy);`). A result
+  that retail stores in a slot between the members is stored into a
+  member that is dead (`f->y1 = *cx - f->x1`). Float locals, a structure
+  that the function uses directly and inline functions with float or
+  float reference parameters do not give this (`hud.cpp`
+  `DrawCompassRose` 0x503400, `DrawHitSectors`: near, the stack slots).
+* (wave 6) `sn = (float)sin(a); c = (float)cos(a) * k; ... s = sn * k;`
+  with float locals computes the cosine first, stores it, and computes
+  the sine when it is used. With `sn` and `s` as the members of a local
+  structure of two floats VC6 computes the sine first and stores it, and
+  keeps the cosine on the x87 stack, as retail does (`DrawCompassRose`).
+  A structure of two floats is at the top of the frame, above the scalar
+  slots.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
