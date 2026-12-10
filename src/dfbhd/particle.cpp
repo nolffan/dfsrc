@@ -73,23 +73,16 @@ void PdefCopyString(std::string *d, const std::string &s)
 }
 #pragma inline_depth()
 
-// Not in the game: the copy of std::vector<PDEFGROUP>::_Ucopy that is not
-// inlined (0x558410): ParseDefs 0x54ee50 calls it for the copy of the
-// groups. _Ucopy is protected; without inlining, this emits it.
+// The copy of std::vector<PDEFGROUP>::_Ucopy that is not inlined
+// (0x558410): ParseDefs 0x54ee50 calls it for the copy of the groups.
+// _Ucopy is protected: a static member of a derived structure can take
+// its address, and this pointer emits it.
 struct PDEFGROUPS : std::vector<PDEFGROUP> {
-    PDEFGROUP *Copy(const PDEFGROUP *f, const PDEFGROUP *l, PDEFGROUP *p);
+    typedef PDEFGROUP *(std::vector<PDEFGROUP>::*UCOPY)(const PDEFGROUP *, const PDEFGROUP *,
+        PDEFGROUP *);
+    static UCOPY ucopy;
 };
-#pragma inline_depth(0)
-PDEFGROUP *PDEFGROUPS::Copy(const PDEFGROUP *f, const PDEFGROUP *l, PDEFGROUP *p)
-{
-    return _Ucopy(f, l, p);
-}
-#pragma inline_depth()
-PDEFGROUP *(PDEFGROUPS::*g_PdefGroupsCopy)(const PDEFGROUP *, const PDEFGROUP *,
-    PDEFGROUP *) = &PDEFGROUPS::Copy;
-
-// The copy of PtlArray::Reserve that is not inlined (0x553230).
-int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
+PDEFGROUPS::UCOPY PDEFGROUPS::ucopy = &PDEFGROUPS::_Ucopy;
 
 extern "C" int mem_InitHeap(HEAP *heap, int align, int size, char *name); // 0x563de0
 extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
@@ -1089,13 +1082,19 @@ inline void _ParticleEffect::Draw(int pass)
             ((_PtlEmitter *)n->data)->Draw(pass);
 }
 
+// The draw of an effect, one inline level deeper: retail calls the copy
+// of PtrList::Head (0x551c00) in the first loop of DrawEffects only.
+static inline void PtlDrawEffect(_ParticleEffect *e, int pass)
+{
+    e->Draw(pass);
+}
+
 // 0x54fe30: draws the effects in two passes.
-// near: retail calls the copy of PtrList::Head (0x551c00) in the first
-// loop of the emitters (the inline Draw); here it is inlined.
 void _ParticleManager::DrawEffects(D3DXMATRIX *v)
 {
     PtrNode *n, *m;
     _ParticleEffect *e;
+    int ps;
 
     unknown18 = 0;
     unknown38 = 0;
@@ -1107,25 +1106,29 @@ void _ParticleManager::DrawEffects(D3DXMATRIX *v)
     pass = 0;
     unknown78 = 0;
     for (n = effects.First(1); n && !n->sentinel; n = n->next)
-        ((_ParticleEffect *)n->data)->Draw(pass);
+        PtlDrawEffect((_ParticleEffect *)n->data, pass);
     DrawSorted();
     Fn550710(0);
     pass = 1;
     unknown78 = 0;
     for (n = effects.First(1); n && !n->sentinel; n = n->next) {
         e = (_ParticleEffect *)n->data;
+        ps = pass;
         if (e->unknown64)
             for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
-                ((_PtlEmitter *)m->data)->Draw(pass);
+                ((_PtlEmitter *)m->data)->Draw(ps);
     }
     DrawSorted();
 }
 
 // 0x54ff80: moves the effects on by dt: removes the emitters that ended,
 // and the effects whose emitters all ended.
-// near: retail inlines e->Free() but calls RemoveEmitter in it (0x5539d0);
-// here RemoveEmitter is inlined there too (the inline budget: a larger
-// RemoveEmitter stops its inlining into Free 0x553520 and FreeEffects too).
+// near (wave 5; 389 bytes as retail): only two stack slots are exchanged:
+// retail keeps r at -0x10 and mnext at -0xc. `m = First(1)` before
+// `alive = 0` gives retail's value form of Head (setne, dec, and). Tried
+// for the slots: the order of the declarations, r in the block of the
+// loop, a while loop, `mnext = 0` before the loop, mnext read before the
+// call (other code), the loop in an inline function (the budget changes).
 void _ParticleManager::Update(float dt)
 {
     PtrNode *n, *next;
@@ -1138,8 +1141,9 @@ void _ParticleManager::Update(float dt)
         e = (_ParticleEffect *)n->data;
         next = n->next;
         e->unknown64 = EffectVisible((EFFECTMASK *)e);
+        m = e->emitters.First(1);
         alive = 0;
-        for (m = e->emitters.First(1); m && !m->sentinel; m = mnext) {
+        for (; m && !m->sentinel; m = mnext) {
             r = ((_PtlEmitter *)m->data)->Update(dt);
             mnext = m->next;
             if (!r)
@@ -1244,12 +1248,39 @@ void _ParticleManager::DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long c
     dev->SetRenderState(D3DRS_ZFUNC, zfunc);
 }
 
+#define BOXF(d, off) (*(float *)((char *)(d) + (off)))
+
 // A box of an emitter (its bounds).
 struct PTLBOX {
     D3DXVECTOR3 min;                            // +0x00
     D3DXVECTOR3 max;                            // +0x0c
 
     void Sphere(PSPHERE *s);                                     // 0x554450
+    void BoundSphere(PSPHERE *s);
+    // The box grows to hold the point v.
+    // The box grows to hold the point v. Retail compares y and z (and
+    // max.x) with two loads and `fcompp`: VC6 does this for an operand of
+    // the form *(float *)((char *)p + off) with off != 0, and not for a
+    // member (v->y) or an index (((float *)v)[1]).
+    // An empty box.
+    void Clear()
+    {
+        min.z = 1e15f;
+        min.y = 1e15f;
+        min.x = 1e15f;
+        max.z = -1e15f;
+        max.y = -1e15f;
+        max.x = -1e15f;
+    }
+    void Add(const D3DXVECTOR3 *v)
+    {
+        BOXF(&min, 0) = BOXF(v, 0) < BOXF(&min, 0) ? BOXF(v, 0) : BOXF(&min, 0);
+        BOXF(&min, 4) = BOXF(v, 4) < BOXF(&min, 4) ? BOXF(v, 4) : BOXF(&min, 4);
+        BOXF(&min, 8) = BOXF(v, 8) < BOXF(&min, 8) ? BOXF(v, 8) : BOXF(&min, 8);
+        BOXF(&max, 0) = BOXF(v, 0) > BOXF(&max, 0) ? BOXF(v, 0) : BOXF(&max, 0);
+        BOXF(&max, 4) = BOXF(v, 4) > BOXF(&max, 4) ? BOXF(v, 4) : BOXF(&max, 4);
+        BOXF(&max, 8) = BOXF(v, 8) > BOXF(&max, 8) ? BOXF(v, 8) : BOXF(&max, 8);
+    }
 };
 
 // A vertex of the 3D debug lines (D3DFVF_XYZ | D3DFVF_DIFFUSE).
@@ -1379,7 +1410,7 @@ void _ParticleManager::DrawSorted()
     if (!unknown18)
         return;
     dev = Ghw_GetDevice();
-    p = (PTLSORTITEM *)pool0.At(0);
+    p = (PTLSORTITEM *)pool0.Get(0);
     dev->GetViewport(&vp);
     dev->GetTransform(D3DTS_VIEW, &v);
     dev->GetTransform(D3DTS_PROJECTION, &proj);
@@ -1418,7 +1449,7 @@ void _ParticleManager::DrawSorted()
     n = unknown18;
     if (!pool1.Reserve(n))
         return;
-    items = (void **)pool1.At(0);
+    items = (void **)pool1.Get(0);
     for (i = 0; i < unknown18; i++)
         items[i] = &p[i];
     unknown38 = unknown18;
@@ -1514,13 +1545,19 @@ struct PTLDEPTH {
     int item;
 };
 
+// near (wave 5): the frame, the stack slots, the set of the inline calls
+// and the code of PTLBOX::Add are retail's now (the locals a and b in the
+// loop block, box in its two blocks, the dead Get calls at the end for the
+// inline budget). Left: the registers of the first loop (retail loads n
+// first, `mov 0xc(%ebp),%edx; test`, and stores p after the guard of the
+// loop; it keeps count in esi after the inline Get calls), the operand
+// order of b.x (retail loads pos.x first), and the registers of the second
+// part.
 // 0x550e00: draws the emitters of the n items (the particles of a group
 // that does not overlap others) together: the depths of all their
 // particles are sorted, and each run of particles of one emitter is drawn
 // with one call. With the debug flag, it also draws the markers, the
 // bounds of the emitters and the box of the group.
-// near: the registers and the schedule of the first loop (the inline
-// Reserve and At of pool2 and pool3).
 void _ParticleManager::DrawGroup(void **items, int n)
 {
     PTLSORTITEM **p;
@@ -1531,9 +1568,6 @@ void _ParticleManager::DrawGroup(void **items, int n)
     int i, j;
     int start;
     int cur;
-    float z;
-    D3DXVECTOR3 a, b;
-    PTLBOX box;
     PTLBOX bounds;
 
     bounds.min.z = 1e15f;
@@ -1549,8 +1583,8 @@ void _ParticleManager::DrawGroup(void **items, int n)
         count = (unsigned short)((_PtlEmitter *)(*p)->unknown00)->Depths(&pool2, pool2.elemsize, unknown6c);
         if (!pool3.Reserve(unknown6c + count))
             goto end;
-        d = (PTLDEPTH *)pool2.At(unknown6c);
-        idx = (unsigned short *)pool3.At(unknown6c);
+        d = (PTLDEPTH *)pool2.Get(unknown6c);
+        idx = (unsigned short *)pool3.Get(unknown6c);
         if (!d || !idx)
             goto end;
         for (j = 0; j < count; j++) {
@@ -1558,26 +1592,24 @@ void _ParticleManager::DrawGroup(void **items, int n)
             d[j].item = i;
         }
         unknown6c += count;
+        D3DXVECTOR3 a, b;
         s = *p;
         a.x = s->pos.x - s->ext.x - 3.0f;
         a.y = s->pos.y - s->ext.y - 3.0f;
         b.x = s->pos.x + s->ext.x + 3.0f;
-        z = s->pos.z;
         b.y = s->ext.y + s->pos.y + 3.0f;
-        a.z = z;
-        b.z = z;
-        D3DXVec3Minimize(&bounds.min, &bounds.min, &a);
-        D3DXVec3Maximize(&bounds.max, &bounds.max, &a);
-        D3DXVec3Minimize(&bounds.min, &bounds.min, &b);
-        D3DXVec3Maximize(&bounds.max, &bounds.max, &b);
+        a.z = s->pos.z;
+        b.z = a.z;
+        bounds.Add(&a);
+        bounds.Add(&b);
     }
     if (!unknown6c)
         return;
     p = (PTLSORTITEM **)items;
     for (i = n; i > 0; i--, p++)
         (*p)->unknown04 = 1;
-    d = (PTLDEPTH *)pool2.At(0);
-    idx = (unsigned short *)pool3.At(0);
+    d = (PTLDEPTH *)pool2.Get(0);
+    idx = (unsigned short *)pool3.Get(0);
     if (!d || !idx)
         goto end;
     SortKeys((char *)d, (char *)idx, unknown6c, 8, 2, (SORTFN)CompareFloat, 0);
@@ -1591,7 +1623,7 @@ void _ParticleManager::DrawGroup(void **items, int n)
                 s = (PTLSORTITEM *)items[cur];
                 if (unknown26c) {
                     DrawMarker((PTLMARKER *)s);
-                    box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
+                    PTLBOX box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
                     DrawBounds(&box, 0xffff0000);
                 }
                 start = j;
@@ -1606,11 +1638,25 @@ void _ParticleManager::DrawGroup(void **items, int n)
     s = (PTLSORTITEM *)items[cur];
     if (unknown26c) {
         DrawMarker((PTLMARKER *)s);
-        box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
+        PTLBOX box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
         DrawBounds(&box, 0xffff0000);
     }
 end:
     unknown6c = 0;
+    {
+        // Dead calls: they use the inline budget, and VC6 then calls
+        // Reserve in the last inline Get only, as retail does.
+        int t = 0;
+
+        if (t) {
+            pool3.Get(0);
+            pool3.Get(0);
+            pool3.Get(0);
+            pool3.Get(0);
+            pool3.Get(0);
+            pool3.Get(0);
+        }
+    }
 }
 
 // 0x551330: a flat box at the marker.
@@ -2089,18 +2135,9 @@ void PtlArray::Free()
     mem_HeapFree(heap, data);
 }
 
-// 0x5531c0 (not inlined into Depths 0x555500: see docs/DFBHD.md, the
-// objects of cl 8799)
-#pragma auto_inline(off)
-void *PtlArray::Get(int i)
-{
-    if (i < capacity)
-        return data + elemsize * i;
-    if (!Reserve(i + 1))
-        return 0;
-    return Get(i);
-}
-#pragma auto_inline(on)
+// PtlArray::Get (0x5531c0) and PtlArray::Reserve (0x553230) are inline
+// functions of particle.h. Get calls itself, thus VC6 expands it one time
+// only and calls the copy at 0x5531c0 for the second level.
 
 // 0x5532d0
 _ParticleEffect::~_ParticleEffect()
@@ -2130,14 +2167,16 @@ void _ParticleEffect::Free()
         RemoveEmitter(emitters.First(1));
 }
 
-// 0x5535a0: moves the emitters to pos.
-// near: retail calls the copy of the constructor D3DXVECTOR3(x, y, z)
-// (0x5536a0) for the first sum; here every operator is inlined. Retail's
-// sums are d + e0 and d + d4 (fld d first). Tried: dead blocks of D3DX
-// operators (`{ int t = 0; if (t) { ... } }`) in each place of the loop:
-// the inline budget then refuses the LAST constructor or operator first,
-// never only the first constructor. inline_depth(1) does not stop the
-// __forceinline constructor.
+// The sum of two vectors, one inline level deeper than operator+.
+static inline D3DXVECTOR3 PtlVecAdd(const D3DXVECTOR3 &a, const D3DXVECTOR3 &b)
+{
+    return a + b;
+}
+
+// 0x5535a0: moves the emitters to pos. Retail calls the copy of the
+// constructor D3DXVECTOR3(x, y, z) (0x5536a0) for the first sum only:
+// that sum is one inline level deeper (PtlVecAdd), and the dead sums use
+// the inline budget.
 void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
 {
     PtrNode *n;
@@ -2147,8 +2186,19 @@ void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
         em = (_PtlEmitter *)n->data;
         D3DXVECTOR3 d = *pos - (D3DXVECTOR3 &)em->pos;
         (D3DXVECTOR3 &)em->pos = *pos;
-        (D3DXVECTOR3 &)em->unknowne0 = (D3DXVECTOR3 &)em->unknowne0 + d;
-        (D3DXVECTOR3 &)em->unknownd4 += d;
+        (D3DXVECTOR3 &)em->unknowne0 = PtlVecAdd(d, (D3DXVECTOR3 &)em->unknowne0);
+        (D3DXVECTOR3 &)em->unknownd4 = d + (D3DXVECTOR3 &)em->unknownd4;
+        // Dead sums for the inline budget (see docs/DFBHD.md).
+        {
+            int t = 0;
+
+            if (t) {
+                d = d + d;
+                d = d + d;
+                d = d + d;
+                d = d + d;
+            }
+        }
     }
 }
 
@@ -2278,30 +2328,33 @@ typedef _PtlEmitter *(*PTLCREATEFN)(_ParticleManager *m, _ParticleDef *def, int 
 // A random number from -1 to 1.
 #define PTLRANDOM2() (((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * 2.0f)
 
+// Fields of the particle data and of the emitter as members (VC6 loads a
+// member operand after the other operand of a sum; see docs/DFBHD.md).
+struct PTLDATAF {
+    char unknown00[0xe74];
+    float delay;                                // +0xe74
+};
+struct PTLEMITF {
+    char unknown00[0x128];
+    float life;                                 // +0x128
+    float lifevar;                              // +0x12c
+    int unknown130;
+    float gravity;                              // +0x134
+    float drag;                                 // +0x138
+};
+
 // 0x553ae0: starts the emitter at the spawn s in the effect e: its place,
 // its frames, the values of its definition (the duration, the rate, the
 // gravity, the drag, the elasticity, the age), the number of its particles
 // and their memory; the emitter of the child definition is started too.
-// near (1313 bytes, retail 1311): what is left, in the order of the code:
-// (1) the copy to unknownd4: retail has `lea 0xd4(%ebx),%edx` and stores
-// through edx, with pos.x, pos.y and pos.z loaded through ecx one at a
-// time; ours stores to 0xd4(%ebx) directly (a pointer local is folded; an
-// inline copy function and a D3DXVECTOR3 temporary remove the zero
-// register esi of the first loop). The registers of the two copies after
-// it (ecx, edx) are exchanged because of this. (2) `mov 0xe7c(%esi),%eax`
-// for +0x114: ours uses edx. (3) retail loads dur before +0xe74 in `dur +
-// e74`, and +0x128 before +0x12c in b; ours loads them in the other order
-// for each order of the source. Retail computes b before the test of
-// +0xe84 (and removes it from the FPU stack in the else branch); ours
-// computes it in the branch. (4) the size of the memory: retail has `mov
-// 0xfc; imul 0xf4`, ours `mov 0xf4; imul 0xfc` for each order.
-// Done in wave 4: the first loop reads numparts again in each pass (the
-// flags are set through a pointer); d is made again from unknown04 after
-// the first part (retail has it in eax first, then in edi); def is set
-// where it is first used; the effect is read from unknown10 (the
-// parameter e is dead after the first statement, its slot holds dur and
-// a); a local for the effect and one for the heap; the product of the
-// random number written `e20 * (r * 2.0f)`.
+// near (wave 5): the copies are retail's now (the copy to unknowne0
+// through a pointer local, then the plain `unknownd4 = pos`), and the
+// operand order of `dur + delay` and of the size of the memory (members
+// of PTLDATAF and PTLEMITF in place of the PDF cast). Left: retail
+// computes b (`fld 0x128; fadd 0x12c`) before the test of +0xe84 and
+// removes it from the FPU stack in the else branch; ours computes it in
+// the branch (`fld 0x12c; fadd 0x128`). Tried: `b *= t; b += 1.0f;`, a
+// local for +0xe84 before b.
 void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
 {
     PTLPARTICLEDATA *d;
@@ -2335,10 +2388,12 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     PDF(this, char, 0x124) = 0;
     pos = s->pos;
     PDF(this, PTLVEC3, 0x24) = s->pos;
-    unknowne0 = pos;
-    unknownd4.x = pos.x;
-    unknownd4.y = pos.y;
-    unknownd4.z = pos.z;
+    {
+        PTLVEC3 *v = &unknowne0;
+
+        *v = pos;
+    }
+    unknownd4 = pos;
     if (PDF(d, int, 0x84) & 0x10000)
         PDF(this, PTLVEC3, 0x30) = s->dir;
     else
@@ -2373,14 +2428,14 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     PDF(this, int, 0x12c) = PDF(d, int, 0xe84);
     PDF(this, float, 0x140) = -PDF(d, float, 0xe8c);
     PDF(this, int, 0x130) = PDF(d, int, 0xe18);
-    PDF(this, float, 0x10c) = 256.0f / (dur + PDF(d, float, 0xe74));
+    PDF(this, float, 0x10c) = 256.0f / (dur + ((PTLDATAF *)d)->delay);
     unknown110 = -(PDF(d, float, 0xe74) / PDF(this, float, 0x10c));
     n = (int)s->scale;
     a = PDF(def, float, 0xe28) + PDF(def, float, 0xe24);
     t = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
     if (PDF(def, int, 0xe78))
         t += t;
-    b = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
+    b = ((PTLEMITF *)this)->life + ((PTLEMITF *)this)->lifevar;
     if (!PDF(def, int, 0xe84)) {
         a = a * t + 1.0f;
         b = b * t + 1.0f;
@@ -2427,6 +2482,13 @@ int _PtlEmitter::Vf08()
     return unknown0c ? 0x54 : 0x48;
 }
 
+// The record of a particle that emits the particles of the child emitter.
+struct PTLCHILDREC {
+    float wait;                                 // +0x00, the time to the next one
+    float rate;                                 // +0x04, the time between two
+    int left;                                   // +0x08, the particles left
+};
+
 // 0x554010: moves the emitter on by dt: an emitter that is not visible
 // is not moved (NOVISNOUPDATE); the colour of the light; the particles of
 // the child emitter that each particle emits; the particles whose time
@@ -2437,7 +2499,7 @@ int _PtlEmitter::Update(float dt)
     PTLPARTICLEDATA *cd;
     _ParticleEffect *e;
     char *p;
-    char *q;
+    PTLCHILDREC *q;
     int i;
     int j;
     int k;
@@ -2453,17 +2515,21 @@ int _PtlEmitter::Update(float dt)
     d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
     if (PDF(d, char, 0x84) & 1) {
         if (!unknownf8) {
-            unknowne0 = pos;
+            PTLVEC3 *v = &unknowne0;
+
+            *v = pos;
             unknownd4 = pos;
         }
         e = (_ParticleEffect *)unknown10;
         if (!PDF(e, int, 0x64))
-            return Vf38();
+            goto hidden;
         ((PTLBOX *)&unknownd4)->Sphere(&sph);
         if (sph.radius == 0.0f)
             sph.radius = 0.01f;
-        if (!SphereVisible(&sph))
+        if (!SphereVisible(&sph)) {
+hidden:
             return Vf38();
+        }
     }
     if (PDF(d, int, 0x84) & 0x4000000) {
         if (PDF(unknown10, int, 0x1c))
@@ -2475,43 +2541,43 @@ int _PtlEmitter::Update(float dt)
     if (unknown0c && unknownf8) {
         cd = (PTLPARTICLEDATA *)((char *)((_PtlEmitter *)unknown0c)->unknown04 + 8);
         p = (char *)buf;
-        q = (char *)unknownf0;
+        q = (PTLCHILDREC *)unknownf0;
         table = cd->table5.table != 0;
         burst = PDF(cd, int, 0x84) & 0x2000000;
         for (i = 0; i < unknownf8; i++) {
-            if (PDF(q, int, 8) > 0) {
-                t = dt;
-                n = 0;
-                acc = 0.0f;
-                if (t - PDF(q, float, 0) > 0.0f) {
-                    do {
-                        t -= PDF(q, float, 0);
-                        if (table) {
-                            idx = (int)((int)PDF(p, float, 0x30) * 0.0078125f) % 256;
-                            PDF(q, float, 0) = 1.0f / (((unsigned char *)cd->table5.table)[idx] * (1.0f / PDF(q, float, 4)));
-                        } else
-                            PDF(q, float, 0) = PDF(q, float, 4);
-                        for (j = 0; j < PDF(cd, int, 0xe78); j++) {
-                            ((_PtlEmitter *)unknown0c)->Emit((D3DXVECTOR3 *)(p + 0x18), (D3DXVECTOR3 *)(p + 0x24), t, acc, i, this, j > 0 && burst ? 1 : 0);
-                            n++;
-                        }
-                        acc += PDF(q, float, 4);
-                    } while (t - PDF(q, float, 0) > 0.0f);
-                    if (n) {
-                        PDF(q, int, 8) -= n;
-                        q += unknownfc;
-                        p += unknownfc;
-                        continue;
-                    }
-                }
-                PDF(q, float, 0) -= t;
+            if (q->left <= 0) {
+                q = (PTLCHILDREC *)((char *)q + unknownfc);
+                p += unknownfc;
+                continue;
             }
-            q += unknownfc;
+            n = 0;
+            t = dt;
+            acc = 0.0f;
+            while (t - q->wait > 0.0f) {
+                t -= q->wait;
+                if (table) {
+                    idx = (int)((int)PDF(p, float, 0x30) * 0.0078125f) % 256;
+                    q->wait = 1.0f / (((unsigned char *)cd->table5.table)[idx] * (1.0f / q->rate));
+                } else
+                    *(int *)&q->wait = *(int *)&q->rate;
+                for (j = 0; j < PDF(cd, int, 0xe78); j++) {
+                    ((_PtlEmitter *)unknown0c)->Emit((D3DXVECTOR3 *)(p + 0x18), (D3DXVECTOR3 *)(p + 0x24), t, acc, i, this, j > 0 && burst ? 1 : 0);
+                    n++;
+                }
+                acc += q->rate;
+            }
+            if (!n) {
+                q->wait -= t;
+                q = (PTLCHILDREC *)((char *)q + unknownfc);
+                p += unknownfc;
+                continue;
+            }
+            q->left -= n;
+            q = (PTLCHILDREC *)((char *)q + unknownfc);
             p += unknownfc;
         }
     }
-    if (unknown120 <= unknownf8)
-        unknown120 = unknownf8;
+    unknown120 = unknown120 > unknownf8 ? unknown120 : unknownf8;
     if (PDF(d, char, 0x84) & 2) {
         p = (char *)buf;
         for (k = 0; k < unknownf8; k++) {
@@ -2523,29 +2589,45 @@ int _PtlEmitter::Update(float dt)
                 p += unknownfc;
         }
     } else {
-        p = (char *)buf;
+        char *s = (char *)buf;
+
         for (k = 0; k < unknownf8; k++) {
-            if (PDF(p, float, 0x10) < dt) {
-                memcpy(p, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
+            if (PDF(s, float, 0x10) < dt) {
+                memcpy(s, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
                 unknownf8--;
                 k--;
             } else
-                p += unknownfc;
+                s += unknownfc;
         }
     }
     Move(dt);
     if (unknown104)
         Tick(dt);
     PDF(this, PTLVEC3, 0x24) = pos;
-    unknown110 = dt * PDF(this, float, 0x10c) + unknown110;
+    unknown110 = dt * *(float *)&unknown10c + unknown110;
     r = Vf38();
     if (!r && unknown0c)
         ((_PtlEmitter *)unknown0c)->Stop();
     return r;
 }
 
-// 0x554450: the sphere around the box.
+// 0x554450: the sphere around the box. Retail calls it in Update (0x554010)
+// and has its code inline in Draw (0x555360): BoundSphere is the inline
+// copy.
+#pragma auto_inline(off)
 void PTLBOX::Sphere(PSPHERE *s)
+{
+    D3DXVECTOR3 d;
+
+    s->x = (min.x + max.x) * 0.5f;
+    s->y = (min.y + max.y) * 0.5f;
+    s->z = (min.z + max.z) * 0.5f;
+    d = max - min;
+    s->radius = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 0.5f;
+}
+#pragma auto_inline(on)
+
+inline void PTLBOX::BoundSphere(PSPHERE *s)
 {
     D3DXVECTOR3 d;
 
@@ -2558,86 +2640,114 @@ void PTLBOX::Sphere(PSPHERE *s)
 
 
 
+// The product of a vector and a number, one inline level deeper than
+// operator*.
+static inline D3DXVECTOR3 PtlVecScale(const D3DXVECTOR3 &a, float f)
+{
+    return a * f;
+}
+
+// A particle in the memory of an emitter (the first fields).
+struct PTLPARTICLE {
+    char unknown00[0x10];
+    float life;                                 // +0x10, the time left
+    PTLPARTDEF *part;                           // +0x14
+    D3DXVECTOR3 pos;                            // +0x18
+    D3DXVECTOR3 vel;                            // +0x24
+    float age;                                  // +0x30, the index of the tables
+    float agerate;                              // +0x34
+    float size;                                 // +0x38
+    float angle;                                // +0x3c
+    float spin;                                 // +0x40
+    int unknown44;
+};
+
 // 0x5544c0: moves the particles by dt ("move" 1: the gravity down; 2: the
 // gravity to the emitter, through the gravity mask), with the drag; their
 // age and their rotations; the bounds of the particles.
 void _PtlEmitter::Move(float dt)
 {
-    char *p;
+    PTLPARTICLE *p;
     int i;
     unsigned int move;
     float f;
-    D3DXVECTOR3 *v;
-    char *def;
+    D3DXVECTOR3 *sc;
+    PTLPARTICLEDATA *d;
 
-    unknownd4.z = 1e15f;
-    unknownd4.y = 1e15f;
-    unknownd4.x = 1e15f;
-    unknowne0.z = -1e15f;
-    unknowne0.y = -1e15f;
-    unknowne0.x = -1e15f;
-    move = PDF(unknown04, unsigned int, 0x90);
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    ((PTLBOX *)&unknownd4)->Clear();
+    move = PDF(d, unsigned int, 0x88);
     if (move & 1) {
-        p = (char *)buf;
+        p = (PTLPARTICLE *)buf;
         for (i = 0; i < unknownf8; i++) {
-            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
-            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
-            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
-            PDF(p, float, 0x28) = dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
-            f = dt * PDF(this, float, 0x138);
-            v = (D3DXVECTOR3 *)(p + 0x24);
-            *v -= *v * f;
-        PDF(p, int, 0x44) = 0;
-        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
-        if (!(PDF(unknown04, char, 0x8c) & 4))
-            PDF(p, float, 0x10) -= dt;
-        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
-        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
-        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
-        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
-        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
-        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
-        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
-            p += unknownfc;
+            p->pos.x = dt * p->vel.x + p->pos.x;
+            p->pos.y = dt * p->vel.y + p->pos.y;
+            p->pos.z = dt * p->vel.z + p->pos.z;
+            p->vel.y = dt * ((PTLEMITF *)this)->gravity + p->vel.y;
+            p->vel -= PtlVecScale(p->vel, dt * ((PTLEMITF *)this)->drag);
+            p->unknown44 = 0;
+            p->angle = dt * p->spin + p->angle;
+            if (!(PDF(unknown04, char, 0x8c) & 4))
+                p->life -= dt;
+            p->age = dt * p->agerate + p->age;
+            ((PTLBOX *)&unknownd4)->Add(&p->pos);
+            p = (PTLPARTICLE *)((char *)p + unknownfc);
         }
     } else if (move & 2) {
-        p = (char *)buf;
+        p = (PTLPARTICLE *)buf;
         for (i = 0; i < unknownf8; i++) {
+            p->pos.x = dt * p->vel.x + p->pos.x;
+            p->pos.y = dt * p->vel.y + p->pos.y;
+            p->pos.z = dt * p->vel.z + p->pos.z;
             static PTLDVEC t;
-            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
-            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
-            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
-            t.x = PDF(p, float, 0x18) - pos.x;
-            t.y = PDF(p, float, 0x1c) - pos.y;
-            t.z = PDF(p, float, 0x20) - pos.z;
+            t.x = p->pos.x - pos.x;
+            t.y = p->pos.y - pos.y;
+            t.z = p->pos.z - pos.z;
             D3DXVec3Normalize((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t);
             if (PDF(this, int, 0xcc)) {
-                def = (char *)unknown04;
+                sc = &PDF(unknown04, D3DXVECTOR3, 0xf48);
                 D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x7c));
-                t.x *= PDF(def, float, 0xf48);
-                t.y *= PDF(def, float, 0xf4c);
-                t.z *= PDF(def, float, 0xf50);
+                t.x *= sc->x;
+                t.y *= sc->y;
+                t.z *= sc->z;
                 D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x3c));
             }
-            PDF(p, float, 0x24) = t.x * dt * PDF(this, float, 0x134) + PDF(p, float, 0x24);
-            PDF(p, float, 0x28) = t.y * dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
-            PDF(p, float, 0x2c) = t.z * dt * PDF(this, float, 0x134) + PDF(p, float, 0x2c);
-            f = dt * PDF(this, float, 0x138);
-            PDF(p, float, 0x24) -= f * PDF(p, float, 0x24);
-            PDF(p, float, 0x28) -= f * PDF(p, float, 0x28);
-            PDF(p, float, 0x2c) -= f * PDF(p, float, 0x2c);
-        PDF(p, int, 0x44) = 0;
-        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
-        if (!(PDF(unknown04, char, 0x8c) & 4))
-            PDF(p, float, 0x10) -= dt;
-        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
-        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
-        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
-        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
-        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
-        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
-        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
-            p += unknownfc;
+            p->vel.x = t.x * dt * ((PTLEMITF *)this)->gravity + p->vel.x;
+            p->vel.y = t.y * dt * ((PTLEMITF *)this)->gravity + p->vel.y;
+            p->vel.z = t.z * dt * ((PTLEMITF *)this)->gravity + p->vel.z;
+            p->vel -= p->vel * (dt * ((PTLEMITF *)this)->drag);
+            p->unknown44 = 0;
+            p->angle = dt * p->spin + p->angle;
+            if (!(PDF(unknown04, char, 0x8c) & 4))
+                p->life -= dt;
+            p->age = dt * p->agerate + p->age;
+            ((PTLBOX *)&unknownd4)->Add(&p->pos);
+            p = (PTLPARTICLE *)((char *)p + unknownfc);
+        }
+    }
+    // Dead products for the inline budget: retail calls the copy of the
+    // constructor (0x5536a0) for the first product only (PtlVecScale is
+    // one inline level deeper).
+    {
+        int t0 = 0;
+
+        if (t0) {
+            D3DXVECTOR3 z;
+
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
+            z = z * dt;
         }
     }
 }
@@ -2758,10 +2868,6 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
 // used.)
 // The count of each emission is emit_burst (+0xe78) and the flags are at
 // +0x84 (not numparts and +0x7c: retail reads these).
-// near (496 bytes, ours 518): VC6 copies the test of the time
-// at the top of the loop to its end; retail jumps back to it. Tried:
-// for (;;) with a break, a goto to the top, the inverted test, a while
-// on remaining (it then loads n again).
 void _PtlEmitter::Tick(float dt)
 {
     PTLPARTICLEDATA *d;
@@ -2792,59 +2898,71 @@ void _PtlEmitter::Tick(float dt)
             iv = rate;
         }
     }
-    if (n > 0) {
-        do {
-            if (dt - interval <= 0.0f) {
-                carry = dt;
-                return;
-            }
-            more = PDF(d, int, 0x84) & 0x2000000;
-            for (i = 0; i < PDF(d, int, 0xe78); i++) {
-                Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
-                     i > 0 && more ? 1 : 0);
-                if (!(PDF(d, int, 0x84) & 0x40000))
-                    remaining--;
-            }
-            dt -= interval;
-            table = (unsigned char *)d->table5.table;
-            if (table)
-                interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
-            else
-                interval = rate;
-            t += interval;
-            k += 1.0f;
-    } while (remaining > 0);
-        carry = dt;
-        return;
+    while (remaining > 0 && dt - interval > 0.0f) {
+        more = PDF(d, int, 0x84) & 0x2000000;
+        for (i = 0; i < PDF(d, int, 0xe78); i++) {
+            Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
+                 i > 0 && more ? 1 : 0);
+            if (!(PDF(d, int, 0x84) & 0x40000))
+                remaining--;
+        }
+        dt -= interval;
+        table = (unsigned char *)d->table5.table;
+        if (table)
+            interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
+        else
+            interval = rate;
+        t += interval;
+        k += 1.0f;
     }
     carry = dt;
 }
 
+static inline PTLSORTITEM *PtlNewItem(_ParticleManager *m)
+{
+    return (PTLSORTITEM *)m->pool0.Get(m->unknown18);
+}
+
 // 0x555360: the first pass of the draw: an emitter with particles whose
 // bounds are seen goes into the list of the sorted pass (pool0).
-// near: retail calls PtlArray::Reserve (0x553230) in the inline At; here
-// it is inlined (the inline budget).
 void _PtlEmitter::Draw(int pass)
 {
-    PSPHERE s;
     PTLSORTITEM *item;
     _ParticleManager *m;
 
     if (pass || unknownf8 <= 0)
         return;
-    ((PTLBOX *)&unknownd4)->Sphere(&s);
-    if (s.radius == 0.0f)
-        s.radius = 0.01f;
-    if (!SphereVisible(&s))
-        return;
+    {
+        PSPHERE s;
+
+        ((PTLBOX *)&unknownd4)->BoundSphere(&s);
+        if (s.radius == 0.0f)
+            s.radius = 0.01f;
+        if (!SphereVisible(&s))
+            return;
+    }
     m = mgr;
-    item = (PTLSORTITEM *)m->pool0.At(m->unknown18);
+    item = PtlNewItem(m);
     if (!item)
         return;
     item->unknown00 = (int)this;
     item->unknown04 = 0;
-    PTLBOX box = *(PTLBOX *)&unknownd4;
-    box.Sphere((PSPHERE *)&item->pos);
+    {
+        PTLBOX box = *(PTLBOX *)&unknownd4;
+
+        box.BoundSphere((PSPHERE *)&item->pos);
+        {
+            // Dead calls: they use the inline budget, and VC6 then calls
+            // Reserve in the inline Get, as retail does.
+            int t = 0;
+
+            if (t) {
+                box.BoundSphere((PSPHERE *)&item->pos);
+                box.BoundSphere((PSPHERE *)&item->pos);
+                box.BoundSphere((PSPHERE *)&item->pos);
+            }
+        }
+    }
     m->unknown18++;
     GetInfo(&pass, 0, 0, 0);
     m->unknown78 += pass + 1;
@@ -2861,7 +2979,7 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 
     if (!out->Reserve(start + unknownf8))
         return 0;
-    d = (char *)out->At(start);
+    d = (char *)out->Get(start);
     if (!d)
         return 0;
     p = (char *)buf;
@@ -2881,25 +2999,36 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 #define PTLRAND() ((rand() & 0x3ff) * (1.0f / 1023.0f))
 #define PTLSIGNED() (2.0f * (PTLRAND() - 0.5f))
 
-// 0x555680: a new particle of the emitter at pos (moved on by dt): a
-// random part of the definition, its size, colour, life, angle and spin;
-// its start in the shape of the emitter (1: a box, 2: a disc, 3: a
-// cone); its velocity in the direction dir (e: the second form of the
-// random direction). A particle of a source emitter (index) can give it
-// its size, colour and angle. The emitter of a trail (unknown0c) gets the
-// data of the particle. 0 when the emitter is full, or when the particle
-// is dead at once (its life is not longer than a).
-// near (97 bytes less): retail calls D3DXVECTOR3::operator- (0x5561f0)
-// and the constructor (0x5536a0) for w, which is not used; here they are
-// inlined and removed. Also the registers.
+// A new particle of the emitter at pos (moved on by dt): a random part of
+// the definition, its size, colour, life, angle and spin; its start in
+// the shape of the emitter (1: a box, 2: a disc, 3: a cone); its velocity
+// in the direction dir (e: the second form of the random direction). A
+// particle of a source emitter (index) can give it its size, colour and
+// angle. The emitter of a trail (unknown0c) gets the data of the
+// particle. 0 when the emitter is full, or when the particle is dead at
+// once (its life is not longer than a).
+
+// 0x555680
+// near (wave 5; 2802 bytes, retail 2919): retail calls
+// D3DXVECTOR3::operator- (0x5561f0) and the constructor (0x5536a0) for w,
+// which is not used; here they are inlined and removed. One inline level
+// more (a - b in a function) with 0 to 48 dead products at the end does
+// not give the calls. Done: the particle is a PTLPARTICLE (operand
+// orders), the shape is an if chain (retail has no switch), d0 is the
+// data pointer of the slot -0x8, pd the one of the random part, one
+// `d =` before the test of e, the bounds with PTLBOX::Add. Left also:
+// the slot of the part (retail: the slot of a, 0x18(%ebp)) and the order
+// of `sign * +0xf0c`.
 int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int index,
                       _PtlEmitter *src, int e)
 {
     char *sp;
     char *d;
+    char *d0;
     int k;
     int r;
-    char *p;
+    PTLPARTICLE *p;
+    PTLPARTICLEDATA *pd;
     char *rec;
     char *q;
     PTLPARTDEF *part;
@@ -2918,17 +3047,17 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
     D3DXVECTOR3 v;
     D3DXVECTOR3 w;
 
-    d = (char *)unknown04 + 8;
+    d0 = (char *)unknown04 + 8;
     sp = 0;
     if (index != -1)
         sp = (char *)src->buf + src->unknownfc * index;
     if (unknownf8 >= unknownf4)
         return 0;
-    p = (char *)buf + unknownfc * unknownf8;
+    p = (PTLPARTICLE *)((char *)buf + unknownfc * unknownf8);
     memset(p, 0, unknownfc);
-    PDF(p, PTLPARTDEF *, 0x14) = &((PTLPARTICLEDATA *)((char *)unknown04 + 8))->parts[
-        rand() % ((PTLPARTICLEDATA *)((char *)unknown04 + 8))->numparts];
-    part = PDF(p, PTLPARTDEF *, 0x14);
+    pd = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    p->part = &pd->parts[rand() % pd->numparts];
+    part = p->part;
     if (part->table1.table)
         PDF(p, int, 4) |= 1;
     if (part->table2.table)
@@ -2945,31 +3074,30 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
         PDF(p, int, 4) |= 0x80;
     if (part->format == 6)
         PDF(p, int, 4) |= 0x80;
-    part = PDF(p, PTLPARTDEF *, 0x14);
+    part = p->part;
     d = (char *)unknown04 + 8;
-    PDF(p, float, 0x38) = PTLSIGNED() * PDF(part, float, 0x14c) + PDF(part, float, 0x148);
+    p->size = PTLSIGNED() * PDF(part, float, 0x14c) + PDF(part, float, 0x148);
     PDF(p, int, 8) = (int)(PDF(part, float, 0x198) * 255.0f) << 24 | PDF(part, int, 0x2bc + (rand() & 3) * 4);
-    PDF(p, float, 0x10) = PTLSIGNED() * PDF(this, float, 0x12c) + PDF(this, float, 0x128);
-    PDF(p, float, 0x3c) = PTLRAND() * PDF(d, float, 0xef8) + PDF(d, float, 0xeec);
+    p->life = PTLSIGNED() * PDF(this, float, 0x12c) + PDF(this, float, 0x128);
+    p->angle = PTLRAND() * PDF(d, float, 0xef8) + PDF(d, float, 0xeec);
     sign = (float)((rand() & 1) * 2 - 1);
     if (PDF(d, int, 0x84) & 0x800000)
         sign = 1.0f;
-    PDF(p, float, 0x30) = 0.0f;
-    PDF(p, float, 0x40) = sign * PDF(d, float, 0xf0c) + PTLSIGNED() * PDF(d, float, 0xf10);
-    PDF(p, float, 0x34) = 256.0f / PDF(p, float, 0x10);
-    PDF(p, D3DXVECTOR3, 0x18) = D3DXVECTOR3(0.0f, PDF(d, float, 0xe88), 0.0f);
+    p->age = 0.0f;
+    p->spin = sign * PDF(d, float, 0xf0c) + PTLSIGNED() * PDF(d, float, 0xf10);
+    p->agerate = 256.0f / p->life;
+    p->pos = D3DXVECTOR3(0.0f, PDF(d, float, 0xe88), 0.0f);
     d = (char *)unknown04 + 8;
     v = D3DXVECTOR3(0.0f, PDF(d, float, 0xe88), 0.0f);
-    PDF(p, D3DXVECTOR3, 0x18) = v;
-    switch (PDF(d, int, 0xf50)) {
-    case 1:
+    p->pos = v;
+    if (PDF(d, int, 0xf50) == 1) {
         k = rand() % 3;
         sign = 1.0f;
         if (!(PDF(d, int, 0x84) & 0x800000))
             sign = (float)((rand() & 1) * 2 - 1);
         PDF(p, float, 0x18 + k * 4) += sign * PDF(d, float, 0xf60 + k * 4) * 0.5f;
         ext = &PDF(d, float, 0xf54);
-        v3 = &PDF(p, float, 0x18);
+        v3 = &p->pos.x;
         for (j = 0; j < 3; j++, ext++, v3++) {
             if (j == k) {
                 if (*v3 > 0.0f) {
@@ -2984,50 +3112,46 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
                 *v3 = 2.0f * (r * (1.0f / 1023.0f) - 0.5f) * ext[0] * 0.5f + *v3;
             }
         }
-        break;
-    case 3:
+    } else if (PDF(d, int, 0xf50) == 3) {
         RandomDir2(&v, *dir, 90.0f, 90.0f);
         v.x = ((PDF(d, float, 0xf54) - PDF(d, float, 0xf60)) * PTLRAND() + PDF(d, float, 0xf60)) * v.x;
         v.z = ((PDF(d, float, 0xf5c) - PDF(d, float, 0xf68)) * PTLRAND() + PDF(d, float, 0xf68)) * v.z;
         sign = 1.0f;
-        PDF(p, float, 0x18) += v.x;
-        PDF(p, float, 0x20) += v.z;
+        p->pos.x += v.x;
+        p->pos.z += v.z;
         if (!(PDF(d, int, 0x84) & 0x800000))
             sign = (float)((rand() & 1) * 2 - 1);
-        PDF(p, float, 0x1c) += ((PDF(d, float, 0xf58) - PDF(d, float, 0xf64)) * PTLRAND() + PDF(d, float, 0xf64)) * sign;
-        break;
-    case 2:
+        p->pos.y += ((PDF(d, float, 0xf58) - PDF(d, float, 0xf64)) * PTLRAND() + PDF(d, float, 0xf64)) * sign;
+    } else if (PDF(d, int, 0xf50) == 2) {
         RandomDir2(&v, *dir, 360.0f, 0.0f);
         v.x = ((PDF(d, float, 0xf54) - PDF(d, float, 0xf60)) * PTLRAND() + PDF(d, float, 0xf60)) * v.x;
         v.y = ((PDF(d, float, 0xf58) - PDF(d, float, 0xf64)) * PTLRAND() + PDF(d, float, 0xf64)) * v.y;
         v.z = ((PDF(d, float, 0xf5c) - PDF(d, float, 0xf68)) * PTLRAND() + PDF(d, float, 0xf68)) * v.z;
-        PDF(p, float, 0x18) += v.x;
-        PDF(p, float, 0x1c) += v.y;
-        PDF(p, float, 0x20) += v.z;
-        break;
+        p->pos.x += v.x;
+        p->pos.y += v.y;
+        p->pos.z += v.z;
     }
+    d = (char *)unknown04 + 8;
     if (!e) {
-        d = (char *)unknown04 + 8;
-        RandomDir2(&PDF(p, D3DXVECTOR3, 0x24), *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
+        RandomDir2(&p->vel, *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
         speed = PTLSIGNED() * PDF(d, float, 0xf34) + PDF(d, float, 0xf30);
         D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
-        PDF(p, D3DXVECTOR3, 0x24) *= speed;
-        w = PDF(p, D3DXVECTOR3, 0x24) - up;
+        p->vel *= speed;
+        w = p->vel - up;
     } else {
-        d = (char *)unknown04 + 8;
-        RandomDir(&PDF(p, D3DXVECTOR3, 0x24), *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
+        RandomDir(&p->vel, *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
         speed = PTLSIGNED() * PDF(d, float, 0xf34) + PDF(d, float, 0xf30);
-        PDF(p, D3DXVECTOR3, 0x24) *= speed;
+        p->vel *= speed;
         w = *dir - D3DXVECTOR3(0.0f, 1.0f, 0.0f);
     }
-    *p = unknown124[0];
+    *(char *)p = unknown124[0];
     unknown124[0]++;
-    PDF(p, D3DXVECTOR3, 0x18) += *pos;
-    PDF(p, float, 0x10) -= dt;
-    PDF(p, float, 0x30) = dt * PDF(p, float, 0x34);
+    p->pos += *pos;
+    p->life -= dt;
+    p->age = dt * p->agerate;
     if (sp) {
-        size = PDF(p, float, 0x38);
-        if (PDF(d, int, 0x84) & 0xe0) {
+        size = p->size;
+        if (PDF(d0, int, 0x84) & 0xe0) {
             size = PDF(sp, float, 0x38);
             c = PDF(sp, PTLCOLOR, 8);
             part = PDF(sp, PTLPARTDEF *, 0x14);
@@ -3053,13 +3177,13 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
             c.g = c.g * light.g >> 8;
             c.b = c.b * light.b >> 8;
         }
-        if (PDF(d, char, 0x84) & 0x20)
-            PDF(p, float, 0x38) = size;
-        if (PDF(d, char, 0x84) & 0x80)
+        if (PDF(d0, char, 0x84) & 0x20)
+            p->size = size;
+        if (PDF(d0, char, 0x84) & 0x80)
             PDF(p, PTLCOLOR24, 8).a = ((PTLCOLOR24 *)&c)->a;
-        if (PDF(d, char, 0x84) & 0x40)
+        if (PDF(d0, char, 0x84) & 0x40)
             PDF(p, PTLCOLOR24, 8).rgb = ((PTLCOLOR24 *)&c)->rgb;
-        if (PDF(d, int, 0x84) & 0x100000)
+        if (PDF(d0, int, 0x84) & 0x100000)
             PDF(p, int, 0x3c) = PDF(sp, int, 0x3c);
     }
     if (unknown0c) {
@@ -3070,16 +3194,15 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
         PDF(rec, int, 0) = PDF(q, int, 0xe7c);
         PDF(rec, float, 4) = 1.0f / t;
         PDF(rec, int, 8) = (int)(u * t);
-        if (PDF(d, char, 0x84) & 0x10) {
+        if (PDF(d0, char, 0x84) & 0x10) {
             PDF(rec, int, 0) = PDF(p, int, 0x10);
             PDF(rec, int, 8) = PDF(q, int, 0xe80);
         }
     }
-    if (a >= PDF(p, float, 0x10) && PDF(p, float, 0x10) >= 0.0f)
+    if (a >= p->life && p->life >= 0.0f)
         return 0;
     unknownf8++;
-    D3DXVec3Minimize((D3DXVECTOR3 *)&unknownd4, &PDF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknownd4);
-    D3DXVec3Maximize((D3DXVECTOR3 *)&unknowne0, &PDF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknowne0);
+    ((PTLBOX *)&unknownd4)->Add(&p->pos);
     return 1;
 }
 
@@ -3526,10 +3649,22 @@ void PtlTexture::Create(int *pixels)
     mat->Set44(0);
 }
 
+// The scale of the normals of PtlNormalMap (0x612024).
+static const float g_PtlNormalScale[1] = { 1.0f };
+
 // 0x557060: makes the w x h pixels p (their blue byte a height) a map of
 // the normals (x in red, y in green, z in blue; alpha stays); the edges
 // wrap. s is the scale of the heights.
-// near: retail walks the rows with pointers (the loops).
+// near (wave 5): the sum is `n = a; n += b;` (retail's counters x - 1
+// and y - 1 come from it), and retail multiplies n by a 1.0 that it reads
+// from the .rdata of this file (0x612024, between the vtables; not the
+// shared literal 1.0). Left: retail does `fld n.x; fmul k` (ours loads k
+// first); retail stores the second product of each vector in a float
+// slot before it negates it (the frame is 0x58, ours 0x4c); the
+// registers of w and h at the start and at the end of the rows.
+// Tried: 0.99999999f, 0.99999999 and `n /= 1.0f` (VC6 folds them or
+// copies n); an extern const float (VC6 loads it one time); the three
+// products written out; float locals for the products (no change).
 void PtlNormalMap(unsigned long *p, int w, int h, float s)
 {
     unsigned long *out = new unsigned long[w * h];
@@ -3537,17 +3672,20 @@ void PtlNormalMap(unsigned long *p, int w, int h, float s)
     int c;
     int r, g, b;
     int i;
+    float fx, fy;
     D3DXVECTOR3 n;
 
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
             c = p[y * w + x] & 0xff;
-            n = D3DXVECTOR3(-((int)((p[y * w + (x + 1 & w - 1)] & 0xff) - c) * s),
-                            -((int)((p[(y - 1 & h - 1) * w + x] & 0xff) - c) * s), 1.0f) +
-                D3DXVECTOR3(-((c - (int)(p[y * w + (x - 1 & w - 1)] & 0xff)) * s),
-                            -((c - (int)(p[(y + 1 & h - 1) * w + x] & 0xff)) * s), 1.0f);
+            fx = (int)((p[y * w + (x + 1 & w - 1)] & 0xff) - c) * s;
+            fy = (int)((p[(y - 1 & h - 1) * w + x] & 0xff) - c) * s;
+            n = D3DXVECTOR3(-fx, -fy, 1.0f);
+            fx = (c - (int)(p[y * w + (x - 1 & w - 1)] & 0xff)) * s;
+            fy = (c - (int)(p[(y + 1 & h - 1) * w + x] & 0xff)) * s;
+            n += D3DXVECTOR3(-fx, -fy, 1.0f);
             D3DXVec3Normalize(&n, &n);
-            n *= 1.0f;
+            n *= g_PtlNormalScale[0];
             r = (int)((n.x + 1.0f) * 127.5f);
             g = (int)((n.y + 1.0f) * 127.5f);
             b = (int)((n.z + 1.0f) * 127.5f);

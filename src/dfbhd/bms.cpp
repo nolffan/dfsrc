@@ -618,7 +618,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                     obj->health -= 50;
                     obj->explosion = (int)obj;
                 }
-                if (hp > 0 && obj->health < 1)
+                if (hp > 0 && obj->health <= 0)
                     obj->flags |= 0x2000000;
                 if (fl & 0x200) {
                     o = (OBJECT *)parts[i];
@@ -2103,6 +2103,11 @@ void FindObjectPlane(OBJECT *obj)
 // Tried: IOTRACE(&name) (gives ebx and the slot, 3 bytes shorter); a
 // do-while in an if; name computed from j; char *volatile name; the
 // increments in the other order; obj->unknown1e0 = j in the else.
+// Wave 5: id used again for the name gives the same code as name. With
+// IOTRACE(&id) the name is in the slot of id as in retail (153 bytes): then
+// retail loads it again at the top of the loop, and adds 0x30 after the
+// load of numpoints; a cast `*(char **)&id` is folded, a volatile cast
+// gives other code.
 void AttachTo(OBJECT *obj, int id)
 {
     int j;
@@ -2868,12 +2873,12 @@ void SoldierUpdate2(OBJECT *obj)
             FIELD(obj, 0x118, int) = def->delayrandom - 0x3d;
         } else {
             FIELD(obj, 0x118, int) = def->delayrandom;
-            if (g_715720 & 0x100000) {
-                if (FIELD(def, 0x758, int))
-                    PlaySound3(FIELD(def, 0x758, int), &obj->pos, obj);
-            } else {
+            if (!(g_715720 & 0x100000)) {
                 if (def->deathsound)
                     PlaySound3(def->deathsound, &obj->pos, obj);
+            } else {
+                if (FIELD(def, 0x758, int))
+                    PlaySound3(FIELD(def, 0x758, int), &obj->pos, obj);
             }
         }
         if (!obj->anim) {
@@ -5543,7 +5548,8 @@ void PlayerSoldierUpdate(OBJECT *obj)
             obj->yaw += roll >> 3;
         }
         d = (FIELD(obj, 0x18c, int) - obj->pitch + 2) >> 2;
-        if (d > 0x2800000)
+        // Retail bug: the test has one zero too many (see RETAIL_BUGS.md).
+        if (d > 0x28000000)
             d = 0x2800000;
         else if (d < -0x2800000)
             d = -0x2800000;
@@ -5871,7 +5877,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     obj->pos.z += step[3];
     if (r <= 0) {
         obj->pos.z -= r;
-        if (obj->vel.z < -0x37ff && !GetUnk680d0c()) {
+        if (obj->vel.z <= -0x3800 && !GetUnk680d0c()) {
             if (g_PlayerState.player == obj)
                 PlayerHitFlash(obj, &obj->pos);
             if (g_Replay) {
@@ -7840,7 +7846,7 @@ void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c)
             sway = FIELD(obj, 0x200, int);
             bob = 0;
             if (FIELD(obj, 0x216, unsigned char)) {
-                f = FIELD(obj, 0x216, unsigned char) * 0.0785397f;
+                f = FIELD(obj, 0x216, unsigned char) * 0.07853975f;
                 sway -= abs((int)(sin(f * 3.0f) * 178956960.0));
                 bob = (int)(sin(f) * -238609280.0);
                 if (bob > 0)

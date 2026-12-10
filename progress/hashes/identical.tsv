@@ -994,7 +994,7 @@ C	dfbhd.exe	00446de0	50	mutex.obj:??0Mutex@@QAE@XZ	18+4,36+4	6b1484188dcb0f9fd08
 C	dfbhd.exe	00446e20	49	mutex.obj:?Create@Mutex@@QAEHXZ	12+4,30+4	74af81fe802f11effe25d18e5975b90314fa6e45c1d18c24f2b56e4d205be3bb
 C	dfbhd.exe	00446e60	24	mutex.obj:?Close@Mutex@@QAEXXZ	12+4	dcb584103126c73f9f2b2a2d2bb1e06aabec230d73f83ff19de03b36550ed885
 C	dfbhd.exe	00446e80	42	mutex.obj:?Lock@Mutex@@QAEHH@Z	30+4	d63230cc26bc36502464342156a00be87035662ae0088332a95b8674da2e542d
-C	dfbhd.exe	00446eb0	25	inet.obj:?Unlock@Mutex@@QAEHXZ	13+4	d5e93c7fb8e8bf26a41d9347160285e972daeaaf9748220c3412419c490b8434
+C	dfbhd.exe	00446eb0	25	mutex.obj:?Unlock@Mutex@@QAEHXZ	13+4	d5e93c7fb8e8bf26a41d9347160285e972daeaaf9748220c3412419c490b8434
 C	dfbhd.exe	00446ed0	54	mutex.obj:_StrCopy	-	d63d3a53bcec95c8513157f8aa334d5762d8b9d204247962ff80735b652b1981
 C	dfbhd.exe	00446f10	65	mutex.obj:_StrCat	-	266df55f12390748ac8431c9d429391d3e79f9692e69b5ba6b70bee1e6e549ee
 C	dfbhd.exe	00446f60	41	farp.obj:?LoadFarps@@YAXXZ	8+4,13+4,18+4,23+4,28+4,33+4	f35f741f625a53172032d614a66ef8b7a7f4a1d4761ba08cd48fbc17cefcf0eb
@@ -1032,7 +1032,7 @@ C	dfbhd.exe	0044d2b0	166	attach.obj:?GroundAround@@YAHPAUOBJECT@@@Z	17+4,37+4,64
 C	dfbhd.exe	0044d360	227	attach.obj:_Unknown44d360	37+4,56+4,80+4,104+4,128+4,157+4,167+4	fab8b61105934dd82d62eef3a734acc04514dd5b10aea0f1f0c4726eb417afec
 C	dfbhd.exe	0044d450	397	attach.obj:_Unknown44d450	139+4,144+4,200+4,234+4,246+4,359+4,364+4	535c88ae1c562f4132e53d93501ff0531607ce88ea16411b9f8efb9b0abcbb03
 C	dfbhd.exe	0044d6d0	793	attach.obj:_VehOrderCommand	54+4,61+4,187+4,336+4,342+4,348+4,353+4,389+4,395+4,401+4,406+4,555+4,566+4,736+40	01ce696b62cb1527476187802aaf30b43266aae7c7e016bb635436e3fafb0b51
-C	dfbhd.exe	0044dbe0	3	netsock.obj:_netsock_ClientPlayerInfo	-	4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e
+C	dfbhd.exe	0044dbe0	3	folded.obj:?Ghw_Zero@@YAHXZ	-	4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e
 C	dfbhd.exe	0044e2c0	221	attach.obj:?VehicleTakeOff@@YAXPAUOBJECT@@@Z	48+4,137+4,159+4,194+4,210+4	e9b7b7d55a74bee7bdd07ec56baca7c3fe35a56cf2304e753b4503e94650138c
 C	dfbhd.exe	0044e3a0	118	attach.obj:?VehicleLand@@YAXPAUOBJECT@@@Z	19+4	ea380d28cfbb79494cd0cd841059f4b59337c35de3d14cfb4c5770cbb2bc0de7
 C	dfbhd.exe	0044e420	120	attach.obj:?VehicleCommand@@YAHPAUOBJECT@@PAH@Z	22+4,36+4	036a3b2bd6b15f278d0be3db7844212add985c15db3ecfcfb3293f347829035d
@@ -3153,6 +3153,7 @@ C	dfbhd.exe	0054fb70	155	particle.obj:?FreeGfx@_ParticleManager@@QAEXXZ	5+4,14+4
 C	dfbhd.exe	0054fc10	292	particle.obj:?BeginDraw@_ParticleManager@@QAEXXZ	15+4,200+4,213+4	1950739264c3345c2ec6cd2ff393287c2798d5d54a507233edaa3a2c4fb24b4a
 C	dfbhd.exe	0054fd40	200	particle.obj:?SetTexture@_ParticleManager@@QAEHPAVPtlTexture@@H@Z	39+4,44+4,63+4,72+4,100+4,118+4,137+4,154+4,176+24	16ea2e8a6fbad1f4251711406d4f7e64476aa3099f343b3aa731936e15a2a4d2
 C	dfbhd.exe	0054fe10	19	particle.obj:?EndDraw@_ParticleManager@@QAEXXZ	4+4,13+4	0e4444b9320c537b914e5ae4385673eca0ec3304cca6385944a4509eb9ef9860
+C	dfbhd.exe	0054fe30	324	particle.obj:?DrawEffects@_ParticleManager@@QAEXPAUD3DXMATRIX@@@Z	42+4,54+4,65+4,132+4,181+4,190+4,313+4	18070434784ef4c298ee3e358354310dc01ce1e5b4cbe96ea162c496fef288df
 C	dfbhd.exe	00550110	440	particle.obj:?Alloc@_ParticleManager@@QAEHHPAPAX0PAF@Z	62+4,96+4,130+4	79a8b83746e7ec8dfc88c135fc8052ba63d8fb5e0ed846a09b7acc1083804916
 C	dfbhd.exe	005502d0	285	particle.obj:?DrawBox@_ParticleManager@@QAEXPAUD3DXVECTOR3@@0K@Z	129+4	21b2930f5393b467503f135c6363c6c489e17dcad8e30aab740bb4965c6ea20b
 C	dfbhd.exe	005503f0	795	particle.obj:?DrawBounds@_ParticleManager@@QAEXPAUPTLBOX@@K@Z	626+4	ba953134c920e0ae506d98e223c446fcc7494b68f13c6c14c8c00f1a9a931898
@@ -3192,6 +3193,8 @@ C	dfbhd.exe	005534d0	4	particle.obj:?Name@_PtlNamedDef@@UAEPADXZ	-	840cd7c1c41b5
 C	dfbhd.exe	005534e0	46	particle.obj:?SetName@_PtlParticleDef@@UAEXPAD@Z	-	7a05c132221ef6558b68fdbe6eef50d9958d492b61abcc18409ae38caa3b3be7
 C	dfbhd.exe	00553510	6	particle.obj:?TypeName@_PtlParticleDef@@UAEPADXZ	1+4	fc9727eae305b45d1df8a58191610014e9104fa57b472dca0dbbded60cb84d82
 C	dfbhd.exe	00553520	116	particle.obj:?Free@_ParticleEffect@@QAEXXZ	10+4,52+4,104+4	3e708bf047dbb51443c6510b74a1b0680582f7f05f02a4e9df1bdeff638f52be
+C	dfbhd.exe	005535a0	247	particle.obj:?SetPos@_ParticleEffect@@QAEXPAUD3DXVECTOR3@@@Z	143+4	ba7b7695ff9736c4a458096ff762a5b098006dd29e36386381f490151b8e6069
+C	dfbhd.exe	005536a0	26	particle.obj:??0D3DXVECTOR3@@QAE@MMM@Z	-	204472fde081cbd193adc34dad5b003d18f093a1a537856ca14d93797c67a3ca
 C	dfbhd.exe	005536c0	628	particle.obj:?SetVel@_ParticleEffect@@QAEXPAUD3DXVECTOR3@@@Z	179+4,185+4,198+4,221+4,348+4,430+4,508+4,608+4	d34ef81c48f4cd979634f0e6b23babc182a4d57b6f55d1262a2a6850045a7751
 C	dfbhd.exe	00553940	80	particle.obj:?SetDir@_ParticleEffect@@QAEXPAUD3DXVECTOR3@@0@Z	-	bc1b6a3650c2666333d5e54b211648b7ee613a5f8571c35ed4646d11dcb2cbbe
 C	dfbhd.exe	00553990	52	particle.obj:?Stop@_ParticleEffect@@QAEXXZ	-	f345eca1e474f4674fdeb50ef19452a8debcc97e707f10b8475909a2bcc8344f
@@ -3200,7 +3203,11 @@ C	dfbhd.exe	00553a20	66	particle.obj:??0_PtlEmitter@@QAE@HPAV_ParticleManager@@@
 C	dfbhd.exe	00553a70	62	particle.obj:??_G_PtlEmitter@@UAEPAXI@Z	16+4,33+4,48+4	df7492099c2d050467b106d6ae56be2beca9da73691aaed8098bc99eb4bbf2b1
 C	dfbhd.exe	00553ab0	35	particle.obj:??1_PtlEmitter@@UAE@XZ	10+4,27+4	ff7c86ff4b4d2e2beb4ab4bcd69f87c47b0c38fd27735c664351b1a6c33a170d
 C	dfbhd.exe	00554000	14	particle.obj:?Vf08@_PtlEmitter@@UAEHXZ	-	533b347d2922f18db14265e6d9fa04f14ba84580280bd5101e827323fb56d3be
+C	dfbhd.exe	00554010	1080	particle.obj:?Update@_PtlEmitter@@UAEHM@Z	114+4,123+4,146+4,376+4,418+4,430+4,435+4,472+4,483+4,601+4	63b8b290244bf0d2c175bd9e701c5b6041a14fa85a439f09c2c9177e18cfc302
 C	dfbhd.exe	00554450	103	particle.obj:?Sphere@PTLBOX@@QAEXPAUPSPHERE@@@Z	13+4,27+4,42+4,92+4	4a3cc9a54fe6951229371e4c346c8bda2e8dc7c72cc9c073a133d13096403de4
+C	dfbhd.exe	005544c0	1180	particle.obj:?Move@_PtlEmitter@@UAEXM@Z	188+4,581+4,595+4,601+4,606+4,617+4,625+4,631+4,643+4,655+4,660+4,682+4,687+4,698+4,704+4,715+4,721+4,726+4,732+4,741+4,747+4,756+4,761+4,767+4,788+4,809+4	f9da88a509a952ac5f8a67b0f1e10e8ea968d9a520221e34410882264f669138
+C	dfbhd.exe	00555170	496	particle.obj:?Tick@_PtlEmitter@@UAEXM@Z	80+4,98+4,126+4,159+4,326+4,343+4,374+4,380+4,429+4	7733d676f4f3bf951444097847d41fd759e97f87cf336822193c6667e41185a7
+C	dfbhd.exe	00555360	403	particle.obj:?Draw@_PtlEmitter@@UAEXH@Z	55+4,70+4,85+4,135+4,144+4,167+4,212+4,228+4,272+4,297+4,312+4,363+4	491e82ad63ca98fcdd9478dcfd23f3cb643f019e314ddf6a4d20718ceee93eb3
 C	dfbhd.exe	00555500	384	particle.obj:?Depths@_PtlEmitter@@UAEFPAVPtlArray@@HH@Z	69+4,148+4,177+4,230+4,244+4,250+4,255+4,276+4,288+4,300+4,306+4,315+4,326+4	901e180224e118a0940969210e8b424342c203288f15619d9a18e7a4fcd9d442
 C	dfbhd.exe	005561f0	37	particle.obj:??GD3DXVECTOR3@@QBE?AU0@ABU0@@Z	-	d7ef162c3f245537afeaed3a0c85ec845f869b7039e603a09e2c252e42f91abe
 C	dfbhd.exe	00556530	11	particle.obj:?Stop@_PtlEmitter@@UAEXXZ	-	388e48218ccdfdd58ba38b75ac35fc5ad3d9ab1d0f5c8d0999d00e7286e91fd2
@@ -3262,7 +3269,7 @@ C	dfbhd.exe	00559050	33	aitask.obj:??_G_AITaskOverwatch@@UAEPAXI@Z	7+4,19+4	b009
 C	dfbhd.exe	00559080	123	tiles.obj:?_Save@?$_Tidyfac@V?$numpunct@D@std@@@std@@SAPAV?$numpunct@D@2@PAV32@@Z	6+4,12+4,20+4,30+4,49+4,54+4,74+4,79+4,84+4,102+4,115+4	6971c5606ba6769ed8d43db0e5f5a5e39a7c5d2e36013d29e36823a3edd88d30
 C	dfbhd.exe	00559100	108	particle.obj:?compare@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEHIIPBDI@Z	19+4	4247d4516c1d3f05af1a513875d26727ba627870cd69edd9d24375a142dd9b8d
 C	dfbhd.exe	00559170	146	tiles.obj:?_Tidy@?$_Tidyfac@V?$numpunct@D@std@@@std@@SAXXZ	6+4,12+4,20+4,32+4,38+4,53+4,90+4,111+4,127+4,138+4	c62fd6eeb3d004b546b3ae6ea3408ead2318e149604834c63d4e974f9f90fed1
-C	dfbhd.exe	00559210	63	particle.obj:_$E65	1+4,15+4,20+4,25+4,30+4,44+4,49+4,54+4	4d807d0a713399eb5378e5ef292138020bf1692e6f6339490918e7af600681c1
+C	dfbhd.exe	00559210	63	particle.obj:_$E66	1+4,15+4,20+4,25+4,30+4,44+4,49+4,54+4	4d807d0a713399eb5378e5ef292138020bf1692e6f6339490918e7af600681c1
 C	dfbhd.exe	00559250	29	ptlfiles.obj:?RegisterEmitterA@@YAXPAV_ParticleManager@@@Z	18+4,23+4	f4116f48cd0fdbba001fa6ecb500c308ddcb80ca3c633924595eaa1face8b11d
 C	dfbhd.exe	00559270	33	particle.obj:??_G?$codecvt@DDH@std@@UAEPAXI@Z	7+4,19+4	b0097f8ece78eed8f04fe194b321fec2c2a00cd8b13aaef6b3a59eac0a2f820e
 C	dfbhd.exe	005592a0	543	ptlfiles.obj:?Start@_PtlEmitterA@@UAEXPAUPTLSPAWN@@PAV_ParticleEffect@@@Z	27+4,34+4,107+4,137+4,265+4,347+4	2b0fd4016b7ad5a935a882b42fbcaabd9c23c275595e52056ed95eb9d02f0dbb
@@ -3280,7 +3287,7 @@ C	dfbhd.exe	0055be80	37	ptlfiles.obj:??HD3DXVECTOR3@@QBE?AU0@ABU0@@Z	-	d2ab0235b
 C	dfbhd.exe	0055beb0	35	ptlfiles.obj:??DD3DXVECTOR3@@QBE?AU0@M@Z	-	53670ae27dc42f9b8957e250aac12a989338a3542fbf40be407640d39b4cf191
 C	dfbhd.exe	0055bee0	40	ptlfiles.obj:?D3DXVec3Length@@YAMPBUD3DXVECTOR3@@@Z	-	a6b3b149795af30c10e6b2051f7c83fdb638fc8de0b39416f38e07a1da6e8421
 C	dfbhd.exe	0055bf10	31	ptlfiles.obj:?D3DXVec3Dot@@YAMPBUD3DXVECTOR3@@0@Z	-	73d69f6cd79d99ca8f443b831f6b434ab0a6030946f106c477cfa25739521399
-C	dfbhd.exe	0055bf30	1	particle.obj:_$E54	-	ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e
+C	dfbhd.exe	0055bf30	1	particle.obj:_$E50	-	ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e
 C	dfbhd.exe	0055c0e0	72	ptlfiles.obj:_SpawnEffect	60+4	970d515f50cb0055b0e3630f551e59a74e6c45688e3dd6fb9326f9d432a3dda0
 C	dfbhd.exe	0055c130	70	ptlfiles.obj:_SpawnNamedEffect	58+4	78c9090aba19e61d277685a78633c7fa0f5ab6659469ade1fc840ca868a57799
 C	dfbhd.exe	0055c180	29	ptlfiles.obj:_SetEffectCallback	23+4	dcc16c0712e9d6f12116c8e764e792e9cf463941e38f058055af45951af5d1e8

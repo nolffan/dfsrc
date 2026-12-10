@@ -1089,51 +1089,61 @@ void MarkVehicleParts(void)
     }
 }
 
-// 0x523450 (near: the loop form, see below): links the parts of kind 2 of two vehicles that are nearer
+// 0x523450: links the parts of kind 2 of two vehicles that are nearer
 // than 0.8 (the parts become of kind 5) and removes them from the list.
+// near (wave 5): the same size and instructions; only the place of one
+// instruction is different. Retail stores the copy of the pointer to
+// pos.x of part i (`mov %esi,-0x18(%ebp)`) before the start values of the
+// pointers to pos.z and pos.y, ours after them. The body is in the inner
+// loop (retail's layout), with the pointers a and b and the local n.
+// Tried: the place of `a =` and `b =` (before the loops, before or after
+// dx), g_VehParts[i] or a-> for each difference and for the test of obj:
+// they change the bias of the pointer of j and the order of the start
+// values, but none gives retail's order.
 void LinkVehicleParts(void)
 {
     int i, j;
     VEHLINK *l;
+    VEHPART *a, *b;
+    int n;
     float dx, dy, dz;
 
     g_NumVehLinks = 0;
     for (i = 0; i < g_NumVehParts; i++) {
         for (j = i + 1; j < g_NumVehParts; j++) {
-            dx = g_VehParts[i].pos.x - g_VehParts[j].pos.x;
-            dy = g_VehParts[i].pos.y - g_VehParts[j].pos.y;
-            dz = g_VehParts[i].pos.z - g_VehParts[j].pos.z;
-            if ((float)sqrt(dx * dx + dy * dy + dz * dz) <= 0.8f
-                && g_VehParts[i].obj != g_VehParts[j].obj)
-                goto found;
+            a = &g_VehParts[i];
+            dx = a->pos.x - g_VehParts[j].pos.x;
+            b = &g_VehParts[j];
+            dy = a->pos.y - b->pos.y;
+            dz = a->pos.z - b->pos.z;
+            if ((float)sqrt(dx * dx + dy * dy + dz * dz) > 0.8f
+                || a->obj == b->obj)
+                continue;
+            l = &g_VehLinks[g_NumVehLinks++];
+            l->obj = a->obj;
+            l->obj2 = b->obj;
+            l->index = a->index;
+            l->index2 = b->index;
+            l->b = (unsigned char)a->parts[a->index * 0x3c + 1];
+            l->b2 = (unsigned char)b->parts[b->index * 0x3c + 1];
+            l = &g_VehLinks[g_NumVehLinks++];
+            l->obj = b->obj;
+            l->obj2 = a->obj;
+            l->index = b->index;
+            l->index2 = a->index;
+            l->b = (unsigned char)b->parts[b->index * 0x3c + 1];
+            l->b2 = (unsigned char)a->parts[a->index * 0x3c + 1];
+            a->parts[a->index * 0x3c] = 5;
+            b->parts[b->index * 0x3c] = 5;
+            n = g_NumVehParts - 1;
+            if (j != n)
+                g_VehParts[j] = g_VehParts[n];
+            g_NumVehParts = n - 1;
+            if (i != g_NumVehParts)
+                *a = g_VehParts[g_NumVehParts];
+            i--;
+            break;
         }
-        // near: retail jumps from here to the increment of the outer loop;
-        // VC6 copies the increment and the test (the loops of aipath.cpp)
-        continue;
-found:
-        l = &g_VehLinks[g_NumVehLinks++];
-        l->obj = g_VehParts[i].obj;
-        l->obj2 = g_VehParts[j].obj;
-        l->index = g_VehParts[i].index;
-        l->index2 = g_VehParts[j].index;
-        l->b = (unsigned char)g_VehParts[i].parts[g_VehParts[i].index * 0x3c + 1];
-        l->b2 = (unsigned char)g_VehParts[j].parts[g_VehParts[j].index * 0x3c + 1];
-        l = &g_VehLinks[g_NumVehLinks++];
-        l->obj = g_VehParts[j].obj;
-        l->obj2 = g_VehParts[i].obj;
-        l->index = g_VehParts[j].index;
-        l->index2 = g_VehParts[i].index;
-        l->b = (unsigned char)g_VehParts[j].parts[g_VehParts[j].index * 0x3c + 1];
-        l->b2 = (unsigned char)g_VehParts[i].parts[g_VehParts[i].index * 0x3c + 1];
-        g_VehParts[i].parts[g_VehParts[i].index * 0x3c] = 5;
-        g_VehParts[j].parts[g_VehParts[j].index * 0x3c] = 5;
-        g_NumVehParts--;
-        if (j != g_NumVehParts)
-            g_VehParts[j] = g_VehParts[g_NumVehParts];
-        g_NumVehParts--;
-        if (i != g_NumVehParts)
-            g_VehParts[i] = g_VehParts[g_NumVehParts];
-        i--;
     }
 }
 
@@ -1516,6 +1526,10 @@ struct WORLDLIGHT {
 // Tried: "p = obj->pos" (VC6 then copies through ebx), a volatile store
 // of p.z (it stays before the memset, as in retail, and p.z is read
 // again), and also a volatile obj->pos.z (then VC6 adds in memory).
+// Wave 5: retail loads light into edx before the memset (thus p.z does
+// not stay in edx), and the last change of obj->pos.z is load, sub, store
+// (ours: sub to memory). Tried: the light line before the memset (more
+// differences), `a = a + b` for the three sums (no change).
 void SetObjectLightAt(OBJECT *obj, int light)
 {
     VECTOR p;

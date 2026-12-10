@@ -1864,6 +1864,100 @@ file.
     with that end and our next global is another one. One more element
     in the array keeps the end address in the array (`g_VonLines`).
 
+  * A recursive inline function is expanded one time, and the second
+    level is a call to its out-of-line copy (`PtlArray::Get` 0x5531c0
+    calls itself after `Reserve`; `particle.cpp`). The out-of-line
+    copy of a callee (`PtlArray::Reserve` 0x553230) comes from the
+    first caller that does not expand it: no pragma is necessary.
+  * The inline budget refuses the deepest level first. One more level
+    (`PtlNewItem` around `Get` in `_PtlEmitter::Draw` 0x555360) moves
+    the refusal to `Reserve` in that expansion only. Dead inline calls
+    (`{ int t = 0; if (t) { ... } }`) use the budget and give no code.
+  * A function that retail calls in one place and expands in another
+    (`PTLBOX::Sphere` 0x554450) needs `#pragma auto_inline(off)` on it
+    and a second inline copy (`BoundSphere`) for the expansion.
+  * Locals of sibling blocks share stack slots. Retail's frame size
+    shows which locals were declared in blocks (`DrawGroup` 0x550e00,
+    `_PtlEmitter::Draw`, `_PtlEmitter::Update` 0x554010).
+  * A float compare of two memory operands is `fld a; fcomp b` when
+    the operands are members (`v->y`) or indexes (`((float *)v)[1]`).
+    It is `fld a; fld b; fcompp` when an operand has the form
+    `*(float *)((char *)p + off)` with `off` not 0 (`PTLBOX::Add`).
+    With the same form, `1.0f / x` is `fld x; fdivr 1.0` and `acc += x`
+    loads `x` first; a typed structure pointer gives `fld 1.0; fdiv x`
+    and `fld acc; fadd x` (`PTLCHILDREC` in `_PtlEmitter::Update`).
+  * Two structure copies from one source (`e0 = pos; d4 = pos;`) store
+    the words of the first copy in the order y, z only with the
+    destination of the first copy in a pointer local (`PTLVEC3 *v =
+    &unknowne0; *v = pos;`).
+  * `if (c) { A; tail; continue; } B; tail;` in a loop keeps the two
+    tails apart, in that order. `if (!c) { ...; continue; }` at the
+    start of the loop body puts its tail between them. A `goto` to a
+    shared tail gives other code (`_PtlEmitter::Update`).
+  * A second pointer local for a second loop (`char *s`) in place of a
+    used one (`p`) changes the stack slot of the spilled pointer.
+  * The operand of a float sum or of an int product that is read
+    through a cast of a byte offset (`*(float *)((char *)p + off)`) is
+    loaded first, for each order in the source. A member of a typed
+    structure is loaded in the source order: `dur + d->delay` gives
+    `fld dur; fadd delay`, and `size * count` gives `mov size; imul
+    count` (`_PtlEmitter::Start` 0x553ae0, with the local structures
+    `PTLDATAF` and `PTLEMITF`). An index (`((float *)p)[n]`) does not
+    change the order of a sum.
+  * A structure copy after a copy through a pointer local (`PTLVEC3 *v
+    = &e0; *v = pos; d4 = pos;`) loads each word from the source
+    directly and stores it through `lea d4` (`_PtlEmitter::Start`).
+  * The pointer of an inner loop that VC6 makes for `b = &array[j]`
+    points to the field that the loop reads second (not to the start
+    of the element). The start values of the pointers of the outer
+    loop are written in the order in which the expressions are first
+    read, and `a = &array[i]` in the inner loop counts at its place
+    (`render.cpp` `LinkVehicleParts` 0x523450).
+  * A `goto found` out of an inner loop to code after it, a `break`
+    with a test after the loop, and a `while` loop with the body at
+    its end all give the body after the `ret`. The body in the inner
+    `for` loop after `if (...) continue;`, with pointers to the two
+    elements, gives retail's layout (`LinkVehicleParts`).
+  * `n = a + b` of two vectors gives one counter (`x + 1`) for the
+    loop; `n = a; n += b;` gives the counter `x - 1` and the test `lea
+    1(x); cmp` (`particle.cpp` `PtlNormalMap` 0x557060).
+  * A float literal that is 1.0 after rounding (`0.99999999f`) is
+    folded as 1.0. A 1.0 that retail multiplies with from its own
+    .rdata is a constant object, not a literal (`PtlNormalMap`).
+  * Retail calls the copy of the constructor `D3DXVECTOR3(x, y, z)`
+    (0x5536a0) for one sum or product of a function and expands it
+    for a later one (`_ParticleEffect::SetPos` 0x5535a0,
+    `_PtlEmitter::Move` 0x5544c0). The budget refuses the deepest
+    level first: the operator that retail calls the constructor for
+    is one inline level deeper (`PtlVecAdd`, `PtlVecScale`), and dead
+    sums or products at the end of the function use the budget (4 in
+    `SetPos`, 14 in `Move`). The original functions that made this
+    level are not known.
+  * A pointer `d = base + 8` that is read one time after stores to
+    `this` is folded (`mov 0x90(%eax)`). With the stores in an inline
+    member function of a part of `this` (`PTLBOX::Clear`), VC6 keeps
+    `add $8; mov 0x88(%eax)` and the load before the stores (`Move`).
+  * A `static` local with a guard is initialised at the place of its
+    declaration: the guard of `t` in `Move` is after the three
+    statements before it.
+  * A `switch` of three cases gives `dec; je` chains; retail's `cmp
+    $1; jne` is an `if`/`else if` chain (`_PtlEmitter::Emit`).
+  * A loop `do { if (a) { tail; return; } ... } while (b);` in an
+    `if (b)` gives a copy of the test of `a` at the end of the loop.
+    When retail jumps back to one test of `a`, and has one copy of
+    the tail for each exit, the source is `while (b && !a) { ... }
+    tail;` (`_PtlEmitter::Tick` 0x555170).
+  * The result of an inline function with a conditional result
+    (`PtrList::First`) in the first clause of a `for` is used by
+    jumps. As a statement before another statement (`m = First(1);
+    alive = 0; for (; m && ...`), VC6 computes the value (`setne;
+    dec; and`) (`_ParticleManager::Update` 0x54ff80).
+  * An inline function has its parameter in a register for the full
+    loop (`push %edi`); the same loop written in the caller reads the
+    member again. A local copy (`ps = pass`) gives the same code as
+    the inline function without its cost in the inline budget
+    (`_ParticleManager::DrawEffects` 0x54fe30).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

@@ -74,7 +74,6 @@ public:
     void Free();                                                 // 0x5531b0
     void *Get(int i);                                            // 0x5531c0
     int Reserve(int n);                                          // 0x553230
-    void *At(int i);
 };
 
 // nlib.h declares it with three arguments (memmgr.c ignores the fourth).
@@ -113,7 +112,7 @@ inline int PtlArray::Reserve(int n)
     return 1;
 }
 
-inline void *PtlArray::At(int i)
+inline void *PtlArray::Get(int i)
 {
     if (i < capacity)
         return data + elemsize * i;
