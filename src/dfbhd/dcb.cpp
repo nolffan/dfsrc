@@ -483,11 +483,22 @@ void MsgClearCharValues(int from, char *msg)
 // 0x41a9e0: the start of the player in the map: its place and its
 // ammunition, the list of the objects of the map, then the first
 // requests to the server.
-// near (1836 of 1838 bytes): one difference is left. In the loop of the
-// waypoint names retail reads the identifier, adds 2 to the pointer, reads
-// the name from (%esi) and adds 2 later; ours reads the name from 2(%esi).
-// Tried: `*(*(short **)&p)++`, `*(short *)(p += 2)`, the second add after
-// the store of the object, the name read in the sprintf call. The text of
+// near (1839 of 1838 bytes, 513 instructions): one difference is left. In
+// the loop of the waypoint names (0x41ab50) retail reads the identifier,
+// adds 2 to the pointer, reads the name from (%esi) and adds 2 again after
+// the two `lea`; ours reads the name from 2(%esi) and adds 2 two times
+// later. Tried: `*(*(short **)&p)++`, `*(short *)(p += 2)`, the second add
+// after the store of the object, the name read in the sprintf call.
+// Wave 6, without result: MSGREAD for one or the two reads (two reads
+// move p out of esi in all the function), `p++; p++`, a reference cast,
+// `((short *)p)[1]`, a local pointer to the path object, the store of the
+// object between the two reads.
+// Done in wave 6: the identifier that is sent is the second short of an
+// array of two (retail stores it at 0xe(%ebp) as 16 bits; a single short
+// gives a 32-bit store at 0xc), the test of the flags 0x20 and 0x40 is two
+// tests (one test of 0x60 puts the constant in dl before the loop), and
+// the message 0x29 uses MSGWRITE (the store before the add gives `lea
+// 0x2(%esi),%eax` for the length; retail has `mov $0x2,%eax`). The text of
 // the name is a local before the strncpy call (retail pushes 15 after the
 // call of GameText2 and has one `add $0x20,%esp`).
 // Retail reloads g_PlayerState.player and g_PlayerState.unknownc4 after
@@ -597,8 +608,7 @@ void MsgStart(int from, char *msg)
         q += sizeof(short);
         SendMsgEnd(0x28, q);
         q = g_Msg.data;
-        *(short *)q = 0;
-        q += sizeof(short);
+        MSGWRITE(q, short, 0);
         SendMsgEnd(0x29, q);
         SendEmptyMsg(0x2d);
         SendEmptyMsg(0x32);
@@ -616,14 +626,14 @@ void MsgStart(int from, char *msg)
     g_7c7238 = -1;
     if (!g_Replay && g_9f2194 && g_NumObjectsB) {
         for (i = 0, obj = g_ObjectsB; i <= g_NumObjectsB; i++, obj++)
-            if (obj->def && (obj->def->flags & 0x60)) {
-                short s;
+            if (obj->def && (obj->def->flags & 0x20 || obj->def->flags & 0x40)) {
+                short s[2];
 
-                s = ((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
-                g_Net.Send(0x2a, 1, -1, &s, 2);
+                s[1] = ((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
+                g_Net.Send(0x2a, 1, -1, &s[1], 2);
                 if (obj->unknown134) {
-                    s = ((char *)obj->unknown134 - (char *)g_Objects) / sizeof(OBJECT);
-                    g_Net.Send(0x2a, 1, -1, &s, 2);
+                    s[1] = ((char *)obj->unknown134 - (char *)g_Objects) / sizeof(OBJECT);
+                    g_Net.Send(0x2a, 1, -1, &s[1], 2);
                 }
                 g_7c7238 = i;
                 break;

@@ -94,7 +94,12 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player
 // retail puts the colour 0xc0c0ff and the zeros in ecx, ours in eax; ours
 // also sets ecx to -1 (for the strcpy) just after the memset, retail just
 // before the strcpy. Tried: chained assignments (both orders), a block
-// local for the colour and the zero.
+// local for the colour and the zero. Wave 6, without result (the code
+// does not change): chains for only the two pairs or for only the other
+// groups, a local that gets the colour and then the zero, the second
+// store from the first field, the two pairs after or before the other
+// groups. Retail also has the `xor %eax,%eax` of the memset after the
+// pushes of esi and edi (0x4f43e2); ours has it before them.
 void InitSky(void)
 {
     memset(&g_Sky, 0, sizeof(g_Sky));
@@ -709,25 +714,22 @@ inline int SkyMulDiv(int a, int b, int c)
 // not changed when it does not cross it). Retail calculates d * h / dz
 // with a 64-bit product (imul and idiv with memory operands): the inline
 // SkyMulDiv. Thus b and the differences are in stack slots.
-// near (143 of 146 bytes): retail loads b before a, puts dx in the slot of
-// a and dz in the slot of b (ours the reverse), and tests dz with the
-// flags of its sub (jns). Writing dz first gives retail's registers; dx
-// first gives the jns but other registers. Tried: the loads of b first,
-// other names for all the locals.
+// The differences are written from the fields, before the copies of the
+// two points: this gives retail's registers and slots.
 void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out)
 {
     int ax, ay, az, bx, by, bz, dx, dy, dz;
     int h;
 
+    dx = b->x - a->x;
+    dy = b->y - a->y;
+    dz = b->z - a->z;
     ax = a->x;
     ay = a->y;
     az = a->z;
     bx = b->x;
     by = b->y;
     bz = b->z;
-    dz = bz - az;
-    dy = by - ay;
-    dx = bx - ax;
 
     if (dz < 0) {
         ax = bx;
