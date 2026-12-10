@@ -1363,17 +1363,26 @@ void MatrixToQuat3(MATRIX3F *m, float *q)
 }
 
 // 0x5606d0: the spherical interpolation of two quaternions.
-// near: the order of the terms on the FPU stack. Retail adds the products
-// of cosom as to[3], to[2], from[1], from[0] (first operand loaded); VC6
-// gives the same order for each source order of the terms and of the
-// operands (tried: reversed terms; scale0 * from[i] + scale1 * to1[i]).
+// near (265 of 267 bytes): two places. (1) In cosom retail loads to[2]
+// and multiplies by from[2]; ours loads from[2]. (2) In res[3] retail
+// multiplies scale0 by from[3] first (`fxch; fmuls 0xc(%esi); fxch; fmuls
+// -0x4(%ebp)`); ours multiplies scale1 by to1[3] first.
+// Wave 6: scale0 and scale1 are float (with double VC6 loads the float
+// operand and multiplies by the register; retail has `fld %st(1); fmuls
+// mem`), and the sums are scale0 * from + scale1 * to1. The order of the
+// operands in the source has no effect on (1) and (2) (16 forms of
+// res[2] and res[3], 8 forms of cosom); the split of cosom in statements
+// has: one statement gives from[2], from[1], to[3] (and (2)); four `+=`
+// statements give retail's cosom but scale1 first in res[2] and res[3];
+// three terms and one `+=` (this form) is the nearest.
 void QuatSlerp(float *from, float *to, float t, float *res)
 {
     float to1[4];
     float cosom, omega, sinom;
-    double scale0, scale1;
+    float scale0, scale1;
 
-    cosom = from[0] * to[0] + from[1] * to[1] + to[2] * from[2] + to[3] * from[3];
+    cosom = to[3] * from[3] + to[2] * from[2] + from[1] * to[1];
+    cosom += from[0] * to[0];
     if (cosom < 0.0f) {
         cosom = -cosom;
         to1[0] = -to[0];
@@ -1389,16 +1398,16 @@ void QuatSlerp(float *from, float *to, float t, float *res)
     if (1.0f - cosom > 0.01f) {
         omega = (float)acos(cosom);
         sinom = (float)sin(omega);
-        scale0 = sin((1.0f - t) * omega) / sinom;
-        scale1 = sin(t * omega) / sinom;
+        scale0 = (float)(sin((1.0f - t) * omega) / sinom);
+        scale1 = (float)(sin(t * omega) / sinom);
     } else {
         scale0 = 1.0f - t;
         scale1 = t;
     }
-    res[0] = (float)(scale1 * to1[0] + scale0 * from[0]);
-    res[1] = (float)(scale1 * to1[1] + scale0 * from[1]);
-    res[2] = (float)(scale1 * to1[2] + scale0 * from[2]);
-    res[3] = (float)(scale1 * to1[3] + scale0 * from[3]);
+    res[0] = scale0 * from[0] + scale1 * to1[0];
+    res[1] = scale0 * from[1] + scale1 * to1[1];
+    res[2] = scale0 * from[2] + scale1 * to1[2];
+    res[3] = scale0 * from[3] + scale1 * to1[3];
 }
 
 // 0x5607e0: out = a * b.
