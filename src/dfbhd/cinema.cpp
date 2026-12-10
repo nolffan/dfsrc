@@ -251,6 +251,15 @@ static inline void FreeCinemaFont(CINEFONT *f)
     }
 }
 
+// The delete loop of ClearCinema. With this inline function in an inline
+// function, StartMissionEnd calls the scalar deleting destructor of
+// CActor, as in retail.
+static inline void DeleteActors(void)
+{
+    while (g_Actors)
+        delete g_Actors;
+}
+
 // The scene that runs is freed: its actors and its first font. With this
 // inline function, the delete loop of StartEpilogue calls ~CActor (an
 // inline function in an inline function), as in retail; FreeCinema still
@@ -262,8 +271,7 @@ static inline void ClearCinema(void)
     g_CinemaMode = 0;
     for (a = g_Actors; a; a = a->next)
         a->Free();
-    while (g_Actors)
-        delete g_Actors;
+    DeleteActors();
     FreeCinemaFont(&g_CinemaFonts[0]);
     g_CinemaName[0] = 0;
 }
@@ -1814,29 +1822,24 @@ void PlayCinema(char *name)
     }
 }
 
-// 0x4ef500: the scene of the end of a mission: the script <mission>.end,
-// else the picture <mission>.pcx. Without a scene, a camera move of 600
-// frames from the player. Then the letterbox comes in and the scene
-// player (Unknown4ef9b0) starts. near: (1) retail has an EH frame for
-// the two `new`. VC6 with /GX makes no EH frame in a function that is
-// defined extern "C": a test with C++ linkage gave the frame. Thus the
-// function has C++ linkage in retail (render1.h and srvgame.cpp declare
-// it extern "C++").
-// (2) The inline decisions: in the ClearCinema part retail calls the
-// scalar deleting destructors of CActor (0x4ef930) and GFont (0x4f07c0)
-// where ours inlines them; in the delete loop retail calls ~CActor
-// (0x4f04b0) and operator delete where ours inlines ~CActor; in the
-// PlayCinema part retail calls SetCinemaColors where ours inlines it.
-// Tried with C++ linkage: ~CActor defined after this function (no
-// effect), #pragma inline_depth(1..3) (no effect; 0 stops all inlines),
-// the full body in one inline function (not inlined), PlayCinema in one
-// more inline function (gives the call of SetCinemaColors), ClearCinema
-// in one more inline function (FreeCinemaFont is then called: wrong),
-// the delete loop in an inline function (no effect).
+// The scene of the end of a mission: the script <mission>.end, else the
+// picture <mission>.pcx. Without a scene, a camera move of 600 frames from
+// the player. Then the letterbox comes in and the scene player
+// (Unknown4ef9b0) starts. The function has C++ linkage (retail has an EH
+// frame for the two `new`; VC6 with /GX makes no EH frame in a function
+// that is defined extern "C").
+// The inline decisions of retail come from the inline budget: the delete
+// loop of ClearCinema is an inline function of its own (DeleteActors),
+// the colours are set with a local for the colour (retail keeps it in
+// eax; the inline SetCinemaColors keeps it in ecx), and dead inline
+// calls use up the budget before the letterbox. Thus retail's calls of
+// the scalar deleting destructors of CActor (0x4ef930) and GFont
+// (0x4f07c0), of ~CActor (0x4f04b0) and of SetCinemaColors come out.
+// 0x4ef500
 void StartMissionEnd(void)
 {
     CActor *a;
-    char path[0x100];
+    char path[0x80];
     CINECAMERA from, to;
 
     ClearCinema();
@@ -1846,7 +1849,22 @@ void StartMissionEnd(void)
     g_Unknownb5b36c = 0;
     g_Unknownb5a998 = 0;
     g_Unknownb5b044 = 0;
-    SetCinemaColors();
+    {
+        CINEACTORC *c;
+        int col;
+
+        g_CinemaColor2 = g_CinemaColor = 0x500000;
+        c = FindActor(g_CinemaCamera);
+        if (c) {
+            col = c->color;
+            g_CinemaColor = col;
+        }
+        c = FindActor(g_CinemaCamera2);
+        if (c) {
+            col = c->color;
+            g_CinemaColor2 = col;
+        }
+    }
     strcpy(path, g_9f1f62);
     SetExtension(path, "end");
     if (file_ExistsEx(path))
@@ -1879,6 +1897,19 @@ void StartMissionEnd(void)
         g_CinemaLast = 0x253;
         g_CinemaCamera = 0;
         g_Unknownb5ab40 = 0;
+    }
+    // Dead inline calls: they use up the inline budget (see above).
+    {
+        int t = 0;
+
+        if (t) {
+            FreeCinemaFont(&g_CinemaFonts[1]);
+            FreeCinemaFont(&g_CinemaFonts[2]);
+            FreeCinemaFont(&g_CinemaFonts[3]);
+            FreeCinemaFont(&g_CinemaFonts[4]);
+            FreeCinemaFont(&g_CinemaFonts[5]);
+            FreeCinemaFont(&g_CinemaFonts[6]);
+        }
     }
     new CLetterbox(0, 0x3e, 1);
     g_CinemaOn = 1;
@@ -2483,7 +2514,6 @@ void ShowCinemaImage(char *file)
         if (t) {
             FreeCinemaFont(&g_CinemaFonts[1]);
             FreeCinemaFont(&g_CinemaFonts[2]);
-            FreeCinemaFont(&g_CinemaFonts[3]);
         }
     }
     for (a = g_Actors; a; a = a->next)
