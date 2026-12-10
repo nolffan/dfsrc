@@ -631,7 +631,14 @@ static inline void DrownWarning(VECTOR *pos)
 // near: retail tests 0x900 after the warning and jumps back to it; ours
 // tests the three values before it (block order). Tried: a switch, the
 // three values in other orders, two and three separate ifs (each with its
-// own DrownWarning), a goto back to the warning from a third if.
+// own DrownWarning), a goto back to the warning from a third if. Wave 6:
+// the first different pair is 0x4aca7b `jne 0x4acacb` (to `cmp $0x900;
+// jne next; jmp 0x4aca7d` after the warning) against `je` to the warning
+// and `cmp $0x900,%eax; jne` before it. Tried with no change: `else if
+// (a80 || 9c0) warn; else if (900) warn;` (VC6 merges the two warnings
+// early), the same with an inline warning that has a second, unused
+// argument (1 and 2), an inline test with two `return 1`; an inline test
+// `a80 || 9c0 ? 1 : n == 0x900` is worse (130 instructions).
 void ServerDrown(void)
 {
     SVRPLAYER *pl;

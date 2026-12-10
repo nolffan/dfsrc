@@ -2073,6 +2073,35 @@ file.
   structure (`s->step = ...`); the same field read as `s->b.anim` is
   loaded early, before the store (`BlendAnim` 0x417f90). This replaces a
   `volatile` read.
+* VC6 copies a small end of a function (one store and the epilogue) to
+  each jump that goes to it. Three equal copies of `mov g,%reg; mov
+  %reg,field(pl); pop...; ret` are ONE statement after the loop, with a
+  `break` in the loop and no `else`, not three statements with `return`
+  (`CheckCrcs` 0x4b3fc0, `cheats.cpp`). The registers of the copies show
+  it: with three source statements VC6 gives eax to the first statement
+  in the source; with one statement the copy after the loop has eax and
+  the copy of the `break` has ecx.
+* A frame with dwords that no instruction uses, and a pointer that stays
+  in memory (`mov -0xc(%ebp),%eax; add $4,%eax; mov %eax,-0xc(%ebp)`)
+  where our pointer goes into the dead slot of a parameter, is a local
+  structure with the pointer as one member (`struct { int unknown0[3];
+  char *p; } r;` in `CheckCrcs`): VC6 keeps the full structure and does
+  not move a member to the slot of a parameter.
+* `v = MSGREADU(r.p, int); crc = crcs[i];` (the read first) gives the
+  message value in eax and the table value in ecx; the two statements in
+  the other order exchange the registers (the instructions keep their
+  order) (`CheckCrcs`).
+* A local `BITMAPINFOHEADER` that `CreateDIBSection` gets is a
+  `BITMAPINFO` (4 more bytes in the frame: `GFont::Create` 0x5ad4a0).
+* An element of an array of structures in a loop on its index
+  (`m_Glyphs[c - 0x20].u0 = ...`, no pointer local) gives a
+  strength-reduced pointer with a bias on the SECOND field that the loop
+  uses (`lea 0x170(%ebp)`, the first store through `-4(%eax)`); a local
+  `g = &m_Glyphs[c - 0x20]` gives the bias on the third, and a pointer
+  with `g++` gives no bias. Stores through the strength-reduced pointer
+  stop VC6 from an early load of a local whose address is taken (the
+  sums for u1 and v1 come after the stores of u0 and v0)
+  (`GFont::Create`).
 
 ## The translation units
 
