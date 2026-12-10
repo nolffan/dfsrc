@@ -2348,8 +2348,7 @@ struct PCXHEADER {
     char bits;                                  // +0x03: 8
     short xmin, ymin, xmax, ymax;               // +0x04
     short hdpi, vdpi;                           // +0x0c
-};
-struct PCXHEADER2 {
+    char palette[48];                           // +0x10: not used (the function writes its own)
     char reserved;                              // +0x40
     char planes;                                // +0x41: 3 (red, green, blue)
     short bpl;                                  // +0x42: the bytes of a line of a plane
@@ -2359,7 +2358,16 @@ struct PCXHEADER2 {
 
 // 0x4b8550: saves the screen to name (as .pcx): 24 bits in three planes,
 // with run lengths.
-// near: registers and the order of the loops (retail is 44 bytes longer).
+// near: 926 of 956 bytes. Wave 6: the header is ONE structure of 0x46
+// bytes with its own palette field (retail: at -0x70, the fields at
+// -0x30..-0x2c are reserved, planes, bpl, paltype), the counter of the
+// grey palette is an int, and ymax is set after ymin. What is left: (1)
+// the frame is 0x1e8, retail's is 0x1ec (retail has one more dword
+// between the scalars and hdr: r is at -0x80, hdr at -0x70; ours -0x7c
+// and -0x6c); (2) from 0x4b86a7 the sequence of the fwrite calls is not
+// compared yet (retail has more instructions there: the diff shows
+// pushes and calls that ours does not have near 0x4b86cb), and the
+// loops of the planes after it.
 void SavePCXShot(char *name)
 {
     char path[256];
@@ -2367,7 +2375,6 @@ void SavePCXShot(char *name)
     char palette[48];
     RECT r;
     PCXHEADER hdr;
-    PCXHEADER2 hdr2;
     FILE *f;
     unsigned char *pixels;
     unsigned char *line;
@@ -2375,7 +2382,7 @@ void SavePCXShot(char *name)
     unsigned char c;
     unsigned char b;
     char run;
-    char v;
+    int v;
     int w, h, bpl, size, n, i, x, y;
 
     strcpy(path, name);
@@ -2397,19 +2404,19 @@ void SavePCXShot(char *name)
     }
     Ghw_Snapshot(0, (DWORD *)pixels, size, 1);
     hdr.xmax = w - 1;
-    hdr.ymax = h - 1;
     hdr.hdpi = 75;
     hdr.vdpi = 75;
-    hdr2.bpl = bpl;
+    hdr.bpl = bpl;
     hdr.manufacturer = 10;
     hdr.version = 5;
     hdr.encoding = 1;
     hdr.bits = 8;
     hdr.xmin = 0;
     hdr.ymin = 0;
-    hdr2.reserved = 0;
-    hdr2.planes = 3;
-    hdr2.paltype = 1;
+    hdr.ymax = h - 1;
+    hdr.reserved = 0;
+    hdr.planes = 3;
+    hdr.paltype = 1;
     v = 16;
     for (i = 0; i < 48; i += 3) {
         v--;
@@ -2429,10 +2436,10 @@ void SavePCXShot(char *name)
     fwrite(&hdr.hdpi, 2, 1, f);
     fwrite(&hdr.vdpi, 2, 1, f);
     fwrite(palette, 48, 1, f);
-    fwrite(&hdr2.reserved, 1, 1, f);
-    fwrite(&hdr2.planes, 1, 1, f);
-    fwrite(&hdr2.bpl, 2, 1, f);
-    fwrite(&hdr2.paltype, 2, 1, f);
+    fwrite(&hdr.reserved, 1, 1, f);
+    fwrite(&hdr.planes, 1, 1, f);
+    fwrite(&hdr.bpl, 2, 1, f);
+    fwrite(&hdr.paltype, 2, 1, f);
     fwrite(filler, sizeof(filler), 1, f);
     line = (unsigned char *)fmem_TempAlloc(0x2000);
     if (!line) {
