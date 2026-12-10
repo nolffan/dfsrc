@@ -926,32 +926,32 @@ void NameValueRemove(NAMEVALUE **pnode)
     }
 }
 
+// 1: the two names are equal (the case is ignored). An inline function:
+// its parameters give the registers and the order of the two toupper
+// calls of NameValueFind.
+inline int NameSame(char *a, char *b)
+{
+    if (a) {
+        for (; *a && *b; a++, b++) {
+            if (toupper(*a) != toupper(*b))
+                break;
+        }
+        if (!*a && !*b)
+            return 1;
+    }
+    return 0;
+}
+
 // 0x486340: the node of list with this name (the case is ignored).
-// near (126 of 126 bytes): in the compare loop retail keeps *a in al and
-// tests *b in memory, and calls toupper on *a first; ours keeps *b in al
-// and calls toupper on *b first. Tried: the two operands of != in both
-// orders, the test of *b in the body, "*b && *a", locals for the two
-// results (larger), a char local for *a (larger), other declarations,
-// a - b in place of !=, a short read of *b in the test or in the call
-// (the trick of CountLines in grm.cpp).
 NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 {
     NAMEVALUE *node;
-    char *b;
-    char *a;
 
     if (list && name) {
         node = list->head;
         while (node) {
-            a = node->name;
-            if (a) {
-                for (b = name; *a && *b; a++, b++) {
-                    if (toupper(*b) != toupper(*a))
-                        break;
-                }
-                if (!*a && !*b)
-                    return node;
-            }
+            if (NameSame(node->name, name))
+                return node;
             node = node->next;
             if (!node)
                 break;
