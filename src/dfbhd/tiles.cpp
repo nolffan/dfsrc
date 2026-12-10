@@ -713,14 +713,14 @@ void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out)
 // 0x543370: the terrain hides the point p (raised by h) from the camera:
 // the point itself, then moved down and to the side by a fraction of h, then
 // to the other side.
-// near: the stack slots (retail has three scalar slots under the vectors;
-// this puts one above them and one in the home slot of p). The scalars in
-// an inner block after the first test do not change it.
+// The up part is a VECTOR (u): its three slots are under the other
+// vectors, and VC6 keeps u.x in a register (its slot is not used). Three
+// int locals take the home slot of p and one slot above the vectors.
 int PointHidden(VECTOR *p, int h)
 {
     VECTOR eye;
     VECTOR t;
-    int ux, uy, uz;
+    VECTOR u;
     int sx, sy, sz;
 
     eye = g_ViewCam.pos;
@@ -729,23 +729,23 @@ int PointHidden(VECTOR *p, int h)
     t.z = p->z + h;
     if (TerrainSight(&eye, &t, 0))
         return 1;
-    ux = FixedMul(g_ViewCam.up[0], h);
-    uy = FixedMul(g_ViewCam.up[1], h);
-    uz = FixedMul(g_ViewCam.up[2], h);
+    u.x = FixedMul(g_ViewCam.up[0], h);
+    u.y = FixedMul(g_ViewCam.up[1], h);
+    u.z = FixedMul(g_ViewCam.up[2], h);
     sx = FixedMul(g_ViewCam.side[0], h >> 1);
     sy = FixedMul(g_ViewCam.side[1], h >> 1);
     sz = FixedMul(g_ViewCam.side[2], h >> 1);
     t.x -= sx >> 6;
     t.y -= sy >> 6;
     t.z -= sz >> 6;
-    t.x -= ux >> 6;
-    t.y -= uy >> 6;
-    t.z -= uz >> 6;
+    t.x -= u.x >> 6;
+    t.y -= u.y >> 6;
+    t.z -= u.z >> 6;
     if (TerrainSight(&eye, &t, 0))
         return 1;
-    t.x += ux >> 5;
-    t.y += uy >> 5;
-    t.z += uz >> 5;
+    t.x += u.x >> 5;
+    t.y += u.y >> 5;
+    t.z += u.z >> 5;
     return TerrainSight(&eye, &t, 0) != 0;
 }
 

@@ -752,17 +752,21 @@ void TurnPitch(OBJECT *obj)
 
 void NoTarget(OBJECT *obj, int *out);
 
-// 0x45aed0: the death of a ship: four effects on the water at its place
-// and one at each side (a quarter of its model's +0x60 out), the sound;
-// it sinks (fn moves it) and turns.
-// near: only the scratch registers from the call of BreakVehicle on
+// DeathShipFire, near: only the scratch registers from the call of BreakVehicle on
 // (retail loads b and fn into eax and ecx, ours into edx and eax, and each
 // later temporary is one register further). The pointer to the position
 // that the second argument of GroundHeight reads gives retail's ebx; the
 // divisor of motion[3] is -62. Tried for the scratch registers: the model
 // as an if/else and as `if (!model) model = ...` (a direct load into edi),
 // the body in `if (model) { }`, r in the variable of the model, a dead
-// local for the result of GroundHeight, a PLACE pointer.
+// local for the result of GroundHeight, a PLACE pointer. Retail also has
+// the lea of pl after `push edi` (ours before). Tried in wave 5 (no
+// change or worse): the four mixes of pl-> and obj->pos. in the arguments
+// of GroundHeight, pl assigned in the argument or in a statement, the
+// model as MODEL *, the result of GroundHeight in r.
+// 0x45aed0: the death of a ship: four effects on the water at its place
+// and one at each side (a quarter of its model's +0x60 out), the sound;
+// it sinks (fn moves it) and turns.
 void DeathShipFire(OBJECT *obj, int fn, int b)
 {
     VECTOR *pl = &obj->pos;

@@ -361,11 +361,11 @@ void txt_SaveUndo(void)
 }
 
 /* 0x574e20: the keys of the text entry.
- * near: VC6 pushes esi and edi after the first tests; retail pushes them
- * in the prologue. */
-// near: retail pushes esi and edi before the first test (no shrink-wrap).
-// Tried: the first tests as early returns, nested ifs, a while loop and a
-// for loop (both change the body).
+ * The loop is a for with the test of the entry and of the key as the
+ * initial value and as the step of a flag: this gives the saves of esi
+ * and edi in the prologue and the full copy of the test at the bottom.
+ * A while loop shares the call of key_Any between the two tests; an if
+ * with a do-while saves esi and edi after the first tests. */
 void txt_Keys(void)
 {
     union {
@@ -374,8 +374,10 @@ void txt_Keys(void)
     } k;
     int cursor, sel;
     char buf[256];
+    int more;
 
-    if (g_TextEntry && (k.i = key_Any()) != 0) do {
+    for (more = g_TextEntry && (k.i = key_Any()) != 0; more;
+         more = g_TextEntry && (k.i = key_Any()) != 0) {
         if (isprint(k.e.ch)) {
             txt_SaveUndo();
             txt_Insert(g_TextEntry, k.e.ch, g_TextEntry->size);
@@ -438,7 +440,7 @@ void txt_Keys(void)
             g_TextEntry->cursor = cursor;
             g_TextEntry->sel = sel;
         }
-    } while (g_TextEntry && (k.i = key_Any()) != 0);
+    }
 }
 
 /* 0x575150 */

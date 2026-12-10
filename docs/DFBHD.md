@@ -1529,6 +1529,24 @@ file.
     times in source (`F(obj, arg); return;`) keeps the argument in a
     callee-saved register and saves the registers at the entry
     (`explode.cpp` `KillObjectBy` 0x45bfb0).
+  * An inline function with two exits that each do the last store
+    (`if (!dst) return; if (!src) { *dst = 0; return; } ... *dst =
+    0;`) makes VC6 save ebx together with esi and edi. The same
+    function with one store in an `if (dst) { }` block saves ebx at
+    the place of the inline code (`ammodef.cpp` `NewAmmoDef`
+    0x40f750).
+  * `for (more = A && B; more; more = A && B) { }` with a flag gives
+    the saves of the registers in the prologue and a full copy of the
+    two tests at the bottom of the loop. `while (A && B) { }` shares
+    the code of B between the top and the bottom; `if (A && B) do { }
+    while (A && B);` saves the registers after the first tests
+    (`text.c` `txt_Keys` 0x574e20).
+  * A member of a local structure whose address is not taken can stay
+    in a register: its stack slot is allocated and not used. Three
+    slots in ascending order under the other aggregates, one of them
+    not used, show a `VECTOR` and not three `int` locals (`tiles.cpp`
+    `PointHidden` 0x543370). Three `int` locals take home slots of
+    dead parameters first.
 
 ## The translation units
 
