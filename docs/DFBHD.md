@@ -2024,6 +2024,22 @@ file.
   another function only: the arguments are the same. Do a check of the
   next statement (a `read` of one character after it shows `get`).
 
+* A pointer local with a constant offset from another pointer (`HELI *h
+  = (HELI *)((char *)obj + 0x18c);`) is a second base for VC6: the code
+  uses one register for the two, but a load through one base is done
+  again after a store through the other, and a store through one base
+  does not move after a load through the other. A load is moved before
+  a store only when the two have the same base. When retail reads a
+  field again (`mov 0x6c(%esi),%edx` two times) between stores to the
+  same object, write the stores through the other pointer
+  (`airweapons.cpp` `UpdateHeli` 0x433300). An inline function with
+  pointer parameters (`f(&obj->a, &obj->b)`) makes each parameter such a
+  base too.
+* VC6 reads a `short` or `unsigned short` global with `xor reg,reg; mov
+  mem,reg16`, also for `(g & 0xffff)`, a cast, an int local or an inline
+  parameter. A 32-bit read with `and $0xffff` shows an int lvalue (or a
+  cast to one) in the source; a 16-bit bit-field gives shifts.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

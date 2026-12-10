@@ -334,12 +334,30 @@ void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
 #define PLAYERSTATE_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
 #define INFO_INT(i, off) (*(int *)((char *)(i) + (off)))
 
+// A field of the helicopter part of an object (HELI is OBJECT+0x18c; the
+// server place at +0x68 and the server angles from +0x74 are after the
+// members that vehicle.h has).
+#define HELI_FIELD(h, type, off) (*(type *)((char *)(h) + (off)))
+
 // 0x433300: the update of a helicopter: for the player's its flight
 // (0x438150), its parts and its render item; for the others the move to
 // the place from the server, the parts, the rotor sounds and the sound of
 // the gun; then the light of the helicopter, and the next update of the
 // player's.
-// near: the order of the loads of the move to the place from the server.
+// near (410 instructions in retail, 412 in ours). The move to the place
+// from the server is retail's: the server place is read through `h`, the
+// motion and the place through `obj` (two bases: VC6 reads the motion
+// again after each store). Retail reads g_RotorVol as 32 bits and masks it
+// (`mov 0x7f2c90,%edi; and $0xffff,%edi`), thus the cast. Left: 1. retail
+// puts the rpm with its maximum in a new register (0x43367a `cmp
+// $0xffff,%edi; mov $0xffff,%eax; jg; mov %edi,%eax`; ours `cmp; jle; mov
+// $0xffff,%edi`), and then has the three volumes in edi, eax, ecx (ours
+// edx, edi, eax). Tried: `?:` into the same local, into a new int or
+// unsigned short local, in the expression, in an inline function, a dead
+// later use of rpm. 2. The scratch registers of the `else if` chain of
+// g_RotorLoops are exchanged (0x4335e3 `mov g_RotorLoops[2],%eax`, ours
+// %ecx) and those of the DLGSOUND stores after it. 3. `lea 0x6c(%esi),
+// %ecx` is one instruction earlier in retail.
 void UpdateHeli(OBJECT *obj)
 {
     HELI *h = HELIOF(obj);
@@ -347,11 +365,12 @@ void UpdateHeli(OBJECT *obj)
     int rpm;
     int vol;
     int v;
+    int loops;
     DLGSOUND s;
     VECTOR pos;
 
     HeliRanges(obj);
-    if (obj == g_PlayerState.player) {
+    if (g_PlayerState.player == obj) {
         QueueRadio(obj, 0);
         FlyHeli(obj);
         MoveHeliParts(obj);
@@ -362,15 +381,15 @@ void UpdateHeli(OBJECT *obj)
         g_FFState.unknown18 = speed;
     } else {
         if (!(obj->flags & 4)) {
-            OBJ_FIELD(obj, VECTOR, 0x1f4).x += obj->motion[0];
-            OBJ_FIELD(obj, VECTOR, 0x1f4).y += obj->motion[1];
-            OBJ_FIELD(obj, VECTOR, 0x1f4).z += obj->motion[2];
-            OBJ_FIELD(obj, VECTOR, 0x1e0).x += obj->motion[0];
-            OBJ_FIELD(obj, VECTOR, 0x1e0).y += obj->motion[1];
-            OBJ_FIELD(obj, VECTOR, 0x1e0).z += obj->motion[2];
-            obj->pos.x += (OBJ_FIELD(obj, VECTOR, 0x1f4).x - obj->pos.x) >> 4;
-            obj->pos.y += (OBJ_FIELD(obj, VECTOR, 0x1f4).y - obj->pos.y) >> 4;
-            obj->pos.z += (OBJ_FIELD(obj, VECTOR, 0x1f4).z - obj->pos.z) >> 4;
+            HELI_FIELD(h, VECTOR, 0x68).x += obj->motion[0];
+            HELI_FIELD(h, VECTOR, 0x68).y += obj->motion[1];
+            HELI_FIELD(h, VECTOR, 0x68).z += obj->motion[2];
+            HELI_FIELD(h, VECTOR, 0x54).x += obj->motion[0];
+            HELI_FIELD(h, VECTOR, 0x54).y += obj->motion[1];
+            HELI_FIELD(h, VECTOR, 0x54).z += obj->motion[2];
+            obj->pos.x += (HELI_FIELD(h, VECTOR, 0x68).x - obj->pos.x) >> 4;
+            obj->pos.y += (HELI_FIELD(h, VECTOR, 0x68).y - obj->pos.y) >> 4;
+            obj->pos.z += (HELI_FIELD(h, VECTOR, 0x68).z - obj->pos.z) >> 4;
             obj->roll += (OBJ_FIELD(obj, int, 0x208) - obj->roll) >> 4;
             obj->yaw += (OBJ_FIELD(obj, int, 0x200) - obj->yaw) >> 4;
             obj->pitch += (OBJ_FIELD(obj, int, 0x204) - obj->pitch) >> 4;
@@ -392,6 +411,7 @@ void UpdateHeli(OBJECT *obj)
             s.unknown00 = (int)obj;
             s.unknown14 = 0xf;
             s.unknown0c = (int)obj->motion;
+            loops = h->flags & 0x10;
             if (g_RotorSpeed > 0x10000)
                 g_RotorSpeed = 0x10000;
             g_RotorPitch = 0;
@@ -402,7 +422,7 @@ void UpdateHeli(OBJECT *obj)
             g_RotorVol2 = 0;
             g_RotorPitch2 = 0;
             g_RotorVol3 = 0;
-            if (h->flags & 0x10) {
+            if (loops) {
                 v = 0;
                 if (g_RotorSpeed <= g_RotorLoops[1])
                     FixInterp(&v, g_RotorSpeed, g_RotorLoops[0], g_RotorLoops[1], 0, 0xffff);
@@ -414,10 +434,8 @@ void UpdateHeli(OBJECT *obj)
                 FixInterp(&g_RotorPitch, g_RotorSpeed, g_RotorLoops[4], g_RotorLoops[5], g_RotorLoops[6], g_RotorLoops[7]);
                 FixInterp(&v, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], 0, 0xffff);
                 FixInterp(&g_RotorPitch3, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], g_RotorLoops[10], g_RotorLoops[11]);
-                if (rpm > 0xffff)
-                    rpm = 0xffff;
-                vol = ((rpm & 0xffff) * g_a3437c + 0x80) >> 8;
-                g_RotorVol = ((g_RotorVol & 0xffff) * g_a3437c + 0x80) >> 8;
+                vol = (((rpm > 0xffff ? 0xffff : rpm) & 0xffff) * g_a3437c + 0x80) >> 8;
+                g_RotorVol = ((*(int *)&g_RotorVol & 0xffff) * g_a3437c + 0x80) >> 8;
                 g_RotorVol4 = ((v & 0xffff) * g_a3437c + 0x80) >> 8;
                 if (OBJ_FIELD(obj->def, int, 0x240)) {
                     s.channel = 3;
@@ -426,9 +444,9 @@ void UpdateHeli(OBJECT *obj)
                     s.unknown1c = g_RotorVol4;
                     PlayDialog(&s);
                 }
-                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                if (obj->def->ambient) {
                     s.channel = 0;
-                    s.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    s.sound = obj->def->ambient;
                     s.volume = g_RotorSpeed;
                     s.unknown1c = vol;
                     PlayDialog(&s);
@@ -436,9 +454,9 @@ void UpdateHeli(OBJECT *obj)
             } else {
                 if (rpm > 0xffff)
                     rpm = 0xffff;
-                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                if (obj->def->ambient) {
                     s.channel = 0;
-                    s.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    s.sound = obj->def->ambient;
                     s.volume = g_RotorSpeed;
                     s.unknown1c = ((rpm & 0xffff) * g_a34384 + 0x80) >> 8;
                     PlayDialog(&s);
@@ -469,7 +487,7 @@ void UpdateHeli(OBJECT *obj)
             MoveLight(OBJ_FIELD(obj, unsigned short, 0x158), &pos);
         }
     }
-    if (obj == g_PlayerState.player) {
+    if (g_PlayerState.player == obj) {
         g_PlayerState.player->delay--;
         if (g_PlayerState.player->delay <= 0)
             g_PlayerState.player->func22c(g_PlayerState.player, 0, 0);
