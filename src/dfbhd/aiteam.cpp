@@ -735,6 +735,13 @@ void ClearPlayerTeamTask(void)
 // the orl of the first flag. Tried for the order: k = 0 in other places
 // and in the for, the declarations in the other order, other names for
 // k, a do-while, the test of g_Teams[i] before the copy to team.
+// Wave 5, no change of the order (first difference: retail 0x40ed9a
+// `add $0xc,%esi` then `movl $g_Teams,0x8(%ebp)`; ours the reverse): an
+// unsigned k, k in the block, `i = 0` before `k = 0`, `for (k = 0, i = 0`,
+// a `while`, `continue`, `s[k++].id`, `if (s)` with the loop's own test of
+// n, a local `d = &s[k]` for the memset and the id, a count-down count
+// with i. An explicit pointer `t = g_Teams` (in the for or before it)
+// moves its store before `push %edi`, also not retail's place.
 int SaveTeams(TEAMSAVE *s)
 {
     int n;

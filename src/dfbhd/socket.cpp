@@ -404,12 +404,9 @@ int socket_SendPort(void *data, int size, int to, short port)
     return r;
 }
 
-// 0x5c01a0 (near, 89/89 bytes: lo and hi in the other registers, edi and
-// esi in retail; all else is identical): 1 when addr is in a banned range
-// (a binary search). The "goto again" with mid = the count gives retail's
-// shared "hi = mid - 1"; the local st gives its load of the start. Tried
-// for the registers: other names, the order of the declarations and of the
-// first stores, "hi + lo", "lo <= hi".
+// 0x5c01a0: 1 when addr is in a banned range (a binary search). The loop
+// tests found first: VC6 then joins "hi = mid - 1" with the first
+// "hi = count - 1".
 int socket_IsBanned(u_long addr)
 {
     int lo;
@@ -421,24 +418,17 @@ int socket_IsBanned(u_long addr)
     if (!g_NumBanRanges)
         return 0;
     a = ntohl(addr);
-    mid = g_NumBanRanges;
     found = 0;
     lo = 0;
-again:
-    hi = mid - 1;
-    while (hi >= lo) {
-        u_long st;
-
+    hi = g_NumBanRanges - 1;
+    while (!found && hi >= lo) {
         mid = (lo + hi) >> 1;
-        st = g_BanRanges[mid].start;
-        if (a > st + g_BanRanges[mid].count) {
+        if (a > g_BanRanges[mid].start + g_BanRanges[mid].count)
             lo = mid + 1;
-        } else if (a < st) {
-            goto again;
-        } else {
+        else if (a < g_BanRanges[mid].start)
+            hi = mid - 1;
+        else
             found = 1;
-            break;
-        }
     }
     return found;
 }

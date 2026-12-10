@@ -753,13 +753,14 @@ void SendTextToTeam(int team, char *text)
 extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
 extern int g_9ed5e8;                                         // 0x9ed5e8
 
+#define STATETRACE() { int statetrace = 0; if (statetrace) StateTrace(); }
+extern void StateTrace(void);
+
 // 0x4b1690: the player pl changes to the state s (-1..9); it adds the
 // time in the last state.
-// near: retail uses direct jump tables (state 0..9, s -1..9) and ends the
-// second switch with two nops (the default at the first, the end of the
-// switch at the second); ours uses a byte index table for the first
-// switch and drops the empty cases of the second. Tried: default: break;
-// no case 1, 2 in the first switch; no empty cases in the second.
+// Retail has direct jump tables (state 0..9, s -1..9): the cases without
+// work have a dead trace. The second switch ends with two nops (the
+// default, then the end of the switch).
 void SetPlayerState(SVRPLAYER *pl, int s)
 {
     if (!pl || s < -1 || s > 9 || s == pl->state)
@@ -773,6 +774,7 @@ void SetPlayerState(SVRPLAYER *pl, int s)
         break;
     case 1:
     case 2:
+        STATETRACE();
         break;
     case 3:
     case 4:
@@ -799,6 +801,7 @@ void SetPlayerState(SVRPLAYER *pl, int s)
     case 3:
     case 5:
     case 7:
+        STATETRACE();
         break;
     case 4:
     case 6:
@@ -815,7 +818,10 @@ void SetPlayerState(SVRPLAYER *pl, int s)
     case 9:
         pl->status.SetState(4);
         break;
+    default:
+        __asm nop;
     }
+    __asm nop;
 }
 
 extern OBJECT *g_ObjectsB;                                   // 0x715904, 1200 static things
@@ -1601,8 +1607,6 @@ static inline void LeaveUnit(SVRPLAYER *pl)
         UnitDisband(unit);
 }
 
-// 0x4b2180: the player pl makes the unit name for its team and joins it
-// (it leaves its unit first).
 // near: retail calls UnitRemove here (the inline budget); ours inlines it.
 // The name UnitRemove is correct. Hypothesis for UnitCreate, UnitJoin,
 // UnitInvite, UnitDisband and ListUnits: retail has one inline source for
@@ -1617,6 +1621,8 @@ static inline void LeaveUnit(SVRPLAYER *pl)
 // one inline, inline helpers for the length and the 8, 0..15 dummy
 // locals in the add: no variant gave retail's sequence of calls for one
 // of the five functions.
+// 0x4b2180: the player pl makes the unit name for its team and joins it
+// (it leaves its unit first).
 void UnitCreate(SVRPLAYER *pl, char *name)
 {
     UNIT *unit;
