@@ -747,41 +747,39 @@ _AITeamTask::~_AITeamTask()
 
 // 0x40b140: the task that the team should do now: the current one, follow
 // the leader, or attack a room.
-// near (182 of 182 bytes): retail reads task before the call of
-// UpdateTeam (thus pri gets the slot of task, not of team), puts the
-// block "pri = 0.1" after the test of 0.1 and the second test of 1.0
-// after it, and the shared "return task" last, after the two cases.
-// Tried: the two if/else orders, the cases in both orders, the returns
-// as gotos (needed for one shared return), the test of 1.0 in the &&.
 _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
 {
+    _AITeamTask *t = task;
     int change = 0;
     float pri;
 
     UpdateTeam(team);
-    if (task && (pri = task->Priority()) >= 1.0f)
+    if (t && (pri = t->Priority()) >= 1.0f)
         goto done;
-    if (task && !(0.1f > pri)) {
-        if (pri >= 1.0f)
-            goto done;
-    } else {
+    if (!t) {
         pri = 0.1f;
         change = 1;
-    }
+    } else if (0.1f > pri) {
+        pri = 0.1f;
+        change = 1;
+    } else if (pri >= 1.0f)
+        goto done;
     if (AttackRoomPriority(team, 0) > pri)
         change = 2;
     else if (!change)
         goto done;
-    if (task)
-        delete task;
+    if (t)
+        delete t;
     switch (change) {
-    case 1:
-        return NewFollowLeader(team);
     case 2:
-        return NewAttackRoom(team);
+        t = NewAttackRoom(team);
+        break;
+    case 1:
+        t = NewFollowLeader(team);
+        break;
     }
 done:
-    return task;
+    return t;
 }
 
 // 0x40b200
@@ -1059,12 +1057,12 @@ int _AITeamTaskAttackRoom::Update()
             side = abs(d1) <= abs(d0);
             m = team->members.size();
             for (i = 0; i < m; i++) {
-                if (!(i & 1)) {
-                    nodes.v[i] = ((unsigned short *)&unknown20)[i] = tn->e.data[1 - side];
-                    v = tn->e.data[1 - side];
-                } else {
-                    nodes.v[i] = ((unsigned short *)&unknown20)[i] = tn->e.data[side];
+                if (i & 1) {
+                    ((unsigned short *)&unknown20)[i] = nodes.v[i] = tn->e.data[side];
                     v = tn->e.data[side];
+                } else {
+                    ((unsigned short *)&unknown20)[i] = nodes.v[i] = tn->e.data[1 - side];
+                    v = tn->e.data[1 - side];
                 }
                 g_AINodes.data[v].flags |= 0x80;
                 unknown50.v[i] = g_Frame;
@@ -1353,14 +1351,13 @@ int _AITeamTaskAutoAttackRoom::Update()
                 TeamEvent(team, g_PlayerState.player->info->brain, 0x19, 0, 0);
             tn = GetTeamNodes(room);
             SortNodes((VECTOR *)&g_AINodes.data[node], tn->e.data, tn->e.count);
-            m = team->members.size();
-            for (i = 0; i < m; i++) {
-                if (!(i & 1)) {
-                    nodes.v[i] = ((unsigned short *)&unknown30)[i] = tn->e.data[1];
-                    v = tn->e.data[1];
-                } else {
-                    nodes.v[i] = ((unsigned short *)&unknown30)[i] = tn->e.data[0];
+            for (i = 0; i < n; i++) {
+                if (i & 1) {
+                    ((unsigned short *)&unknown30)[i] = nodes.v[i] = tn->e.data[0];
                     v = tn->e.data[0];
+                } else {
+                    ((unsigned short *)&unknown30)[i] = nodes.v[i] = tn->e.data[1];
+                    v = tn->e.data[1];
                 }
                 g_AINodes.data[v].flags |= 0x80;
                 unknown60.v[i] = g_Frame;
