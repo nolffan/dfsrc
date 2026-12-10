@@ -994,8 +994,10 @@ extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_Snd_NV_ON;                                      // 0xa02028 (dbf.cpp)
 extern int g_Snd_NV_OFF;                                     // 0xa0202c (dbf.cpp)
 extern int g_Snd_GF_SCOPE;                                   // 0xa02020 (dbf.cpp)
-extern int g_9d9cc4[10];                                     // 0x9d9cc4 (script.cpp's .bss; not defined yet)
-extern int g_9d9cec[10];                                     // 0x9d9cec (script.cpp's .bss; not defined yet)
+struct SCRIPTSTATE;
+extern "C++" SCRIPTSTATE g_ScriptState;
+#define g_9d9cc4 ((int *)((char *)&g_ScriptState + 0x1804)) // g_ScriptState+0x1804; 0x9d9cc4
+#define g_9d9cec ((int *)((char *)&g_ScriptState + 0x182c)) // g_ScriptState+0x182c; 0x9d9cec
 
 // The model instance of the player looks at nothing and plays the
 // animation 4 (the fire of the weapon).

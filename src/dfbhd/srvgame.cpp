@@ -1036,7 +1036,9 @@ extern "C" int g_NetReceived;                                    // 0x65dcc4 (ne
 extern int g_9e0650;                                         // 0x9e0650 (units.cpp)
 extern int g_9ed638;                                         // 0x9ed638 (not defined yet), the clock of the last draw
 extern unsigned int g_9ed63c;                                // 0x9ed63c (not defined yet), GetTickCount of the last draw
-extern int g_ecdbe4;                                         // 0xecdbe4 (not defined yet)
+class NetAPI;
+extern "C" NetAPI g_NetAPI;
+#define g_ecdbe4 (*(int *)((char *)&g_NetAPI + 0x4c)) // g_NetAPI+0x4c; 0xecdbe4
 #define g_ServerFont (&g_GameFonts[1])                       // 0x95b9bc
 extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)

@@ -207,7 +207,8 @@ struct DEFSIZES {
 };
 
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (render1.h)
-extern D3DXMATRIX g_e9f3a8;                                  // 0xe9f3a8, the texture matrix of the stage 0 (glib)
+extern "C++" D3DMATRIX g_StageMatrix[24];
+#define g_e9f3a8 (*(D3DXMATRIX *)((char *)&g_StageMatrix + 0x280)) // g_StageMatrix+0x280; 0xe9f3a8, the texture matrix of the stage 0 (glib)
 
 extern "C" {
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
@@ -273,7 +274,7 @@ int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmat
 void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,
                        float *pos, D3DVECTOR *dir2, int inv);     // 0x4fb510 (render1.h)
 }
-extern D3DXMATRIX g_e9f3e8;                                  // 0xe9f3e8, the texture matrix of the stage 1 (glib)
+#define g_e9f3e8 (*(D3DXMATRIX *)((char *)&g_StageMatrix + 0x2c0)) // g_StageMatrix+0x2c0; 0xe9f3e8, the texture matrix of the stage 1 (glib)
 
 // 0x534210: draws the grid of the shadow on the ground with the target of
 // the shadow (a picture of the object from the light), fading out from

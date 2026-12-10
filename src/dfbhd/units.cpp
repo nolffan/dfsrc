@@ -908,7 +908,9 @@ int GetAttrMask(void);                                       // 0x418e20 (charde
 void GetIdList(int **list, unsigned int *count);             // 0x514d40
 }
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
-extern int g_a34548;                                         // 0xa34548
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_a34548 (*(int *)((char *)&g_Options + 0x390)) // g_Options+0x390; 0xa34548
 extern "C" char g_NoText[];                                  // 0x71e014, an empty text
 
 // The player i (pl) cheated: the cheat of the kind (a, b), the kick; the

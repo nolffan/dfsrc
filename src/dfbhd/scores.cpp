@@ -1798,7 +1798,9 @@ extern int g_Unknown9f36b0;                                  // 0x9f36b0
 extern int g_Unknown9f36d4;                                  // 0x9f36d4
 extern int g_SessionLost;                                    // 0x9f369c
 extern int g_ReportColor2;                                   // 0x9f3674
-extern int g_879b4c;                                         // 0x879b4c, the line of the question
+struct ASK;
+extern "C" ASK g_Ask;
+#define g_879b4c (*(int *)((char *)&g_Ask + 0x140)) // g_Ask+0x140; 0x879b4c, the line of the question
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 
 // 0x51cc20: the overlays of the game over the view: the time bar, the

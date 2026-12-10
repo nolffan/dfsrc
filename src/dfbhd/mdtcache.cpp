@@ -1563,7 +1563,9 @@ struct MDTGLISTS {
 };
 #define NEXTGPRIM(p) ((MDTGPRIM *)((char *)(p) + sizeof(MDTGPRIM) + (p)->nidx * 2))
 extern int g_NumSet;                                         // 0xc4ef50 (lights.cpp)
-extern int g_Unknownb80768;                                  // 0xb80768 (texcache.cpp's .bss)
+struct GHWCAPS;
+extern "C++" GHWCAPS g_GSysCaps;
+#define g_Unknownb80768 (*(int *)((char *)&g_GSysCaps + 0x48)) // g_GSysCaps+0x48; 0xb80768 (texcache.cpp's .bss)
 extern "C" {
 void SetLightView2(int owner, int owner2);                   // 0x50d210 (render.h)
 int EnableFoundLights(void);                                 // 0x50d6c0 (render.h)

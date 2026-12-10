@@ -3054,10 +3054,16 @@ extern char g_95b9f0[];                                      // 0x95b9f0, the na
 extern int g_NumEventRecs;                                   // 0x9dda20 (srvgame.cpp)
 extern int g_EventRecNext;                                   // 0x9dda24 (srvgame.cpp)
 extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
-extern int g_9e4734;                                         // 0x9e4734
-extern int g_9e4744;                                         // 0x9e4744
-extern unsigned char g_SaveCounts[2];                        // 0x9eaaac (savegame.cpp)
-extern int g_9eab14;                                         // 0x9eab14
+struct CLINKS;
+extern "C++" CLINKS g_ServerLinks;
+#define g_9e4734 (*(int *)((char *)&g_ServerLinks + 0xc)) // g_ServerLinks+0xc; 0x9e4734
+#define g_9e4744 (*(int *)((char *)&g_ServerLinks + 0x1c)) // g_ServerLinks+0x1c; 0x9e4744
+struct GAMESTATS;
+extern "C++" GAMESTATS g_Stats;
+#define g_SaveCounts ((unsigned char *)((char *)&g_Stats + 0x7c)) // g_Stats+0x7c; 0x9eaaac (savegame.cpp)
+class CPtrArray;
+extern "C++" CPtrArray g_ServerLinks2;
+#define g_9eab14 (*(int *)((char *)&g_ServerLinks2 + 0xc)) // g_ServerLinks2+0xc; 0x9eab14
 extern int g_9ed5d8;                                         // 0x9ed5d8 (serverstat.cpp)
 extern int g_9ed5e0;                                         // 0x9ed5e0
 extern int g_9ed5e4;                                         // 0x9ed5e4
@@ -3078,17 +3084,21 @@ extern int g_9f21dc;                                         // 0x9f21dc, the su
 extern int g_7c729c;                                         // 0x7c729c (client.cpp)
 struct PLAYER;
 extern PLAYER *g_Pilot;                                      // 0xa34828 (menus.cpp)
-extern int g_a34228;                                         // 0xa34228
-extern int g_a3422c;                                         // 0xa3422c
-extern int g_a34378;                                         // 0xa34378, the volume of the music
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_a34228 (*(int *)((char *)&g_Options + 0x70)) // g_Options+0x70; 0xa34228
+#define g_a3422c (*(int *)((char *)&g_Options + 0x74)) // g_Options+0x74; 0xa3422c
+#define g_a34378 (*(int *)((char *)&g_Options + 0x1c0)) // g_Options+0x1c0; 0xa34378, the volume of the music
 extern int g_a35884;                                         // 0xa35884 (mnusingle.cpp)
 struct SAVEGAME;
 extern SAVEGAME *g_CurMission;                               // 0xa3f680 (mnusingle.cpp)
 extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp), the default loadouts
 #define g_b6341c (*(int *)((char *)&g_Sky + 0xfc)) // 0xb6341c, g_Sky.fades[3].base
 #define g_b63ddc (*(int *)((char *)&g_Sky + 0xabc)) // 0xb63ddc, g_Sky.unknownabc
-extern int g_f656e4;                                         // 0xf656e4
-extern char **g_f656e8;                                      // 0xf656e8
+struct FILESTATE;
+extern "C" FILESTATE g_File;
+#define g_f656e4 (*(int *)((char *)&g_File + 0x64)) // g_File+0x64; 0xf656e4
+#define g_f656e8 (*(char ** *)((char *)&g_File + 0x68)) // g_File+0x68; 0xf656e8
 extern char g_SoundBank[];                                   // 0x9fb900 (dbf.cpp)
 #define MHF(T, off) (*(T *)((char *)&g_MapHeader + (off)))   // a field of g_MapHeader
 #define SYSF(T, off) (*(T *)((char *)&g_Sys + (off)))        // a field of g_Sys (nlib.h)

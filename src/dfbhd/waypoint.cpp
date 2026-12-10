@@ -71,7 +71,9 @@ extern int g_RangeSound;                                     // 0xa02024
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
 extern int g_Unknown9f3730;                                  // 0x9f3730 (gameloop.cpp), a count of frames
-extern int g_9eaaa8;                                         // 0x9eaaa8 (not defined yet)
+struct GAMESTATS;
+extern "C++" GAMESTATS g_Stats;
+#define g_9eaaa8 (*(int *)((char *)&g_Stats + 0x78)) // g_Stats+0x78; 0x9eaaa8
 // g_96c768: a field of g_PlayerState (player.h)
 extern int g_Snd_OCV_PASSWAYPNT;                             // 0xa0206c (dbf.cpp)
 // The functions that run when the views stop (after the views).

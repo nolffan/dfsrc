@@ -51,9 +51,10 @@ void fmem_TempFree(void *p);                                 // 0x5639f0 (nlib.h
 }
 
 // The texture matrices of the stages 0 and 1 (GLib2's).
-extern D3DXMATRIX g_e9f528;                                  // 0xe9f528
-extern D3DXMATRIX g_e9f568;                                  // 0xe9f568
-extern D3DXMATRIX g_e9f5a8;                                  // 0xe9f5a8
+extern "C++" D3DMATRIX g_StageMatrix[24];
+#define g_e9f528 (*(D3DXMATRIX *)((char *)&g_StageMatrix + 0x400)) // g_StageMatrix+0x400; 0xe9f528
+#define g_e9f568 (*(D3DXMATRIX *)((char *)&g_StageMatrix + 0x440)) // g_StageMatrix+0x440; 0xe9f568
+#define g_e9f5a8 (*(D3DXMATRIX *)((char *)&g_StageMatrix + 0x480)) // g_StageMatrix+0x480; 0xe9f5a8
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (render1.h)
 
 // 0x50c010

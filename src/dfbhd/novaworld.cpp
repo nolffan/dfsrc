@@ -72,7 +72,9 @@ struct NWGATE {
     unsigned long addr;                         // +0x190, the address of metaddr
 };
 extern NWGATE g_NwGate;                                      // 0x9ddb10 (not defined yet)
-extern char g_HostPassword[];                                // 0xa343a0 (not defined yet)
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_HostPassword ((char *)((char *)&g_Options + 0x1e8)) // g_Options+0x1e8; 0xa343a0
 
 extern "C" int g_MultiPlayer;                                    // 0x95bafc (main.cpp; pilot.h: C linkage)
 

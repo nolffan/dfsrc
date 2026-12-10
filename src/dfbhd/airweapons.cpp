@@ -292,8 +292,10 @@ void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cp
 void MoveLight(int id, VECTOR *pos);                         // 0x50cd30 (lights.cpp)
 void SetLightIntensity(int id, float v);                     // 0x50cbf0 (lights.cpp)
 extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
-extern int g_a34384;                                         // 0xa34384: the volume of the engine (not defined yet)
-extern int g_a3437c;                                         // 0xa3437c: the volume of the rotor (not defined yet)
+#define g_a34384 (*(int *)((char *)&g_Options + 0x1cc)) // g_Options+0x1cc; 0xa34384: the volume of the engine
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_a3437c (*(int *)((char *)&g_Options + 0x1c4)) // g_Options+0x1c4; 0xa3437c: the volume of the rotor
 // The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
 struct DLGSOUND {
     int unknown00;                              // +0x00, the object
@@ -1345,8 +1347,9 @@ extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004 (dbf.cp
 extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
 extern "C++" WEAPON g_HeliFlare;                             // 0x7f2c98 (helicopter.cpp)
 #define g_87238c (*(short *)((char *)&g_CmdAxes + 0x8))      // 0x87238c
-extern int g_a34384;                                         // 0xa34384: the volume of the engine (not defined yet)
-extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
+struct PLAYERSTATE;
+extern "C++" PLAYERSTATE g_PlayerState;
+#define g_96c770 (*(short *)((char *)&g_PlayerState + 0x4e0)) // g_PlayerState+0x4e0; 0x96c770
 extern struct MAPHEADER g_MapHeader;                         // 0x715698 (items.cpp)
 #define g_MapLoadout ((char *)&g_MapHeader + 0x74)           // 0x71570c, the loadout of the map
 #define PLAYER_INT(off) (*(int *)((char *)&g_PlayerState + (off)))

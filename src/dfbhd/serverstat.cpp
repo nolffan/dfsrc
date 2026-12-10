@@ -114,7 +114,9 @@ extern int g_9f2204;                                         // 0x9f2204
 extern int g_9f21f0;                                         // 0x9f21f0
 extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
 extern int g_9fb3d8;                                         // 0x9fb3d8
-extern int g_a34548;                                         // 0xa34548
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_a34548 (*(int *)((char *)&g_Options + 0x390)) // g_Options+0x390; 0xa34548
 // The MI values of the server (cheats.cpp's g_MI 0x9e0664: three arrays of
 // five and their index, one structure).
 struct MIVALUES {

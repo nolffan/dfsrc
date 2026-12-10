@@ -793,7 +793,9 @@ void LimitLoadout(OBJECT *obj);                              // 0x433040 (airwea
 int HeliIO(HELIIO *io);
 }
 extern "C++" struct SVRPLAYER *g_SendPlayer;                 // 0x9e479c
-extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
+struct PLAYERSTATE;
+extern "C++" PLAYERSTATE g_PlayerState;
+#define g_96c770 (*(short *)((char *)&g_PlayerState + 0x4e0)) // g_PlayerState+0x4e0; 0x96c770
 extern "C++" OBJECT *g_Objects;                              // 0x715900
 
 // The place and the motion of a helicopter to the save (in a block that
@@ -1247,7 +1249,9 @@ extern "C++" int g_9f2180;                                         // 0x9f2180, 
 struct SKYINFO;
 extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
 #define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
-extern int g_a34384;                                         // 0xa34384, the volume of the engine (not defined yet)
+struct OPTIONS;
+extern "C++" OPTIONS g_Options;
+#define g_a34384 (*(int *)((char *)&g_Options + 0x1cc)) // g_Options+0x1cc; 0xa34384, the volume of the engine
 extern "C++" int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
 extern "C++" int g_872360;                                         // 0x872360 (overlay.cpp), the keys
 extern "C++" int g_872364;                                         // 0x872364 (overlay.cpp)

@@ -2824,7 +2824,9 @@ extern "C" void FreeLodData(void);                           // 0x538b00
 int g_PolyLeft;                                              // 0xe89ecc
 int g_PolyUp;                                                // 0xe6f318
 GHWCAPS g_TerrainCaps;                                       // 0xe75258
-extern int g_e9e5a0;                                         // 0xe9e5a0 (not defined yet), 'P' or 'I'
+class GHW;
+extern "C++" GHW g_Ghw;
+#define g_e9e5a0 (*(int *)((char *)&g_Ghw + 0x40)) // g_Ghw+0x40; 0xe9e5a0, 'P' or 'I'
 extern int g_Replay;                                         // 0x9f2190 (links.cpp)
 extern SECTORDATA *g_SectorData;                             // 0xe6f274
 extern SECTOR *g_Sectors;                                    // 0xe6f300
