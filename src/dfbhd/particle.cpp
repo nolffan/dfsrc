@@ -1082,13 +1082,19 @@ inline void _ParticleEffect::Draw(int pass)
             ((_PtlEmitter *)n->data)->Draw(pass);
 }
 
+// The draw of an effect, one inline level deeper: retail calls the copy
+// of PtrList::Head (0x551c00) in the first loop of DrawEffects only.
+static inline void PtlDrawEffect(_ParticleEffect *e, int pass)
+{
+    e->Draw(pass);
+}
+
 // 0x54fe30: draws the effects in two passes.
-// near: retail calls the copy of PtrList::Head (0x551c00) in the first
-// loop of the emitters (the inline Draw); here it is inlined.
 void _ParticleManager::DrawEffects(D3DXMATRIX *v)
 {
     PtrNode *n, *m;
     _ParticleEffect *e;
+    int ps;
 
     unknown18 = 0;
     unknown38 = 0;
@@ -1100,25 +1106,29 @@ void _ParticleManager::DrawEffects(D3DXMATRIX *v)
     pass = 0;
     unknown78 = 0;
     for (n = effects.First(1); n && !n->sentinel; n = n->next)
-        ((_ParticleEffect *)n->data)->Draw(pass);
+        PtlDrawEffect((_ParticleEffect *)n->data, pass);
     DrawSorted();
     Fn550710(0);
     pass = 1;
     unknown78 = 0;
     for (n = effects.First(1); n && !n->sentinel; n = n->next) {
         e = (_ParticleEffect *)n->data;
+        ps = pass;
         if (e->unknown64)
             for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
-                ((_PtlEmitter *)m->data)->Draw(pass);
+                ((_PtlEmitter *)m->data)->Draw(ps);
     }
     DrawSorted();
 }
 
 // 0x54ff80: moves the effects on by dt: removes the emitters that ended,
 // and the effects whose emitters all ended.
-// near: retail inlines e->Free() but calls RemoveEmitter in it (0x5539d0);
-// here RemoveEmitter is inlined there too (the inline budget: a larger
-// RemoveEmitter stops its inlining into Free 0x553520 and FreeEffects too).
+// near (wave 5; 389 bytes as retail): only two stack slots are exchanged:
+// retail keeps r at -0x10 and mnext at -0xc. `m = First(1)` before
+// `alive = 0` gives retail's value form of Head (setne, dec, and). Tried
+// for the slots: the order of the declarations, r in the block of the
+// loop, a while loop, `mnext = 0` before the loop, mnext read before the
+// call (other code), the loop in an inline function (the budget changes).
 void _ParticleManager::Update(float dt)
 {
     PtrNode *n, *next;
@@ -1131,8 +1141,9 @@ void _ParticleManager::Update(float dt)
         e = (_ParticleEffect *)n->data;
         next = n->next;
         e->unknown64 = EffectVisible((EFFECTMASK *)e);
+        m = e->emitters.First(1);
         alive = 0;
-        for (m = e->emitters.First(1); m && !m->sentinel; m = mnext) {
+        for (; m && !m->sentinel; m = mnext) {
             r = ((_PtlEmitter *)m->data)->Update(dt);
             mnext = m->next;
             if (!r)
@@ -2857,10 +2868,6 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
 // used.)
 // The count of each emission is emit_burst (+0xe78) and the flags are at
 // +0x84 (not numparts and +0x7c: retail reads these).
-// near (496 bytes, ours 518): VC6 copies the test of the time
-// at the top of the loop to its end; retail jumps back to it. Tried:
-// for (;;) with a break, a goto to the top, the inverted test, a while
-// on remaining (it then loads n again).
 void _PtlEmitter::Tick(float dt)
 {
     PTLPARTICLEDATA *d;
@@ -2891,30 +2898,22 @@ void _PtlEmitter::Tick(float dt)
             iv = rate;
         }
     }
-    if (n > 0) {
-        do {
-            if (dt - interval <= 0.0f) {
-                carry = dt;
-                return;
-            }
-            more = PDF(d, int, 0x84) & 0x2000000;
-            for (i = 0; i < PDF(d, int, 0xe78); i++) {
-                Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
-                     i > 0 && more ? 1 : 0);
-                if (!(PDF(d, int, 0x84) & 0x40000))
-                    remaining--;
-            }
-            dt -= interval;
-            table = (unsigned char *)d->table5.table;
-            if (table)
-                interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
-            else
-                interval = rate;
-            t += interval;
-            k += 1.0f;
-    } while (remaining > 0);
-        carry = dt;
-        return;
+    while (remaining > 0 && dt - interval > 0.0f) {
+        more = PDF(d, int, 0x84) & 0x2000000;
+        for (i = 0; i < PDF(d, int, 0xe78); i++) {
+            Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
+                 i > 0 && more ? 1 : 0);
+            if (!(PDF(d, int, 0x84) & 0x40000))
+                remaining--;
+        }
+        dt -= interval;
+        table = (unsigned char *)d->table5.table;
+        if (table)
+            interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
+        else
+            interval = rate;
+        t += interval;
+        k += 1.0f;
     }
     carry = dt;
 }
@@ -3000,24 +2999,26 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 #define PTLRAND() ((rand() & 0x3ff) * (1.0f / 1023.0f))
 #define PTLSIGNED() (2.0f * (PTLRAND() - 0.5f))
 
-// 0x555680: a new particle of the emitter at pos (moved on by dt): a
-// random part of the definition, its size, colour, life, angle and spin;
-// its start in the shape of the emitter (1: a box, 2: a disc, 3: a
-// cone); its velocity in the direction dir (e: the second form of the
-// random direction). A particle of a source emitter (index) can give it
-// its size, colour and angle. The emitter of a trail (unknown0c) gets the
-// data of the particle. 0 when the emitter is full, or when the particle
-// is dead at once (its life is not longer than a).
+// A new particle of the emitter at pos (moved on by dt): a random part of
+// the definition, its size, colour, life, angle and spin; its start in
+// the shape of the emitter (1: a box, 2: a disc, 3: a cone); its velocity
+// in the direction dir (e: the second form of the random direction). A
+// particle of a source emitter (index) can give it its size, colour and
+// angle. The emitter of a trail (unknown0c) gets the data of the
+// particle. 0 when the emitter is full, or when the particle is dead at
+// once (its life is not longer than a).
+
+// 0x555680
 // near (wave 5; 2802 bytes, retail 2919): retail calls
 // D3DXVECTOR3::operator- (0x5561f0) and the constructor (0x5536a0) for w,
-// which is not used; here they are inlined and removed (the recipe of
-// Move 0x5544c0, one inline level more and dead products, is not tried
-// here). Done: the particle is a PTLPARTICLE (the operand orders), the
-// shape is an if chain (retail has no switch), d0 is the data pointer
-// that retail keeps in the slot -0x8 for the last part, pd the one of the
-// random part, one `d =` before the test of e, the bounds with
-// PTLBOX::Add. Left also: the slot of the part (retail keeps it in the
-// slot of a, 0x18(%ebp)) and the order of `sign * +0xf0c`.
+// which is not used; here they are inlined and removed. One inline level
+// more (a - b in a function) with 0 to 48 dead products at the end does
+// not give the calls. Done: the particle is a PTLPARTICLE (operand
+// orders), the shape is an if chain (retail has no switch), d0 is the
+// data pointer of the slot -0x8, pd the one of the random part, one
+// `d =` before the test of e, the bounds with PTLBOX::Add. Left also:
+// the slot of the part (retail: the slot of a, 0x18(%ebp)) and the order
+// of `sign * +0xf0c`.
 int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int index,
                       _PtlEmitter *src, int e)
 {

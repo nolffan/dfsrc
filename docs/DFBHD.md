@@ -1542,6 +1542,21 @@ file.
     statements before it.
   * A `switch` of three cases gives `dec; je` chains; retail's `cmp
     $1; jne` is an `if`/`else if` chain (`_PtlEmitter::Emit`).
+  * A loop `do { if (a) { tail; return; } ... } while (b);` in an
+    `if (b)` gives a copy of the test of `a` at the end of the loop.
+    When retail jumps back to one test of `a`, and has one copy of
+    the tail for each exit, the source is `while (b && !a) { ... }
+    tail;` (`_PtlEmitter::Tick` 0x555170).
+  * The result of an inline function with a conditional result
+    (`PtrList::First`) in the first clause of a `for` is used by
+    jumps. As a statement before another statement (`m = First(1);
+    alive = 0; for (; m && ...`), VC6 computes the value (`setne;
+    dec; and`) (`_ParticleManager::Update` 0x54ff80).
+  * An inline function has its parameter in a register for the full
+    loop (`push %edi`); the same loop written in the caller reads the
+    member again. A local copy (`ps = pass`) gives the same code as
+    the inline function without its cost in the inline budget
+    (`_ParticleManager::DrawEffects` 0x54fe30).
 
 ## The translation units
 
