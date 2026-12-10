@@ -894,9 +894,17 @@ extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcac
 // 0x10: one scale, 0x20: three scales; then one of 2: turns at the rates,
 // 4: the angles of the controls (8: in the order z, x, y), 0x100: faces
 // the camera, 0x200: faces the camera and stays upright.
-// near (154 bytes less): the x87 code; retail keeps the points of the
+// near (148 bytes less): the x87 code; retail keeps the points of the
 // parts in stack slots and its sums in other temporaries (named per
-// branch here so that the branches are not merged).
+// branch here so that the branches are not merged). Retail's frame is
+// 0x208 (ours 0x1a8): 24 more scalar slots. Wave 6: the branch of a part
+// that is not animated agrees but for the stack slots (the three sums in
+// locals, then the three adds: retail computes y, z, x). Left: in the
+// branch of flag 4 retail computes x and y into the temporaries -0xe4 and
+// -0xe0 and keeps z in st(0), ours computes y, z, x; retail has `cmp
+// %edi,%ecx` for `if (bm)` after the add at 0x4fd958 (ours uses the flags
+// of the add). The nearcheck FIELD findings are this order of the sums,
+// not wrong fields.
 MDTMATRIX *AnimateParts(MDTMESH *m, MDTMATRIX *mats, MDTMATRIX *world)
 {
     MDTPART *pv;
@@ -914,6 +922,7 @@ MDTMATRIX *AnimateParts(MDTMESH *m, MDTMATRIX *mats, MDTMATRIX *world)
     float vx2, vy2, vz2;
     float vx4, vy4, vz4;
     float vxd, vyd, vzd;
+    float vxn, vyn, vzn;
     MDTMATRIX inv;
     MDTMATRIX pm;
     MDTMATRIX t;
@@ -1110,9 +1119,12 @@ MDTMATRIX *AnimateParts(MDTMESH *m, MDTMATRIX *mats, MDTMATRIX *world)
                 FTranslation(&t, -x, -y, -z);
                 t = *FMulMatrix(&t, &pm);
                 p = &g_PartMats[parent];
-                t.m[12] += z * p->m[8] + y * p->m[4] + x * p->m[0] + p->m[12];
-                t.m[13] += z * p->m[9] + y * p->m[5] + x * p->m[1] + p->m[13];
-                t.m[14] += z * p->m[10] + y * p->m[6] + x * p->m[2] + p->m[14];
+                vxn = z * p->m[8] + y * p->m[4] + x * p->m[0] + p->m[12];
+                vyn = z * p->m[9] + y * p->m[5] + x * p->m[1] + p->m[13];
+                vzn = z * p->m[10] + y * p->m[6] + x * p->m[2] + p->m[14];
+                t.m[12] += vxn;
+                t.m[13] += vyn;
+                t.m[14] += vzn;
                 g_PartMats[i] = t;
                 g_PartMats[i].m[15] = mats[part].m[15];
             }

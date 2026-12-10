@@ -369,7 +369,7 @@ found:
 // A section of a saved game in its header: the offset in the file, the
 // count and the size of the records.
 #define SEC_OFS(h, o) FIELD(h, o, int)
-#define SEC_LEN(h, o) (FIELD(h, (o) + 8, int) * FIELD(h, (o) + 4, int))
+#define SEC_LEN(h, o) (FIELD(h, (o) + 4, int) * FIELD(h, (o) + 8, int))
 
 // 0x46e4a0: the load of the saved game name: its header (the size first,
 // the magic "701B" at +4, the version of the game at +0x38, the state of
@@ -380,15 +380,24 @@ found:
 // statistics, the script, the radio, the music, the variables of the
 // nodes, the HUD, the sky, the lights, the teams and the brains. The
 // result is 1 when all of them load.
-// near: ours is 76 bytes larger. Wave 4: retail calls the three section
+// near (1514 of 1509 bytes). Wave 4: retail calls the three section
 // readers at the end (0x46ebb0, 0x46ea90, 0x46eb20); `#pragma
-// auto_inline(off)` around them gives the calls (295 bytes less). Left:
-// retail has 0 in esi from the start (`xor %esi,%esi` at 0x46e4af) and
-// one shared exit for the failures (`je 0x46ea7d`); ours has a `ret` after
-// each failure (0x47, 0x2ad). Retail has ReadFile in esi and
-// SetFilePointer in edi; ours loads SetFilePointer into edi later. The
-// loop at 0x46e7d7 walks two pointers (`mov $0x87a7d8,%eax; lea
-// -0xbfec(%ebp),%ecx; inc %ecx; dec %edx`); ours counts an index.
+// auto_inline(off)` around them gives the calls. Wave 6 found: the length
+// of a section is size * count in that order (SEC_LEN), the loop of the
+// triggers is a `for` with the count (an `if` with a `do` loop makes VC6
+// copy the body), the loop of the doors counts down with two pointers.
+// Left: (1) retail has 0 in esi from the start (`xor %esi,%esi; mov
+// %esi,-0x14(%ebp)`) and pushes esi for each 0 up to the load of
+// SetFilePointer; it pushes edi after the test of the handle, and the
+// first failure jumps to its own exit at the end (`mov %esi,%eax`); ours
+// has `movl $0,-0x14(%ebp)`, pushes edi at the start and has a `ret` after
+// the test. A second store of 0 (`n = 0`) gives the zero register, but
+// retail has no such store. Tried: a goto to a second `return result` at
+// the end, `i = 0` as the first argument of the 0s, result as an argument.
+// (2) n is at -0xc and the pointer of the triggers in the slot of name
+// (ours -4 and -0xc). (3) Retail loads the header values +0x3c, +0x40 and
+// +0x44 before the first store, and +0x48 after it; ours loads +0x3c,
+// +0x48, +0x40 (three locals for the first loads change nothing).
 int ReadSaveGame(char *name)
 {
     int result;
@@ -397,6 +406,7 @@ int ReadSaveGame(char *name)
     int disk;
     HANDLE f;
     int i;
+    int cnt;
     char *p;
     DWORD m;
     char trig[0x18];
@@ -424,12 +434,18 @@ int ReadSaveGame(char *name)
     if (GetUnknown70dde0() != FIELD(header, 0x38, int))
         goto done;
     file_SetDiskFirst(disk);
-    g_7fc4c4 = FIELD(header, 0x3c, int);
-    g_80e0d0 = FIELD(header, 0x48, int);
-    g_8172d8 = FIELD(header, 0x40, int);
-    g_80dacc = FIELD(header, 0x44, int);
-    g_626008 = FIELD(header, 0x4c, int);
-    g_Frame = FIELD(header, 0x50, int);
+    {
+        int v3c = FIELD(header, 0x3c, int);
+        int v40 = FIELD(header, 0x40, int);
+        int v44 = FIELD(header, 0x44, int);
+
+        g_7fc4c4 = v3c;
+        g_80e0d0 = FIELD(header, 0x48, int);
+        g_8172d8 = v40;
+        g_80dacc = v44;
+        g_626008 = FIELD(header, 0x4c, int);
+        g_Frame = FIELD(header, 0x50, int);
+    }
     if (!ReadObjectSections(f, header))
         goto done;
     if (!ReadPlayerSection(f, header))
@@ -452,17 +468,14 @@ int ReadSaveGame(char *name)
         goto done;
     p = (char *)g_Triggers;
     SetFilePointer(f, SEC_OFS(header, 0x208), 0, FILE_BEGIN);
-    disk = FIELD(header, 0x20c, int);
-    if (disk) {
-        do {
-            memcpy(trig, p, sizeof(trig));
-            ReadFile(f, p, FIELD(header, 0x210, int), &n, 0);
-            if (n != FIELD(header, 0x210, DWORD))
-                goto done;
-            FIELD(p, 0x08, int) = FIELD(trig, 0x08, int);
-            FIELD(p, 0x04, int) = FIELD(trig, 0x04, int);
-            p += 0x18;
-        } while (--disk);
+    for (disk = FIELD(header, 0x20c, int); disk; disk--) {
+        memcpy(trig, p, sizeof(trig));
+        ReadFile(f, p, FIELD(header, 0x210, int), &n, 0);
+        if (n != FIELD(header, 0x210, DWORD))
+            goto done;
+        FIELD(p, 0x04, int) = FIELD(trig, 0x04, int);
+        FIELD(p, 0x08, int) = FIELD(trig, 0x08, int);
+        p += 0x18;
     }
     g_NumTriggers = FIELD(header, 0x20c, int);
     m = SEC_LEN(header, 0x218);
@@ -480,9 +493,14 @@ int ReadSaveGame(char *name)
     ReadFile(f, doors, m, &n, 0);
     if (m != n)
         goto done;
-    for (i = 0; i < FIELD(header, 0x25c, int); i++)
-        if (g_Doors[i].obj)
-            g_Doors[i].state = doors[i];
+    {
+        DOOR *d = g_Doors;
+        unsigned char *s = doors;
+
+        for (cnt = FIELD(header, 0x25c, int); cnt > 0; cnt--, d++, s++)
+            if (d->obj)
+                d->state = *s;
+    }
     if (!ReadRoundsSection(f, header))
         goto done;
     m = SEC_LEN(header, 0x278);

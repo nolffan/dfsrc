@@ -312,12 +312,22 @@ static ACTIONFUNC *FindActionFunc(char *name)
 }
 
 // 0x401690
-// near: ours keeps the constant 0 in edi for the whole function (the
-// "g_CurAction = 0" of "end" makes the allocator do it; without that store
-// the tests are retail's "mov; test"). Retail stores the zero in eax that
-// the _stricmp returned. Also the two "delaystart"/"delay" blocks share
-// their atoi tails in the other direction (retail jumps from the first
-// block into the second).
+// near (2296 of 2352 bytes). Wave 6 found: "function" keeps the count of
+// its parameters (tokens->count - 2) in a local and the switch is on that
+// local (cases 1 to 4); before, the switch was on tokens->count.
+// Left: ours keeps the constant 0 in edi for the whole function (the
+// "g_CurAction = 0" of "end" and the "i = 0" of the function search share
+// it; without that store the tests are retail's "mov; test"). Retail
+// stores the eax that _stricmp returned (it knows that eax is 0 and has no
+// `xor %eax,%eax` before the `ret`), and edi is only the index of the
+// function search. Because of the zero register, ours merges the error
+// block of "soundsetend" with that of "ctrlreg", and the two
+// "delaystart" blocks share their atoi tails in the other direction
+// (retail jumps from the first block into the second). Tried for the
+// store: `return (int)(g_CurAction = 0)`, the 0 through a local, the
+// result of _stricmp through a local (VC6 makes it the constant again);
+// the function search with a result local, with a `break`, and with an
+// index function (adds a test of the index).
 int ParseAction(TOKENS *tokens, int unused, char *prefix)
 {
     char name[64];
@@ -325,6 +335,7 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
     char *key;
     ACTION *action;
     ACTIONFUNC *func;
+    int n;
 
     if (tokens) {
     key = tokens->token[0];
@@ -408,25 +419,26 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
             return 0;
         }
         g_CurAction->handler = func->handler;
-        if (tokens->count - 2 < func->params) {
+        n = tokens->count - 2;
+        if (n < func->params) {
             sprintf(msg, "Couldn't find %s (%s) for action (%s)", "bad function params", tokens->token[1], g_CurAction->name);
             Error(msg);
             return 1;
         }
-        switch (tokens->count) {
-        case 3:
+        switch (n) {
+        case 1:
             g_CurAction->param = atoi(tokens->token[2]);
             break;
-        case 4:
+        case 2:
             g_CurAction->param = atoi(tokens->token[2]) << 16;
             g_CurAction->param |= atoi(tokens->token[3]) & 0xffff;
             break;
-        case 5:
+        case 3:
             g_CurAction->param = atoi(tokens->token[2]) << 16;
             g_CurAction->param |= (unsigned char)atoi(tokens->token[3]) << 8;
             g_CurAction->param |= atoi(tokens->token[4]) & 0xff;
             break;
-        case 6:
+        case 4:
             g_CurAction->param = atoi(tokens->token[2]) << 24;
             g_CurAction->param |= (atoi(tokens->token[3]) & 0xff) << 16;
             g_CurAction->param |= (unsigned char)atoi(tokens->token[4]) << 8;

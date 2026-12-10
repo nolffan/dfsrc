@@ -82,7 +82,9 @@ void button_DrawRect(int x0, int y0, int x1, int y1, unsigned long color)
  * local for the sum, the order of the declarations. The same statement
  * gives retail's code in button_DrawText. Wave 5: a block local for the
  * old *x (668 bytes), a local for unknownd4 (647), the image test as a
- * nested if (no change). */
+ * nested if (no change). Wave 6: more forms of the statement (no change);
+ * the flags /O2 only are correct for this file (SP4 and /G5 give no
+ * function more). */
 void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
 {
     int align;
@@ -589,7 +591,9 @@ void button_Timer(void)
  * has `mov %al,%dl` (the open movsbl class of helicopter.cpp FreeBay).
  * Tried: `(char)f & 4u`, `/ 2`, a char local, an inline function with a
  * char parameter, a dead use of `(char)f` (this gives the movsbl, but with
- * other registers and `shr; and $2`). */
+ * other registers and `shr; and $2`). Wave 6: a char local with a cast to
+ * int at the use, `(int)(char)f`, `/ 2` on the masked value (no change);
+ * SP4 and /G5 give the same code. */
 void button_UpdateAll(WNDPRIM *w)
 {
     int i, n;

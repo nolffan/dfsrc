@@ -909,7 +909,9 @@ extern "C" void PlayDialog(DLGSOUND *sound);                 // 0x4bda00 (dbf.cp
 // late and leaves al unused, then `decb 0x1fe(%ebx)`; ours stores s.sound
 // first and decrements al). Tried: other orders of the stores of s, s.sound
 // read again from def (a reload), the test and the decrement with other
-// types, a volatile decrement (load, dec, store).
+// types, a volatile decrement (load, dec, store). Wave 6 (no change): the
+// store of 60 without volatile, the decrement through a second pointer
+// (obj + 0x1a4, the weapon), the decrement and the test as two statements.
 void EwepPlace(OBJECT *obj)
 {
     char *def;
@@ -1229,38 +1231,49 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
     g_AnimRegs[1] = 0;
 }
 
+// The place of the vehicle veh as the place of the eye, and its matrix.
+inline void PlainEye(PLACE *out, MATRIX *m, OBJECT *veh)
+{
+    out->pos = veh->pos;
+    out->angle.x = veh->yaw;
+    out->angle.y = veh->pitch;
+    out->angle.z = veh->roll;
+    PlaceMatrix(m, out);
+}
+
 // 0x4d3f30: the place of the eye of the weapon w (the weapon of the
 // vehicle veh when it is 0): the user point pt (or the point of its
 // definition) of its model, else the place of veh.
-// near: retail keeps two copies of the place of veh (one for a weapon
-// without a model or point); ours merges them into one. In retail the
-// first two uses are one copy (the first jumps into it after `lea
-// 8(%esi),%eax; mov %eax,%ecx`), the third has other registers (out is
-// loaded first). Tried (wave 3): an inline function for the three uses,
-// the third (or the second and third) written out, a dead trace at the
-// start or the end of the third: VC6 merges all three each time.
+// The place of veh is written three times (PlainEye). VC6 merges the
+// first into the second after the address of the position, and keeps the
+// third, only when the test of w jumps into the block of the test of its
+// definition (`if (!w) goto plain;`): with `!w || !def` it merges all.
 void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USERPOINT *pt)
 {
     WEAPONDEF *def;
     MODEL *model;
     char point;
 
-    if (!veh->def)
-        goto plain;
+    if (!veh->def) {
+        PlainEye(out, m, veh);
+        return;
+    }
     if (DEFFIELD(veh->def, 0x118))
         ((void (*)(OBJECT *))DEFFIELD(veh->def, 0x118))(veh);
     if (!w)
         w = (WEAPON *)((char *)veh + 0x1a4);
-    if (!w || (def = w->def) == 0)
+    if (!w)
         goto plain;
+    def = w->def;
+    if (!def) {
+plain:
+        PlainEye(out, m, veh);
+        return;
+    }
     model = def->model;
     point = def->point;
     if (!point || !model) {
-        out->pos = veh->pos;
-        out->angle.x = veh->yaw;
-        out->angle.y = veh->pitch;
-        out->angle.z = veh->roll;
-        PlaceMatrix(m, out);
+        PlainEye(out, m, veh);
         return;
     }
     if (!pt) {
@@ -1270,13 +1283,6 @@ void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USER
     }
     UpdateObjMatrix(veh);
     PartPointPlace(&out->pos, OBJMATRIX(veh), dir, veh, pt, model);
-    PlaceMatrix(m, out);
-    return;
-plain:
-    out->pos = veh->pos;
-    out->angle.x = veh->yaw;
-    out->angle.y = veh->pitch;
-    out->angle.z = veh->roll;
     PlaceMatrix(m, out);
 }
 

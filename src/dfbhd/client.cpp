@@ -733,7 +733,12 @@ void SendLoadout(char id, char *list)
 // read, a positive if. Only a signed % 2 gives the xor form. Wave 5 (no
 // change): a MARK copy as a local, a MARK argument by value of an inline
 // function, an inline function that returns the byte as an unsigned int,
-// two unsigned locals, an unsigned % 2.
+// two unsigned locals, an unsigned % 2. Wave 6 (all give `mov ...,%al`):
+// an unsigned char array with `(b >> 1) & 1`, `(b & 2) >> 1`, `(b & 2) !=
+// 0`, `(b / 2) & 1`; an int or unsigned local of the byte; bit fields of
+// unsigned int and unsigned short at the byte; a volatile byte and a
+// volatile MARK. VC6 narrows each load that only a shift and a mask read.
+// SendUseDoor 0x426510 has the same cause (a load that is not narrowed).
 int IsMarked2(OBJECT *obj)
 {
     if (!obj)
@@ -765,7 +770,11 @@ void ClearMark(OBJECT *obj)
 // near: retail loads the state of the door as a dword and stores it before
 // the index of the object. Tried (no change): int locals for the state and
 // the index, the state written first, a DOOR pointer, a short pointer,
-// MSGTRACE after the state.
+// MSGTRACE after the state. Wave 6: retail has `mov g_Doors(,%ecx,8),%ecx`
+// after the division, then the stores `%cx` to +2, `%dx` to +0. Tried (all
+// load a word, `mov ...,%dx`): an inline writer with an int parameter (in
+// the two orders), an inline reader of the state, one inline function for
+// the two words, a volatile read of the state, a cast to unsigned short.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;

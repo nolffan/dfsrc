@@ -112,7 +112,9 @@ void ScriptTrace(unsigned char *pc, VM *vm)
 /* 0x561fb0
  * near: retail gives row + 1 with lea (row stays in esi); this gives inc.
  * Tried: a local r = row + 1 (in the block or at the top), a dead use of
- * row after the block, row++ after the call. */
+ * row after the block, row++ after the call. Wave 6: a use of row that
+ * only the optimizer removes (`{ int t = 0; if (t) use(row); }`) after the
+ * call (no change). */
 void DbgNoSource(int row)
 {
     char buf[128];

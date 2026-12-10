@@ -1964,6 +1964,34 @@ file.
   the globals members of one structure; do not use `volatile`. pcx.c's
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
+* `(i + 1) & 0xff` in `int` arithmetic gives `inc; and $0xff` in the
+  register of the index. `(unsigned char)(i + 1)` uses one more register
+  (rstream1.cpp's `CWaveTables::Value` 0x536dc0).
+* Three written copies of one block (an inline function that is called
+  three times): VC6 merges the copies when the tests before them are one
+  condition (`!w || !def`). It keeps the third copy when the first test
+  is a `goto` into the block of the second test (`if (!w) goto plain;
+  def = w->def; if (!def) { plain: ... }`) (arty.cpp's VehicleEye
+  0x4d3f30).
+* A use of the address of a parameter that only the optimizer removes
+  (`{ int t = 0; if (t) Trace(&n); }`) keeps the parameter in its stack
+  slot and changes the value that gets the callee-saved register
+  (player.cpp's SelectSlotWeapon 0x489680).
+* `% 25` is always an `idiv`, also when the quotient is there; `/ 25` is
+  the multiplication by the reciprocal.
+* VC6 strength-reduces `(0xff - i) * 2` in each source form (inline
+  functions, loop forms, a second counter). Only a form that is not
+  linear (`i ^ 0xff`) stops it (the `CWaveTables` constructor 0x536b20).
+* `if (n) { do { ... } while (--n); }` with a `goto` out of the body makes
+  VC6 copy the body; `for (n = count; n; n--)` gives one copy with the
+  count in a stack slot (mapfile.cpp's ReadSaveGame 0x46e4a0).
+* A `switch` on `count - 2` gives `dec %eax; cmp $3,%eax` when the
+  difference is in a local that an earlier comparison uses; a `switch` on
+  `count` gives `lea -3(%ecx),%eax` (action.cpp's ParseAction 0x401690).
+* After `test %eax,%eax; jne`, VC6 knows that eax is 0 and removes the
+  `xor %eax,%eax` of a `return 0`. But a store of 0 in the same block
+  uses a zero register of the full function if another 0 (a loop index)
+  can share it (ParseAction; no source form found that stops this).
 
 * Two `if` statements with the same test, one after the other (`if
   (full) { A } else { B }  if (full) { C }`): VC6 joins them. It puts the
