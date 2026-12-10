@@ -1065,7 +1065,10 @@ typedef struct BONEMODEL {
  * slot of the argument -pt[2] of FTranslation) before it stores pt[2];
  * ours stores and loads pt[2] first. Tried: the pivot as a structure copy,
  * the three stores in the other order, the stores in the arguments, a
- * pointer to the part, three scalars (three sets of names).
+ * pointer to the part, three scalars (three sets of names). Wave 6: float
+ * locals x, y, z or a structure copy (memcpy) with the stores written in
+ * the arguments (`-(pt[2] = z)`) give more differences (607 bytes, or
+ * other registers).
  * The sums of the position are retail's with a float local for the first
  * addition of each (and a `volatile` read of v[1]). */
 /* 0x413a40: the matrices of the parts of model from the bones of the anim

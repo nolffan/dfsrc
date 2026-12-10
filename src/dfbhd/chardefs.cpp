@@ -356,10 +356,10 @@ int ClipSphere(VIEW *v, VECTOR *p, int r)
 // The bit of an attribute name; 0 for an unknown name.
 static inline int AttrBit(char *name)
 {
-    ATTRNAME *a;
+    ATTRNAME *a = g_AttrNames;
 
     if (name) {
-        for (a = g_AttrNames; a->name[0]; a++) {
+        for (; a->name[0]; a++) {
             if (!_stricmp(a->name, name))
                 return a->bit;
         }
@@ -367,9 +367,6 @@ static inline int AttrBit(char *name)
     return 0;
 }
 
-// near (859/856 bytes): retail ends the loop with "cmp $0xe" on i (in its
-// stack slot); ours compares the pointer c with its end (0x6d4). Tried:
-// "c->id = ++i", "i++; c->id = i".
 // 0x418a20: reads the 14 character classes of "charattr.def".
 int LoadCharAttrs(void)
 {
@@ -382,11 +379,10 @@ int LoadCharAttrs(void)
     i = 0;
     memset(g_CharAttrs, 0, sizeof(g_CharAttrs));
     if (CfgOpen("charattr.def", &f)) {
-        for (; i < 14; i++) {
+        for (c = g_CharAttrs; i < 14; i++, c++) {
             sprintf(g_CharSection, "CHARACTER%d", i + 1);
             if (!CfgFindSection(g_CharSection, &f))
                 break;
-            c = &g_CharAttrs[i];
             c->used = 1;
             CfgGetValue(g_CharSection, "STEALTH", 0, 0, &c->stealth, 2, 1, &f);
             CfgGetValue(g_CharSection, "HPBONUS", 0, 0, &c->hpbonus, 2, 1, &f);
