@@ -748,6 +748,18 @@ void MatrixRow0(D3DXMATRIX *m, D3DXVECTOR3 *v);              // 0x55e310 (fixmat
             (v)[2] = 1e-7f;                                                    \
     }
 
+// The same with the reciprocal of the depth in the local w.
+#define SEA_DEPTH2(v, d, w)                                                    \
+    {                                                                          \
+        w = 1.0f / (d);                                                        \
+        (v)[3] = w;                                                            \
+        (v)[2] = ((d) * g_64d350 - g_64d354) * w;                              \
+        if ((v)[2] > 0.999969482421875f)                                       \
+            (v)[2] = 0.9999695f;                                               \
+        if ((v)[2] < 1e-7f)                                                    \
+            (v)[2] = 1e-7f;                                                    \
+    }
+
 extern "C" void SinCos(int angle, int *sin, int *cos);       // 0x55e750 (fixmath.cpp)
 
 // The texture coordinates (u, v) of the slot uv (6: the first texture, 8:
@@ -803,6 +815,60 @@ struct SEAPLANEROWS {
     ~SEAPLANEROWS() {}
 };
 
+// The direction in the world of the ray through the point (x, y) of the
+// projection (-1..1), with the inverse inv of the view matrix.
+inline D3DXVECTOR3 ViewRay(float x, float y, D3DXMATRIX &inv)
+{
+    D3DXVECTOR3 r;
+    D3DXVECTOR3 v;
+
+    v.x = x;
+    v.y = y;
+    v.z = 1.0f;
+    v.x /= g_Unknownb79eb8._11;
+    v.y /= g_Unknownb79eb8._22;
+    r.x = inv._11 * v.x + inv._21 * v.y + inv._31 * v.z;
+    r.y = inv._12 * v.x + inv._22 * v.y + inv._32 * v.z;
+    r.z = inv._13 * v.x + inv._23 * v.y + inv._33 * v.z;
+    return r;
+}
+
+// The point (sx, sy) of the view in the units of the projection (-1..1).
+inline void SeaView(float sx, float sy, float *vx, float *vy)
+{
+    float w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
+    float cy = (float)CAMI(0x48);
+    float h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
+    float cx = (float)CAMI(0x44);
+
+    *vx = (sx - cx) / w2;
+    *vy = -((sy - cy) / h2);
+}
+
+// The direction in the world of the ray through the point (sx, sy) of the
+// view.
+inline D3DXVECTOR3 SeaRay(float sx, float sy, D3DXMATRIX &inv)
+{
+    float w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
+    float cy = (float)CAMI(0x48);
+    float h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
+    float cx = (float)CAMI(0x44);
+
+    return ViewRay((sx - cx) / w2, -((sy - cy) / h2), inv);
+}
+
+// near (wave 6): 3851 of 3959 bytes; the frame is 0x128, retail's 0x140.
+// The rays are the inline functions SeaView and ViewRay (see DrawSeaWaves).
+// What is left, in order:
+// - 0x51f4a0..: the counter of the clip loop is in memory in retail (-4),
+//   in esi in ours.
+// - 0x51f560, 0x51f640: retail saves the view x after `fdiv` and the view
+//   y after `fchs` (fa, ga, fb, gb), ours saves them at other places.
+// - The alpha and the colour of kind 1 and 2 are in memory in retail
+//   (`mov %eax,S; movl $0,S; movl $0xff,S`), in edi and ecx in ours.
+// Done in wave 6 (real errors): t has no start value, the row count is a
+// difference of pointers to rows (one division by 120 bytes), the strip
+// test is `end - first >= 2`.
 // 0x51f300 (near): the plane of the sea at the height water, in rows of
 // three vertices from the horizon to the eye (as DrawSeaWaves), with the
 // colours of kind (1: color and the fog, 2 and 3: from the angle of the
@@ -828,7 +894,6 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
     float clip[5];
     SEAHORIZON hz;
     D3DXMATRIX inv;
-    float w2, h2, cx, cy;
     float fa, ga, fb, gb;
     D3DXVECTOR3 da, db, v;
     float t, ta, tb, tm;
@@ -855,7 +920,6 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
     y = hz.y;
     inv = *FMatrixInvert(&VFM);
     phase = 0;
-    t = 0;
     for (;;) {
         int i;
 
@@ -871,37 +935,22 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
             if (!*(int *)&clip[4])
                 break;
         }
-        w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
-        cx = (float)CAMI(0x44);
-        cy = (float)CAMI(0x48);
-        fa = (clip[0] - cx) / w2;
-        h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
-        ga = -((clip[1] - cy) / h2);
-        da.x = inv._21 * (ga / g_Unknownb79eb8._22) + inv._11 * (fa / g_Unknownb79eb8._11) + inv._31;
-        da.y = inv._12 * (fa / g_Unknownb79eb8._11) + inv._22 * (ga / g_Unknownb79eb8._22) + inv._32;
-        da.z = inv._13 * (fa / g_Unknownb79eb8._11) + inv._23 * (ga / g_Unknownb79eb8._22) + inv._33;
-        if (da.y == 0.0f) {
-            X = da.x;
-            Z = da.z;
-        } else {
-            t = -((ez - water * (1.0f / 65536.0f)) / da.y);
-            X = da.x * t;
-            Z = da.z * t;
+        SeaView(clip[0], clip[1], &fa, &ga);
+        da = ViewRay(fa, ga, inv);
+        v = da;
+        if (v.y != 0.0f) {
+            t = -((ez - water * (1.0f / 65536.0f)) / v.y);
+            v *= t;
         }
         ta = t;
-        ua = (X + ex) * 0.015625f;
-        va = (Z + ey) * 0.015625f;
-        fb = (clip[2] - cx) / w2;
-        gb = -((clip[3] - cy) / h2);
-        db.x = inv._21 * (gb / g_Unknownb79eb8._22) + inv._11 * (fb / g_Unknownb79eb8._11) + inv._31;
-        db.y = inv._12 * (fb / g_Unknownb79eb8._11) + inv._22 * (gb / g_Unknownb79eb8._22) + inv._32;
-        db.z = inv._13 * (fb / g_Unknownb79eb8._11) + inv._23 * (gb / g_Unknownb79eb8._22) + inv._33;
+        ua = (v.x + ex) * 0.015625f;
+        va = (v.z + ey) * 0.015625f;
+        SeaView(clip[2], clip[3], &fb, &gb);
+        db = ViewRay(fb, gb, inv);
         v = db;
-        if (db.y != 0.0f) {
-            t = -((ez - water * (1.0f / 65536.0f)) / db.y);
-            v.x = db.x * t;
-            v.y = t * db.y;
-            v.z = db.z * t;
+        if (v.y != 0.0f) {
+            t = -((ez - water * (1.0f / 65536.0f)) / v.y);
+            v *= t;
         }
         tb = t;
         ub = (v.x + ex) * 0.015625f;
@@ -1030,30 +1079,22 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
             D3DXVECTOR3 e;
             float u2a, v2a, u2b, v2b;
 
-            e.x = inv._21 * (ga / g_Unknownb79eb8._22) + inv._11 * (fa / g_Unknownb79eb8._11) + inv._31;
-            e.y = inv._12 * (fa / g_Unknownb79eb8._11) + inv._22 * (ga / g_Unknownb79eb8._22) + inv._32;
-            e.z = inv._13 * (fa / g_Unknownb79eb8._11) + inv._23 * (ga / g_Unknownb79eb8._22) + inv._33;
-            if (e.y == 0.0f) {
-                X = e.x;
-                Z = e.z;
-            } else {
+            e = ViewRay(fa, ga, inv);
+            if (e.y != 0.0f) {
                 t = -((ez - d * (1.0f / 65536.0f)) / e.y);
-                X = e.x * t;
-                Z = e.z * t;
+                e *= t;
             }
+            X = e.x;
+            Z = e.z;
             u2a = (X + ex) * b;
             v2a = (Z + ey) * b;
-            e.x = inv._21 * (gb / g_Unknownb79eb8._22) + inv._11 * (fb / g_Unknownb79eb8._11) + inv._31;
-            e.y = inv._12 * (fb / g_Unknownb79eb8._11) + inv._22 * (gb / g_Unknownb79eb8._22) + inv._32;
-            e.z = inv._13 * (fb / g_Unknownb79eb8._11) + inv._23 * (gb / g_Unknownb79eb8._22) + inv._33;
-            if (e.y == 0.0f) {
-                X = e.x;
-                Z = e.z;
-            } else {
+            e = ViewRay(fb, gb, inv);
+            if (e.y != 0.0f) {
                 t = -((ez - d * (1.0f / 65536.0f)) / e.y);
-                X = e.x * t;
-                Z = e.z * t;
+                e *= t;
             }
+            X = e.x;
+            Z = e.z;
             u2b = (X + ex) * b;
             v2b = (Z + ey) * b;
             row[9] = v2a;
@@ -1074,7 +1115,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
         x += step * hz.nx;
         y += step * hz.ny;
     }
-    n = (row - s.v[0]) / 30;
+    n = (float (*)[30])row - s.v;
     if (n < 2)
         return;
     first = 0;
@@ -1095,7 +1136,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
         }
         SEA_SHIFT(s.v, first, end, 6, cu, cv, +=);
         SEA_SHIFT(s.v, first, end, 8, cu1, cv1, +=);
-        if (end - first > 1) {
+        if (end - first >= 2) {
             Ghw_DrawIndexed(D3DPT_TRIANGLESTRIP, (GVERTEX *)s.v[first], end * 3 - base, strip,
                             (end - first) * 8 - 10);
             g_SeaTris += end * 3 - base;
@@ -1109,18 +1150,45 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
     } while (first < n);
 }
 
+// near (wave 6): 2426 of 2466 bytes; the frame is 0x11c, retail's 0x124.
+// The form of the rays is found (the inline SeaRay with a vector for the
+// point of the view, two named vectors da and db, one vector p that is
+// scaled, D3DXVec3Length for the alpha). What is left, in order:
+// - 0x520681: retail copies t to tb (-0x5c) after the second ray; ours
+//   uses the slot of t for tb. The registers of the first row stores
+//   (row[1], row[6], row[0], row[7]) change with it. t in the loop body
+//   or in the function gives the same code.
+// - 0x520821: retail keeps the scaled p.z on the FPU stack to the end of
+//   the alpha statement (`fmul %st(2),%st` ... `fstp %st(1)`); ours
+//   multiplies in its place (`fmulp %st,%st(2)`). A float local for the
+//   scaled z gives the same code as `p *= t`.
+// - 0x5205c6: in the second ray, retail loads inv._11 and multiplies by
+//   the view x on the stack; ours copies the view x and multiplies by
+//   inv._11.
+// - Retail has two slots more (-0x9c and -0xe0, never referenced), and da
+//   is at -0x7c and db at -0x8c (ours the reverse).
+// - `volatile float rhw` gives retail's store and loads of 1 / ta (-8); a
+//   plain local is copied into the compare (two loads).
+// - The bump stores (0x5209a1..0x5209f9) and the strip loop have other
+//   registers; the cause can be the differences before them.
+// Done in wave 6 (real errors): the alpha uses the y of the scaled ray
+// (ours used z), t has no start value, 0.9f * 0.75f (not 0.675f), q * 0.5f
+// and then * 0.0078125f as two multiplications, the row count as a
+// difference of pointers to rows (one division by 192 bytes), the strip
+// loop as a `while` with `end = first + 5; if (end > n) end = n;`, the
+// device is read before the static rows.
 // 0x520290 (near): the waves of the sea at the height water, in rows of
 // three vertices from the horizon to the eye: the step between two rows
 // grows with the distance; the rows are drawn as strips of at most five
 // rows. under is set when the eye is under the water.
 void DrawSeaWaves(int water, int under)
 {
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
     static SEAWAVEROWS s;
     static unsigned short strip[] = {
         3, 0, 4, 1, 5, 2, 2, 6, 6, 3, 7, 4, 8, 5, 5, 9, 9, 6, 10, 7,
         11, 8, 8, 12, 12, 9, 13, 10, 14, 11, 11, 15, 15, 12, 16, 13, 17, 14, 14, 18
     };
-    IDirect3DDevice8 *dev = Ghw_GetDevice();
     float *row = s.v[0];
     float ex, ey, ez;
     float h;
@@ -1130,14 +1198,12 @@ void DrawSeaWaves(int water, int under)
     float clip[5];
     SEAHORIZON hz;
     D3DXMATRIX inv;
-    float w2, h2, cx, cy;
-    float fa, ga;
-    D3DXVECTOR3 da, db;
-    float t, ta, tb, tm;
+    D3DXVECTOR3 p;
+    float ta, tb, tm;
     float ua, va, ub, vb;
-    float X, Z;
     float a;
     float q;
+    volatile float rhw;
     int alpha, spec;
     DWORD rgb;
     float sc;
@@ -1160,9 +1226,9 @@ void DrawSeaWaves(int water, int under)
     x = hz.x;
     y = hz.y;
     inv = *FMatrixInvert(&VFM);
-    t = 0;
     for (;;) {
         int i;
+        float t;
 
         ClipToMap(x, y, k, clip);
         if (!*(int *)&clip[4]) {
@@ -1176,47 +1242,31 @@ void DrawSeaWaves(int water, int under)
             if (!*(int *)&clip[4])
                 break;
         }
-        w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
-        cy = (float)CAMI(0x48);
-        h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
-        cx = (float)CAMI(0x44);
-        fa = (clip[0] - cx) / w2 / g_Unknownb79eb8._11;
-        ga = -((clip[1] - cy) / h2) / g_Unknownb79eb8._22;
-        da.x = inv._11 * fa + inv._21 * ga + inv._31;
-        da.y = inv._12 * fa + inv._22 * ga + inv._32;
-        da.z = inv._13 * fa + inv._23 * ga + inv._33;
-        if (da.y == 0.0f) {
-            X = da.x;
-            Z = da.z;
-        } else {
-            t = -((ez - water * (1.0f / 65536.0f)) / da.y);
-            X = da.x * t;
-            Z = da.z * t;
+        D3DXVECTOR3 da = SeaRay(clip[0], clip[1], inv);
+
+        p = da;
+        if (p.y != 0.0f) {
+            t = -((ez - water * (1.0f / 65536.0f)) / p.y);
+            p *= t;
         }
         ta = t;
-        ua = (X + ex) * 0.03125f;
-        va = (Z + ey) * 0.03125f;
-        fa = (clip[2] - cx) / w2 / g_Unknownb79eb8._11;
-        ga = -((clip[3] - cy) / h2) / g_Unknownb79eb8._22;
-        db.x = inv._11 * fa + inv._21 * ga + inv._31;
-        db.y = inv._12 * fa + inv._22 * ga + inv._32;
-        db.z = inv._13 * fa + inv._23 * ga + inv._33;
-        if (db.y == 0.0f) {
-            X = db.x;
-            Z = db.z;
-        } else {
-            t = -((ez - water * (1.0f / 65536.0f)) / db.y);
-            X = db.x * t;
-            Z = db.z * t;
+        ua = (p.x + ex) * 0.03125f;
+        va = (p.z + ey) * 0.03125f;
+        D3DXVECTOR3 db = SeaRay(clip[2], clip[3], inv);
+
+        p = db;
+        if (p.y != 0.0f) {
+            t = -((ez - water * (1.0f / 65536.0f)) / p.y);
+            p *= t;
         }
         tb = t;
-        ub = (X + ex) * 0.03125f;
-        vb = (Z + ey) * 0.03125f;
+        ub = (p.x + ex) * 0.03125f;
+        vb = (p.z + ey) * 0.03125f;
         row[1] = clip[1];
         row[6] = ua;
         row[0] = clip[0];
         row[7] = va;
-        SEA_DEPTH(row, ta);
+        SEA_DEPTH2(row, ta, rhw);
         row[0x10] = (clip[2] + clip[0]) * 0.5f;
         row[0x11] = (clip[3] + clip[1]) * 0.5f;
         row[0x16] = (ub + ua) * 0.5f;
@@ -1228,8 +1278,8 @@ void DrawSeaWaves(int water, int under)
         row[0x21] = clip[3];
         row[0x27] = vb;
         SEA_DEPTH(row + 0x20, tb);
-        a = (float)fabs(db.z) / (float)sqrt(db.x * db.x + db.y * db.y + db.z * db.z);
-        alpha = (int)((a * 0.675f) * 255.0f);
+        a = (float)fabs(p.y) / D3DXVec3Length(&p);
+        alpha = (int)((a * (0.9f * 0.75f)) * 255.0f);
         if (alpha < 0)
             alpha = 0;
         else if (alpha > 0xff)
@@ -1251,15 +1301,16 @@ void DrawSeaWaves(int water, int under)
             spec = 0;
         else if (spec > 0xff)
             spec = 0xff;
-        *(DWORD *)&row[0x24] = *(DWORD *)&row[0x14] = *(DWORD *)&row[4] = alpha << 24 | rgb;
-        *(DWORD *)&row[0x25] = *(DWORD *)&row[0x15] = *(DWORD *)&row[5] = spec << 24;
+        *(DWORD *)&row[4] = *(DWORD *)&row[0x14] = *(DWORD *)&row[0x24] = alpha << 24 | rgb;
+        *(DWORD *)&row[5] = *(DWORD *)&row[0x15] = *(DWORD *)&row[0x25] = spec << 24;
         q = 300.0f / ta + 0.15f;
         if (q > 2.0f)
             q = 2.0f;
-        sc = 1.0f - q * 0.5f * 0.0078125f;
+        q = q * 0.5f;
+        sc = 1.0f - q * 0.0078125f;
         MatrixRow2(&g_b808c8, &r2);
         MatrixRow0(&g_b808c8, &r0);
-        q = row[3];
+        q = rhw;
         if (q > 0.05f)
             q = 0.05f;
         r2 *= q * -3.0f;
@@ -1304,14 +1355,16 @@ void DrawSeaWaves(int water, int under)
         x += step * hz.nx;
         y += step * hz.ny;
     }
-    n = (row - s.v[0]) / 48;
+    n = (float (*)[48])row - s.v;
     if (n < 2)
         return;
     first = 0;
-    end = n < 5 ? n : 5;
+    end = 5;
+    if (n < end)
+        end = n;
     base = 0;
-    do {
-        if (end - first > 1) {
+    while (first < n) {
+        if (end - first >= 2) {
             int count = (end - first) * 8 - 10;
             unsigned start;
             float *dst;
@@ -1331,8 +1384,10 @@ void DrawSeaWaves(int water, int under)
         }
         first += 4;
         base += 12;
-        end = first + 5 < n ? first + 5 : n;
-    } while (first < n);
+        end = first + 5;
+        if (end > n)
+            end = n;
+    }
 }
 
 // 0x520c50: the sea, seen from over it (under 0) or from under it
