@@ -906,7 +906,14 @@ void gate_SockError(void)
 
 /* 0x5ba000 (near: registers; retail counts down in ebp, keeps data in a
  * stack slot of its own (push ecx) and c in ecx; ours spills c. The copy
- * with the offset data - src is retail's): the datagram of len bytes of src in dst (*size bytes): a
+ * with the offset data - src is retail's. Wave 6: retail uses all seven
+ * registers in the first loop (thus data is in memory): c stays in cl,
+ * its copy in ebx gets `and $0xff`, and the `& 0xff` of the index is a
+ * second `and`. Ours always writes c to a parameter slot and reads 4
+ * bytes back, for each type of c (char, unsigned char, unsigned long with
+ * a byte store) and with `n = len` before the tests. With no c (`^
+ * (data[src - start] = *src)`) the byte stays in cl but there is only
+ * one `and`): the datagram of len bytes of src in dst (*size bytes): a
  * header of 4 bytes (the CRC; from 32 bytes it is hidden in the low bits
  * of the first 32 bytes, and the header has those bits). *size gets the
  * size of the datagram. */
@@ -1044,16 +1051,17 @@ int gate_Unpack(unsigned char *p, int n, unsigned char *dst, int *size)
     return 0;
 }
 
-/* 0x5ba290 (near: retail has 0x194 bytes of locals, WSADATA is 0x190;
- * an unused char[4], an err local and a dead branch with &err do not add
- * the 4 bytes):
- * starts Winsock 1.1. */
+/* 0x5ba290: starts Winsock 1.1. The local has 0x194 bytes in retail
+ * (WSADATA has 0x190 bytes; the last 4 bytes are not used). */
 int gate_Startup(void)
 {
-    WSADATA wsa;
+    struct {
+        WSADATA wsa;
+        int unused;
+    } data;
 
     if (!g_WSAInit) {
-        if (WSAStartup(0x101, &wsa))
+        if (WSAStartup(0x101, &data.wsa))
             return -1;
         g_WSAInit = 1;
     }

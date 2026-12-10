@@ -2076,6 +2076,19 @@ file.
   the slot, and the slot can be that of a dead parameter (`MsgObjLinks`
   0x431310: `mov %dx,0xe(%ebp)`).
 
+- A frame that is 4 bytes larger than its one structure (`gate_Startup`
+  0x5ba290: 0x194 bytes for a WSADATA of 0x190 bytes) is a larger local:
+  a structure with the known one and 4 more bytes gives retail's frame.
+  Unused separate locals do not add the bytes.
+- When each failure of a function has its own `close; return 0;` block
+  (not one nested `if` with a shared end), VC6 merges the blocks but the
+  registers of the locals change (`netfile_Load` 0x5bd680: f in esi, n
+  in edi as in retail).
+- VC6 gives the same code for all forms of `a * 25 + b` (operand order,
+  casts, locals, inline functions, pointer sums): the direction of the
+  `add` cannot be changed from the expression (`ReloadAction` 0x4c9d70,
+  not solved).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

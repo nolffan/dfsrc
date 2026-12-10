@@ -642,17 +642,18 @@ extern "C" int netfile_Exists(const char *name)
     return 1;
 }
 
-// 0x5bd680 (near: block order and registers; retail puts the success
-// after the shared close, and f in esi, n in edi. Tried: the success test
-// written as r != -1 && r == n, a goto to a success block at the end of
-// the function, a goto fail for r == -1; in wave 2: n declared before f,
-// the tests as two nested ifs with the free after them; in wave 5, all
-// with the same code as before: a do-while (0) with breaks, a goto fail
-// into the block of the free, the success test first with the free after
-// it; a single exit with buf = 0 after the free gives other code): the
-// file in a block of net_Alloc. First difference: retail 0x5bd694 keeps f
-// in esi and n in edi (ours the reverse); at 0x5bd6e4 retail jumps to the
-// success block (`je`), which is after the shared close.
+// 0x5bd680: the file in a block of net_Alloc.
+// near: only the sequence of the last two blocks. Retail has `je` to the
+// success block, which is after the free and the shared close; ours has
+// `jne` to the free, which is after the success block. The registers are
+// retail's (f in esi, n in edi) because each failure has its own close
+// and return.
+// Tried, all with the same code: the success test first (r != -1 && r ==
+// n) with the free after it, a goto to a success block at the end, two
+// separate tests of r, nested tests, a goto fail for the first failures
+// to a label at the end. A goto into the block of the free exchanges
+// the registers. A local object that closes the file in its destructor
+// and an inline function for the read give other code.
 extern "C" void *netfile_Load(const char *name, int *size)
 {
     HFILE f;
@@ -666,20 +667,23 @@ extern "C" void *netfile_Load(const char *name, int *size)
     if (f == HFILE_ERROR)
         return 0;
     n = _llseek(f, 0, 2);
-    if (n != -1 && n && _llseek(f, 0, 0) >= 0) {
-        buf = net_Alloc(n, 0, "file buffer (NetFile::Load)");
-        if (buf) {
-            r = _hread(f, buf, n);
-            if (r == -1 || r != n) {
-                net_Free(buf);
-            } else {
-                _lclose(f);
-                if (size)
-                    *size = n;
-                return buf;
-            }
-        }
+    if (n == -1 || !n || _llseek(f, 0, 0) < 0) {
+        _lclose(f);
+        return 0;
+    }
+    buf = net_Alloc(n, 0, "file buffer (NetFile::Load)");
+    if (!buf) {
+        _lclose(f);
+        return 0;
+    }
+    r = _hread(f, buf, n);
+    if (r == -1 || r != n) {
+        net_Free(buf);
+        _lclose(f);
+        return 0;
     }
     _lclose(f);
-    return 0;
+    if (size)
+        *size = n;
+    return buf;
 }

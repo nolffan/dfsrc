@@ -921,7 +921,10 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 // near: retail adds slot * 25 to index (ours: index to slot * 25). Tried:
 // index + slot * 25, a def local, slot * 5 * 5, index in a local,
 // 25 * slot, an inline function for the sum, a char parameter (as
-// clientmsg.cpp has it: worse).
+// clientmsg.cpp has it: worse). Wave 6, all with the same code: unsigned
+// casts, index - slot * -25, slot * 24 + slot + index, two statements
+// with a local, inline functions with `index += slot * 25`, the sum as
+// a pointer (char * + int, a [][25] array address).
 int ReloadAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
     OBJECT *o;
