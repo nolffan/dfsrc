@@ -1991,6 +1991,21 @@ file.
 * (wave 6, t3) A `volatile` read stops VC6 from moving a later compare
   above it (`neticon.cpp` `NewPlayerList` 0x4288d0: the compare of the
   loop entry stays after the volatile load of the loop pointer).
+* (wave 6, t3) A local for a value that is used two times takes a
+  register before the parameter does. With `v = (unsigned)obj->f >> 16;
+  g = 0x10000; if (v <= 0x10000) g = v;` the local has eax and obj has
+  ecx. Retail has obj in eax and the values in ecx and edx: the source
+  is one conditional expression with the value written two times, `g =
+  (x >> 16) > 0x10000 ? 0x10000 : (x >> 16);`. VC6 joins the two reads,
+  and the code of the limit is the same (`cmp; movl $0x10000,g; ja; mov
+  %ecx,g`). `TurretLight` 0x459090 is identical only with this form
+  (and `DrawTurretVehicle`, which inlines it, stays identical). An `if`
+  and `else` with the value written two times puts the store of the
+  constant before the load.
+* (wave 6, t3) The operand order of the float products in a sum does not
+  come from the source order: 16 orders of `from[i] * to[i]` give the
+  same code. The split of the sum into statements (`c = a + b + d; c +=
+  e;`) changes it (`QuatSlerp` 0x5606d0).
 
 ## The translation units
 

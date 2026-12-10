@@ -1304,32 +1304,20 @@ int VehicleWeapon2(OBJECT *obj, int *out)
 // 0x458de0: the light of an object.
 void ObjectLight2(OBJECT *obj)
 {
-    unsigned int v;
-
     g_b5bbdc = (obj->doormask >> 16) & 0xffff;
-    v = (unsigned int)obj->weapondef >> 16;
-    g_b5bbe0 = 0x10000;
-    if (v <= 0x10000)
-        g_b5bbe0 = v;
+    g_b5bbe0 = ((unsigned int)obj->weapondef >> 16) > 0x10000 ? 0x10000 : ((unsigned int)obj->weapondef >> 16);
     ObjectLight(obj);
 }
 
-// 0x459090: near: register allocation (retail keeps obj in eax and the
-// values in ecx and edx; ours obj in ecx and the values in eax). Tried:
-// "< 0x10001", the store of 0x10000 first, a local copy of obj; in wave 2:
-// v set in the test, a ternary, a dead store to obj before the call. The
-// light of a vehicle with a turret.
+// 0x459090: the light of a vehicle with a turret. The limit is a
+// conditional expression without a local: a local for the value gets eax
+// and moves obj to ecx (retail has obj in eax).
 void TurretLight(OBJECT *obj)
 {
-    unsigned int v;
-
     g_b5bba8 = (obj->unknown190 >> 16) & 0xffff;
     g_b5bbac = (obj->unknown190 >> 16) & 0xffff;
     g_b5bbdc = (obj->doormask >> 16) & 0xffff;
-    v = (unsigned int)obj->weapondef >> 16;
-    g_b5bbe0 = 0x10000;
-    if (v <= 0x10000)
-        g_b5bbe0 = v;
+    g_b5bbe0 = ((unsigned int)obj->weapondef >> 16) > 0x10000 ? 0x10000 : ((unsigned int)obj->weapondef >> 16);
     ObjectLight(obj);
 }
 
@@ -2739,6 +2727,10 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
 // near: scheduling (retail loads the rider for its test before the store
 // of z, and reloads ai before obj at the end of the loop). A struct copy of
 // the position and the test the other way do not change it.
+// Wave 6: no change from: the order of the declarations (three orders), an
+// `if (off)` block in place of `continue`, memcpy for the copy of the
+// place, `p->pos = v`, v read field by field, `health < 1`. The stores
+// through r->place give other code (333 bytes).
 void MoveRiders(OBJECT *obj)
 {
     MATRIX m;

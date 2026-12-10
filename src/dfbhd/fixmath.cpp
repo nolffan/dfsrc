@@ -1375,6 +1375,10 @@ void MatrixToQuat3(MATRIX3F *m, float *q)
 // has: one statement gives from[2], from[1], to[3] (and (2)); four `+=`
 // statements give retail's cosom but scale1 first in res[2] and res[3];
 // three terms and one `+=` (this form) is the nearest.
+// In this form the 16 operand orders of the four products of cosom and 7
+// operand orders of res[2] and res[3] give the same code. With the four
+// `+=` statements no change from: the declaration order of the scales and
+// of to1, memcpy for the copy of to, double scales (271 bytes).
 void QuatSlerp(float *from, float *to, float t, float *res)
 {
     float to1[4];
