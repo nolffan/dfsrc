@@ -83,3 +83,8 @@ dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	hcmc0=C
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	mdnlp;M
+dfbhd.exe	ours	peweP2M
+dfbhd.exe	ours	prgt0xF

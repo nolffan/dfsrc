@@ -2035,6 +2035,59 @@ file.
   address that an inline function returns): `gameloop.cpp`
   `WriteServerInfo` (0x4b9000).
 
+* (wave 6, rotor.cpp) C++ globals with an initialiser of zero (`int g =
+  0;`, `VECTOR v = { 0 };`) go into the `.bss` of the object in the order
+  of their definitions, each structure of more than 8 bytes at a multiple
+  of 8. Globals with no initialiser go before them, in the order that
+  their names give. Retail's order of the camera globals
+  (0x7f2d98..0x7f2e14) is the order of definitions with these gaps.
+* (wave 6) A scalar global that VC6 keeps in a callee-saved register and
+  loads again after each call (`mov g,%ebx` directly after `call`), where
+  retail loads it into a scratch register at each use, is a member of a
+  structure in retail. VC6 gives a register to a global scalar for the
+  full function; it does not do this for a member of a global structure.
+  `UpdateCamera` (0x43b5e0): with the camera state as one structure, x
+  gets ebx, the mode gets edi and 250 instructions agree that did not.
+  A structure of one member at the address of each global does not do
+  this: the members must be in one structure with one base.
+* (wave 6) Stack slots in a function with block locals (`UpdateCamera`):
+  first the locals that are never in a register, in the order of their
+  declarations (a `volatile float`, a pointer that the loop keeps in
+  memory, a structure), then the spilled register locals. A spilled local
+  takes the slot of a local that is dead (x took the slot of the float
+  that the last block uses). Temporaries of the compiler (the pointer of
+  a strength-reduced `list[k]`, the step of `i * 0x10000`) take the slots
+  of the address-taken locals of other blocks. Two address-taken `int`
+  locals of a block get their slots in the order of the declaration
+  (`int c, s;` gives c the higher address).
+* (wave 6) `(i * 0x10000) >> 2` in a loop gives a step variable in a
+  stack slot (`movl $0x10000,slot` after the test before the loop, `add
+  $0x10000` at the end). `(i << 16) >> 2` gives `shl $0x10` in the loop,
+  and a step in the `for` statement is set before the test.
+* (wave 6) A local structure whose members are summed in a loop
+  (`sum.x += out.x;`) keeps the members in registers and stores each one
+  again after each add. Three `int` locals do not store again.
+* (wave 6) Open: a `float` local that retail keeps in memory (`fstps`
+  one time, `flds m; fmuls k` at each use, scheduled freely) where VC6
+  keeps ours on the FPU stack (`fld %st(1); fmuls k`). `volatile` gives
+  the store and the loads, but pins them in the order of the statements
+  (`UpdateCamera`; its note lists what was tried).
+
+* (wave 6) After a call, the registers that hold spilled locals are loaded again in
+  the order of the first assignments of those locals in the function. In
+  `MsgRound` the statement `type = m->type;` must come after the two
+  object pointers; then `m` is loaded before `type`. Change the order of
+  the first assignments when two reloads are exchanged.
+* (wave 6) When a function computes a size, copies it and then adds to it, the
+  first variable gets the register and becomes the total; the copy stays
+  in memory (`ReadOccluders`: `total = n * size; hdr = total; total += ...`).
+* (wave 6) `a = 0; b = 0; c = 0;` and `a = b = c = 0.0f;` push the floats on the
+  FPU stack in different orders. The variable that stays on the FPU stack
+  across a loop is the one that was loaded first.
+* (wave 6) `x = rand() % 10 - 5; y = rand() % 10 - 5; p += x * k; q += y * k;`
+  multiplies after the second call. `p += x * k;` before the second call
+  loads and stores `p` before that call.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
@@ -2894,7 +2947,7 @@ Known so far:
 | 0x4b3700..0x4b4380 | `cheats.cpp` (ours): the checks of the players against cheats (the CRCs of the definitions that a client sends) | `CheckCheats` 0x4b3700 identical, `CheckCrcs` near (block order); fifth round (u4): `UpdateServerMI` 0x4b40b0 identical (the values MI1..MI3 of the quality of the server; 0x9e0664..0x9e06a3 is one structure `MIVALUES g_MI`: a store to an entry makes VC6 read the index again) |
 | 0x433010..0x435e60 | `airweapons.cpp` (ours): the loadout of the player's helicopter that the settings permit (the server's 0x9f22b0.. or the player's bytes 0x71e4f0: retail loads them as an aligned array, thus `unsigned char g_AirCfg[8]`), the default loadouts, the view of the player's helicopter (a `HELI *` local is needed: through it VC6 keeps the stores in source order), the matrix and the eye of a helicopter, the cockpit gauges (0xb5bb8c..), the weapon selection (WPN_*; an uninitialised weapon for the slots 2 and 4, which cannot occur) | 11 functions written, all identical; todo: 0x433300 and 0x4338c0 (the update of a helicopter), 0x434170, 0x434830, the key handler 0x435120 (2.4 KB), 0x435a70. The .bss that it uses lies between that of `helicopter.cpp` (0x7f2c90, 0x7f2d20..0x7f2d28): the two files can be one object Pass Y2: `HeliInit` 0x435a70 near (retail sets its zero register before the first store); the .data 0x625870..0x62590c is this file's: the values of c4ctrl.cfg (`g_Coma*`, `g_RotorSpin*`, `g_RotorLoops`), 16 entries of `g_BayWeapons` (14 and 15: the air strike and the flare), `g_BayWeaponGun` 0x625904 (the entry 16, read as one `int`), `g_NumBayWeapons` 0x625908 (17). round 4: `HeliKey` 0x435120 written (near): one `switch` of the commands (C linkage; itemdefs.cpp calls it as `Unknown435120`). |
 | 0x435e60..0x43b560 | `helicopter.cpp` (ours): the helicopters of the player (`vehicle.h`: `HELI` is the part of OBJECT from +0x18c: the flags, the rounds of the gun, the 14 bays), the kills of an object, the weapon bays and the loadout lines (BAY_L1..BAY_R3, the weapon names), the wings, the ranges of the sensors, the crash, the scramble of a block with a key (0x43b400, the multiplier 0x625d30) | 0x43ac90..0x43b560 written (16 rows): 8 identical, 8 near (with `Scramble`) (`ClearKills`, `ClearBays`, `StopHeli`: registers; `FreeBay`, `FindBayWeapon`: retail sign-extends the flags byte, ours zero-extends; `SetWings`: one load order; `RearmHeli`: retail does not fold the test of the inlined `ToggleWings`); `Scramble` 0x43b400: the loops); todo: 0x435e60..0x43ac90 (the flight model) ; written in the flight model range (P2, second pass): `LoadHeliControls` 0x4364d0 and `HeliAimPoint` 0x43a960 identical, `HeliAim` 0x436d80, `Approach` 0x4380c0, `HeliNextTarget` 0x43aa70 near; pass X3: `HeliFireBay` 0x4368a0 (the place and the target of the shot are one local block), `HeliFireFlare` 0x436c20, `ModelPointPos` 0x437020 identical; near: `HeliFire` 0x436aa0 (registers), `HeliWeaponOf` 0x436dd0 (the stack slots of its 13 counts) Pass Y2: `ControlLine` 0x435e60 identical (c4ctrl.cfg: the two constants of a unit are two `fmul` only as `1.0 / k * (x * u)`; `x * u / k` folds them), `HeliGunPlace` 0x4364f0 near (registers), `MoveHeliParts` 0x437d30 near (the gear, the bay doors and the rotor; one read-modify-write); the values of c4ctrl.cfg are .data of `airweapons.cpp` (0x625870..0x6258e4); todo: 0x437100, 0x438150. Fifth round (u4): `FlyHeli` 0x438150 written (near; C linkage; airweapons.cpp calls it as `Unknown438150`): the flight of the player's helicopter. `HELI` gets the fields +0x0c..+0x24 (the throttle, the clearance over the ground, the aim target, the tail rotor). Retail calls `Approach` 0x4380c0: `#pragma auto_inline(off)` (the inline budget). The view yaw and the temporary value of `Approach` are one local (it stays in the slot of the parameter). Round N8: `StopHeli` identical (a pointer local for the copy of the place). |
-| 0x43b560..0x43c000 | `rotor.cpp` (ours; it is the camera that follows a vehicle): four empty initialisers and a zeroed vector (0x7f2e18), the state of the camera (0x7f2d98..0x7f2e14: mode, object, place, smoothed position and speed, angle, distance) | 3 functions and 5 initialisers written: `ClearCamera` identical, `FollowCamera` 0x43bd80 and `SetCamera` 0x43bec0 near; todo: 0x43b5e0 (the update of the camera, 1.9 KB) |
+| 0x43b560..0x43c000 | `rotor.cpp` (ours; it is the camera that follows a vehicle): four empty initialisers and a zeroed vector (0x7f2e18), the state of the camera (0x7f2d98..0x7f2e14: mode, object, place, smoothed position and speed, angle, distance) | 4 functions and 5 initialisers written: `ClearCamera` and `SetVehicleCamera` 0x43bec0 identical, `FollowCamera` 0x43bd80 near (v in memory), `UpdateCamera` 0x43b5e0 near (one byte long: a float in memory and three scratch registers). Wave 6: the camera state 0x7f2dd0 is one structure (`CAMERA`, read through `g_CamMode` until the other files can change); the globals have zero initialisers for retail's order in the .bss |
 | 0x43c000..0x43d6a0 | `savegame.cpp` (ours): two empty initialisers (0x43c000, 0x43c010), the water test, the objects by their identifier (`FindObjectById`, `IsObject`), the save and the load of a single player game (`SaveGame`, `LoadGame`, `RequestLoad`: the texts STROVER_* and STROVR_* of "Overlays", the overlay colour 0x625d34 that changes with each text, the counts of the saves at 0x9eaaac as two 8-bit fields), the soldier of a player (`CreateSoldier`), the copy of a template into a free object (`CopyToObjects`, `CopyToObjectsB`, `SpawnObject`), the artillery strike (`FireArty`), the sound of a hit on a part, the groups (`ChangeGroup`, `SetGroupSide`, `KillGroup`, `GroupInArea`, `GroupCarries`), the areas that the player must stay in (`AREA` 0x70dde8, `PlayerOutOfArea` is not inlined: `#pragma auto_inline(off)`), the marks of the replay (`REPLAYMARK`, 0x28 bytes: 0x7f2e50, 0x7f5a50 and the marks with a time 0x7f8330), the take and the drop of a carried object | 36 rows: 33 identical (4 of them small), 3 near (`CreateSoldier` 0x43c560: retail pops the arguments of the three `CharItem` calls once, after `FindObjDef`; `FireArty` 0x43cb00, `DropObject` 0x43d420: registers) |
 | 0x4b4380..0x4bd200 | `gameloop.cpp` (ours): one object from the XCU entry 0x4b4380 to the `<string>` guard 0x4bd1e0. The session description (`SESSION`, 0xb0 bytes, `g_Session` 0x9fb150: random keys, an id, the names), the frame of the game (`GameLoop`, the menu "Game Loop" at `.data` 0x63fc40: a name, five handlers, "no menu"), the end of a game, the texts of the string tables (`GameText`, `MenuText`: "&" in a debug mode; their static texts prove the extent of the file), the fonts, the text boxes, the triggered texts, the loading and reload screens, the render of a face of the environment map, the respawn menu, the bars, the screenshots (TGA and PCX), the load of a mission. Shared structures: `game.h` | 43 functions written: 34 identical (and the guard), 9 near (`EndGame`: block order; `GameLoop`, `DrawRespawnMenu`, `Screenshot`: registers; `DrawTextBox`, `DrawTextBox2`: the copies of the arguments; `WriteServerInfo`: the inline string copy; `FindNameId`), 1 small (0x4b4960); todo: the loading screen 0x4b5cf0, 0x4b7110, 0x4b7a90, 0x4b8550 (PCX), 0x4b8910 (TGA), 0x4b8ba0 (the load screen), the mission load 0x4b9460 (12988 bytes), 0x4bc7b0, 0x4bced0; pass 5: `InitGlassStates` 0x4bced0 near (registers) Pass W5: `DrawRespawnOverlay` 0x4b7a90 and `SetObjectNames` 0x4bc7b0 near (VC6 stops the inlining of `MenuText` in the last case of `SetObjectNames`, as retail); todo: 0x4b5cf0, 0x4b7110 (the frame of the render), 0x4b9460. |
 | 0x4bd200..0x4bd560 | `sortlist.cpp` (ours): a list of entries of four ints (`SORTLIST`, `game.h`) and its two Shell sorts (the gaps 1, 4, 13, ...) | 6 functions: 6 identical |
