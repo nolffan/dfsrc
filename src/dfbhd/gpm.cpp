@@ -1606,9 +1606,17 @@ struct GPMOCC {
     char unknown30[0x3c - 0x30];
 };
 
-// 0x514fb0 (near: the float schedule): reads the occluders of the model
-// from the open file (their
+// 0x514fb0: reads the occluders of the model from the open file (their
 // records, then their lists) and finds the centre and the radii of each.
+// near: retail has one more local (frame 0x2c, ours 0x28). Retail keeps
+// the address of o->numpoints in ecx and loads numpoints again for the
+// second loop (count in esi); ours keeps the address in esi and numpoints
+// in ecx for the two loops. Thus the last stores differ (retail: cz, cy,
+// then the radius). Wave 6 found: the first size variable becomes the
+// total (the copy is the size of the records), the three sums are
+// separate assignments (sx stays on the FPU stack), the loops count up.
+// Tried for the second load: n after the loop, `n++` in the loop, `j < n`,
+// plain for loops without the if (all worse or equal).
 // Retail bug: the copy of the records is not freed when the allocation
 // fails.
 GPMOCC *CModel::ReadOccluders()
@@ -1616,7 +1624,7 @@ GPMOCC *CModel::ReadOccluders()
     GPMOCC *tmp;
     GPMOCC *occ;
     GPMOCC *o;
-    int size, total;
+    int total;
     int i, j, n;
     char *p;
     float *v;
@@ -1628,17 +1636,17 @@ GPMOCC *CModel::ReadOccluders()
     float d;
 
     tmp = (GPMOCC *)operator new(unknownd4 * sizeof(GPMOCC));
-    size = unknownd4 * sizeof(GPMOCC);
-    file_ReadEx(tmp, size);
-    total = size;
-    for (i = unknownd4, o = tmp; i; i--, o++)
+    total = unknownd4 * sizeof(GPMOCC);
+    n = total;
+    file_ReadEx(tmp, total);
+    for (i = 0, o = tmp; i < unknownd4; i++, o++)
         total += o->num1c * 16 + (o->numpoints + o->num24) * 12;
     occ = (GPMOCC *)fmem_AllocAlign(total, 16, 0, "GPM OccData", 0xaaaa);
     if (!occ)
         return 0;
-    memcpy(occ, tmp, size);
-    p = (char *)occ + size;
-    file_ReadEx(p, total - size);
+    memcpy(occ, tmp, n);
+    p = (char *)occ + n;
+    file_ReadEx(p, total - n);
     operator delete(tmp);
     for (i = 0, o = occ; i < unknownd4; i++, o++) {
         o->points = (float *)p;
@@ -1647,7 +1655,9 @@ GPMOCC *CModel::ReadOccluders()
         p = o->list28 + o->num24 * 12;
     }
     for (i = 0, o = occ; i < unknownd4; i++, o++) {
-        sx = sy = sz = 0.0f;
+        sx = 0;
+        sy = 0;
+        sz = 0;
         r = 0;
         a = 0;
         b = 0;
@@ -1655,12 +1665,12 @@ GPMOCC *CModel::ReadOccluders()
         n = 0;
         if (o->numpoints > 0) {
             v = o->points;
-            for (j = o->numpoints; j; j--, v += 3) {
+            n = o->numpoints;
+            for (j = 0; j < o->numpoints; j++, v += 3) {
                 sx += v[0];
                 sy += v[1];
                 sz += v[2];
             }
-            n = o->numpoints;
         }
         inv = 1.0f / n;
         sx = inv * sx;
@@ -1668,7 +1678,7 @@ GPMOCC *CModel::ReadOccluders()
         sz = inv * sz;
         if (o->numpoints > 0) {
             v = o->points;
-            for (j = o->numpoints; j; j--, v += 3) {
+            for (j = 0; j < o->numpoints; j++, v += 3) {
                 dx = v[0] - sx;
                 dy = v[1] - sy;
                 dz = v[2] - sz;
@@ -1744,7 +1754,16 @@ struct GPMPORTAL {
 // eye: back (nback) are the planes through the eye and each edge of the
 // outline of the faces that face away from the eye; front (nfront) are
 // the planes of the faces that face the eye, one for each plane.
-// near: the x87 order.
+// near: the x87 order. In the first loop retail stores the moved point
+// (three fstps), copies it to a second vector with integer moves and
+// reads the dot product partly from the first and partly from the copy:
+// the point comes from an inline function or a structure copy that the
+// compiler keeps. The order of the terms of each point is different at
+// each of the four places in retail, thus it is the compiler's order and
+// not the source's. Tried (no stores, the temporary is removed): an
+// inline function with a temporary and `*r = t`, an inline function that
+// returns the vector by value; macros with retail's term order for the
+// two ends of an edge give the same code as GPM_POINT.
 void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
                   D3DXVECTOR4 *front, int *nfront)
 {

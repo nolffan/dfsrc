@@ -2002,6 +2002,21 @@ file.
   the store and the loads, but pins them in the order of the statements
   (`UpdateCamera`; its note lists what was tried).
 
+* (wave 6) After a call, the registers that hold spilled locals are loaded again in
+  the order of the first assignments of those locals in the function. In
+  `MsgRound` the statement `type = m->type;` must come after the two
+  object pointers; then `m` is loaded before `type`. Change the order of
+  the first assignments when two reloads are exchanged.
+* (wave 6) When a function computes a size, copies it and then adds to it, the
+  first variable gets the register and becomes the total; the copy stays
+  in memory (`ReadOccluders`: `total = n * size; hdr = total; total += ...`).
+* (wave 6) `a = 0; b = 0; c = 0;` and `a = b = c = 0.0f;` push the floats on the
+  FPU stack in different orders. The variable that stays on the FPU stack
+  across a loop is the one that was loaded first.
+* (wave 6) `x = rand() % 10 - 5; y = rand() % 10 - 5; p += x * k; q += y * k;`
+  multiplies after the second call. `p += x * k;` before the second call
+  loads and stores `p` before that call.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

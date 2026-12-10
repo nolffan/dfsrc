@@ -237,23 +237,28 @@ struct MSGROUND;
 // the gravity, the bounces on the ground (with the sound of the terrain)
 // and on the models (RayModels, RoundRicochet), its rest on the ground or
 // on a carrier, and the sound of its fuse (AMMODEF+0x0c).
-// near: registers and stack slots.
+// near: as RockMove (the same body without RoundHitObject): retail keeps
+// speed only in memory and the address of obj->aim in ebx with a slot;
+// ours keeps speed in edi. Wave 6 applied the same changes as in RockMove
+// (the hit point VECTOR, `best -= 0x800`, the switch cases 1 and 2, the
+// gravity form, the two random turns computed before the two additions).
+// A structure copy for v is worse here; the pointer local is better.
 void NadeMove(OBJECT *obj, int event, int arg)
 {
     AMMODEF *a;
     OBJECT *carrier;
     OBJECT *hit;
     int bounce;
-    int dz;
     int speed;
     int kind;
     int ground;
     int which;
     int best;
     int inv;
-    int d;
-    int x, y, z;
+    int x, y;
+    VECTOR *aim;
     VECTOR v;
+    VECTOR p;
     HITRAY2 ray;
     IMPACT imp;
 
@@ -269,12 +274,11 @@ void NadeMove(OBJECT *obj, int event, int arg)
         obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
         obj->pos.y += obj->vel.y;
     }
-    if (obj->pos.z > g_Sky.water)
-        dz = obj->vel.z - 0xa7;
+    if (obj->pos.z <= g_Sky.water)
+        obj->vel.z -= 0x37;
     else
-        dz = obj->vel.z - 0x37;
-    obj->pos.z += dz;
-    obj->vel.z = dz;
+        obj->vel.z -= 0xa7;
+    obj->pos.z += obj->vel.z;
     obj->yaw += obj->motion[3];
     obj->pitch += obj->motion[4];
     speed = VecLength(obj->vel.x, obj->vel.y, 0);
@@ -297,7 +301,7 @@ void NadeMove(OBJECT *obj, int event, int arg)
         obj->vel.z = FixedMul(0xf0a3, obj->vel.z);
     }
     if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)
-        && (ground = GroundHeight(obj->pos.x, obj->pos.y)) > obj->pos.z) {
+        && obj->pos.z < (ground = GroundHeight(obj->pos.x, obj->pos.y))) {
         obj->pos.z = ground;
         obj->motion[3] = FixedMul(0xcccc, obj->motion[3]);
         obj->motion[4] = FixedMul(0xcccc, obj->motion[4]);
@@ -309,9 +313,10 @@ void NadeMove(OBJECT *obj, int event, int arg)
             bounce = 1;
             FIELD(obj, 0x125, char)++;
             kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
-            x = rand() % 10 - 5;
-            obj->motion[3] += x * 0xb60b60;
-            obj->motion[4] += (rand() % 10 - 5) * 0xb60b60;
+            x = (rand() % 10 - 5) * 0xb60b60;
+            y = (rand() % 10 - 5) * 0xb60b60;
+            obj->motion[3] += x;
+            obj->motion[4] += y;
         } else {
             obj->motion[4] = 0;
             obj->motion[5] = 0;
@@ -322,9 +327,10 @@ void NadeMove(OBJECT *obj, int event, int arg)
     }
     if (obj->carrier)
         RideCarrier2(obj);
-    v.x = obj->aim.x;
-    v.y = obj->aim.y;
-    v.z = obj->aim.z + 0x2000;
+    aim = &obj->aim;
+    v.x = aim->x;
+    v.y = aim->y;
+    v.z = aim->z + 0x2000;
     ground = DropHeight(&v, obj, &carrier, obj->flags & 0x10);
     if (speed) {
         inv = FixedDiv(0x10000, speed);
@@ -373,17 +379,21 @@ void NadeMove(OBJECT *obj, int event, int arg)
         } else if (which == -1)
             goto nohit;
         if (best > 0x800)
-            d = best - 0x800;
+            best -= 0x800;
         else
-            d = 0;
-        x = FixedMul(d, v.x) + obj->aim.x;
-        y = FixedMul(d, v.y) + obj->aim.y;
-        z = FixedMul(d, v.z) + obj->aim.z;
+            best = 0;
+        p.x = FixedMul(best, v.x) + aim->x;
+        p.y = FixedMul(best, v.y) + obj->aim.y;
+        p.z = FixedMul(best, v.z) + obj->aim.z;
         if (which && hit) {
             RoundRicochet(&v, obj, &ray, hit);
             FIELD(obj, 0x125, char)++;
         }
         switch (which) {
+        case 1:
+        case 2:
+            kind = ray.unknown58;
+            break;
         case 3:
             kind = hit == g_PlayerState.player ? -2 : 19;
             break;
@@ -394,9 +404,9 @@ void NadeMove(OBJECT *obj, int event, int arg)
             kind = ray.unknown58;
             break;
         }
-        obj->pos.x = x;
-        obj->pos.y = y;
-        obj->pos.z = z;
+        obj->pos.x = p.x;
+        obj->pos.y = p.y;
+        obj->pos.z = p.z;
     } else {
 nohit:
         if (!bounce)
@@ -444,23 +454,38 @@ rest:
 // 0x4cfa80 ("rock" in mapfile.cpp's g_MapObjFns): the flight of a rock
 // (as NadeMove): it slows more in the water, and it also hits the world
 // (RayWorld with AMMODEF+0x24) and the objects (RoundHitObject).
-// near: registers and stack slots.
+// near: retail keeps a in edi (with the slot -0x18, stored at the start
+// and loaded again after each block that uses edi for another value) and
+// speed only in memory (-0xc); ours keeps speed in edi and a only in
+// memory. The first difference is `lea (%ecx,%eax,4),%edi` (ours: ecx).
+// The other differences follow from it (the scratch registers, the slots).
+// Retail also has the address of obj->aim in the slot -0x4 (`lea
+// 0x54(%esi),%eax; mov %eax,-0x4`) and reads the x of the hit point
+// through it (`add (%ecx),%eax`); a pointer local for it takes ebx and is
+// worse. Wave 6 found from retail: the hit point is a VECTOR below the ray
+// (its x in memory, y and z in registers), the distance is `best` itself
+// (`sub $0x800`), the switch has the cases 1 and 2 (a jump table), the
+// gravity is `vel.z -= k` (`add $-k`), v is a structure copy of the aim.
+// Tried for the register of a (no change): the test of the speed in the
+// assignment, a second local for the length, the order of the
+// declarations, member assignments for v (worse). Retail also has
+// `incb 0x125(%esi)` at the bounce (ours: load, inc, store) and keeps
+// v.x in ebx after the first FixedMul of the ray direction.
 void RockMove(OBJECT *obj, int event, int arg)
 {
     AMMODEF *a;
     OBJECT *carrier;
     OBJECT *hit;
     int bounce;
-    int dz;
     int speed;
     int kind;
     int ground;
     int which;
     int best;
     int inv;
-    int d;
-    int x, y, z;
+    int x, y;
     VECTOR v;
+    VECTOR p;
     HITRAY2 ray;
     IMPACT imp;
 
@@ -476,12 +501,11 @@ void RockMove(OBJECT *obj, int event, int arg)
         obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
         obj->pos.y += obj->vel.y;
     }
-    if (obj->pos.z > g_Sky.water)
-        dz = obj->vel.z - 0xa7;
+    if (obj->pos.z <= g_Sky.water)
+        obj->vel.z -= 0x37;
     else
-        dz = obj->vel.z - 0x37;
-    obj->vel.z = dz;
-    obj->pos.z += dz;
+        obj->vel.z -= 0xa7;
+    obj->pos.z += obj->vel.z;
     obj->yaw += obj->motion[3];
     obj->pitch += obj->motion[4];
     speed = VecLength(obj->vel.x, obj->vel.y, 0);
@@ -502,7 +526,7 @@ void RockMove(OBJECT *obj, int event, int arg)
         obj->vel.z = FixedMul(0x3333, obj->vel.z);
     }
     if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)
-        && (ground = GroundHeight(obj->pos.x, obj->pos.y)) > obj->pos.z) {
+        && obj->pos.z < (ground = GroundHeight(obj->pos.x, obj->pos.y))) {
         obj->pos.z = ground;
         obj->motion[3] = FixedMul(0xcccc, obj->motion[3]);
         obj->motion[4] = FixedMul(0xcccc, obj->motion[4]);
@@ -514,9 +538,10 @@ void RockMove(OBJECT *obj, int event, int arg)
             bounce = 1;
             FIELD(obj, 0x125, char)++;
             kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
-            x = rand() % 10 - 5;
-            obj->motion[3] += x * 0xb60b60;
-            obj->motion[4] += (rand() % 10 - 5) * 0xb60b60;
+            x = (rand() % 10 - 5) * 0xb60b60;
+            y = (rand() % 10 - 5) * 0xb60b60;
+            obj->motion[3] += x;
+            obj->motion[4] += y;
         } else {
             obj->motion[4] = 0;
             obj->motion[5] = 0;
@@ -527,9 +552,8 @@ void RockMove(OBJECT *obj, int event, int arg)
     }
     if (obj->carrier)
         RideCarrier2(obj);
-    v.x = obj->aim.x;
-    v.y = obj->aim.y;
-    v.z = obj->aim.z + 0x2000;
+    v = obj->aim;
+    v.z += 0x2000;
     ground = DropHeight(&v, obj, &carrier, obj->flags & 0x10);
     if (speed) {
         inv = FixedDiv(0x10000, speed);
@@ -583,20 +607,24 @@ void RockMove(OBJECT *obj, int event, int arg)
         } else if (which == -1)
             goto nohit;
         if (best > 0x800)
-            d = best - 0x800;
+            best -= 0x800;
         else
-            d = 0;
-        x = FixedMul(d, v.x) + obj->aim.x;
-        y = FixedMul(d, v.y) + obj->aim.y;
-        z = FixedMul(d, v.z) + obj->aim.z;
+            best = 0;
+        p.x = FixedMul(best, v.x) + obj->aim.x;
+        p.y = FixedMul(best, v.y) + obj->aim.y;
+        p.z = FixedMul(best, v.z) + obj->aim.z;
         if (which && hit) {
             RoundRicochet(&v, obj, &ray, hit);
             FIELD(obj, 0x125, char)++;
         }
         switch (which) {
+        case 1:
+        case 2:
+            kind = ray.unknown58;
+            break;
         case 3:
             kind = hit == g_PlayerState.player ? -2 : 19;
-            RoundHitObject(obj, x, y, z, (char *)&ray, (char *)&ray, 0);
+            RoundHitObject(obj, p.x, p.y, p.z, (char *)&ray, (char *)&ray, 0);
             break;
         case 4:
             kind = 7;
@@ -605,9 +633,9 @@ void RockMove(OBJECT *obj, int event, int arg)
             kind = ray.unknown58;
             break;
         }
-        obj->pos.x = x;
-        obj->pos.y = y;
-        obj->pos.z = z;
+        obj->pos.x = p.x;
+        obj->pos.y = p.y;
+        obj->pos.z = p.z;
     } else {
 nohit:
         if (!bounce)
@@ -1028,11 +1056,7 @@ rest:
 }
 
 // 0x4d0f70: message 86. A round of the same type (or of the same owner and
-// type2) takes the new place; else obj is made.
-// near: one swap at 0x4d1154: after the matrix of SetRoundPlace retail
-// reloads m (`mov 0xc(%ebp),%edx`) and then type (`mov -0x20(%ebp),%edi`),
-// ours type and then m. All other instructions agree. "found = 1" after
-// SetRoundPlace is worse (other stores). Wave 4: the bit 0x10000 is of
+// type2) takes the new place; else obj is made. The bit 0x10000 is of
 // +0xd8, not of the flags (+0x20).
 void MsgRound(int from, MSGROUND *m)
 {
@@ -1046,9 +1070,9 @@ void MsgRound(int from, MSGROUND *m)
     int found;
     int i;
 
-    type = m->type;
     obj = &g_Objects[m->obj - 1];
     owner = &g_Objects[m->owner - 1];
+    type = m->type;
     type2 = m->type2;
     if (m->holder)
         holder = &g_Objects[m->holder - 1];
