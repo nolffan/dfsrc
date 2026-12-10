@@ -812,30 +812,52 @@ struct TGAHEADER {
 };
 #pragma pack(pop)
 
+// The size of a file, -1 when it does not open.
+static inline int TgaFileSize(char *file)
+{
+    FILE *g;
+    fpos_t pos;
+    int n;
+
+    g = fopen(file, "rb");
+    if (!g)
+        return -1;
+    fseek(g, 0, SEEK_END);
+    fgetpos(g, &pos);
+    n = (int)pos;
+    fclose(g);
+    return n;
+}
+
 // 0x5435f0: finds the TGA file name and reads it into 32-bit pixels (the
 // rows from the top); a file that is not in the directory is read from the
 // archives by its name without the path. size: only its size is found.
 // The flip of the rows uses the height as the length of a row (a retail
 // bug for a texture that is not square).
+// near: all the instructions are retail's; two stack slots are exchanged.
+// Retail has `f` at -0x8 and `n * 4` at -0x4 (first pair: `mov %esi,
+// -0x8(%ebp)` after the fopen; ours `mov %esi,-0x4(%ebp)`). The count of
+// an RLE packet is at -0x4 in the two. Tried: `n * 4` as a local or as an
+// expression, the order of the declarations, other names for the two
+// locals, the packet count as an int local, the read of the file as an
+// inline function.
 int FileFind::Find(char *file, int size)
 {
     FILE *f;
-    FILE *g;
     char *s;
     int n;
-    unsigned int bytes;
+    int flen;
     unsigned char *buf;
     unsigned char *p;
-    unsigned char *q;
+    unsigned char *pal;
     int i;
     int j;
     int run;
     unsigned char c;
     unsigned int *row;
+    unsigned int *row2;
     int y;
     int x;
-    int off;
-    fpos_t len;
     IMAGEFILE img;
     TGAHEADER hdr;
 
@@ -843,50 +865,47 @@ int FileFind::Find(char *file, int size)
     if (!f) {
         img.data = 0;
         s = strrchr(file, '\\');
-        if (!s || LoadTGA(&img, s + 1))
+        if (!s)
             return 0;
-        unknown14 = img.height;
-        unknown10 = img.width;
-        unknown00 = (char *)new int[img.width * img.height];
-        memcpy(unknown00, img.data, unknown10 * unknown14 * 4);
-        found = 2;
-        FreeImage(&img);
-        return 1;
+        if (!LoadTGA(&img, s + 1)) {
+            unknown10 = img.width;
+            unknown14 = img.height;
+            unknown00 = (char *)new int[img.width * img.height];
+            memcpy(unknown00, img.data, unknown14 * unknown10 * 4);
+            found = 2;
+            FreeImage(&img);
+            return 1;
+        }
+        return 0;
     }
     fread(&hdr, 0x12, 1, f);
     fseek(f, 0, SEEK_SET);
-    unknown14 = hdr.height;
     unknown10 = hdr.width;
+    unknown14 = hdr.height;
     strcpy(name, file);
     if (size) {
         fclose(f);
         found = 1;
         return 1;
     }
-    n = unknown10 * unknown14;
-    bytes = n * 4;
+    n = unknown14 * unknown10;
     unknown00 = (char *)new int[n];
     memset(unknown00, 0, n * 4);
     strcpy(name, file);
-    g = fopen(file, "rb");
-    if (!g)
-        *(int *)&len = -1;
-    else {
-        fseek(g, 0, SEEK_END);
-        fgetpos(g, &len);
-        fclose(g);
-    }
-    buf = new unsigned char[*(int *)&len];
-    fread(buf, 1, *(int *)&len, f);
+    flen = TgaFileSize(file);
+    buf = new unsigned char[flen];
+    fread(buf, 1, flen, f);
     fclose(f);
     p = buf + hdr.idlen + 0x12;
     switch (hdr.type) {
     case 1:
         if (hdr.cmapdepth == 24) {
+            pal = p;
+            p += hdr.cmaplen * 3;
             for (i = 0; i < n; i++) {
-                unknown00[i * 4] = p[p[i + hdr.cmaplen * 3] * 3];
-                unknown00[i * 4 + 1] = p[p[i + hdr.cmaplen * 3] * 3 + 1];
-                unknown00[i * 4 + 2] = p[p[i + hdr.cmaplen * 3] * 3 + 2];
+                unknown00[i * 4] = pal[p[i] * 3];
+                unknown00[i * 4 + 1] = pal[p[i] * 3 + 1];
+                unknown00[i * 4 + 2] = pal[p[i] * 3 + 2];
                 unknown00[i * 4 + 3] = (char)0xff;
             }
         }
@@ -894,14 +913,13 @@ int FileFind::Find(char *file, int size)
     case 2:
         if (hdr.bpp == 24) {
             for (i = 0; i < n; i++) {
-                unknown00[i * 4] = p[0];
-                unknown00[i * 4 + 1] = p[1];
-                unknown00[i * 4 + 2] = p[2];
+                unknown00[i * 4] = p[i * 3];
+                unknown00[i * 4 + 1] = p[i * 3 + 1];
+                unknown00[i * 4 + 2] = p[i * 3 + 2];
                 unknown00[i * 4 + 3] = (char)0xff;
-                p += 3;
             }
         } else if (hdr.bpp == 32)
-            memcpy(unknown00, p, bytes);
+            memcpy(unknown00, p, n * 4);
         break;
     case 3:
         if (hdr.bpp == 8) {
@@ -916,83 +934,79 @@ int FileFind::Find(char *file, int size)
     case 10:
         if (hdr.bpp == 24) {
             for (i = 0; i < n; ) {
-                c = *p;
-                q = p + 1;
-                if (!(c & 0x80)) {
-                    run = (c & 0x7f) + 1;
-                    for (j = 0; j < run; j++) {
-                        if (i >= n)
-                            goto done;
-                        unknown00[i * 4] = q[0];
-                        unknown00[i * 4 + 1] = q[1];
-                        unknown00[i * 4 + 2] = q[2];
-                        q += 3;
-                        unknown00[i * 4 + 3] = (char)0xff;
-                        i++;
-                    }
-                } else {
-                    run = (c & 0x7f) + 1;
-                    for (j = 0; j < run; j++) {
+                c = *p++;
+                if (c & 0x80) {
+                    c = (c & 0x7f) + 1;
+                    for (j = 0; j < c; j++) {
                         if (i >= n)
                             break;
-                        unknown00[i * 4] = *q;
-                        unknown00[i * 4 + 1] = p[2];
-                        unknown00[i * 4 + 2] = p[3];
+                        unknown00[i * 4] = p[0];
+                        unknown00[i * 4 + 1] = p[1];
+                        unknown00[i * 4 + 2] = p[2];
                         unknown00[i * 4 + 3] = (char)0xff;
                         i++;
                     }
-                    q = p + 4;
+                    p += 3;
+                } else {
+                    c = (c & 0x7f) + 1;
+                    for (j = 0; j < c; j++) {
+                        if (i >= n)
+                            goto done;
+                        unknown00[i * 4] = p[0];
+                        unknown00[i * 4 + 1] = p[1];
+                        unknown00[i * 4 + 2] = p[2];
+                        unknown00[i * 4 + 3] = (char)0xff;
+                        p += 3;
+                        i++;
+                    }
                 }
-                p = q;
             }
             break;
         }
         if (hdr.bpp == 32) {
             for (i = 0; i < n; ) {
-                c = *p;
-                q = p + 1;
-                if (!(c & 0x80)) {
-                    run = (c & 0x7f) + 1;
-                    for (j = 0; j < run; j++) {
-                        if (i >= n)
-                            goto done;
-                        unknown00[i * 4] = q[0];
-                        unknown00[i * 4 + 1] = q[1];
-                        unknown00[i * 4 + 2] = q[2];
-                        unknown00[i * 4 + 3] = q[3];
-                        q += 4;
-                        i++;
-                    }
-                } else {
-                    run = (c & 0x7f) + 1;
-                    for (j = 0; j < run; j++) {
+                c = *p++;
+                if (c & 0x80) {
+                    c = (c & 0x7f) + 1;
+                    for (j = 0; j < c; j++) {
                         if (i >= n)
                             break;
-                        unknown00[i * 4] = *q;
-                        unknown00[i * 4 + 1] = p[2];
-                        unknown00[i * 4 + 2] = p[3];
-                        unknown00[i * 4 + 3] = p[4];
+                        unknown00[i * 4] = p[0];
+                        unknown00[i * 4 + 1] = p[1];
+                        unknown00[i * 4 + 2] = p[2];
+                        unknown00[i * 4 + 3] = p[3];
                         i++;
                     }
-                    q = p + 5;
+                    p += 4;
+                } else {
+                    c = (c & 0x7f) + 1;
+                    for (j = 0; j < c; j++) {
+                        if (i >= n)
+                            goto done;
+                        unknown00[i * 4] = p[0];
+                        unknown00[i * 4 + 1] = p[1];
+                        unknown00[i * 4 + 2] = p[2];
+                        unknown00[i * 4 + 3] = p[3];
+                        p += 4;
+                        i++;
+                    }
                 }
-                p = q;
             }
             break;
         }
     case 11:
-        memset(unknown00, 0, bytes);
+        memset(unknown00, 0, n * 4);
         break;
     }
 done:
     delete buf;
     for (y = 0; y < unknown14 >> 1; y++) {
         row = (unsigned int *)unknown00 + unknown10 * y;
-        off = (int)((unsigned int *)unknown00 + (unknown14 - y - 1) * unknown14) - (int)row;
-        for (x = 0; x < unknown10; x++, row++) {
-            *row ^= *(unsigned int *)((char *)row + off);
-            *(unsigned int *)((char *)row + off) ^= *row;
-            *row ^= *(unsigned int *)((char *)row + off);
+        row2 = (unsigned int *)unknown00 + (unknown14 - y - 1) * unknown14;
+        for (x = 0; x < unknown10; x++) {
+            row[x] ^= row2[x];
+            row2[x] ^= row[x];
+            row[x] ^= row2[x];
         }
     }
     found = 2;
