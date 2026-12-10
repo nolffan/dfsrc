@@ -1965,6 +1965,48 @@ file.
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
 
+* Two `if` statements with the same test, one after the other (`if
+  (full) { A } else { B }  if (full) { C }`): VC6 joins them. It puts the
+  start of C (to its first jump) directly after A, and the remainder of
+  C after B; the calls at the ends of the arms of an if/else in B are
+  then not merged. A layout in which the end of an arm is after the else
+  arm shows this source form (`gameloop.cpp` `StartMission` 0x4b95af).
+* A function that ends with a store (`done: g = 0; }`) and whose early
+  exits are `goto done`: VC6 copies the store and the epilogue to each
+  exit (each copy uses the zero register that is free there). If one
+  exit is written as `g = 0; return;`, VC6 copies the full block of a
+  label into each unconditional `goto` to it. Two exit blocks that are
+  equal instruction for instruction are merged; retail's copies differ
+  in the register of the store (`StartMission`).
+* The depth of an inline call counts. A call in an inline function that
+  an inline function calls (depth 3) is not expanded when the same
+  callee is expanded at depth 1 in the same caller. A wrapper (`inline
+  void F(void) { F2(); }`) adds one level: `LoadTerrainFiles` in
+  `StartMission` (retail calls MenuText and LoadMessage only there).
+* VC6 expands a function that is defined AFTER its caller in the file
+  (`Unknown4bd120` in `StartMission`); `#pragma auto_inline(off)` around
+  the callee stops it.
+* A local for the result of a call that is an argument (`text = F();
+  G(text, a, b);`) makes the call of F come before the pushes of a and
+  b. With `G(F(), a, b)` the pushes of a and b come first.
+* Two expansions of one piece of code that use the SAME stack slots for
+  their buffers are a macro on the locals of the caller (or the code
+  written twice), not an inline function: an inline function gets new
+  slots for each expansion (`LoadMissionTexts` in `StartMission`).
+* An inline function that returns 1 or 0 after stores (`g_Abort = 1;
+  return 1;`), used as `if (F()) goto x;`, gives `mov $1,%eax` and the
+  stores from eax, then a jump to x (`LoadAborted` in `StartMission`).
+* VC6 makes `((f >> 3) & 8) | 5` into `(f & 0x40 | 0x28) >> 3`, and reads
+  a char field for it as one zero-extended byte.
+
+* A constant that retail keeps in a register and TESTS (`mov
+  $0x400,%ebx; test %ebx,%ebx; jle`) is a difference of two pointers
+  (`end = buf + sizeof(buf); ... F(buf, src, end - buf)`): VC6 folds the
+  difference after it removes constant tests. The same for a length
+  that retail computes late with `lea buf; sub` (`p - buf`, with p the
+  address that an inline function returns): `gameloop.cpp`
+  `WriteServerInfo` (0x4b9000).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
