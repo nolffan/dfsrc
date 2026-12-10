@@ -1957,6 +1957,13 @@ file.
     member again. A local copy (`ps = pass`) gives the same code as
     the inline function without its cost in the inline budget
     (`_ParticleManager::DrawEffects` 0x54fe30).
+* A global that retail loads again in each pass of a loop that stores
+  through a pointer is in the same object as the array the pointer goes
+  into: VC6 knows that a store into one global cannot change another, but
+  not that a store into one member cannot change another member. Make
+  the globals members of one structure; do not use `volatile`. pcx.c's
+  bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
+  colours).
 
 ## The translation units
 
