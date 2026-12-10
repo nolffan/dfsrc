@@ -292,11 +292,23 @@ void dsound_Restart(void);                                         /* 0x56e490 *
 /* pcx.c: the .pcx and .bmp files in pixels of the screen's format. */
 extern unsigned short g_Pal16[256];                                /* 0xf64540 */
 extern unsigned int g_Pal32[256];                                  /* 0xf64740 */
-extern unsigned char g_Pal[0x300];                                 /* 0xf64b40 */
-extern unsigned int g_ImgWidth, g_ImgHeight;                       /* 0xf64e40 */
-extern unsigned int g_ImgSize;                                            /* 0xf64e48 */
-extern unsigned int g_ImgColours;                                  /* 0xf64e4c */
-extern unsigned int g_ImgBits;                                     /* 0xf64e50, of the file */
+/* The palette and the size of the last image: one structure in retail.
+ * bmp_Palette reads the count again after each store through a pointer
+ * into the palette, which VC6 does only when both are in one object. */
+typedef struct IMGINFO {
+    unsigned char pal[0x300];                                      /* +0x000 */
+    unsigned int width, height;                                    /* +0x300 */
+    unsigned int size;                                             /* +0x308 */
+    unsigned int colours;                                          /* +0x30c */
+    unsigned int bits;                                             /* +0x310, of the file */
+} IMGINFO;
+extern IMGINFO g_Img;                                              /* 0xf64b40 */
+#define g_Pal (g_Img.pal)                                          /* 0xf64b40 */
+#define g_ImgWidth (g_Img.width)                                   /* 0xf64e40 */
+#define g_ImgHeight (g_Img.height)                                 /* 0xf64e44 */
+#define g_ImgSize (g_Img.size)                                     /* 0xf64e48 */
+#define g_ImgColours (g_Img.colours)                               /* 0xf64e4c */
+#define g_ImgBits (g_Img.bits)                                     /* 0xf64e50 */
 extern int g_RShift16, g_GShift16, g_BShift16;                     /* 0xf64e60 */
 extern int g_RBits16, g_GBits16, g_BBits16;                        /* 0xf64e6c */
 extern int g_RShift32, g_GShift32, g_BShift32;                     /* 0xf64e84 */

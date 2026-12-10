@@ -359,9 +359,12 @@ extern "C" {
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 void *pcx_Load(char *name);                                  // 0x56d4c0 (nlib.h)
 void *fmem_Free(void *p);                                    // 0x563a20 (nlib.h)
-extern unsigned char g_Pal[0x300];                           // 0xf64b40 (nlib.h)
-extern unsigned int g_ImgWidth, g_ImgHeight;                 // 0xf64e40 (nlib.h)
+struct IMGINFO { unsigned char pal[0x300]; unsigned int width, height, size, colours, bits; };
+extern IMGINFO g_Img;                                        // 0xf64b40 (nlib.h)
 }
+#define g_Pal (g_Img.pal)                                    // 0xf64b40
+#define g_ImgWidth (g_Img.width)                             // 0xf64e40
+#define g_ImgHeight (g_Img.height)                           // 0xf64e44
 
 // 0x51e650: the materials of the sea: the two textures of the sky that it
 // reflects (sky1, sky2 from the PCX files of the sky, or a checker), the

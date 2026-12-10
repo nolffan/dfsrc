@@ -14,12 +14,7 @@
 
 unsigned short g_Pal16[256];
 unsigned int g_Pal32[256];
-unsigned char g_Pal[0x300];
-unsigned int g_ImgWidth;
-unsigned int g_ImgHeight;
-unsigned int g_ImgSize;
-unsigned int g_ImgColours;
-unsigned int g_ImgBits;
+IMGINFO g_Img;                  /* 0xf64b40: the palette and the size of the image (nlib.h) */
 int g_RShift16, g_GShift16, g_BShift16;
 int g_RBits16, g_GBits16, g_BBits16;
 int g_RShift32, g_GShift32, g_BShift32;
@@ -387,13 +382,9 @@ void bmp_Read32(unsigned int *out)
     fmem_Free(buf);
 }
 
-/* 0x56dc20: the palette of a .bmp file (blue, green, red, 0).
- * near (112 of 106 bytes): retail makes the size of the read with lea
- * into ecx, and loads the count into edx in each iteration and compares
- * registers; ours uses shl, and the volatile read compares with memory.
- * Without volatile, ours keeps the count out of the loop (d points into
- * g_Pal, thus the stores cannot change it). Tried: g_Pal and buf with
- * indexes, the count through a pointer local, a volatile d. */
+/* 0x56dc20: the palette of a .bmp file (blue, green, red, 0). Retail
+ * loads the count again after the stores of each colour: d points into
+ * g_Img, the structure that also holds the count (IMGINFO, nlib.h). */
 void bmp_Palette(void)
 {
     unsigned char *buf, *s, *d;
@@ -404,7 +395,7 @@ void bmp_Palette(void)
     file_SeekEx(0x36, 0);
     file_ReadEx(s, g_ImgColours * 4);
     d = g_Pal;
-    for (i = 0; i < *(volatile unsigned int *)&g_ImgColours; i++, s += 4, d += 3) {
+    for (i = 0; i < g_ImgColours; i++, s += 4, d += 3) {
         d[0] = s[2];
         d[1] = s[1];
         d[2] = s[0];
