@@ -62,7 +62,8 @@ WORKSPACES := \
     src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
     src/TextTool/TextTool.dsw:TextTool \
     src/TrnGen/TrnGen.dsw:TrnGen \
-    src/dfbhd/dfbhd.dsw:dfbhd
+    src/dfbhd/dfbhd.dsw:dfbhd \
+    src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains

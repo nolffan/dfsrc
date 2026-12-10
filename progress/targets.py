@@ -119,12 +119,12 @@ TARGETS = [
     dict(label="dfbhdmed.exe", what="the mission editor", kind="image",
          shipped=REFERENCE + "/dfbhdmed.exe", stem="dfbhdmed",
          built="src/built/Release/dfbhdmed/dfbhdmed.exe", optional=True,
-         # Until the editor has a build of its own, it is scored from the
-         # objects of the game that it shares: GLib2 (most of the matches),
-         # the C library and the fixed-point math. The unplaced count is
-         # then the functions of those libraries that the editor does not
-         # link; it means nothing yet.
-         partial_objs=["src/built/Release/dfbhd/%s.obj" % n for n in (
+         # Until the editor links, it is scored from the objects of its
+         # project (src/dfbhdmed/dfbhdmed.dsp): the files that it shares
+         # with the game (GLib2, the C library, the fixed-point math) and
+         # its own files. The unplaced count is then also the functions of
+         # the shared files that the editor does not link.
+         partial_objs=["src/built/Release/dfbhdmed/%s.obj" % n for n in (
              "animmap audiowav button config cursor dsound elements extcall "
              "fastmem file font gateapi image input joystick keyboard memmap "
              "memmgr menures pcx pff reverb rgb screen scrollbar sndbank "
