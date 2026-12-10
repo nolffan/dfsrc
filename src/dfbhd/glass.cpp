@@ -99,11 +99,8 @@ extern OBJECT *g_Objects;                                    // 0x715900
 
 extern int g_Replay;                                         // 0x9f2190
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
-// The drag of a round is relative to the place of the sun (g_Sun.x, y
-// and z at 0xe19dc0, rstream1.cpp), not to rstream1.cpp's g_Wind.
-struct SUN;
-extern SUN g_Sun;                                            // 0xe19db0
-#define g_Wind (*(VECTOR *)((char *)&g_Sun + 0x10))
+// The drag of a round is relative to the place of the sun (g_Wind, the
+// x, y and z of g_Sun at 0xe19dc0, sky.h).
 extern OBJECT g_Rounds[512];                                 // 0x983970
 extern char g_RoundUsed[512];                                // 0x96eb50
 extern int g_NumHoles;                                       // 0x96ed50

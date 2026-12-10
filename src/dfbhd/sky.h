@@ -90,4 +90,44 @@ void StartColorFade(COLORFADE *f, int time);                 // 0x4f54c0
 void UpdateColorFade(COLORFADE *f);                          // 0x4f5570
 }
 
+// rstream1.cpp: the sun (0x24 bytes): its height (in degrees), its
+// direction, its distance and its place. Its place is also the wind of
+// the ripples and of the rounds (g_Wind).
+struct SUN {
+    int elev;                                   // +0x00
+    int angle;                                  // +0x04
+    int dist;                                   // +0x08
+    int r;                                      // +0x0c
+    VECTOR wind;                                // +0x10, x, y, z
+    int hx;                                     // +0x1c
+    int hy;                                     // +0x20
+};
+
+// rstream1.cpp: a ripple of the water (0x14 bytes).
+struct RIPPLE {
+    int x, y, z;
+    int unknown0c;
+    int active;                                 // +0x10
+};
+
+// rstream1.cpp: the ripples, the sun and the place of the ripples are one
+// structure in retail (0x5038 bytes): ClearRipples clears all of it, and
+// UpdateRipples ends its loop at the sun.
+struct RIPPLES {
+    RIPPLE rip[1024];                           // +0x0000
+    SUN sun;                                    // +0x5000
+    int x, y, z;                                // +0x5024, the last place of UpdateRipples
+    int mode;                                   // +0x5030
+    int unknown5034;
+};
+
+extern "C++" RIPPLES g_Ripples;                 // 0xe14db0 (rstream1.cpp)
+
+#define g_Sun (g_Ripples.sun)                   // 0xe19db0
+#define g_Wind (g_Ripples.sun.wind)             // 0xe19dc0
+#define g_RippleX (g_Ripples.x)                 // 0xe19dd4
+#define g_RippleY (g_Ripples.y)                 // 0xe19dd8
+#define g_RippleZ (g_Ripples.z)                 // 0xe19ddc
+#define g_RippleMode (g_Ripples.mode)           // 0xe19de0
+
 #endif

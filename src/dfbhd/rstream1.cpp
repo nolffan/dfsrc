@@ -19,8 +19,7 @@ public:
 };
 
 CWaveTables g_WaveTables;                                    // 0xe142b0
-int g_Ripples[0x140e];                                       // 0xe14db0
-int g_RippleMode;                                            // 0xe19de0
+RIPPLES g_Ripples;                                           // 0xe14db0 (sky.h)
 BITPOS g_StreamPos;                                          // 0xe19de8
 
 extern "C" {
@@ -29,21 +28,6 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmat
 int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
 }
 
-// The sun (0xe19db0): its height (in degrees), its direction and its
-// distance, and its place.
-struct SUN {
-    int elev;                                   // 0xe19db0
-    int angle;                                  // 0xe19db4
-    int dist;                                   // 0xe19db8
-    int r;                                      // 0xe19dbc
-    int x;                                      // 0xe19dc0
-    int y;                                      // 0xe19dc4
-    int z;                                      // 0xe19dc8
-    int hx;                                     // 0xe19dcc
-    int hy;                                     // 0xe19dd0
-};
-
-SUN g_Sun;
 
 // near: VC6 makes an induction variable of (0xff - i) * 2 (one
 // more slot, and the tests of i < 0x80 on it); retail computes `mov $0xff,
@@ -137,7 +121,7 @@ int CWaveTables::Value(int wave, int phase)
 // 0x536f60
 void ClearRipples(void)
 {
-    memset(g_Ripples, 0, sizeof(g_Ripples));
+    memset(&g_Ripples, 0, sizeof(g_Ripples));
 }
 
 // 0x536f80
@@ -146,29 +130,14 @@ void SetRippleMode(int mode)
     g_RippleMode = mode;
 }
 
-// A ripple of the water (0x14 bytes, 1024 in g_Ripples).
-struct RIPPLE {
-    int x, y, z;
-    int unknown0c;
-    int active;                                 // +0x10
-};
-
-#define RIP ((RIPPLE *)g_Ripples)
-
-int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19ddc
+#define RIP (g_Ripples.rip)
 
 // 0x536f90: moves the ripples with the sun (the wind) and starts new ones
 // near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
 // The angle has a local of its own (a), not the x that SinCos writes. The
-// `volatile` read of g_RippleZ keeps its load after the store of y.
-// Identical in try.sh, near in the linked score: the end of the loop is
-// g_Ripples + 0x5004, which is g_Sun + 4 in retail (the sun is directly
-// after the 0x5000 bytes of the ripples; ClearRipples clears 0x5038 bytes,
-// thus the ripples, the sun, the place and the mode are perhaps one
-// structure). In our link g_Sun is not after g_Ripples: VC6 orders the
-// .bss by the names, not by the definitions (a new order of the
-// definitions changed nothing). g_Sun is also used by glass.cpp and
-// ptlfiles.cpp, thus one structure needs a change in those files.
+// end of the loop is the sun (g_Ripples.sun, RIPPLES in sky.h); the place
+// x, y, z is in the same structure, thus its z is loaded again after the
+// store of y.
 void UpdateRipples(int x, int y, int z)
 {
     int n;
@@ -184,8 +153,8 @@ void UpdateRipples(int x, int y, int z)
     g_RippleZ = z;
     if (!g_RippleMode)
         return;
-    wx = g_Sun.x;
-    wy = g_Sun.y;
+    wx = g_Sun.wind.x;
+    wy = g_Sun.wind.y;
     z = 0;
     switch (g_RippleMode) {
     case 1:
@@ -211,7 +180,7 @@ void UpdateRipples(int x, int y, int z)
             SinCos(a, &y, &x);
             RIP[i].x = FixedMul22(s, x) + g_RippleX;
             RIP[i].y = FixedMul22(s, y) + g_RippleY;
-            RIP[i].z = *(volatile int *)&g_RippleZ + 0x100000;
+            RIP[i].z = g_RippleZ + 0x100000;
             RIP[i].active = 1;
             added++;
         }
@@ -235,12 +204,12 @@ void SetSun(int elev, int dist)
 
         SinCos2(a + 0x80000000, &s, &c);
         g_Sun.r = r;
-        g_Sun.x = FixedMul22(c, r);
-        g_Sun.y = FixedMul22(s, r);
+        g_Sun.wind.x = FixedMul22(c, r);
+        g_Sun.wind.y = FixedMul22(s, r);
     }
-    g_Sun.z = 0;
-    g_Sun.hx = g_Sun.x >> 1;
-    g_Sun.hy = g_Sun.y >> 1;
+    g_Sun.wind.z = 0;
+    g_Sun.hx = g_Sun.wind.x >> 1;
+    g_Sun.hy = g_Sun.wind.y >> 1;
 }
 
 // 0x5371d0: a sun at a random place.
@@ -259,11 +228,11 @@ void RandomSun(void)
     SinCos2(a, &s, &c);
     r = (((dist >> 11) * 1000) << 16) / 60 / 60 / 65;
     g_Sun.r = r;
-    g_Sun.x = FixedMul22(c, r);
-    g_Sun.y = FixedMul22(s, r);
-    g_Sun.z = 0;
-    g_Sun.hx = g_Sun.x >> 1;
-    g_Sun.hy = g_Sun.y >> 1;
+    g_Sun.wind.x = FixedMul22(c, r);
+    g_Sun.wind.y = FixedMul22(s, r);
+    g_Sun.wind.z = 0;
+    g_Sun.hx = g_Sun.wind.x >> 1;
+    g_Sun.hy = g_Sun.wind.y >> 1;
 }
 
 // 0x5372d0

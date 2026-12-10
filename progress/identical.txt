@@ -2844,6 +2844,7 @@ dfbhd.exe	sub_5361b0
 dfbhd.exe	sub_536dc0
 dfbhd.exe	sub_536f60
 dfbhd.exe	sub_536f80
+dfbhd.exe	sub_536f90
 dfbhd.exe	sub_5370e0
 dfbhd.exe	sub_5371d0
 dfbhd.exe	sub_5372d0
