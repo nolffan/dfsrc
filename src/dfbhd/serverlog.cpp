@@ -294,21 +294,29 @@ struct OPTIONS;
 extern OPTIONS g_Options;                                    // 0xa341b8 (menus.cpp)
 #define g_OptMaxPlayers (*(int *)((char *)&g_Options + 0x2c8))  // 0xa34480
 
-// Copies the text src into dst (n bytes with the end).
+// Copies the text src into dst (n bytes with the end). The copies d and k
+// of the parameters, set before the test of d, give retail's order.
 static inline void CopyText(char *dst, char *src, int n)
 {
+    char *d;
+    int k;
+
     *dst = 0;
-    if (src && dst) {
-        for (; n > 1 && *src; n--)
-            *dst++ = *src++;
-        *dst = 0;
-    }
+    if (!src)
+        return;
+    d = dst;
+    k = n;
+    if (!d)
+        return;
+    for (; k > 1 && *src; k--)
+        *d++ = *src++;
+    *d = 0;
 }
 
 // 0x498f10: the state of the server starts again: the code of the CD
 // (CC.BIN), the most players and the players that are in the server now
-// (the bots only with g_9f2194).
-// near: registers.
+// (the bots only with g_9f2194). The loop skips with `continue` and sets
+// its pointer before its count: this gives retail's registers.
 void ServerStatusStart(void)
 {
     char cc[0x20];
@@ -322,14 +330,16 @@ void ServerStatusStart(void)
     g_ServerStatus.unknown44 = g_OptMaxPlayers;
     num = 0;
     if (g_Server)
-        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
-            if (pl->used) {
-                if (pl->bot) {
-                    if (g_9f2194)
-                        num++;
-                } else if (!pl->unknownade0b)
-                    num++;
-            }
+        for (pl = g_Server->players, n = g_Server->count; n > 0; n--, pl++) {
+            if (!pl->used)
+                continue;
+            if (pl->bot) {
+                if (!g_9f2194)
+                    continue;
+            } else if (pl->unknownade0b)
+                continue;
+            num++;
+        }
     if (num > g_ServerStatus.unknown48)
         g_ServerStatus.unknown48 = num;
 }
