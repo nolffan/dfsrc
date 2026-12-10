@@ -1883,6 +1883,16 @@ extern "C" SNDSET *FindEffectSound(char *name);              // 0x55d310 (ptlfil
 // the sounds. Returns 1 when all of them are found.
 // near: retail keeps this in edi (ours: esi) and pushes edi first. Tried
 // (no change): d as a macro of name, the first if written the other way.
+// Wave 6: nearcheck's CALL finding is an inline decision, not a wrong
+// callee: retail expands FindDef2 and PtrList::First here and calls the
+// copy of PtrList::Head (0x551c00); ours expands FindDef2 and calls First.
+// The search loop written in this function (First(1), then a goto or a
+// break when the name is found) gives this in edi and all but the head as
+// retail (819 of 818 bytes), but VC6 then expands Head too; dead First(1)
+// calls at the end (1, 3) do not make it a call. A static inline copy of
+// the search calls First as FindDef2 does. The loop in this function also
+// changes the code of Save below (the order of two reloads): the locals of
+// an earlier function are part of the state that decides it.
 int _PtlParticleDef::Vf08()
 {
     PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;
@@ -1992,7 +2002,10 @@ static inline char *BlendName(int blend)
 // the graphics. flip_rate is read through q (one dword before the
 // colours): VC6 takes the second offset that is not zero of the pointers
 // of the loop as the base of its pointer, and retail's base is the first
-// colour (+0x2bc).
+// colour (+0x2bc). The order of two reloads after each table block (`mov
+// 0x8(%ebp),%edi; mov -0x4(%ebp),%esi`) changes with the locals of this
+// function and with those of the functions before it (two more locals in
+// Vf08 exchanged them): build this file again after such a change.
 int _PtlParticleDef::Save(void *file)
 {
     PTLFLAGNAME *t;

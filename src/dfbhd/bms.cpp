@@ -1695,7 +1695,11 @@ inline int FixedDot11(VECTOR *a, VECTOR *b)
 // the kind 10). The parts of the open doors are not tested. mode: 1 a
 // player in a network game (the first push only), 2 flat (the kind 19),
 // 4 the ladder boxes are larger. The result is 1 when it pushes.
-// near: 74 bytes less (registers, the order of the tests).
+// near: 2963 of 3010 bytes; retail's frame is 0x130, ours 0x110. Wave 6:
+// `count` is one variable for the function (-1 once, `start = count` for
+// each part), as in StaticPartsHit; the matrix function is called through
+// a local. Left: retail keeps a zero register (as StaticPartsHit, see its
+// note), the registers and the order of the tests.
 int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, int *flags, int mode)
 {
     int doors;
