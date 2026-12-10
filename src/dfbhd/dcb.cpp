@@ -1288,7 +1288,13 @@ void MsgText(int from, char *msg)
 // keeps x, y, z in the first three and id in -0x18. The names z1..z4 give
 // the slots of the four angle values. Tried: other orders of the
 // declarations (no change), id = def->item (id then goes to -0x14),
-// params.vel.z = params.vel.z + ...
+// params.vel.z = params.vel.z + ... Wave 6: the stack slots are now
+// retail's; the only difference is the third speed (0x41c3ad: `mov
+// -0xc4(%ebp),%ebx`, `add %eax,%ebx`, the store after the pushes).
+// Without result: a block local for the sum (same code), a local that
+// gets the speed first (962 bytes: the constant 0x10000 moves to edi),
+// the operands exchanged, casts to long, unsigned and __int64, a read
+// through `*(int *)&`.
 void MsgShot(int from, char *msg)
 {
     WEAPON *w = 0;
