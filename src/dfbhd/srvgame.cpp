@@ -5,9 +5,12 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4a3320..0x4ab870). The name
 // of the file is ours.
 
+// <stdlib.h> must be before <windows.h>: VC6 calls first the function that
+// is declared last, and ServerFrame calls GetTickCount() before rand() in
+// one sum.
+#include <stdlib.h>
 #include <windows.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include "game.h"
@@ -2623,8 +2626,50 @@ int g_9e065c;                                                // 0x9e065c, the fr
 #define PLAYERCOUNTS(pl) ((NETCOUNTS *)((char *)(pl) + 0xad990))
 #define PLAYERQUEUE(pl) OBJ_FIELD(pl, QUEUED *, 0x6970)
 
-// near: registers (retail keeps 0 in eax for the clear of the network
-// statistics) and the order of some stores.
+// The start of the network statistics of a player. ServerFrame needs this
+// as an inline function with a NETSTATS parameter: the parameter gives the
+// second pointer of its loop.
+static inline void StartStats(NETSTATS *s)
+{
+    s->count8 = 0;
+    s->countc = 0;
+    s->count10 = 0;
+    s->count = 0;
+    s->min = 0;
+    s->max = 0;
+    s->rate8 = 0;
+    s->ratec = 0;
+    s->rate10 = 0;
+    s->rate = 0;
+    s->mid = 0;
+    if (!s->recs) {
+        s->recs = (NETREC *)malloc(0x2000);
+        if (s->recs)
+            s->maxrecs = 0x200;
+        else
+            s->maxrecs = 0;
+    }
+    s->nrecs = 0;
+    s->start = GetTickCount();
+}
+
+// The statistics count a message of n bytes that the server sent. This
+// also must be an inline function (see StartStats).
+static inline void Sent(NETSTATS *s, int n)
+{
+    s->count8 += n;
+    s->count10++;
+}
+
+// One step of a timer that stops at 0.
+static inline void CountDown(int *t)
+{
+    if (*t > 0)
+        (*t)--;
+    else
+        *t = 0;
+}
+
 // 0x4aabd0: the server in each frame: the flags of the objects, the bots,
 // the messages of the players, the strikes, the triggers, the updates and
 // the keys; in each second the network statistics of the players, the
@@ -2634,9 +2679,8 @@ int g_9e065c;                                                // 0x9e065c, the fr
 void ServerFrame(void)
 {
     SVRPLAYER *q;
-    QUEUED *m;
-    QUEUED *next;
     OBJECT *o;
+    char *p;
     int i;
     int n;
 
@@ -2684,7 +2728,11 @@ void ServerFrame(void)
         ServerReport(0);
         if ((unsigned)++g_ServerKeys.index >= 6)
             g_ServerKeys.index = 0;
-        g_ServerKeys.Add(SVRKEYS::NewKey());
+        // As SVRKEYS::Add(SVRKEYS::NewKey()), but with no named local and no
+        // parameter: a named value gets esi before the constant 3.
+        g_ServerKeys.keys[g_ServerKeys.index] = ((GetTickCount() + rand()) & 0xffffff) + 0x1000000;
+        if (g_ServerKeys.count < 6)
+            g_ServerKeys.count++;
     }
     for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
         if (q->used && q->state == 8)
@@ -2702,7 +2750,7 @@ void ServerFrame(void)
     if (!g_9dae1c) {
         g_9dae1c = 0x3e;
         if (g_Multiplayer && !g_9ed5e4)
-            for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++) {
+            for (q = g_Server->players, i = g_Server->count; i > 0; i--, q++) {
                 if (!q->used || q->state != 2 || !OBJ_FIELD(q, int, 0xaee80))
                     continue;
                 OBJ_FIELD(q, int, 0xaee80) = 0;
@@ -2710,33 +2758,13 @@ void ServerFrame(void)
                 q->frames = 0;
                 q->movetime = 0;
                 OBJ_FIELD(q, short, 0xaee86) = 0;
-                q->stats.count8 = 0;
-                q->stats.countc = 0;
-                q->stats.count10 = 0;
-                q->stats.count = 0;
-                q->stats.min = 0;
-                q->stats.max = 0;
-                q->stats.rate8 = 0;
-                q->stats.ratec = 0;
-                q->stats.rate10 = 0;
-                q->stats.rate = 0;
-                q->stats.mid = 0;
-                if (!q->stats.recs) {
-                    q->stats.recs = (NETREC *)malloc(0x2000);
-                    if (q->stats.recs)
-                        q->stats.maxrecs = 0x200;
-                    else
-                        q->stats.maxrecs = 0;
-                }
-                q->stats.nrecs = 0;
-                q->stats.start = GetTickCount();
+                StartStats(&q->stats);
                 OBJ_FIELD(q, int, 0xaee80) = 0;
                 g_SendFlags = SEND_PLAYER;
                 g_SendPlayer = q;
                 g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)q, g_9ed5e0, 0x200, 0x100);
                 ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-                q->stats.count8 += 0x200;
-                q->stats.count10++;
+                Sent(&q->stats, 0x200);
             }
         CountAliveGroups();
         if (!g_Multiplayer) {
@@ -2765,15 +2793,16 @@ void ServerFrame(void)
             }
         if (g_Replay && g_GameType == 2) {
             g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
-            g_ServerMsg.data[0] = (char)g_StrikesLeft;
-            g_ServerMsg.len = 1;
+            p = g_ServerMsg.data;
+            *p++ = (char)g_StrikesLeft;
+            g_ServerMsg.len = p - g_ServerMsg.data;
             ServerSend(0x20, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
         }
         g_ServerLinks.Update();
         n = 0;
         for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
-            if (q->used && q->state == 8 && q->obj
-                && (!(q->obj->flags & 2) || (q->unknownade09 && q->unknownaee24)))
+            if (q->used && q->state == 8 && (o = q->obj) != 0
+                && (!(o->flags & 2) || (q->unknownade09 && q->unknownaee24)))
                 n++;
         g_Difficulty = n;
         for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) {
@@ -2782,18 +2811,9 @@ void ServerFrame(void)
             MarkCounts(PLAYERCOUNTS(q));
             ClearCounts(PLAYERCOUNTS(q));
             q->idle++;
-            if (q->unknown78 > 0)
-                q->unknown78--;
-            else
-                q->unknown78 = 0;
-            if (q->unknown70 > 0)
-                q->unknown70--;
-            else
-                q->unknown70 = 0;
-            if (q->unknown74 > 0)
-                q->unknown74--;
-            else
-                q->unknown74 = 0;
+            CountDown(&q->unknown78);
+            CountDown(&q->unknown70);
+            CountDown(&q->unknown74);
             if (q->unknown80 > 0)
                 q->unknown80--;
             else if (q->unknown80 < 0)
@@ -2831,9 +2851,11 @@ void ServerFrame(void)
                 g_9e0654--;
             if (!g_9e0654) {
                 g_9e0654 = 0x3e;
-                *(unsigned int *)g_ServerMsg.data = GetTickCount();
-                g_ServerMsg.data[4] = 1;
-                g_ServerMsg.len = 5;
+                p = g_ServerMsg.data;
+                *(unsigned int *)p = GetTickCount();
+                p += 4;
+                *p++ = 1;
+                g_ServerMsg.len = p - g_ServerMsg.data;
                 g_SendFlags = SEND_STATE89;
                 ServerSend(0x54, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
             }
@@ -2853,7 +2875,7 @@ void ServerFrame(void)
             g_9e065c--;
         if (!g_9e065c) {
             g_9e065c = 0x3e;
-            for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
+            for (q = g_Server->players, i = g_Server->count; i > 0; i--, q++)
                 if (q->used && q->obj && q->obj->health <= 0 && (q->obj->flags & 4) && !(q->obj->flags & 0x18000)) {
                     g_ServerMsg.len = BuildPlayerInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), q, 8);
                     g_SendFlags = SEND_STATE89 | SEND_TEAM;
@@ -2862,7 +2884,7 @@ void ServerFrame(void)
                 }
         }
     }
-    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) {
+    for (q = g_Server->players, i = 0; i < g_Server->count; i++, q++) {
         if (q->used) {
             if ((unsigned short)q->unknownaee30 > 0)
                 q->unknownaee30--;
@@ -2870,12 +2892,16 @@ void ServerFrame(void)
                 q->unknownaee30 = q->frames;
                 ServerPlayerStep(q);
                 ServerSendQueued(q);
-                if (q->used && !OBJ_FIELD(q, char, 0x697c))
+                if (q->used && !OBJ_FIELD(q, char, 0x697c)) {
+                    QUEUED *m;
+                    QUEUED *next;
+
                     for (m = PLAYERQUEUE(q); m; m = next) {
                         next = m->next;
                         if (OBJ_FIELD(q, int, 0x6980) && m->Tick(q->frames))
                             ReleaseQueued(&m);
                     }
+                }
             }
         } else if (q->unknown84 < 0x7fffffff)
             q->unknown84++;

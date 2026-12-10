@@ -209,11 +209,23 @@ void GFont::Filter(DWORD *pix)
 // 1024x1024 picture, a cell after the other; each full picture is made a
 // page (see Filter). The cells are larger for the italic (2), the thicker
 // (4) and the shadowed (8) characters.
-// near (retail's size; cw and ch are int). Left: retail's frame is 4
-// bytes larger (0x18c): a slot at 0x98 between bi and tname that the code
-// does not use. In the glyph loop retail's pointer is at &g->u0 (ours at
-// &g->page) and retail sets the pixel pointer before the glyph pointer.
-// Tried: the orders of the statements of the flag-8 block.
+// near (retail's size and instructions; 56 different blocks). Wave 6
+// made the bitmap header a BITMAPINFO (retail's frame, 0x18c) and the
+// glyph an element of m_Glyphs by its index (retail's pointer at &u0, its
+// `lea 0xe0(%ebp)` before `lea 0x170(%ebp)`, and the sums for u1 and v1
+// after the stores of u0 and v0). Left: the stack slots. Retail (esp
+// offsets in the loop): c 0x13, bits 0x14, s 0x1a, page 0x1c, cw 0x20,
+// ch 0x24, sz 0x28, y 0x30, the copy of m_Size 0x44, dc 0x48, font 0x4c.
+// This code: c 0x13, cw 0x14, s 0x1a, bits 0x1c, page 0x20, sz 0x24,
+// ch 0x2c, y 0x30, dc 0x44, font 0x48, the copy of m_Size 0x4c. The first
+// different instruction: 0x5ad574 `lea 0x18(%esp),%edx` (&bits; this
+// code 0x20). Also the two temporaries of the `fild` of x and y change
+// places (0x60 and 0x50), `shr $1,%ecx` of the italic flag is one push
+// earlier in retail (0x5ad5d6), and ExtTextOutA gets x + pad in ecx and
+// the string in eax (this code: edx, ecx). Tried with no change of the
+// slots: the order of the declarations (two orders), other names for cw,
+// ch, sz, bits and page, the order of the statements of the flag-8 block,
+// the page store after the coordinate stores.
 int GFont::Create(const char *name, int height, DWORD flags)
 {
     HDC dc;
@@ -227,8 +239,7 @@ int GFont::Create(const char *name, int height, DWORD flags)
     int h, weight;
     int cw, ch;
     SIZE sz;
-    GGLYPH *g;
-    BITMAPINFOHEADER bi;
+    BITMAPINFO bi;
     char tname[256];
 
     Free();
@@ -240,16 +251,16 @@ int GFont::Create(const char *name, int height, DWORD flags)
         m_Spacing = -3;
     if (flags & 2)
         m_Spacing -= m_Size >> 5;
-    memset(&bi, 0, sizeof(bi));
+    memset(&bi.bmiHeader, 0, sizeof(bi.bmiHeader));
     m_Scale = 1.0f;
-    bi.biSize = sizeof(bi);
-    bi.biWidth = 0x400;
-    bi.biHeight = -0x400;
-    bi.biPlanes = 1;
-    bi.biCompression = BI_RGB;
-    bi.biBitCount = 32;
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = 0x400;
+    bi.bmiHeader.biHeight = -0x400;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biCompression = BI_RGB;
+    bi.bmiHeader.biBitCount = 32;
     dc = CreateCompatibleDC(0);
-    bmp = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&bits, 0, 0);
+    bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&bits, 0, 0);
     SetMapMode(dc, MM_TEXT);
     h = -MulDiv(m_Size, GetDeviceCaps(dc, LOGPIXELSY), 72);
     weight = (m_Flags & 1) ? FW_BOLD : FW_NORMAL;
@@ -267,8 +278,7 @@ int GFont::Create(const char *name, int height, DWORD flags)
     page = 0;
     y = 0;
     x = 0;
-    g = m_Glyphs;
-    for (c = 0x20; c < 0xff; c++, g++) {
+    for (c = 0x20; c < 0xff; c++) {
         if (c == 0x7f || c == 0x80 || c == 0x81)
             continue;
         s[0] = c;
@@ -316,11 +326,11 @@ int GFont::Create(const char *name, int height, DWORD flags)
             x = 0;
         }
         ExtTextOutA(dc, x + pad, y, ETO_OPAQUE, 0, s, 1, 0);
-        g->page = page;
-        g->u0 = x * (1.0f / 1024);
-        g->v0 = y * (1.0f / 1024);
-        g->u1 = (sz.cx + x) * (1.0f / 1024);
-        g->v1 = (sz.cy + y) * (1.0f / 1024);
+        m_Glyphs[c - 0x20].page = page;
+        m_Glyphs[c - 0x20].u0 = x * (1.0f / 1024);
+        m_Glyphs[c - 0x20].v0 = y * (1.0f / 1024);
+        m_Glyphs[c - 0x20].u1 = (sz.cx + x) * (1.0f / 1024);
+        m_Glyphs[c - 0x20].v1 = (sz.cy + y) * (1.0f / 1024);
         x += cw;
     }
     Filter(bits);

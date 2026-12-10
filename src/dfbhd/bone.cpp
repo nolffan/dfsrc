@@ -113,7 +113,9 @@ BONES g_Bones;
 #define g_BoneFn g_Bones.fn
 
 // The speed of an animation, and the key of its time.
-#define ANIMSPEED(a) ((float)(a)->frames / g_AnimRate / (a)->unknown0c)
+// The outer cast is necessary: with it VC6 loads the two fields before the
+// first fild (retail); without it the load of unknown0c is after the fild.
+#define ANIMSPEED(a) ((float)((float)(a)->frames / g_AnimRate) / (a)->unknown0c)
 inline char *AnimKey(ANIM *a, float t)
 {
     return a->keys + (int)(t / ((float)a->length / a->unknown0c)) * 8;
@@ -148,101 +150,6 @@ void FreeBones(void)
 void BoneTrace(float t);    // never defined: no call is emitted
 #define BONETRACE(t) { int bonetrace = 0; if (bonetrace) BoneTrace(t); }
 
-// 0x4171a0: the matrices of the bones of anim at the time time (0..1):
-// for each bone the two keys of its rotation around the frame, and with
-// flag 2 its point between two frames.
-// near: the code is retail's but for the stack slots (retail: i -0xc,
-// t -0x10, frame -0x14, step -0x18; in the second loop step and t share
-// -0x10) and the place of `mats += 0x30` in the first loop (retail adds
-// through edx and stores at once). A dead use of t (BONETRACE) keeps its
-// store before the test of the key; `sum += *times; j++;` in the body
-// gives retail's registers. Tried for the slots: other names for step and
-// t, one variable for step and t in the second loop, the locals in the
-// blocks of the loops (a larger frame), the order of `mats += 0x30; ch++`.
-void AnimBones(ANIM *anim, float time)
-{
-    char *mats = g_BoneMatrices;
-    float *pts = (float *)g_BonePoints;
-    BONECHAN *ch = anim->chans;
-    QUAT q;
-    unsigned int i;
-    unsigned int j;
-    unsigned int frame;
-    unsigned int sum;
-    unsigned short *times;
-    QUAT *key;
-    float step;
-    float t;
-    int fr;
-    BONEPOINT *p;
-    BONEPOINT *p2;
-
-    if (!(anim->flags & 2)) {
-        for (i = 0; i < anim->numbones; i++) {
-            frame = (unsigned int)(anim->unknown0c * time);
-            step = 1.0f / anim->unknown0c;
-            times = ch->times;
-            key = ch->keys;
-            sum = 0;
-            for (j = 0; j < ch->count; ) {
-                if (*times + sum > frame) {
-                    t = (time - sum * step) / (*times * step);
-                    BONETRACE(t);
-                    if (key) {
-                        QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
-                        QuatToMatrix3(&q.x, (MATRIX3F *)mats);
-                    }
-                    break;
-                }
-                sum += *times;
-                j++;
-                key++;
-                times++;
-            }
-            mats += 0x30;
-            ch++;
-        }
-    } else {
-        for (i = 0; i < anim->numbones; i++) {
-            frame = (unsigned int)(anim->unknown0c * time);
-            step = 1.0f / anim->unknown0c;
-            times = ch->times;
-            key = ch->keys;
-            sum = 0;
-            for (j = 0; j < ch->count; ) {
-                if (*times + sum > frame) {
-                    t = (time - sum * step) / (*times * step);
-                    BONETRACE(t);
-                    if (key) {
-                        QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
-                        QuatToMatrix3(&q.x, (MATRIX3F *)mats);
-                        if (anim->flags & 2) {
-                            t = anim->unknown0c * time;
-                            fr = (int)t;
-                            t -= fr;
-                            p = (BONEPOINT *)&anim->bones[anim->numbones] + fr * anim->numbones + i;
-                            if (p) {
-                                p2 = p + anim->numbones;
-                                pts[0] = (1.0f - t) * p->x + t * p2->x;
-                                pts[1] = (1.0f - t) * p->y + t * p2->y;
-                                pts[2] = (1.0f - t) * p->z + t * p2->z;
-                            }
-                        }
-                    }
-                    break;
-                }
-                sum += *times;
-                j++;
-                key++;
-                times++;
-            }
-            ch++;
-            mats += 0x30;
-            pts += 3;
-        }
-    }
-}
-
 // The key of the rotation of the channel ch of anim at the time time
 // (0..1), and in *t the time between that key and the next one. 0 when the
 // time is after the last key (*t does not change).
@@ -266,6 +173,57 @@ inline QUAT *FindBoneKey(ANIM *anim, BONECHAN *ch, float time, float *t)
         times++;
     }
     return 0;
+}
+
+// 0x4171a0: the matrices of the bones of anim at the time time (0..1):
+// for each bone the two keys of its rotation around the frame, and with
+// flag 2 its point between two frames.
+// The search of the key is the inline FindBoneKey. All the steps of a
+// loop are in its `for` line, in this order: that gives retail's stack
+// slots and the place of each add. The cast of the first product of a
+// point makes VC6 calculate that product first.
+void AnimBones(ANIM *anim, float time)
+{
+    BONECHAN *ch = anim->chans;
+    char *mats = g_BoneMatrices;
+    float *pts = (float *)g_BonePoints;
+    QUAT q;
+    unsigned int i;
+    QUAT *key;
+    float t;
+    int fr;
+    BONEPOINT *p;
+    BONEPOINT *p2;
+
+    if (!(anim->flags & 2)) {
+        for (i = 0; i < anim->numbones; i++, ch++, mats += 0x30) {
+            key = FindBoneKey(anim, ch, time, &t);
+            if (key) {
+                QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
+                QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+            }
+        }
+    } else {
+        for (i = 0; i < anim->numbones; i++, ch++, mats += 0x30, pts += 3) {
+            key = FindBoneKey(anim, ch, time, &t);
+            if (key) {
+                QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
+                QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+                if (anim->flags & 2) {
+                    t = anim->unknown0c * time;
+                    fr = (int)t;
+                    t -= fr;
+                    p = (BONEPOINT *)&anim->bones[anim->numbones] + fr * anim->numbones + i;
+                    if (p) {
+                        p2 = p + anim->numbones;
+                        pts[0] = (float)((1.0f - t) * p->x) + t * p2->x;
+                        pts[1] = (float)((1.0f - t) * p->y) + t * p2->y;
+                        pts[2] = (float)((1.0f - t) * p->z) + t * p2->z;
+                    }
+                }
+            }
+        }
+    }
 }
 
 // The point of the bone i of anim at the time time between two frames;
@@ -392,23 +350,8 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
     }
 }
 
-// near: the scheduling of two loads (the same size): retail loads
-// anim->unknown0c before the first fild. Tried: an inline AnimSpeed, casts
-// to float, the order of the stores, a local for frames, locals for
-// frames and unknown0c in the two orders, an inline for the key of the
-// state.
 // 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
 // the animation).
-// near: retail loads anim->unknown0c directly after anim->frames (into
-// the register of anim); ours loads it after the fild of the frames.
-// Tried: locals for the two fields (no change), an inline function for
-// the speed (no change), volatile reads of the two fields (the loads are
-// retail's, but the pushes of esi and edi move up). Wave 5, forms of
-// ANIMSPEED: a double or a float cast of unknown0c, no cast, `/ (rate *
-// unknown0c)`, `1.0f / rate * frames / unknown0c`; `frames / unknown0c /
-// rate` (the loads are retail's, the order of the divisions is not); a
-// volatile read of unknown0c only (as an int it drops the store of the
-// zero high part: the field is unsigned).
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
 {
     c->anim = anim;
@@ -427,21 +370,22 @@ void InitAnimState(ANIMSTATE *s, int unknown)
     s->unknown34 = unknown;
 }
 
-// near: the registers and the order of the loads.
-// 0x417f90: blends anim in over steps updates.
-// near: only the load of anim->unknown0c of the inline SetAnimChannel
-// (see there). The first part is SetAnimChannel on the channel b: thus
-// retail reads s->b.anim and s->b.time again for the key (the volatile
-// read keeps the load of the animation after the store of the step).
+// 0x417f90: blends anim in over steps updates. The first part is
+// SetAnimChannel on the channel b. The key is read through the pointer
+// to the channel: thus VC6 loads the animation again after the store of
+// the step.
 void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
 {
+    ANIMCHANNEL *c;
+
     if (!s || !anim)
         return;
-    SetAnimChannel(s, &s->b, anim, flags, 0.0f);
+    c = &s->b;
+    SetAnimChannel(s, c, anim, flags, 0.0f);
     s->steps = steps;
     s->blend = 0;
     s->step = 1.0f / steps;
-    s->key = ANIMKEY(*(ANIM *volatile *)&s->b.anim, s->b.time);
+    s->key = ANIMKEY(c->anim, c->time);
 }
 
 // 0x418060: the 4x4 matrices (by columns, 0x40 bytes each) of the bones of

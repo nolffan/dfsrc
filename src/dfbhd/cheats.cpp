@@ -150,10 +150,10 @@ void CheckCheats(SVRPLAYER *pl, char *msg)
 
 // 0x4b3fc0: the CRCs that the player pl sends (at most 50, from the
 // number msg[0]) against those of the server.
-// near: retail's frame has 0x18 bytes (three dwords that no instruction
-// uses) and p at -0xc; ours has 0x8 bytes and puts p in the slot of pl
-// (other registers follow). Tried: MSGTRACE after the reads, a dead
-// array; the reads are retail's (MSGREADU in the loop).
+// The read pointer is the last member of a local structure of 0x10 bytes
+// (retail's frame has three dwords that no instruction uses, and the
+// pointer stays in memory). The time is set in one statement at the end:
+// VC6 makes the three copies of that store with the return.
 void CheckCrcs(SVRPLAYER *pl, char *msg)
 {
     int *crcs;
@@ -163,19 +163,20 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
     int crc;
     int v;
     int id;
-    char *p;
+    struct {
+        int unknown0[3];
+        char *p;
+    } r;
 
     GetIdList(&crcs, &n);
-    i = *(unsigned int *)msg;
-    p = msg + 4;
+    r.p = msg;
+    i = MSGREAD(r.p, unsigned int);
     if (i < n) {
         for (k = 0; k < 50; k++, i++) {
-            if (i >= n) {
-                pl->crctime = g_7c72cc;
-                return;
-            }
+            if (i >= n)
+                break;
+            v = MSGREADU(r.p, int);
             crc = crcs[i];
-            v = MSGREADU(p, int);
             if (v != crc) {
                 id = pl->id;
                 ServerCheat(id, 0x20, crc, v);
@@ -184,8 +185,6 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
                     ext_Call(pl->netconn, 0x20, 0);
             }
         }
-        pl->crctime = g_7c72cc;
-        return;
     }
     pl->crctime = g_7c72cc;
 }

@@ -2179,6 +2179,145 @@ file.
   same code. The split of the sum into statements (`c = a + b + d; c +=
   e;`) changes it (`QuatSlerp` 0x5606d0).
 
+* A long parser of keywords (`ParseItemDef` 0x464350, 10 KB) is one
+  chain of `if`/`else if` with one `return 0` after the chain, not a
+  list of `if (...) { ...; return 0; }`. The evidence in retail: the
+  conditional jumps that leave an arm go to the LAST `return 0` of the
+  function, the last test is `jne` to a `return 1` block (no
+  `neg; sbb; neg`), and the first tests (`if (!t) return 0;`) keep their
+  own copy of the epilogue. VC6 puts a copy of the epilogue at the end of
+  each arm of the chain. All `return 0` statements that are different
+  statements share one copy for their conditional jumps, and VC6 chooses
+  that copy in a way that changes with the source. VC6 accepts a chain of
+  100 `else if`.
+* In such a chain VC6 shares the tails of the arms (the code of an
+  inline `strcpy`, a store of a constant): the first arm keeps the code
+  and the other arms jump to it. An arm with an explicit `return 0` has
+  another tail (it ends in another statement) and does not share. Thus a
+  loop in an arm leaves with `break`, not with `return 0`.
+* Two arms with the same body (`"decoration"` and `"foliage"` set 2,
+  `"powerup"` and `"object"` set 6) give `je` to the body of the later
+  arm. An `a || b` test gives `je body; jne next; body` in a list of
+  `if` statements, but VC6 moves the body to the end of an `else if`
+  chain: write two arms.
+* `if (strlen(s) >= 30) s[30] = 0; strcpy(d, s);` loads `s` and `d`
+  again after the store. When retail has a path with no second load (the
+  short string) and a path with the store and the loads, the source has
+  two `strcpy` calls: `if (strlen(s) < 30) strcpy(d, s); else { s[30] =
+  0; strcpy(d, s); }` (the begin block of `ParseItemDef`).
+* A local that is live across an inline `memset` (`rep stos` uses edi)
+  can be in edi and in a stack slot: VC6 stores it when it gets its value
+  and loads it after the `memset`.
+* A pointer that walks an array of the parameter (`add $8,%esi` on the
+  register of the parameter, the pointer kept in the parameter's stack
+  slot) is VC6's induction variable for an index loop (`for (i = 1;
+  t->token[i] && k < 16; i++)`). A `char **p` local gets its own slot.
+* `(atoi(s) * 65536) >> 16` gives `shl $16,%eax` directly after the
+  call; `(atoi(s) << 16) >> 16` does the shift later, in another
+  register.
+* An inline search function that takes the array and uses the global
+  index itself (`(char *)&defs[g_Index] + 0x3a4 + i * 0x38`) gives
+  `index * size` in one register and the base added last; the same
+  function with a pointer to the element as its parameter adds the base
+  first (`NewDeathFx` in `ParseItemDef`).
+* The order of two calls in one expression (`GetTickCount() + rand()`)
+  does not follow the source. VC6 calls first the function that has the
+  LATER declaration in the translation unit, for `a() + b()` and
+  `b() + a()` and also for `-`. Thus the order of two calls in retail
+  shows the order of the `#include` lines: `ServerFrame` (0x4aabd0,
+  `srvgame.cpp`) calls `GetTickCount` first, thus `<stdlib.h>` is before
+  `<windows.h>` there.
+* A value that is kept across a call gets a callee-saved register
+  BEFORE a constant that VC6 keeps in a register when the value has a
+  name (a local, a local of an inline function or a parameter of an
+  inline function). A value with no name (an expression temporary) gets
+  its register AFTER the constant. In `ServerFrame` the named key
+  (`key = GetTickCount(); key += rand();`, or the parameter of
+  `SVRKEYS::Add`) got esi and moved the constant 3 to ebx; that changed
+  the registers of the full function (26 different blocks). The sum as
+  one expression put the constant in esi and the key in ebx, as retail.
+  When a constant is in the "wrong" callee-saved register, look for a
+  named local that must be an expression.
+* A second (biased) pointer in a loop on an array of structures
+  (`lea 0xaee54(%ebx),%esi`, then all the fields through esi) shows
+  inline functions with a pointer to a member as their parameter
+  (`StartStats(&q->stats)`). The accesses through the parameters set
+  the bias; an access through the loop pointer itself does not count.
+  With one inline function the bias is its second access with an offset
+  that is not zero (the order of the statements in the function moves
+  the bias; an access with offset 0 does not count). With a nested
+  inline function the parameter of the inner function sets the bias.
+  With two inline functions one after the other the rule is not known:
+  in `ServerFrame` the function that clears the statistics gave a bias
+  on `stats.countc` (+0x0c), and the same function with
+  `Sent(&q->stats, 0x200)` (`s->count8 += n; s->count10++;`) after the
+  send gave retail's bias on `stats.count` (+0x14). When the bias is
+  wrong, make inline functions of the other accesses to the same member
+  in the loop body.
+* `for (q = g_Server->players, i = g_Server->count; ...)` (the pointer
+  first) gives a new load of `g_Server` for the count; the count first
+  gives one load for the two fields.
+* Three equal sequences `mov f,%eax; cmp %edi,%eax; jle; dec; store; jmp;
+  store 0` where our code loads the next field before it stores the
+  previous one are calls of one inline function with a pointer parameter
+  (`CountDown(&q->unknown78)`), not three `if/else` statements.
+* A local that is declared in an inner block (`QUEUED *m, *next;`) can
+  share a stack slot with a local of the function; the frame is smaller
+  by 4 bytes (`ServerFrame`).
+* A cast to `float` of a float expression emits no instruction, but it
+  changes the order in which VC6 does the parts of the expression.
+  `(float)((float)a->frames / g_Rate) / a->unknown0c` loads the two
+  integer fields before the first `fild`; without the outer cast the
+  second load is after the `fild` (`SetAnimChannel` 0x417ef0,
+  `bone.cpp`). `(float)((1.0f - t) * p->x) + t * p2->x` calculates the
+  first product first; without the cast VC6 calculated `t * p2->x` first
+  in the first of three such statements (`AnimBones` 0x4171a0). When
+  only the order of two loads or two products is different, try a cast
+  on the part that retail does first. The original source possibly had
+  inline functions that return `float` there.
+* All the steps of a loop in the `for` line (`for (i = 0; i < n; i++,
+  ch++, mats += 0x30, pts += 3)`) give other stack slots and another
+  order of the adds than the same statements at the end of the loop
+  body: the slot of a strength-reduced index comes before the slot of a
+  pointer that the `for` line increments, and the adds follow the order
+  in the `for` line (`AnimBones`). When two stack slots are swapped and
+  the adds at the end of a loop are in another order, move the steps to
+  the `for` line.
+* A field that is read through a pointer local to a member (`c =
+  &s->b; ... c->anim`) is loaded again after a store through the
+  structure (`s->step = ...`); the same field read as `s->b.anim` is
+  loaded early, before the store (`BlendAnim` 0x417f90). This replaces a
+  `volatile` read.
+* VC6 copies a small end of a function (one store and the epilogue) to
+  each jump that goes to it. Three equal copies of `mov g,%reg; mov
+  %reg,field(pl); pop...; ret` are ONE statement after the loop, with a
+  `break` in the loop and no `else`, not three statements with `return`
+  (`CheckCrcs` 0x4b3fc0, `cheats.cpp`). The registers of the copies show
+  it: with three source statements VC6 gives eax to the first statement
+  in the source; with one statement the copy after the loop has eax and
+  the copy of the `break` has ecx.
+* A frame with dwords that no instruction uses, and a pointer that stays
+  in memory (`mov -0xc(%ebp),%eax; add $4,%eax; mov %eax,-0xc(%ebp)`)
+  where our pointer goes into the dead slot of a parameter, is a local
+  structure with the pointer as one member (`struct { int unknown0[3];
+  char *p; } r;` in `CheckCrcs`): VC6 keeps the full structure and does
+  not move a member to the slot of a parameter.
+* `v = MSGREADU(r.p, int); crc = crcs[i];` (the read first) gives the
+  message value in eax and the table value in ecx; the two statements in
+  the other order exchange the registers (the instructions keep their
+  order) (`CheckCrcs`).
+* A local `BITMAPINFOHEADER` that `CreateDIBSection` gets is a
+  `BITMAPINFO` (4 more bytes in the frame: `GFont::Create` 0x5ad4a0).
+* An element of an array of structures in a loop on its index
+  (`m_Glyphs[c - 0x20].u0 = ...`, no pointer local) gives a
+  strength-reduced pointer with a bias on the SECOND field that the loop
+  uses (`lea 0x170(%ebp)`, the first store through `-4(%eax)`); a local
+  `g = &m_Glyphs[c - 0x20]` gives the bias on the third, and a pointer
+  with `g++` gives no bias. Stores through the strength-reduced pointer
+  stop VC6 from an early load of a local whose address is taken (the
+  sums for u1 and v1 come after the stores of u0 and v0)
+  (`GFont::Create`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
@@ -3191,7 +3330,7 @@ two sides are identical at the retail addresses).
 | 0x45f7e0..0x460550 | `pilot.cpp` (ours) | game loop | .bss 0x8723b8..0x87a7c0, .data 0x627bf0 (the 768 key commands, `g_KeyCmdDefs`) .. 0x63a840 | the command queue of a frame (`CMDQUEUE` 0x8733f8), the record and replay files of the commands, the keys, mouse buttons and joystick axes of the commands, the functions of the menu elements by name; 11 of 13 written (P4): 10 identical, 1 near (`JoyCommands`: registers); todo 0x45fdf0, 0x460260 | 13; Y1 pass: `MouseCommands` 0x45fdf0 and `TypedCommand` 0x460260 written (near) |
 | 0x460550..0x464080 | `overlay.cpp` (ours) | UI/HUD | .bss 0x872360..0x879b4c, strings 0x63a84c..0x63aa40 | literal cut; "Save Scores", dfvovrly.mnu, STROVER_SLOT, STRMISC_LOCKGAME_*, KeyPress (STRKEYPRESS_*), "%s: %s"; uncertain; 16 of 23 written (P4): 15 identical, `CmdActive` near; todo 0x460550 (6.7 KiB), 0x461f90, 0x462360, 0x462cb0 (`ShowText`), 0x462eb0 (`Report`), 0x4630e0, 0x4638e0 | 24 Pass W3: `Unknown461f90` 0x461f90 near (the commands of a frame; retail clears bits of `g_ControlKeys` 0x87236c with a load, an and and a store, and has other registers; overlay.cpp now defines 0x872360, 0x872364, 0x872368, 0x87236c, the shorts 0x872384 and the replay record 0x8723a4).; X2 pass: `ShowText` 0x462cb0 written (near: registers); Y1 pass: `OverlayKey` 0x4630e0 identical (the keys of the overlays 0x872370..0x872380); near: `Report` 0x462eb0 (as `ShowText`), `KeyCommands` 0x463570 (registers; `g_KeyFrame` 0x87a7bc); todo 0x460550, 0x462360 (the start of the commands), 0x4638e0 (the keys of a question) Pass third round (w2): `InitCommands` 0x462360, `AskKey` 0x4638e0 written (near; the history of the answers `g_AskHist` 0x879818; `g_ActiveCmds` has 768 entries); todo 0x460550. Round 5 (u5): `DoCommand` 0x460550 written (near): the switch of the commands (95 cases; the overlays are hidden through an inline copy of `HideOverlays`; `g_7fab20`, `g_95d478`, `g_9f2f0f`, `g_9f246c`, `g_9f2130`, `g_9f21c4` are not defined yet). All rows written. |
 | 0x464080..0x464350 | `rcfile.cpp` (ours) | file system | strings 0x63aa4c..0x63aa4c | literal cut; dfvrc%0.3i.rcf; uncertain; 2 of 3 written (P4): 2 identical; todo 0x4640f0 (its rows 0x46415a, 0x464253 are interior) | 3 Pass U3: `CommandEvent` 0x4640f0 identical (the case bodies of the second `switch` in the order 0x200, 0x100, 0x10). |
-| 0x464350..0x467640 | `itemdefs.cpp` (ours) | objects | .bss 0x87a7c8..0x95b7e0, strings 0x63aa68..0x63b180 | literal cut; "Items: item memory expanded", items.def, husk_sub_part_types, launchups_*, *.nsi, "Item Names", STR_ITM%04i; probable; the list functions of the AI (0x467540..0x467640, `ainode.h` LIST) are here (C linkage); 17 of 19 written (P4): 14 identical, 3 near (`ParseItemHealth`: shrink-wrapping; `NewDoor`, `Ele1Update`: scheduling); todo the item parser 0x464350 (9.9 KiB with its jump-table rows) and 0x467290; X2 pass: the checksum of the definitions `Unknown467290` 0x467290 identical; round 5 (u5): the item parser `ParseItemDef` 0x464350 written (near; one chain of 146 keywords; the rows 0x464549..0x465653 of the function table are false starts inside it). All rows written. | 29 |
+| 0x464350..0x467640 | `itemdefs.cpp` (ours) | objects | .bss 0x87a7c8..0x95b7e0, strings 0x63aa68..0x63b180 | literal cut; "Items: item memory expanded", items.def, husk_sub_part_types, launchups_*, *.nsi, "Item Names", STR_ITM%04i; probable; the list functions of the AI (0x467540..0x467640, `ainode.h` LIST) are here (C linkage); 17 of 19 written (P4): 14 identical, 3 near (`ParseItemHealth`: shrink-wrapping; `NewDoor`, `Ele1Update`: scheduling); todo the item parser 0x464350 (9.9 KiB with its jump-table rows) and 0x467290; X2 pass: the checksum of the definitions `Unknown467290` 0x467290 identical; round 5 (u5): the item parser `ParseItemDef` 0x464350 written (near; one chain of 146 keywords; the rows 0x464549..0x465653 of the function table are false starts inside it). All rows written. Wave 6: `ParseItemDef` identical (an `else if` chain with one `return 0`; "addeweap" writes nothing when the four slots are full). | 29 |
 | 0x467640..0x46acb0 | `main.cpp` (ours) | game loop | .bss 0x95b7e8..0x95d480, strings 0x63b5e4..0x63bdc8 | literal cut; the command line (/vt, /d, /r), autores.bin, MainMenu, "Program Error", dfbhdi.BIK, the CD check (GetVolumeInformation), "Total Memory Used", SYSDUMP.TXT, CC.BIN, the 3D hardware init (GHWINIT_ERR*, Vidtest), "Unable to load game strings/items.def", the CPU report; probable; 49 written (P4): 43 identical, 6 near (`IsComanche`: block order; `UpdateHealthBars`, `DefaultVideo2`, `LoadPointModels`, `SetVideoMode`: registers and slots; `ListDevices`: a copied loop test); todo 0x467b40, 0x467d70, 0x4684a0, 0x468f10, 0x46a160; 0x46aca0 sets a global of terrain.cpp's .bss (0x961634): it can be terrain.cpp's first function | 54 Pass U3: `DefaultVideo` 0x467b40 near (ours keeps a zero register). Pass third round (w2): `DrawSway` 0x467d70 ("tgrp"), `RayObjects` 0x4684a0 (inline asm dot products), `GameInit` 0x468f10, `GameStart` 0x46a160 written (near); its callees that VC6 inlined are under `auto_inline(off)`; `g_GameGuid` 0x63b608, `g_GameVersion` 0x63b618 and the CPU globals 0x95b818..0x95b838 defined. |
 | 0x46acb0..0x46e1a0 | `terrain.cpp` (ours) | world | .bss 0x95d5f8..0x961638, strings 0x63bde4..0x63bde4 | literal cut; pfx0, "%c%c"; .bss 0x95d5f8..0x961638; uncertain; P5, in progress | 27 |
 | 0x46e1a0..0x471ef0 | `mapfile.cpp` (ours) | world | strings 0x63bdf8..0x63c054 | literal cut; cmch, GENERIC, "temp rounds", .pcx/.bmx, claymore/satchel (the map file sections); uncertain; P5, in progress: see the table of the known objects | 28 |
