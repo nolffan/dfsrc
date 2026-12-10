@@ -2290,7 +2290,8 @@ void Explode45b330(OBJECT *obj, int a, int b)
 // a zero register (retail also pops the argument of RemoveHullSounds after
 // the copy of the place). Tried: volatile stores, i set before the loop; in wave 2:
 // float, __int64 and double zeros, memcpy for the copy, the copy and the
-// zeros in a static helper. An object stops moving: the effect of its stop, and its
+// zeros in a static helper; in wave 5: memset of the 8 bytes (a zero
+// register also). An object stops moving: the effect of its stop, and its
 // sounds and effects end.
 void StopObjectMove(OBJECT *obj)
 {
@@ -2345,9 +2346,11 @@ int DetachObject(OBJECT *obj, OBJECT *other)
     return 1;
 }
 
-// 0x45bfb0: near: retail pushes esi and edi after the first call
-// (shrink-wrapping) and keeps other registers. Tried: the part after
-// ClearMineField in a block, or in a static function that VC6 inlines. Kills an object with the effect of its kind.
+// 0x45bfb0: kills an object with the effect of its kind. The found case
+// goes to the last call with a goto: VC6 makes a copy of the call there,
+// reads arg from the stack each time and saves esi and edi after the
+// first call. With the call written two times, arg is kept in edi and
+// the registers are saved at the entry.
 void KillObjectBy(OBJECT *obj, int arg)
 {
     DEATHFX *d;
@@ -2363,13 +2366,13 @@ void KillObjectBy(OBJECT *obj, int arg)
             if (d->kind == OBJ_FIELD(obj->def, unsigned char, 0x166)) {
                 d->fn(obj, d->arg, arg);
                 obj->flags |= d->flags;
-                StartDeathEffects(obj, arg);
-                return;
+                goto done;
             }
         }
         BreakVehicle(obj, 0, arg);
         obj->flags = (obj->flags & ~0x80000) | 0xc;
     }
+done:
     StartDeathEffects(obj, arg);
 }
 

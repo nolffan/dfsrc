@@ -1158,14 +1158,22 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
     return 0;
 }
 
-// 0x4ca4e0: the step of an action of w. The particle of the player's
-// weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
-// definition) or in the third person view.
-// near: retail pushes the arguments once, before the test of particle, and
+// WeaponActionEnd, near: retail pushes the arguments once, before the test of particle, and
 // keeps the call for the other objects apart (ours merges it with the
 // first call). Tried: a ternary of the two calls, if/else, the test the
 // other way, a local for the result, an inline function for the choice
 // (no change); a ternary of the two functions (an indirect call).
+// Ours also threads the two `particle = 1` to the call (no test of
+// particle after them). The if / else of DrawVehicle (explode.cpp, the two
+// DrawModels) gives pushes before the test: there the test is on memory.
+// Tried in wave 5 (no change): the result in a local with one return in
+// the block, and with one return for the function; an inline function
+// that computes particle; an inline function with particle as parameter;
+// `if (!particle) return WeaponActionStep2(...);` in the block and one
+// call of WeaponActionStep after it.
+// 0x4ca4e0: the step of an action of w. The particle of the player's
+// weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
+// definition) or in the third person view.
 int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
 {
     int particle;
