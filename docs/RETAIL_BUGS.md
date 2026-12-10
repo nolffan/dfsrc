@@ -319,6 +319,15 @@ Sources: `src/dfbhd/`.
 * `ResolveTable` (0x54fa30, `particle.cpp`) clears the table pointer of
   the reference before it tests the reference for NULL. A reference
   without a name is also resolved (the result is 1), with no table.
+* `_PtlParticleDef::Save` (0x5521b0, `particle.cpp`) writes the flags
+  (` invert`, ` reverse`) of `emit_rate_func` from the flags of the
+  `scale_func` table (`+0xee4`), not from those of the `emit_rate_func`
+  table (`+0xe74`). A saved particle definition can thus have the wrong
+  flags on `emit_rate_func`. For each part (`g<n>_`) it writes the
+  five `_func` lines when the table of the definition itself has a name
+  (`this+0xea4`, `+0xcf0`, `+0xd38`, `+0xd80`, `+0xdc8`), not when the
+  table of the part has one. Thus it can write a line with an empty
+  name, or not write a table that the part has.
 * `PtlTexture::Place` (0x556c80, `particle.cpp`), the packer of the
   particle texture atlas, keeps the lowest free height of all the columns
   that it examined, and does not reset it for each start column. After one
