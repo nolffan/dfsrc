@@ -1047,6 +1047,13 @@ inline void CopyText(char *dst, char *src, int n)
 // also exchanges the slots -4 and -8 (i). The names and the order of the
 // declarations do not change them. A help buffer in the "/?" block or in an
 // inline function moves it to the top of the frame.
+// Wave 6: our compiler puts the buffers in the sequence of size / number
+// of uses in the code (help 0xc0/2, fd 0x140/2, line 0x200/2, fd2 0x140/1,
+// text 0x400/3). Proof: help[0x180] goes between fd and line; a second
+// use of fd2 puts it between fd and line. Retail's sequence needs two
+// uses of fd2 and one of help, but its code has one and two. Dead uses do
+// not count (a dead trace block, dead loads, a pointer local for help, an
+// inline function with the buffer as parameter, a block around the body).
 int GameInit(void)
 {
     CPUSYSINFO info;
@@ -1366,10 +1373,6 @@ int ErrorCount(void)
 #pragma auto_inline(off)
 // 0x469f70: the 3D devices (at most 3); 0 and a message if there is
 // none.
-// near: retail puts the "else if (g_NumCards == 0)" block after n = 3 (which
-// jumps to the test of the loop); ours puts it at the end and jumps back.
-// Tried: two separate ifs, the message in the else-if block, the test
-// written the other way (if <= 3 ... else), a goto from n = 3 to the loop.
 int ListDevices(void)
 {
     int caps[0x21];
@@ -1398,17 +1401,16 @@ int ListDevices(void)
     g_NumCards = Ghw_GetAdapterCount();
     if (g_NumCards > 3)
         g_NumCards = 3;
-    else if (g_NumCards == 0)
-        goto none;
-    for (i = 0; i < g_NumCards; i++) {
-        strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
-        Ghw_GetCaps(i, caps);
-        memcpy(g_Devices[i].caps, caps, sizeof(caps));
-        Ghw_GetAdapterInfo(i, &guid);
-        strcpy(g_Devices[i].guid, GuidText(&guid));
+    if (g_NumCards) {
+        for (i = 0; i < g_NumCards; i++) {
+            strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
+            Ghw_GetCaps(i, caps);
+            memcpy(g_Devices[i].caps, caps, sizeof(caps));
+            Ghw_GetAdapterInfo(i, &guid);
+            strcpy(g_Devices[i].guid, GuidText(&guid));
+        }
+        return 1;
     }
-    return 1;
-none:
     MessageBox(0, MenuText("Vidtest", "NO_3DCARDS"),
                MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
     return 0;

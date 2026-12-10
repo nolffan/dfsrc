@@ -921,7 +921,10 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 // near: retail adds slot * 25 to index (ours: index to slot * 25). Tried:
 // index + slot * 25, a def local, slot * 5 * 5, index in a local,
 // 25 * slot, an inline function for the sum, a char parameter (as
-// clientmsg.cpp has it: worse).
+// clientmsg.cpp has it: worse). Wave 6, all with the same code: unsigned
+// casts, index - slot * -25, slot * 24 + slot + index, two statements
+// with a local, inline functions with `index += slot * 25`, the sum as
+// a pointer (char * + int, a [][25] array address).
 int ReloadAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
     OBJECT *o;
@@ -1174,6 +1177,21 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
 // 0x4ca4e0: the step of an action of w. The particle of the player's
 // weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
 // definition) or in the third person view.
+// near: retail does not thread the jumps of particle: it sets ecx to 1,
+// does `test %ecx,%ecx`, pushes the arguments one time, then `je` to the
+// call of WeaponActionStep2 at the end of the function. It has three
+// calls (the two calls of WeaponActionStep are not merged). Ours threads
+// the jump of the second `particle = 1` and has the pushes two times.
+// Tried in wave 6: if/else with returns or with a result local, the
+// conditional operator (also for the function: an indirect call), a
+// switch, `if (!particle) return Step2` with one `return Step` after the
+// block, an early return for the other objects, the tests in an inline
+// function (retail's registers edx and ecx, but threaded), an inline
+// function with a reference or pointer for particle, a dead use of
+// &particle (particle is then in memory). A test that VC6 cannot fold
+// (`particle & 1`, or `particle |= 1` for the two assignments) gives
+// retail's pushes before the branch, but `test $1,%cl` or `or $1,%ecx`,
+// and the two calls of WeaponActionStep merged.
 int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
 {
     int particle;

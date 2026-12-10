@@ -136,9 +136,10 @@ inline void SkipToValue(std::istream &s)
     char c;
     do {
         c = s.peek();
-        if (isalnum(c) || c == '-' || c == '+')
+        if (!isalnum(c) && c != '-' && c != '+')
+            s.read(&c, 1);
+        else
             break;
-        s.read(&c, 1);
     } while (!s.eof());
 }
 

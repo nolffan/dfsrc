@@ -347,49 +347,48 @@ DWORD g_MfdColors[4] = {                                     // 0x64b5e8
 
 // 0x5015a0: the corners of the four MFD screens, from the user points
 // MFD_<screen>_<corner> of the model of the player. The v of the screens
-// 2 and 3 keeps the values of screen 1. near: retail keeps i (-0x4) and
-// i + 1 (-0x10) in stack slots, reads i again at the top of the loop,
-// computes &g_MfdVerts[i][0].pos.y (lea, shl, add) in each outer
-// iteration and indexes the colours by i from its slot; ours makes i a
-// pointer into the colours. The first difference: xor %esi,%esi; mov
-// %esi,-0x4(%ebp); jmp (retail) and mov $g_MfdColors,%ecx (ours).
-// Tried: a pointer vt = g_MfdVerts[i] (that part matches); a dead use of
-// &i (i, v0 and v1 get retail's slots, but there is no slot for i + 1
-// and no jump to the top); a local n = i + 1 with i = n (the frame is
-// 0x44, the row offset goes to a slot); these with a member copy of p or
-// a structure copy; a switch on i. No form gave all of them together.
+// 2 and 3 keeps the values of screen 1.
+// The locals are members of two local structures: this is the form that
+// gives retail's code. VC6 keeps the members in memory (it reads them
+// into a register for one block only), does not make the screen index
+// into a stepped pointer, and puts the structures in the frame in the
+// sequence of their sizes. The original names of the structures are not
+// known. The address of t.p goes to VecToD3D, thus VC6 reads t.model and
+// t.n again after each call.
 void InitMfdVerts(void)
 {
-    MODEL *model;
     VECTOR *pt;
-    float v0, v1;
-    int i, j;
-    D3DVECTOR p;
+    struct { float v1, v0; int i; } s;
+    struct { D3DVECTOR p; MODEL *model; int n; } t;
+    int j;
     char name[32];
 
     if (!g_PlayerState.player || !g_PlayerState.player->def)
         return;
-    model = *(MODEL **)((char *)g_PlayerState.player->def + 0x100);
-    if (!model)
+    t.model = *(MODEL **)((char *)g_PlayerState.player->def + 0x100);
+    if (!t.model)
         return;
-    for (i = 0; i < 4; i++) {
-        if (i == 0 || i == 1) {
-            v0 = 0.09375f;
-            v1 = 0.90625f;
+    for (s.i = 0; s.i < 4; s.i = t.n) {
+        if (s.i == 0 || s.i == 1) {
+            s.v0 = 0.09375f;
+            s.v1 = 0.90625f;
         }
+        t.n = s.i + 1;
         for (j = 0; j < 4; j++) {
-            p.x = 0;
-            p.y = 0;
-            p.z = 0;
-            sprintf(name, "MFD_%1ld_%1ld", i + 1, j + 1);
-            pt = (VECTOR *)FindUserPoint(model, name);
+            t.p.x = 0;
+            t.p.y = 0;
+            t.p.z = 0;
+            sprintf(name, "MFD_%1ld_%1ld", t.n, j + 1);
+            pt = (VECTOR *)FindUserPoint(t.model, name);
             if (pt)
-                VecToD3D(&p, pt);
-            g_MfdVerts[i][j].pos = p;
-            g_MfdVerts[i][j].color = g_MfdColors[i];
-            g_MfdVerts[i][j].specular = 0xff000000;
-            g_MfdVerts[i][j].u = (j == 1 || j == 2) ? 1.0f : 0.0f;
-            g_MfdVerts[i][j].v = (j == 2 || j == 3) ? v1 : v0;
+                VecToD3D(&t.p, pt);
+            g_MfdVerts[s.i][j].pos.x = t.p.x;
+            g_MfdVerts[s.i][j].pos.y = t.p.y;
+            g_MfdVerts[s.i][j].pos.z = t.p.z;
+            g_MfdVerts[s.i][j].color = g_MfdColors[s.i];
+            g_MfdVerts[s.i][j].specular = 0xff000000;
+            g_MfdVerts[s.i][j].u = (j == 1 || j == 2) ? 1.0f : 0.0f;
+            g_MfdVerts[s.i][j].v = (j == 2 || j == 3) ? s.v1 : s.v0;
         }
     }
 }
@@ -1319,53 +1318,74 @@ int g_CompassNorth;                                          // 0xbf6ef4
 #define ROSE_SCALE 0.45000002f
 
 // 0x503400: the picture of the compass in the box x1, y1 .. x2, y2 (1.25
-// times larger), turned by the heading of the map object. near: the
-// first difference is after the fildl of x1: retail loads y1, x2 and y2
-// too (fildl four times), stores only y2 (fstps -0x18(%ebp)) and keeps
-// x1, y1 and x2 on the x87 stack; ours stores x1. The frame of retail has
-// nine float slots (ours four); two of them (-0x1c, -0x24) have no
-// instruction. Retail keeps the sine in a slot and the cosine on the
-// stack; ours the opposite. Tried: an inline function with float, float &
-// or const float & parameters; the casts in the expressions; double
-// locals; dead locals (w, h); a structure of the four floats (four
-// fildl in sequence, but x1 goes to its slot); a local for the sine.
+// times larger), turned by the heading of the map object.
+// near: the instructions are retail's but for three stack slots and the
+// order of some instructions at the end. Retail: cx -0x10, cy -0xc, t
+// -0x14, the 64-bit temporary of the angle at -0xc (on cy and on the sine
+// at -0x8). Ours: cx -0xc, cy -0x4 (with q.s), t -0x10, the temporary at
+// -0x14. What gave retail's instructions (wave 6):
+// - the box is a structure of four floats that goes to an inline function
+//   through its address; the half size goes into f.y1 (retail's slot of
+//   y1). This gives the four fildl, the store of y2 only and the
+//   subtraction before the call of Ghw_SelectMaterial;
+// - the sine and its product are the members of a structure of two
+//   floats. This gives the sine first and in memory, and the cosine on
+//   the x87 stack (two float locals give the opposite);
+// - a dead use of the address of t gives retail's frame size (0xc4).
+// Tried for the slots: the order of the declarations (no effect); a dead
+// use of the address of q (cx -0x14, t with cy at -0xc), of cx and cy, of
+// f; a structure for t, cx and cy (all slots change); a separate local
+// for 0.5 - s; an array of two floats for q; `c + q.sn` for the last sum
+// (retail loads the sine and adds the cosine from the stack; ours loads
+// the cosine again and adds the sine from memory, in the two orders).
+struct FBOX { float x1, y1, x2, y2; };
+static inline void BoxCenter(FBOX *f, float *cx, float *cy)
+{
+    *cx = (f->x2 + f->x1) * 0.5f;
+    *cy = (f->y2 + f->y1) * 0.5f;
+    f->y1 = *cx - f->x1;
+}
+
+void RoseTrace(void *p);                  // not defined: no call is emitted
+#define ROSETRACE(p) { int rosetrace = 0; if (rosetrace) RoseTrace(p); }
+
 void DrawCompassRose(int x1, int y1, int x2, int y2)
 {
-    float fx1, fy1, fx2, fy2;
-    float cx, cy, r, a, sn, s, c, t, b;
+    FBOX f;
+    float cx, cy, r, a, c, t;
+    struct { float sn, s; } q;
     HUDVERT v[4];
 
     if (!g_CompassMat)
         return;
     ViewPoint(&g_Viewport, &x1, &y1);
     ViewPoint(&g_Viewport, &x2, &y2);
-    fx1 = (float)x1;
-    fy1 = (float)y1;
-    fx2 = (float)x2;
-    fy2 = (float)y2;
-    cx = (fx2 + fx1) * 0.5f;
-    cy = (fy2 + fy1) * 0.5f;
-    r = cx - fx1;
+    f.x1 = (float)x1;
+    f.y1 = (float)y1;
+    f.x2 = (float)x2;
+    f.y2 = (float)y2;
+    BoxCenter(&f, &cx, &cy);
     Ghw_SelectMaterial(g_CompassMat, 0x1300000);
-    r *= 1.25f;
+    r = f.y1 * 1.25f;
     v[0].x = v[2].x = cx - r;
     v[1].x = v[3].x = r + cx;
     v[0].y = v[1].y = cy - r;
     v[2].y = v[3].y = r + cy;
     a = (float)((unsigned)(g_CompassNorth - g_MapObj->angle.x + 0x3fffffc0) >> 16) * 9.58738019107841e-05f;
-    sn = (float)sin(a);
+    q.sn = (float)sin(a);
     c = (float)cos(a) * ROSE_SCALE;
+    ROSETRACE(&t);
     t = 0.5f - c;
-    s = sn * ROSE_SCALE;
-    v[0].u0 = s + t;
-    b = 0.5f - s;
-    v[0].v0 = b - c;
-    v[1].u0 = s + c + 0.5f;
-    v[1].v0 = s + 0.5f - c;
-    v[2].u0 = t - s;
-    v[2].v0 = b + c;
-    v[3].u0 = c + 0.5f - s;
-    v[3].v0 = s + c + 0.5f;
+    q.s = q.sn * ROSE_SCALE;
+    v[0].u0 = q.s + t;
+    q.sn = 0.5f - q.s;
+    v[0].v0 = q.sn - c;
+    v[1].u0 = q.s + c + 0.5f;
+    v[1].v0 = q.s + 0.5f - c;
+    v[2].u0 = t - q.s;
+    v[2].v0 = q.sn + c;
+    v[3].u0 = c + 0.5f - q.s;
+    v[3].v0 = q.s + c + 0.5f;
     v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = 0xffffffff;
     v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
     v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
@@ -1381,7 +1401,20 @@ int g_HitBox[4];                                             // 0xbf6978: x1, x2
 
 // 0x5035f0: the marks of the hits in the 12 sectors around the box of the
 // hits (they blink): red for the hits of kind 0, yellow for kind 1. Not
-// in some game modes (flag 1). near: as DrawCompassRose (the four fildl).
+// in some game modes (flag 1).
+// near: the forms of DrawCompassRose (the structure of the box, the
+// structure of the sine) give retail's x87 instructions. What is left:
+// retail keeps the angle `a` in a stack slot (-0x14) and in %edi; it adds
+// 0xc0000040 to %edi and shifts %edi in the loop body, and loads `a`
+// again at the end of each pass (mov -0x14(%ebp),%edi; add
+// $0x15555540,%edi). Ours keeps `a` in %edi for the full loop and makes
+// the shifted value in %eax (lea; shr). Retail's frame is 0xe8 (ours
+// 0xe0): the slot of `a` and one slot (-0x28) that no instruction uses.
+// Retail's slots: s -0x4, sine -0x8, i -0xc, y1 -0x10, a -0x14, y2 -0x18,
+// x2 -0x1c, t -0x20, x1 -0x24, cy -0x2c, cx -0x30, the 64-bit temporary
+// -0x38, the box -0x48. Tried for `a`: a dead use of its address (VC6
+// then loads it after the call, with no %edi); an inline function that
+// changes its parameter; a local for the shifted value.
 void DrawHitSectors(void)
 {
     int x1;
@@ -1390,8 +1423,9 @@ void DrawHitSectors(void)
     int y1;
     int i;
     unsigned int a;
-    float fx1, fy1, fx2, fy2;
-    float cx, cy, r, f, sn, s, c, t, b;
+    FBOX f;
+    float cx, cy, r, g, c, t;
+    struct { float sn, s; } q;
     DWORD color;
     HUDVERT v[4];
 
@@ -1403,40 +1437,38 @@ void DrawHitSectors(void)
     y2 = g_HitBox[3];
     ViewPoint(&g_Viewport, &x1, &y1);
     ViewPoint(&g_Viewport, &x2, &y2);
-    fx1 = (float)x1;
-    fy1 = (float)y1;
-    fx2 = (float)x2;
-    fy2 = (float)y2;
-    cx = (fx2 + fx1) * 0.5f;
-    cy = (fy2 + fy1) * 0.5f;
-    r = cx - fx1;
+    f.x1 = (float)x1;
+    f.y1 = (float)y1;
+    f.x2 = (float)x2;
+    f.y2 = (float)y2;
+    BoxCenter(&f, &cx, &cy);
     for (i = 0, a = 0x15555540; i < 12; i++, a += 0x15555540) {
         if ((!g_HitSectors[0][i] && !g_HitSectors[1][i]) || !(g_Frame & 8))
             continue;
         color = g_HitSectors[0][i] ? 0xffff2020 : 0xff808020;
         Ghw_SelectMaterial(g_HitMat, 0x1300000);
-        f = r * 1.25f;
-        v[0].x = v[2].x = cx - f;
-        v[1].x = v[3].x = f + cx;
-        v[0].y = v[1].y = cy - f;
-        v[2].y = v[3].y = f + cy;
+        r = f.y1 * 1.25f;
+        v[0].x = v[2].x = cx - r;
+        v[1].x = v[3].x = r + cx;
+        v[0].y = v[1].y = cy - r;
+        v[2].y = v[3].y = r + cy;
         v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
-        f = (float)((a + 0xc0000040) >> 16) * 9.58738019107841e-05f;
-        sn = (float)sin(f);
-        c = (float)cos(f) * ROSE_SCALE;
+        g = (float)((a + 0xc0000040) >> 16) * 9.58738019107841e-05f;
+        q.sn = (float)sin(g);
+        c = (float)cos(g) * ROSE_SCALE;
         t = 0.5f - c;
-        s = sn * ROSE_SCALE;
-        v[0].u0 = s + t;
-        b = 0.5f - s;
-        v[0].v0 = b - c;
-        v[1].u0 = s + c + 0.5f;
-        v[1].v0 = s + 0.5f - c;
-        v[2].u0 = t - s;
-        v[2].v0 = b + c;
-        v[3].u0 = c + 0.5f - s;
-        v[3].v0 = s + c + 0.5f;
+        q.s = q.sn * ROSE_SCALE;
+        v[0].u0 = q.s + t;
+        q.sn = 0.5f - q.s;
+        v[0].v0 = q.sn - c;
+        v[1].u0 = q.s + c + 0.5f;
+        v[1].v0 = q.s + 0.5f - c;
+        v[2].u0 = t - q.s;
+        v[2].v0 = q.sn + c;
+        v[3].u0 = c + 0.5f - q.s;
+        v[3].v0 = q.s + c + 0.5f;
         v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
     }

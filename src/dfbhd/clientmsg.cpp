@@ -3078,7 +3078,11 @@ void KillObject(int id, int kind, int arg)
 // but retail loads index into eax at the entry and keeps w in ecx; ours
 // keeps w in eax and loads index where it returns it. Tried: index for
 // the first result too, a local copy of index (esi is used), the clamps
-// as assignments with one `return index` (worse).
+// as assignments with one `return index` (worse). Wave 6: retail has one
+// exit (pop, ret) for all returns of index and makes the two results of
+// the divisions in eax. Tried: a result local set from index at the top
+// (index is loaded at the entry, but the copy uses edx and scoped goes to
+// esi), goto to one return, the tests of w nested or joined.
 int AmmoBar(int scoped, int index)
 {
     WEAPON *w = OBJF(g_PlayerState.player, WEAPON *, 0xdc);

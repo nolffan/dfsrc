@@ -168,7 +168,9 @@ int GRMMESH::Load(char *name)
 // near: retail stores g_NumMeshNames = 1 as an immediate within the copy
 // of "xxx", keeps 0 in ebx, and loads g_NumMeshNames again at the head of
 // the name loop; ours keeps it in eax from the store. Tried: the store
-// before strcpy, a volatile read in the loop test (both worse).
+// before strcpy, a volatile read in the loop test (both worse). Wave 6:
+// break and `if (k == g_NumMeshNames)`, a found flag, `>=` with the
+// increment as a separate statement (no better).
 void GRMMESH::CollectNames()
 {
     GRMPART *p;

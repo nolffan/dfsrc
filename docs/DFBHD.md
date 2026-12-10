@@ -2406,6 +2406,136 @@ file.
     of the declaration (`hudmisc.cpp` `DrawUserPointLabels` 0x50b050,
     open: the code is retail's, the slots are not).
 
+* (wave 6) The members of a local structure with two or more members are
+  not register variables. VC6 keeps them in their stack slots and reads
+  them into a register for one block only; an array index that is a member
+  is not made into a stepped pointer (`lea (%esi,%esi,8); shl $4; add
+  $array` in each pass of the outer loop, and the index read again from
+  its slot in the inner loop); a store to a member is done at its place
+  in the source. When the address of one member goes to a function, VC6
+  reads the other members of that structure again after each call. Use
+  this when retail keeps a loop variable or a pointer in a stack slot,
+  reads it again at the top of the loop (`mov -0x4(%ebp),%esi` with a
+  `jmp` over it at the entry) and has free registers. The local
+  structures are put in the frame in the sequence of their sizes (the
+  smallest at the highest address), below the spilled scalars
+  (`hud.cpp` `InitMfdVerts` 0x5015a0: `struct { float v1, v0; int i; } s;
+  struct { D3DVECTOR p; MODEL *model; int n; } t;` is identical). A
+  structure or a union with one member of 4 bytes, and an array of one
+  element, are the same as a scalar. The dead use of an address
+  (`{ int t = 0; if (t) f(&i); }`) is not the same: VC6 then reads the
+  variable again after each call, and expressions with it are not moved
+  out of a loop with calls.
+* (wave 6) Four `fildl` in sequence, then a store of the last value only
+  (`fstps`), the other three kept on the x87 stack until `fstp %st(0)`:
+  a local structure of four floats whose address goes to an inline
+  function (`f.x1 = (float)x1; ... BoxCenter(&f, &cx, &cy);`). A result
+  that retail stores in a slot between the members is stored into a
+  member that is dead (`f->y1 = *cx - f->x1`). Float locals, a structure
+  that the function uses directly and inline functions with float or
+  float reference parameters do not give this (`hud.cpp`
+  `DrawCompassRose` 0x503400, `DrawHitSectors`: near, the stack slots).
+* (wave 6) `sn = (float)sin(a); c = (float)cos(a) * k; ... s = sn * k;`
+  with float locals computes the cosine first, stores it, and computes
+  the sine when it is used. With `sn` and `s` as the members of a local
+  structure of two floats VC6 computes the sine first and stores it, and
+  keeps the cosine on the x87 stack, as retail does (`DrawCompassRose`).
+  A structure of two floats is at the top of the frame, above the scalar
+  slots.
+
+* A `do` loop with `if (stop) break; step;` in its body: VC6 copies the
+  first statements and the stop test to the end of the loop. With `if
+  (!stop) step; else break;` the loop has one test and jumps back to its
+  start, as retail (`pdef.h` `SkipToValue`; this made
+  `PDEFSECTION::PDEFSECTION` 0x544090 identical).
+* Two pointers that one loop index reads (`a[x] ^= b[x];`): VC6 steps the
+  address of `a[x]` and reads `b[x]` at that address plus `b - a` (`sub
+  %eax,%ecx` before the loop, `mov (%ecx,%eax,1)` in it). Two stepped
+  pointers (`a++, b++`) give two `add`. `tiles.cpp` `FileFind::Find`.
+* An RLE reader that keeps the packet count in a byte (`c = (c & 0x7f) +
+  1; for (j = 0; j < c; j++)`) stores the byte in a dead parameter slot
+  and reads it back as an int (`mov %cl,0x8(%ebp); mov 0x8(%ebp),%ecx;
+  and $0xff,%ecx`). An int count does not do this.
+* `if (!a) return 0; if (!f()) { ...; return 1; } return 0;` gives one
+  `return 0` block at the first test, with the `xor eax,eax`, and the
+  second test jumps back to it. `if (!a) return 0; if (f()) return 0;`
+  gives two blocks (the first without the `xor`), and `if (a) { ... }
+  return 0;` puts the block after the second test (`FileFind::Find`).
+* A wrong `getline` for a `get` of the C++ library shows as a call to
+  another function only: the arguments are the same. Do a check of the
+  next statement (a `read` of one character after it shows `get`).
+
+* A pointer local with a constant offset from another pointer (`HELI *h
+  = (HELI *)((char *)obj + 0x18c);`) is a second base for VC6: the code
+  uses one register for the two, but a load through one base is done
+  again after a store through the other, and a store through one base
+  does not move after a load through the other. A load is moved before
+  a store only when the two have the same base. When retail reads a
+  field again (`mov 0x6c(%esi),%edx` two times) between stores to the
+  same object, write the stores through the other pointer
+  (`airweapons.cpp` `UpdateHeli` 0x433300). An inline function with
+  pointer parameters (`f(&obj->a, &obj->b)`) makes each parameter such a
+  base too.
+* VC6 reads a `short` or `unsigned short` global with `xor reg,reg; mov
+  mem,reg16`, also for `(g & 0xffff)`, a cast, an int local or an inline
+  parameter. A 32-bit read with `and $0xffff` shows an int lvalue (or a
+  cast to one) in the source; a 16-bit bit-field gives shifts.
+
+* A pair loop that retail reads with a pointer one element after the
+  start of the pair (`add $4,%eax` before the loop, `mov (%eax)` for the
+  value, `mov 0x4(%eax)` then `add $8,%eax` for the next key): VC6 does
+  not make this from `p[1]` and `p += 2`, and `switch (*p++)` keeps an
+  `add` at the top of the loop. The source form is `if (p && (key = *p)
+  != 0) { val = p + 1; do { switch (key) { ... = *val; } key = val[1];
+  val += 2; } while (key); }` (`gateapi.c` `gate_SockOpen` 0x5ba2f0).
+* In a function without a frame pointer (the network library), the order
+  of the last stores and of the `pop`s of the epilogue comes from the
+  order of the statements: exchange two statements when two stores are
+  exchanged (`gate_SockOpen`).
+
+* The frame sequence of the local buffers and structures (from the top
+  of the frame down): VC6 sorts them by size divided by the number of
+  their uses in the code, smallest first. The locals of an inline
+  function that is called at the top level are in the same sequence.
+  Proof in `main.cpp` `GameInit` (0x468f10): `help` 0xc0/2, `fd` 0x140/2,
+  `line` 0x200/2, `fd2` 0x140/1, `text` 0x400/3 is our sequence; with
+  `help[0x180]` it is `fd`, `help`, `line`; with a second use of `fd2`
+  it is `help`, `fd`, `fd2`, `line`. A use that the optimiser removes
+  does not count. Thus when two buffers are exchanged, look for one more
+  (or one fewer) use of one of them, or for another size. (Retail's
+  sequence in `GameInit` does not follow from its code with this rule:
+  not solved.)
+
+- A test that stays in the line of the code while its block is at the end
+  of the function shows a block that follows an `if`: `if (n > 3) n = 3;
+  if (n) { loop; return 1; } message; return 0;` gives `jle L; n = 3; jmp
+  test; L: cmp; je message; test:` (the jump from `n = 3` goes past the
+  test of 0, because 3 is not 0). `else if (n == 0) goto none;` moves the
+  test to the end of the function (`ListDevices` 0x469f70).
+- A local `short` that is the upper half of a 4-byte union (`union { int
+  all; struct { short lo, hi; } w; }`) gives 16-bit stores at offset 2 of
+  the slot, and the slot can be that of a dead parameter (`MsgObjLinks`
+  0x431310: `mov %dx,0xe(%ebp)`).
+
+- A frame that is 4 bytes larger than its one structure (`gate_Startup`
+  0x5ba290: 0x194 bytes for a WSADATA of 0x190 bytes) is a larger local:
+  a structure with the known one and 4 more bytes gives retail's frame.
+  Unused separate locals do not add the bytes.
+- When each failure of a function has its own `close; return 0;` block
+  (not one nested `if` with a shared end), VC6 merges the blocks but the
+  registers of the locals change (`netfile_Load` 0x5bd680: f in esi, n
+  in edi as in retail).
+- VC6 gives the same code for all forms of `a * 25 + b` (operand order,
+  casts, locals, inline functions, pointer sums): the direction of the
+  `add` cannot be changed from the expression (`ReloadAction` 0x4c9d70,
+  not solved).
+
+- `WeaponActionEnd` (0x4ca4e0, not solved): VC6 threads the jump of a
+  local that got a constant for all forms of `if (particle)`. A test
+  that it cannot fold (`particle & 1`) gives the pushes of the two calls
+  one time before the branch, as retail has them, but not retail's `test
+  %ecx,%ecx`. The tests in an inline function give retail's registers.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
