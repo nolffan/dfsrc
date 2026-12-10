@@ -739,6 +739,11 @@ Sources: `src/dfbhd/`.
   that the function reads is the memory after the first one: the sum of
   the pushes of the earlier objects, with the x of that sum as its
   radius.
+* `FlagColor` (0x506c20), the colour of a base on the map of the game
+  types 7 and 8: the base 0x1006 has its own test, but it gets the same
+  colour (0xff208020) as the last base 0x1007. Thus the bases of the third
+  and the fourth team have one colour. Probably the block was copied and
+  its colour was not changed.
 
 ### Calls with other arguments than the function takes
 
