@@ -2049,6 +2049,30 @@ file.
 * A local that is declared in an inner block (`QUEUED *m, *next;`) can
   share a stack slot with a local of the function; the frame is smaller
   by 4 bytes (`ServerFrame`).
+* A cast to `float` of a float expression emits no instruction, but it
+  changes the order in which VC6 does the parts of the expression.
+  `(float)((float)a->frames / g_Rate) / a->unknown0c` loads the two
+  integer fields before the first `fild`; without the outer cast the
+  second load is after the `fild` (`SetAnimChannel` 0x417ef0,
+  `bone.cpp`). `(float)((1.0f - t) * p->x) + t * p2->x` calculates the
+  first product first; without the cast VC6 calculated `t * p2->x` first
+  in the first of three such statements (`AnimBones` 0x4171a0). When
+  only the order of two loads or two products is different, try a cast
+  on the part that retail does first. The original source possibly had
+  inline functions that return `float` there.
+* All the steps of a loop in the `for` line (`for (i = 0; i < n; i++,
+  ch++, mats += 0x30, pts += 3)`) give other stack slots and another
+  order of the adds than the same statements at the end of the loop
+  body: the slot of a strength-reduced index comes before the slot of a
+  pointer that the `for` line increments, and the adds follow the order
+  in the `for` line (`AnimBones`). When two stack slots are swapped and
+  the adds at the end of a loop are in another order, move the steps to
+  the `for` line.
+* A field that is read through a pointer local to a member (`c =
+  &s->b; ... c->anim`) is loaded again after a store through the
+  structure (`s->step = ...`); the same field read as `s->b.anim` is
+  loaded early, before the store (`BlendAnim` 0x417f90). This replaces a
+  `volatile` read.
 
 ## The translation units
 

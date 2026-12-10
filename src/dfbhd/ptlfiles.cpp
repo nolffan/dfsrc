@@ -337,7 +337,29 @@ extern "C" int Unknown44dbe0(D3DXVECTOR3 *from, D3DXVECTOR3 *to, D3DXVECTOR3 *no
 // motion of the emitter; then the bounds of the particles.
 // near: retail calls the D3DXVECTOR3 operators that it does not inline
 // (0x55bd70..0x55bf10, 0x5536a0, 0x5561f0); the slide keeps the result of
-// w + n * k in no place (docs/RETAIL_BUGS.md).
+// w + n * k in no place (docs/RETAIL_BUGS.md). Retail has 1464
+// instructions, this code has 1567: the structure of the source is not
+// the same. The differences from the start of the function (wave 6, not
+// yet changed in the code):
+//  - 0x55974d: retail loads the definition with `add $8` (the fields
+//    0x8c and 0x90 are 0x84 and 0x88 of a member at +8 of the definition).
+//  - 0x559783: retail keeps `lea 0x150(%esi)` and stores 0 to +0x158,
+//    +0x154 and +0x150 directly (as the bounds above, z first); this code
+//    makes a D3DXVECTOR3 temporary in the frame.
+//  - 0x5597db: retail keeps `flags & 0x2000` and `flags & 0x4000` in
+//    registers, sets coll to 0, then to 1 with `test $0x80,%ah`, then ORs
+//    2 and 4 in memory (-0x14(%ebp)); this code has coll in ebx with
+//    `shr $15; and $1`.
+//  - 0x559810: retail has `flds pos.x; fsubs 0x24(this)` (this code:
+//    `flds 0x24; fsubrs pos.x`).
+//  - 0x559875: in the first loop retail tests coll first and jumps to
+//    0x559a10 when it is not 0. The path with no collision test comes
+//    first and has its own copy of the code after the move (0x5598a0 to
+//    0x559a0b: the gravity, the drag through the constructor 0x5536a0 and
+//    operator-= 0x55be20, the wind through 0x5536a0 and operator+=
+//    0x55bd70, and the render items); it joins the other path only at
+//    0x559ec6. Thus the source has the code after the move two times in
+//    the first loop (or an inline function), not a `goto`.
 void _PtlEmitterA::Move(float dt)
 {
     char *d;
