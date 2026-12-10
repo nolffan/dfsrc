@@ -1964,6 +1964,47 @@ file.
   the globals members of one structure; do not use `volatile`. pcx.c's
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
+* A long parser of keywords (`ParseItemDef` 0x464350, 10 KB) is one
+  chain of `if`/`else if` with one `return 0` after the chain, not a
+  list of `if (...) { ...; return 0; }`. The evidence in retail: the
+  conditional jumps that leave an arm go to the LAST `return 0` of the
+  function, the last test is `jne` to a `return 1` block (no
+  `neg; sbb; neg`), and the first tests (`if (!t) return 0;`) keep their
+  own copy of the epilogue. VC6 puts a copy of the epilogue at the end of
+  each arm of the chain. All `return 0` statements that are different
+  statements share one copy for their conditional jumps, and VC6 chooses
+  that copy in a way that changes with the source. VC6 accepts a chain of
+  100 `else if`.
+* In such a chain VC6 shares the tails of the arms (the code of an
+  inline `strcpy`, a store of a constant): the first arm keeps the code
+  and the other arms jump to it. An arm with an explicit `return 0` has
+  another tail (it ends in another statement) and does not share. Thus a
+  loop in an arm leaves with `break`, not with `return 0`.
+* Two arms with the same body (`"decoration"` and `"foliage"` set 2,
+  `"powerup"` and `"object"` set 6) give `je` to the body of the later
+  arm. An `a || b` test gives `je body; jne next; body` in a list of
+  `if` statements, but VC6 moves the body to the end of an `else if`
+  chain: write two arms.
+* `if (strlen(s) >= 30) s[30] = 0; strcpy(d, s);` loads `s` and `d`
+  again after the store. When retail has a path with no second load (the
+  short string) and a path with the store and the loads, the source has
+  two `strcpy` calls: `if (strlen(s) < 30) strcpy(d, s); else { s[30] =
+  0; strcpy(d, s); }` (the begin block of `ParseItemDef`).
+* A local that is live across an inline `memset` (`rep stos` uses edi)
+  can be in edi and in a stack slot: VC6 stores it when it gets its value
+  and loads it after the `memset`.
+* A pointer that walks an array of the parameter (`add $8,%esi` on the
+  register of the parameter, the pointer kept in the parameter's stack
+  slot) is VC6's induction variable for an index loop (`for (i = 1;
+  t->token[i] && k < 16; i++)`). A `char **p` local gets its own slot.
+* `(atoi(s) * 65536) >> 16` gives `shl $16,%eax` directly after the
+  call; `(atoi(s) << 16) >> 16` does the shift later, in another
+  register.
+* An inline search function that takes the array and uses the global
+  index itself (`(char *)&defs[g_Index] + 0x3a4 + i * 0x38`) gives
+  `index * size` in one register and the base added last; the same
+  function with a pointer to the element as its parameter adds the base
+  first (`NewDeathFx` in `ParseItemDef`).
 
 ## The translation units
 
@@ -2977,7 +3018,7 @@ two sides are identical at the retail addresses).
 | 0x45f7e0..0x460550 | `pilot.cpp` (ours) | game loop | .bss 0x8723b8..0x87a7c0, .data 0x627bf0 (the 768 key commands, `g_KeyCmdDefs`) .. 0x63a840 | the command queue of a frame (`CMDQUEUE` 0x8733f8), the record and replay files of the commands, the keys, mouse buttons and joystick axes of the commands, the functions of the menu elements by name; 11 of 13 written (P4): 10 identical, 1 near (`JoyCommands`: registers); todo 0x45fdf0, 0x460260 | 13; Y1 pass: `MouseCommands` 0x45fdf0 and `TypedCommand` 0x460260 written (near) |
 | 0x460550..0x464080 | `overlay.cpp` (ours) | UI/HUD | .bss 0x872360..0x879b4c, strings 0x63a84c..0x63aa40 | literal cut; "Save Scores", dfvovrly.mnu, STROVER_SLOT, STRMISC_LOCKGAME_*, KeyPress (STRKEYPRESS_*), "%s: %s"; uncertain; 16 of 23 written (P4): 15 identical, `CmdActive` near; todo 0x460550 (6.7 KiB), 0x461f90, 0x462360, 0x462cb0 (`ShowText`), 0x462eb0 (`Report`), 0x4630e0, 0x4638e0 | 24 Pass W3: `Unknown461f90` 0x461f90 near (the commands of a frame; retail clears bits of `g_ControlKeys` 0x87236c with a load, an and and a store, and has other registers; overlay.cpp now defines 0x872360, 0x872364, 0x872368, 0x87236c, the shorts 0x872384 and the replay record 0x8723a4).; X2 pass: `ShowText` 0x462cb0 written (near: registers); Y1 pass: `OverlayKey` 0x4630e0 identical (the keys of the overlays 0x872370..0x872380); near: `Report` 0x462eb0 (as `ShowText`), `KeyCommands` 0x463570 (registers; `g_KeyFrame` 0x87a7bc); todo 0x460550, 0x462360 (the start of the commands), 0x4638e0 (the keys of a question) Pass third round (w2): `InitCommands` 0x462360, `AskKey` 0x4638e0 written (near; the history of the answers `g_AskHist` 0x879818; `g_ActiveCmds` has 768 entries); todo 0x460550. Round 5 (u5): `DoCommand` 0x460550 written (near): the switch of the commands (95 cases; the overlays are hidden through an inline copy of `HideOverlays`; `g_7fab20`, `g_95d478`, `g_9f2f0f`, `g_9f246c`, `g_9f2130`, `g_9f21c4` are not defined yet). All rows written. |
 | 0x464080..0x464350 | `rcfile.cpp` (ours) | file system | strings 0x63aa4c..0x63aa4c | literal cut; dfvrc%0.3i.rcf; uncertain; 2 of 3 written (P4): 2 identical; todo 0x4640f0 (its rows 0x46415a, 0x464253 are interior) | 3 Pass U3: `CommandEvent` 0x4640f0 identical (the case bodies of the second `switch` in the order 0x200, 0x100, 0x10). |
-| 0x464350..0x467640 | `itemdefs.cpp` (ours) | objects | .bss 0x87a7c8..0x95b7e0, strings 0x63aa68..0x63b180 | literal cut; "Items: item memory expanded", items.def, husk_sub_part_types, launchups_*, *.nsi, "Item Names", STR_ITM%04i; probable; the list functions of the AI (0x467540..0x467640, `ainode.h` LIST) are here (C linkage); 17 of 19 written (P4): 14 identical, 3 near (`ParseItemHealth`: shrink-wrapping; `NewDoor`, `Ele1Update`: scheduling); todo the item parser 0x464350 (9.9 KiB with its jump-table rows) and 0x467290; X2 pass: the checksum of the definitions `Unknown467290` 0x467290 identical; round 5 (u5): the item parser `ParseItemDef` 0x464350 written (near; one chain of 146 keywords; the rows 0x464549..0x465653 of the function table are false starts inside it). All rows written. | 29 |
+| 0x464350..0x467640 | `itemdefs.cpp` (ours) | objects | .bss 0x87a7c8..0x95b7e0, strings 0x63aa68..0x63b180 | literal cut; "Items: item memory expanded", items.def, husk_sub_part_types, launchups_*, *.nsi, "Item Names", STR_ITM%04i; probable; the list functions of the AI (0x467540..0x467640, `ainode.h` LIST) are here (C linkage); 17 of 19 written (P4): 14 identical, 3 near (`ParseItemHealth`: shrink-wrapping; `NewDoor`, `Ele1Update`: scheduling); todo the item parser 0x464350 (9.9 KiB with its jump-table rows) and 0x467290; X2 pass: the checksum of the definitions `Unknown467290` 0x467290 identical; round 5 (u5): the item parser `ParseItemDef` 0x464350 written (near; one chain of 146 keywords; the rows 0x464549..0x465653 of the function table are false starts inside it). All rows written. Wave 6: `ParseItemDef` identical (an `else if` chain with one `return 0`; "addeweap" writes nothing when the four slots are full). | 29 |
 | 0x467640..0x46acb0 | `main.cpp` (ours) | game loop | .bss 0x95b7e8..0x95d480, strings 0x63b5e4..0x63bdc8 | literal cut; the command line (/vt, /d, /r), autores.bin, MainMenu, "Program Error", dfbhdi.BIK, the CD check (GetVolumeInformation), "Total Memory Used", SYSDUMP.TXT, CC.BIN, the 3D hardware init (GHWINIT_ERR*, Vidtest), "Unable to load game strings/items.def", the CPU report; probable; 49 written (P4): 43 identical, 6 near (`IsComanche`: block order; `UpdateHealthBars`, `DefaultVideo2`, `LoadPointModels`, `SetVideoMode`: registers and slots; `ListDevices`: a copied loop test); todo 0x467b40, 0x467d70, 0x4684a0, 0x468f10, 0x46a160; 0x46aca0 sets a global of terrain.cpp's .bss (0x961634): it can be terrain.cpp's first function | 54 Pass U3: `DefaultVideo` 0x467b40 near (ours keeps a zero register). Pass third round (w2): `DrawSway` 0x467d70 ("tgrp"), `RayObjects` 0x4684a0 (inline asm dot products), `GameInit` 0x468f10, `GameStart` 0x46a160 written (near); its callees that VC6 inlined are under `auto_inline(off)`; `g_GameGuid` 0x63b608, `g_GameVersion` 0x63b618 and the CPU globals 0x95b818..0x95b838 defined. |
 | 0x46acb0..0x46e1a0 | `terrain.cpp` (ours) | world | .bss 0x95d5f8..0x961638, strings 0x63bde4..0x63bde4 | literal cut; pfx0, "%c%c"; .bss 0x95d5f8..0x961638; uncertain; P5, in progress | 27 |
 | 0x46e1a0..0x471ef0 | `mapfile.cpp` (ours) | world | strings 0x63bdf8..0x63c054 | literal cut; cmch, GENERIC, "temp rounds", .pcx/.bmx, claymore/satchel (the map file sections); uncertain; P5, in progress: see the table of the known objects | 28 |
