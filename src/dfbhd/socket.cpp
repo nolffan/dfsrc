@@ -404,12 +404,9 @@ int socket_SendPort(void *data, int size, int to, short port)
     return r;
 }
 
-// 0x5c01a0 (near, 89/89 bytes: lo and hi in the other registers, edi and
-// esi in retail; all else is identical): 1 when addr is in a banned range
-// (a binary search). The "goto again" with mid = the count gives retail's
-// shared "hi = mid - 1"; the local st gives its load of the start. Tried
-// for the registers: other names, the order of the declarations and of the
-// first stores, "hi + lo", "lo <= hi".
+// 0x5c01a0: 1 when addr is in a banned range (a binary search). The loop
+// tests found first: VC6 then joins "hi = mid - 1" with the first
+// "hi = count - 1".
 int socket_IsBanned(u_long addr)
 {
     int lo;
@@ -421,24 +418,17 @@ int socket_IsBanned(u_long addr)
     if (!g_NumBanRanges)
         return 0;
     a = ntohl(addr);
-    mid = g_NumBanRanges;
     found = 0;
     lo = 0;
-again:
-    hi = mid - 1;
-    while (hi >= lo) {
-        u_long st;
-
+    hi = g_NumBanRanges - 1;
+    while (!found && hi >= lo) {
         mid = (lo + hi) >> 1;
-        st = g_BanRanges[mid].start;
-        if (a > st + g_BanRanges[mid].count) {
+        if (a > g_BanRanges[mid].start + g_BanRanges[mid].count)
             lo = mid + 1;
-        } else if (a < st) {
-            goto again;
-        } else {
+        else if (a < g_BanRanges[mid].start)
+            hi = mid - 1;
+        else
             found = 1;
-            break;
-        }
     }
     return found;
 }
@@ -715,6 +705,12 @@ int compress_SendPort(void *data, unsigned int size, int to, short port)
 // the prologue) and returns inet_addr's value from eax. Tried: "addr = 0"
 // in the branch (then addr goes in esi), a local r = 0 (VC6 folds it),
 // r set in the success path (then edi is pushed late), a dead "if (t)".
+// Wave 5 (first difference: retail pushes edi at 0x5c08a5; the zero is
+// `xor %edi,%edi` after the load of lookup, and `mov %edi,%eax` is the
+// shared return): also no result from `h = 0; if (lookup) h = ...; if (h)
+// return ...; return (u_long)h;`, from `if (lookup) h = ...; else h = 0;`
+// (VC6 makes the 0 a constant in both) and from a struct in_addr local
+// (as `addr = 0`: 78 bytes, the result copied to esi).
 // 0x5c08a0: the address
 // of a name ("1.2.3.4", or a host name when lookup is set). INADDR_NONE
 // for "255.255.255.255", 0 when it is not found.

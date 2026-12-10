@@ -646,9 +646,13 @@ extern "C" int netfile_Exists(const char *name)
 // after the shared close, and f in esi, n in edi. Tried: the success test
 // written as r != -1 && r == n, a goto to a success block at the end of
 // the function, a goto fail for r == -1; in wave 2: n declared before f,
-// the tests as two nested ifs with the free after them): the file in a
-// block of
-// net_Alloc.
+// the tests as two nested ifs with the free after them; in wave 5, all
+// with the same code as before: a do-while (0) with breaks, a goto fail
+// into the block of the free, the success test first with the free after
+// it; a single exit with buf = 0 after the free gives other code): the
+// file in a block of net_Alloc. First difference: retail 0x5bd694 keeps f
+// in esi and n in edi (ours the reverse); at 0x5bd6e4 retail jumps to the
+// success block (`je`), which is after the shared close.
 extern "C" void *netfile_Load(const char *name, int *size)
 {
     HFILE f;

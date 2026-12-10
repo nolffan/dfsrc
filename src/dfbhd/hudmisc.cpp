@@ -1792,6 +1792,16 @@ void HudTrace(int v);
 // of the alpha (VC6 reassociates 255 - b + avg without it); the fields of
 // tex are read into locals before the test, as retail does. The sum in
 // a new local b gives retail's eax. Tried for tex: a dead use of tex.
+// Wave 5 (first difference: retail pushes edi at 0x50a8e9, before the
+// first jump, and has `add $0xe0,%edi` at 0x50a957): a local for
+// g_IconAlphaMax gives icon in edi and the maximum in esi, but edi is
+// then pushed alone at the entry, esi late, and h goes in edi. No add
+// from: an inline function with a HUDTEX parameter (with locals, or with
+// direct reads of the fields: that form pushes the two registers at the
+// entry but reads the fields in another order), tex set before the
+// computation, the other order of the declarations or of the three
+// reads. `icon = (HUDICON *)&icon->tex` gives the add, but after two
+// reads (183 bytes).
 void DrawWeaponIcon(void)
 {
     HUDICON *icon;

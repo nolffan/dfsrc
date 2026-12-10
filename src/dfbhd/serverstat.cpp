@@ -1137,6 +1137,14 @@ void CountTeams(void)
 // dword and 0xff), tests the reason through %al and bases the loop
 // pointer on the field ip (+0x18). Tried: casts of the four bytes, a
 // PUNT pointer loop, ip in the loop block, other names for ip.
+// Wave 5: the 8-byte frame comes from the dword read of the byte 2
+// (`mov -0x6(%ebp),%ecx; and $0xff`): VC6 makes the frame larger for the
+// read past ip. Retail reads it as `xor %edx,%edx; mov -0x2(%ebp),%dl`.
+// No change from: a union with b[4] or with four byte members (all four
+// bytes then are dword reads from memory, 198 bytes), ip declared first,
+// `*((unsigned char *)&ip + 2)`, ip read before the test of the reason, an
+// `if` block in place of `continue`, an int cast or a char local for the
+// test, a pointer to the field ip set before the test.
 void WritePuntLog(void)
 {
     FILE *f;

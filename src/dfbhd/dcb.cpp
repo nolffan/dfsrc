@@ -636,7 +636,13 @@ void MsgStart(int from, char *msg)
 // near: retail loads the flag byte with movsx; ours with xor and mov.
 // Tried: char, signed char and volatile char reads, a cast to unsigned
 // before the mask, >> then & 1, a char cast of the int field, / 32 in
-// place of >> 5, a char cast of the masked value.
+// place of >> 5, a char cast of the masked value. Wave 5 (first
+// difference: retail 0x41b182 `movsbl 0x100(%eax),%ecx`, ours `xor
+// %ecx,%ecx; mov 0x100(%eax),%cl`): all these give the zero-extended
+// load: an inline function with a char parameter, an inline function
+// that returns the char, bit-fields (unsigned, int, bool, enum, signed
+// char, int :8), `<< 26 >> 31`, a short or __int64 cast, a volatile
+// char read.
 void MsgOrder(int from, char *msg)
 {
     char *p = msg;
@@ -711,16 +717,12 @@ void MsgCharCheck(int from, char *msg)
 }
 
 // 0x41b2c0: a new object (a DCB) from the server.
-// near (469 of 469 bytes): retail stores the field 0x48 after the start
-// of the strlen and puts &obj+0xc8 in edx (ours: eax, and the store
-// before mov %ebx,%edi). Tried: the value in a local stored after the
-// strlen, a name pointer local, (char *)obj + 0xc8, a MSGTRACE.
+// The name is read with the inline ReadText of client.h.
 void MsgNewDcb(int from, char *msg)
 {
     char *p;
     int id;
     OBJECT *obj;
-    int len;
     int n;
     int s;
 
@@ -743,10 +745,7 @@ void MsgNewDcb(int from, char *msg)
         obj->used = FindObjDef(n);
         InitObject(obj);
         OBJF(obj, int, 0x48) = MSGREAD(p, int);
-        len = strlen(p);
-        if (&OBJF(obj, char, 0xc8))
-            StrCopy(&OBJF(obj, char, 0xc8), p, 0x10);
-        p += len + 1;
+        p += ReadText(&OBJF(obj, char, 0xc8), p, 0x10);
         obj->flags = MSGREAD(p, unsigned short);
         obj->pos.x = MSGREAD(p, int);
         obj->pos.y = MSGREAD(p, int);

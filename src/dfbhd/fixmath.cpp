@@ -1437,6 +1437,11 @@ void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 // fstpl, and of pop edi. Tried: a before and after the memset and each
 // store of 1.0, a chain of the three stores. The local t gives retail's
 // v0 * c first (with `v0 * c + u0 * s` VC6 computes u0 * s first).
+// Wave 5: the differences are only places in the schedule (retail: `flds;
+// fchs; push %edi; xor %eax,%eax; fmull`, the `fstpl` after the first
+// store of 1.0, and `pop %edi` 19 instructions later, in the second ROT of
+// the last group). No change from: a in each of its places, a in a block
+// of its own for each angle, the __asm as one block or four blocks.
 void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z)
 {
     double a;

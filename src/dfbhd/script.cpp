@@ -1368,6 +1368,15 @@ int ScSSNWave(int *id, char *name, int *range)
 // near: retail loads name before the stores of g_SpeechObj in each branch
 // and merges only the calls of wav_Load; ours merges the load and the
 // push too. Tried: the other order of the two stores (worse).
+// Wave 5: the cause is the scratch registers of the second branch
+// (found:). Retail has there g_Speech in eax, the player in ecx and name
+// in edx (first difference: retail 0x495889 `mov g_Speech,%eax`, ours
+// `%ecx`); the first branch has ecx, edx, eax in both. Ours gives the two
+// branches the same registers, thus VC6 joins `mov name; push; call`. No
+// change from: an inline function for the five statements, the body of
+// the second branch in the loop with a goto to the end, the first branch
+// at the end through a goto; `if (*id)` with the branches in the other
+// order is larger (267 bytes).
 int ScSSNRadio(int *id, char *name)
 {
     OBJECT *obj = g_Objects;
@@ -1750,28 +1759,29 @@ int ScGroupHP(int *group, int *v)
 
 // near: registers (the object and the counter of the loops swap eax and
 // ecx).
-// 0x496210: "SSNHP id v"
-// near: retail has obj in ecx and i in eax (ours the other way). Tried:
-// obj = ..., i = 0 in the for, the other order of the declarations, the
-// name p.
+// 0x496210: "SSNHP id v". Each loop has its own store and return: VC6
+// joins the three.
 int ScSSNHP(int *id, int *v)
 {
     OBJECT *obj;
     int i;
 
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
-        if (obj->pathid == *id)
-            goto found;
+        if (obj->pathid == *id) {
+            obj->health = *v;
+            return 0;
+        }
     for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
-        if (obj->pathid == *id)
-            goto found;
+        if (obj->pathid == *id) {
+            obj->health = *v;
+            return 0;
+        }
     for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
-        if (obj->pathid == *id)
-            goto found;
+        if (obj->pathid == *id) {
+            obj->health = *v;
+            return 0;
+        }
     return 1;
-found:
-    obj->health = *v;
-    return 0;
 }
 
 // 0x4962a0: "blockfire n on"
@@ -2031,7 +2041,12 @@ int ScFxRain(int *fx)
 // stores p.particle after two loads of the position). The two cosines are
 // an array: thus VC6 puts sy and sp (not the cosines) in the home slots of
 // fx and tgt, as retail. Tried: the four statements in other orders, the
-// position field by field.
+// position field by field. Wave 5 (first difference: retail 0x496942
+// `mov (%esi),%edx; mov 0x4(%esi),%eax` before the store of p.particle):
+// all 24 orders of the four statements, an inline function for them
+// (with the arguments in the two orders), locals for *fx and for
+// &obj->pos: the same code as now. A VECTOR local for the position gives
+// three loads first, but with esi for *fx.
 // 0x4968a0: "fx2tgt fx tgt": a particle effect at a target, in its
 // direction.
 int ScFx2Tgt(int *fx, int *tgt)
