@@ -686,54 +686,65 @@ int PackColor(float r, float g, float b)
 
 
 
-// 0x4fc350: the value at the time, of 255 (1.0 without a kind). near:
-// same size and branches; retail keeps the kind in cl and the value in eax
-// and stores the value to the slot in the shared tail; ours has the kind in
-// al, the value in ecx, and stores it before the test of 0x18. Found: one
-// int for the low value and the result, the kind 0x71 returns in the
-// block, the tail of 0x18 and of the wave is one statement, a 32-bit
-// product with `& 0xffff`. Tried: a second local for the low value, a
-// return in the block for the tail, the product of the wave in a
-// statement of its own.
+// The wave of a control at the time.
+inline int CtrlWave(CTRLSPEC *c, int time)
+{
+    return g_WaveTables.Value(c->kind, (c->rate * time & 0xffff) + (c->reg << 8));
+}
+
+inline int CtrlInt(CTRLSPEC *c, int time)
+{
+    int v, range;
+
+    v = c->lo;
+    range = c->hi - v;
+    if (c->kind != 0x18) {
+        if (c->kind == 0x71)
+            return ((g_CtrlRegs[c->reg] * range) >> 16) + v;
+        v = ((CtrlWave(c, time) * range) >> 16) + c->lo;
+    }
+    return v;
+}
+
+// 0x4fc350: the value at the time, of 255 (1.0 without a kind). The
+// integer value comes from the inline CtrlInt: this gives retail's late
+// push of edi and the kind in cl.
 float CtrlValue(CTRLSPEC *c, int time)
 {
     float r = 1.0f;
-    int v, range;
 
-    if (c->kind & 0xf0) {
-        v = c->lo;
-        range = c->hi - v;
-        if (c->kind != 0x18) {
-            if (c->kind == 0x71)
-                return (((g_CtrlRegs[c->reg] * range) >> 16) + v) * (1.0f / 255.0f);
-            v = ((g_WaveTables.Value(c->kind, (c->rate * time & 0xffff) + (c->reg << 8)) * range) >> 16) + c->lo;
-        }
-        r = v * (1.0f / 255.0f);
-    }
+    if (c->kind & 0xf0)
+        r = CtrlInt(c, time) * (1.0f / 255.0f);
     return r;
 }
 
-// 0x4fc3f0: the value now (the time of the frame in 1/256 s), << 8.
-// The time in an int local and "& 0xffff" give retail's 32-bit imul
-// (a cast to unsigned short gives a 16-bit imul) and c in esi.
-// near: retail pushes esi first and ebx and edi after the first return
-// (here: ebx, esi, edi at the start), and loads t before rate for the
-// imul. Tried: "c->rate * t" and "t * c->rate".
-float CtrlValueNow(CTRLSPEC *c)
+// The value now, << 8, of a control with a kind.
+inline float CtrlIntNow(CTRLSPEC *c)
 {
     int lo, range;
     int t;
 
-    if (!(c->kind & 0xf0))
-        return 0.0f;
     lo = c->lo << 8;
     range = c->hi - c->lo;
     if (c->kind == 0x18)
         return (float)lo;
     if (c->kind == 0x71)
         return (float)(((g_CtrlRegs[c->reg] * range) >> 8) + lo);
-    t = ((unsigned int)g_Unknownb807bc << 8) / 1000;
-    return (float)(((g_WaveTables.Value(c->kind, (t * c->rate & 0xffff) + (c->reg << 8)) * range) >> 8) + lo);
+    t = (((unsigned int)g_Unknownb807bc << 8) / 1000 * c->rate & 0xffff) + (c->reg << 8);
+    return (float)(((g_WaveTables.Value(c->kind, t) * range) >> 8) + lo);
+}
+
+// 0x4fc3f0: the value now (the time of the frame in 1/256 s), << 8.
+// The body is the inline CtrlIntNow (retail saves ebx and edi after the
+// first return). The phase in an int local (the time * the rate, "&
+// 0xffff", + the register << 8) gives retail's 32-bit imul and its
+// registers (a cast to unsigned short gives a 16-bit imul; the time only
+// in the local gives the rate in eax).
+float CtrlValueNow(CTRLSPEC *c)
+{
+    if (!(c->kind & 0xf0))
+        return 0.0f;
+    return CtrlIntNow(c);
 }
 
 // The lights of the scene (0x60 bytes, copied in as one block).

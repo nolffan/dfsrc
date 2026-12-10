@@ -1464,6 +1464,47 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+* Facts of wave 5 (`sight.cpp`, `mapfile.cpp`, `texcache.cpp`):
+  * A value that `__asm` inline functions use and that the function also
+    keeps across a call: two locals give retail's frame (`len` in a
+    register, `inv = FixedDiv(0x10000, len)` in the stack slot), with a
+    local `VECTOR dir` that the function copies into the ray (`ray.dir =
+    dir; ray.len = len;`) (`LineOfFire` 0x41a490, `LineOfSight`
+    0x41a270).
+  * `if (!(m = f())) return 0; n = m - 1; if (!(m = g())) return 0; n = n
+    + m - 1;` gives `lea -0x1(%eax),%esi` before the second call. `n = n
+    - 1 + m - 1` in one expression becomes one `lea -0x2` (`LineOfSight`).
+  * A chain `i = ray->hit = 0;` as the first statement gives the zero
+    register first (`%ecx`) and a compare of the count in memory; it
+    also changes the scratch registers of the later code. `i = 0` and a
+    separate `ray->hit = 0` store `i` first (`RayObjects` 0x419ba0).
+  * Retail calls a small static function that VC6 puts in line at /Ob2:
+    `#pragma auto_inline(off)` before the function (above its address
+    comment) and `#pragma auto_inline(on)` after it give the call
+    (`WriteSaveGame` 0x470200 and its two section writers).
+  * Locals of a block get their stack slots in the order of their
+    declarations in the block. The first gets the slot of a parameter
+    that is dead at that point, the next get -4 and -8. A local of the
+    function level comes after them (`WriteSaveGame`).
+  * `if (p) { ... } if (!p || w != m) FAIL;` gives retail's jump of the
+    failed allocation to the shared failure block. `if (!p) FAIL;` first
+    makes a second copy of the block (`WriteSaveGame`).
+  * A `push %edi` after the first test, with the tested byte in `%cl` and
+    the value in `%eax`: the body of the `if` is an inline function
+    (`CtrlValue` 0x4fc350: `r = CtrlInt(c, time) * (1.0f / 255.0f)`).
+  * An inline function that returns `float` (each `return` has its own
+    cast of an int) gives the store of the int before the conditional
+    jump (`mov %edi,0x8(%ebp); jne`); an inline function that returns
+    `int` with the cast in the caller gives the store after the jump
+    (`CtrlValueNow` 0x4fc3f0).
+  * `#pragma optimize("s", on)` or `("t", off)` keeps the difference `end
+    - p` of a loop `while (end - p > 0)` out of a down counter, but it
+    also changes the other code of the function (8 bytes less in
+    `MsgRemoveObjects` 0x4227c0). Eight more source forms of the loop
+    (a `for (;;)` with a local for the difference, inline functions for
+    the test and the read, a structure for the cursor, a `short *`
+    cursor, `memcpy` for the read, `msg + len - p`, the step in a
+    local) all give the down counter.
 
 ## The translation units
 

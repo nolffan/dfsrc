@@ -648,9 +648,14 @@ int FireShot(ROUNDREQ *req);                            // 0x48e2c0
 OBJECT *GetRounds(void);                                     // 0x48e210
 }
 
-// 0x46ec20: near: the order of the stores of the request (the address of
-// the place is computed before the store of g_RoundId; tried: id before
-// pl (2 bytes less), g_RoundId first, obj after pl or after g_RoundId).
+// 0x46ec20: near: the size is retail's. One instruction is at a different
+// place: retail computes the address of the place (`lea -0x34(%ebx),%ecx`)
+// after the load of r->id and after the `lea` of the request; ours
+// computes it before the store of g_RoundId. Tried: id before pl (2 bytes
+// less), g_RoundId first, obj after pl or after g_RoundId. Wave 5: the
+// store of the id before the store of the place, and the id through a
+// local (the two move the base of the loop pointer from +0x48 to +0x14:
+// worse). Not tried: the request filled by an inline function.
 // The section of the rounds that fly (+0x138: the offset,
 // +0x13c: the count, +0x140: the size of a record): each is fired again
 // and gets its flags, motion and time. Retail reads the definition of the
