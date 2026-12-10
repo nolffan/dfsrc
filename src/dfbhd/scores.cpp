@@ -197,8 +197,10 @@ int g_unkd0cea0;                                             // 0xd0cea0
 char g_unkd0cea4;                                            // 0xd0cea4
 char g_Directive[0x400];                                     // 0xd0cecc
 int g_DirectiveTime;                                         // 0xd0c648, the frames that it stays
-unsigned char g_WinDirective[8];                             // 0x715753
-unsigned char g_LoseDirective[8];                            // 0x71575b
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698 (items.cpp)
+#define g_WinDirective ((unsigned char *)&g_MapHeader + 0xbb)  // 0x715753, a field of g_MapHeader
+#define g_LoseDirective ((unsigned char *)&g_MapHeader + 0xc3) // 0x71575b
 int g_unkd0cec4;                                             // 0xd0cec4
 char g_StatsTitle[0x100];                                    // 0xd0d2cc
 

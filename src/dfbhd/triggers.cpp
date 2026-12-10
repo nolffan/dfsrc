@@ -754,8 +754,8 @@ extern int g_NumObjects2;                                    // 0x683f14 (items.
 extern OBJECT *g_Objects2;                                   // 0x715908 (items.cpp)
 extern int g_NumObjectsB;                                    // 0x70dddc (items.cpp)
 extern OBJECT *g_ObjectsB;                                   // 0x715904 (items.cpp)
-extern unsigned char g_WinDirective[8];                      // 0x715753 (scores.cpp)
-extern unsigned char g_LoseDirective[8];                     // 0x71575b (scores.cpp)
+#define g_WinDirective ((unsigned char *)&g_MapHeader + 0xbb)  // 0x715753, a field of g_MapHeader
+#define g_LoseDirective ((unsigned char *)&g_MapHeader + 0xc3) // 0x71575b
 extern struct SCRIPTSTATE g_ScriptState;                     // 0x9d84c0 (script.cpp)
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
 extern int g_Snd_NEW_GOAL;                                   // 0xa021a4 (dbf.cpp)

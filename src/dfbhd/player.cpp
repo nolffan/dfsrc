@@ -139,7 +139,6 @@ void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120 (weapon
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
 void LoadModelList(MODEL **list);                            // 0x5382e0, an empty function (folded)
 }
-extern float g_7158d4;                                       // 0x7158d4 (not defined yet)
 extern char g_PlayerName[];                                  // 0x9f1f28
 extern int g_Player9f1f38;                                   // 0x9f1f38
 extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; read as an int here)
@@ -151,6 +150,7 @@ extern char g_SoundBank[];                                   // 0x9fb900
 extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
 extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.cpp)
 #define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
+#define g_7158d4 (*(float *)((char *)&g_MapHeader + 0x23c))  // 0x7158d4
 #define PLAYERSTATE_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
 
 // The weapon in the hands of an object.
