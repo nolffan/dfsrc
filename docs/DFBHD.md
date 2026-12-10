@@ -1496,6 +1496,34 @@ file.
     shared tail gives other code (`_PtlEmitter::Update`).
   * A second pointer local for a second loop (`char *s`) in place of a
     used one (`p`) changes the stack slot of the spilled pointer.
+  * The operand of a float sum or of an int product that is read
+    through a cast of a byte offset (`*(float *)((char *)p + off)`) is
+    loaded first, for each order in the source. A member of a typed
+    structure is loaded in the source order: `dur + d->delay` gives
+    `fld dur; fadd delay`, and `size * count` gives `mov size; imul
+    count` (`_PtlEmitter::Start` 0x553ae0, with the local structures
+    `PTLDATAF` and `PTLEMITF`). An index (`((float *)p)[n]`) does not
+    change the order of a sum.
+  * A structure copy after a copy through a pointer local (`PTLVEC3 *v
+    = &e0; *v = pos; d4 = pos;`) loads each word from the source
+    directly and stores it through `lea d4` (`_PtlEmitter::Start`).
+  * The pointer of an inner loop that VC6 makes for `b = &array[j]`
+    points to the field that the loop reads second (not to the start
+    of the element). The start values of the pointers of the outer
+    loop are written in the order in which the expressions are first
+    read, and `a = &array[i]` in the inner loop counts at its place
+    (`render.cpp` `LinkVehicleParts` 0x523450).
+  * A `goto found` out of an inner loop to code after it, a `break`
+    with a test after the loop, and a `while` loop with the body at
+    its end all give the body after the `ret`. The body in the inner
+    `for` loop after `if (...) continue;`, with pointers to the two
+    elements, gives retail's layout (`LinkVehicleParts`).
+  * `n = a + b` of two vectors gives one counter (`x + 1`) for the
+    loop; `n = a; n += b;` gives the counter `x - 1` and the test `lea
+    1(x); cmp` (`particle.cpp` `PtlNormalMap` 0x557060).
+  * A float literal that is 1.0 after rounding (`0.99999999f`) is
+    folded as 1.0. A 1.0 that retail multiplies with from its own
+    .rdata is a constant object, not a literal (`PtlNormalMap`).
 
 ## The translation units
 

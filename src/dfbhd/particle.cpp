@@ -2298,30 +2298,30 @@ typedef _PtlEmitter *(*PTLCREATEFN)(_ParticleManager *m, _ParticleDef *def, int 
 // A random number from -1 to 1.
 #define PTLRANDOM2() (((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * 2.0f)
 
+// Fields of the particle data and of the emitter as members (VC6 loads a
+// member operand after the other operand of a sum; see docs/DFBHD.md).
+struct PTLDATAF {
+    char unknown00[0xe74];
+    float delay;                                // +0xe74
+};
+struct PTLEMITF {
+    char unknown00[0x128];
+    float life;                                 // +0x128
+    float lifevar;                              // +0x12c
+};
+
 // 0x553ae0: starts the emitter at the spawn s in the effect e: its place,
 // its frames, the values of its definition (the duration, the rate, the
 // gravity, the drag, the elasticity, the age), the number of its particles
 // and their memory; the emitter of the child definition is started too.
-// near (1313 bytes, retail 1311): what is left, in the order of the code:
-// (1) the copy to unknownd4: retail has `lea 0xd4(%ebx),%edx` and stores
-// through edx, with pos.x, pos.y and pos.z loaded through ecx one at a
-// time; ours stores to 0xd4(%ebx) directly (a pointer local is folded; an
-// inline copy function and a D3DXVECTOR3 temporary remove the zero
-// register esi of the first loop). The registers of the two copies after
-// it (ecx, edx) are exchanged because of this. (2) `mov 0xe7c(%esi),%eax`
-// for +0x114: ours uses edx. (3) retail loads dur before +0xe74 in `dur +
-// e74`, and +0x128 before +0x12c in b; ours loads them in the other order
-// for each order of the source. Retail computes b before the test of
-// +0xe84 (and removes it from the FPU stack in the else branch); ours
-// computes it in the branch. (4) the size of the memory: retail has `mov
-// 0xfc; imul 0xf4`, ours `mov 0xf4; imul 0xfc` for each order.
-// Done in wave 4: the first loop reads numparts again in each pass (the
-// flags are set through a pointer); d is made again from unknown04 after
-// the first part (retail has it in eax first, then in edi); def is set
-// where it is first used; the effect is read from unknown10 (the
-// parameter e is dead after the first statement, its slot holds dur and
-// a); a local for the effect and one for the heap; the product of the
-// random number written `e20 * (r * 2.0f)`.
+// near (wave 5): the copies are retail's now (the copy to unknowne0
+// through a pointer local, then the plain `unknownd4 = pos`), and the
+// operand order of `dur + delay` and of the size of the memory (members
+// of PTLDATAF and PTLEMITF in place of the PDF cast). Left: retail
+// computes b (`fld 0x128; fadd 0x12c`) before the test of +0xe84 and
+// removes it from the FPU stack in the else branch; ours computes it in
+// the branch (`fld 0x12c; fadd 0x128`). Tried: `b *= t; b += 1.0f;`, a
+// local for +0xe84 before b.
 void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
 {
     PTLPARTICLEDATA *d;
@@ -2355,10 +2355,12 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     PDF(this, char, 0x124) = 0;
     pos = s->pos;
     PDF(this, PTLVEC3, 0x24) = s->pos;
-    unknowne0 = pos;
-    unknownd4.x = pos.x;
-    unknownd4.y = pos.y;
-    unknownd4.z = pos.z;
+    {
+        PTLVEC3 *v = &unknowne0;
+
+        *v = pos;
+    }
+    unknownd4 = pos;
     if (PDF(d, int, 0x84) & 0x10000)
         PDF(this, PTLVEC3, 0x30) = s->dir;
     else
@@ -2393,14 +2395,14 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     PDF(this, int, 0x12c) = PDF(d, int, 0xe84);
     PDF(this, float, 0x140) = -PDF(d, float, 0xe8c);
     PDF(this, int, 0x130) = PDF(d, int, 0xe18);
-    PDF(this, float, 0x10c) = 256.0f / (dur + PDF(d, float, 0xe74));
+    PDF(this, float, 0x10c) = 256.0f / (dur + ((PTLDATAF *)d)->delay);
     unknown110 = -(PDF(d, float, 0xe74) / PDF(this, float, 0x10c));
     n = (int)s->scale;
     a = PDF(def, float, 0xe28) + PDF(def, float, 0xe24);
     t = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
     if (PDF(def, int, 0xe78))
         t += t;
-    b = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
+    b = ((PTLEMITF *)this)->life + ((PTLEMITF *)this)->lifevar;
     if (!PDF(def, int, 0xe84)) {
         a = a * t + 1.0f;
         b = b * t + 1.0f;
@@ -3592,10 +3594,22 @@ void PtlTexture::Create(int *pixels)
     mat->Set44(0);
 }
 
+// The scale of the normals of PtlNormalMap (0x612024).
+static const float g_PtlNormalScale[1] = { 1.0f };
+
 // 0x557060: makes the w x h pixels p (their blue byte a height) a map of
 // the normals (x in red, y in green, z in blue; alpha stays); the edges
 // wrap. s is the scale of the heights.
-// near: retail walks the rows with pointers (the loops).
+// near (wave 5): the sum is `n = a; n += b;` (retail's counters x - 1
+// and y - 1 come from it), and retail multiplies n by a 1.0 that it reads
+// from the .rdata of this file (0x612024, between the vtables; not the
+// shared literal 1.0). Left: retail does `fld n.x; fmul k` (ours loads k
+// first); retail stores the second product of each vector in a float
+// slot before it negates it (the frame is 0x58, ours 0x4c); the
+// registers of w and h at the start and at the end of the rows.
+// Tried: 0.99999999f, 0.99999999 and `n /= 1.0f` (VC6 folds them or
+// copies n); an extern const float (VC6 loads it one time); the three
+// products written out; float locals for the products (no change).
 void PtlNormalMap(unsigned long *p, int w, int h, float s)
 {
     unsigned long *out = new unsigned long[w * h];
@@ -3603,17 +3617,20 @@ void PtlNormalMap(unsigned long *p, int w, int h, float s)
     int c;
     int r, g, b;
     int i;
+    float fx, fy;
     D3DXVECTOR3 n;
 
     for (y = 0; y < h; y++) {
         for (x = 0; x < w; x++) {
             c = p[y * w + x] & 0xff;
-            n = D3DXVECTOR3(-((int)((p[y * w + (x + 1 & w - 1)] & 0xff) - c) * s),
-                            -((int)((p[(y - 1 & h - 1) * w + x] & 0xff) - c) * s), 1.0f) +
-                D3DXVECTOR3(-((c - (int)(p[y * w + (x - 1 & w - 1)] & 0xff)) * s),
-                            -((c - (int)(p[(y + 1 & h - 1) * w + x] & 0xff)) * s), 1.0f);
+            fx = (int)((p[y * w + (x + 1 & w - 1)] & 0xff) - c) * s;
+            fy = (int)((p[(y - 1 & h - 1) * w + x] & 0xff) - c) * s;
+            n = D3DXVECTOR3(-fx, -fy, 1.0f);
+            fx = (c - (int)(p[y * w + (x - 1 & w - 1)] & 0xff)) * s;
+            fy = (c - (int)(p[(y + 1 & h - 1) * w + x] & 0xff)) * s;
+            n += D3DXVECTOR3(-fx, -fy, 1.0f);
             D3DXVec3Normalize(&n, &n);
-            n *= 1.0f;
+            n *= g_PtlNormalScale[0];
             r = (int)((n.x + 1.0f) * 127.5f);
             g = (int)((n.y + 1.0f) * 127.5f);
             b = (int)((n.z + 1.0f) * 127.5f);
