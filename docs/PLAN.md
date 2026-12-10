@@ -86,7 +86,8 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
 3. `dfbhd.exe`: the entry point and WinMain, then the systems one by one
    (file system and PFF archives, rendering, input, sound, network, game
    logic). Pin each `app` boundary from our `.map` when the link is ours.
-4. `dfbhdmed.exe`, then `IBrowse.dll` and `IBGL.dll`.
+4. `dfbhdmed.exe` (`docs/DFBHDMED.md` has its plan), then `IBrowse.dll`
+   and `IBGL.dll`.
 5. The modern build (the features in the project's requirements:
    widescreen, borderless window, unlocked frame rate, raw mouse input,
    XInput, an open-source Bink player, settings beside the executable,
