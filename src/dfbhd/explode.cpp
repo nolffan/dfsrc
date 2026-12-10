@@ -1511,51 +1511,48 @@ extern "C" void VehSinkObject(OBJECT *obj);
 // each frame); stopped, it goes down with the effects "DEAD" (+0x18c) on
 // the water, to the ground (or 0x19 below it in deep water, where it is
 // finished).
-// near: retail keeps the model in the home slot of obj and loads the
-// place before the motion (registers, scheduling). Retail chooses the
-// model with an if/else and a store in each arm; "if (field) model =
-// field; else model = 2c" (533 bytes) and a volatile model (536) do not
-// give the two stores.
+// near (541 / 533 bytes). Wave 5: the sums use obj->motion[] directly, the
+// deep branch comes first. Left: the choice of the model. Retail has a
+// store in each arm (je B; mov eax,0x8(%ebp); jmp J; B: mov 0x2c,edx; mov
+// edx,0x8(%ebp); J: mov 0x8(%ebp),eax; test). The ?: and the if/else here
+// give "jne J; mov 0x2c,eax; J: test eax; mov eax,0x8(%ebp)", which is the
+// form that retail has in ShipSinkObject, where the same ?: gives the form
+// with two stores. The registers after it follow (retail has the water
+// difference in ecx, ours in edx). The order of the declarations does not
+// change it.
 void VehSinkObject(OBJECT *obj)
 {
     int deep;
     int h;
-    int mx, my;
-    MODEL *model;
-    PLACE *p;
     EFFECT **e;
     int i;
     VECTOR v;
+    MODEL *model;
 
     h = GroundHeight(obj->pos.x, obj->pos.y);
     deep = 0;
     if (g_Sky.water - h > 0xa0000)
         deep = 1;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
-    model = OBJ_FIELD(obj, MODEL *, 0x30);
-    if (!model)
-        model = (MODEL *)obj->unknown2c;
+    model = OBJ_FIELD(obj, MODEL *, 0x30) ? OBJ_FIELD(obj, MODEL *, 0x30) : (MODEL *)obj->unknown2c;
     if (!model)
         return;
-    mx = obj->motion[0];
-    my = obj->motion[1];
-    p = &obj->place;
-    p->pos.x += mx;
-    obj->pos.y += my;
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
     obj->pos.z += obj->motion[2];
-    obj->motion[0] = (int)(mx * 0.97f);
+    obj->motion[0] = (int)(obj->motion[0] * 0.97f);
     if (abs(obj->motion[0]) < 8)
         obj->motion[0] = 0;
-    obj->motion[1] = (int)(my * 0.97f);
+    obj->motion[1] = (int)(obj->motion[1] * 0.97f);
     if (abs(obj->motion[1]) < 8)
         obj->motion[1] = 0;
     if (!(obj->flags & 0x80000)) {
         if (obj->unknown12c)
-            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), p, obj->unknown12c);
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
         else if (obj->def && obj->def->unknown184)
-            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), p, obj->def->unknown184);
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
         else
-            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), p);
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
     }
     MoveDeathEffects(obj);
     if (obj->motion[0] || obj->motion[1])
@@ -1571,16 +1568,16 @@ void VehSinkObject(OBJECT *obj)
             }
         }
     }
-    if (!deep) {
-        if (obj->pos.z < h) {
+    if (deep) {
+        if (obj->pos.z < h - 0x190000) {
             OBJ_FIELD(obj, int, 0x244) = 0;
-            obj->pos.z = h;
             StopObjectMove(obj);
+            FinishObject(obj);
         }
-    } else if (obj->pos.z < h - 0x190000) {
+    } else if (obj->pos.z < h) {
         OBJ_FIELD(obj, int, 0x244) = 0;
+        obj->pos.z = h;
         StopObjectMove(obj);
-        FinishObject(obj);
     }
 }
 
@@ -1602,18 +1599,28 @@ void AddHullSound(int min, int max, int sound, OBJECT *owner); // 0x4f3860 (hull
 void RemoveHullSound(OBJECT *owner, int sound);              // 0x4f3900 (hull.cpp)
 void FinishObject(OBJECT *obj);                              // 0x4a8230 (server.cpp)
 
+// near: one instruction (3 bytes) is left. Retail chooses the model in ecx
+// (mov 0x30; test; jne L; mov 0x2c; L: test ecx; mov ecx,0x8(%ebp); je):
+// one store to the home slot after the join, and the jne goes to the second
+// test. Ours stores the model after each load and its jne goes past the
+// second test. Tried: the ?: expression (also in an inline function with
+// two returns, and with int operands): it gives the form of VehSinkObject
+// (a store in each arm, then a load); a temporary (MODEL * or int) that is
+// copied to model, an inline function with one return, a test of the field
+// in place of the local, "if (model) { ... }" around the body: no change.
+// Proved in wave 5: "deep = 0;" comes before the copy of the place (the
+// zero register then starts after the sums), the sums use obj->motion[]
+// directly, the heel tests are if / else-if with the body two times.
 // 0x459b40: a destroyed ship sinks: it slows down (0.995 of its speed in
 // each frame); stopped, it heels (OBJECT+0x80: to that roll) or, in deep
 // water, it tips up and goes down with the sounds of its hull, the
 // bubbles "DEAD" (+0x18c) on the water, to the ground (or 0x19 below it in
 // deep water, where it is finished).
-// near: the registers and the order of the tests of the heel.
 void ShipSinkObject(OBJECT *obj)
 {
     int h;
     MODEL *model;
     int deep;
-    int mx, my;
     int roll;
     int r;
     int i;
@@ -1621,24 +1628,22 @@ void ShipSinkObject(OBJECT *obj)
     VECTOR v;
 
     h = GroundHeight(obj->pos.x, obj->pos.y);
+    deep = 0;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     model = OBJ_FIELD(obj, MODEL *, 0x30);
     if (!model)
         model = (MODEL *)obj->unknown2c;
     if (!model)
         return;
-    deep = 0;
     if (g_Sky.water - h > 0xa0000)
         deep = 1;
-    mx = obj->motion[0];
-    my = obj->motion[1];
-    obj->pos.x += mx;
-    obj->pos.y += my;
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
     obj->pos.z += obj->motion[2];
-    obj->motion[0] = (int)(mx * 0.995f);
+    obj->motion[0] = (int)(obj->motion[0] * 0.995f);
     if (abs(obj->motion[0]) < 8)
         obj->motion[0] = 0;
-    obj->motion[1] = (int)(my * 0.995f);
+    obj->motion[1] = (int)(obj->motion[1] * 0.995f);
     if (abs(obj->motion[1]) < 8)
         obj->motion[1] = 0;
     if (!(obj->flags & 0x80000)) {
@@ -1660,9 +1665,15 @@ void ShipSinkObject(OBJECT *obj)
             AddHullSound(3, 6, g_Snd_SHSM_GURGLE, obj);
         }
         r = OBJ_FIELD(obj, int, 0x78);
-        roll = obj->roll + r;
-        obj->roll = roll;
-        if (r < 0 ? roll < OBJ_FIELD(obj, int, 0x80) : r > 0 && roll > OBJ_FIELD(obj, int, 0x80)) {
+        obj->roll += r;
+        roll = obj->roll;
+        if (r < 0) {
+            if (roll < OBJ_FIELD(obj, int, 0x80)) {
+                OBJ_FIELD(obj, int, 0x80) = 0;
+                OBJ_FIELD(obj, int, 0x244) = 0;
+                RemoveHullSounds(obj);
+            }
+        } else if (r > 0 && roll > OBJ_FIELD(obj, int, 0x80)) {
             OBJ_FIELD(obj, int, 0x80) = 0;
             OBJ_FIELD(obj, int, 0x244) = 0;
             RemoveHullSounds(obj);
@@ -1678,7 +1689,10 @@ void ShipSinkObject(OBJECT *obj)
         if (deep) {
             if (obj->pitch < 0x40000000) {
                 r = OBJ_FIELD(obj, int, 0x78);
-                if (r < 0 ? (unsigned int)obj->roll > 0x80000000 : (unsigned int)obj->roll < 0x80000000)
+                if (r < 0) {
+                    if ((unsigned int)obj->roll > 0x80000000)
+                        obj->roll += (r >> 1) + (r >> 2);
+                } else if ((unsigned int)obj->roll < 0x80000000)
                     obj->roll += (r >> 1) + (r >> 2);
                 if (!(OBJ_FIELD(obj, int, 0x244) & 2)) {
                     OBJ_FIELD(obj, int, 0x244) |= 2;
@@ -1714,18 +1728,12 @@ void ShipSinkObject(OBJECT *obj)
         }
     }
     if (OBJ_FIELD(model, int, 0x60) + obj->pos.z < g_Sky.water
-        && g_Sky.water <= OBJ_FIELD(model, int, 0x60) - obj->motion[2] + obj->pos.z) {
+        && OBJ_FIELD(model, int, 0x60) - obj->motion[2] + obj->pos.z >= g_Sky.water) {
         PlaySoundDelayed((void *)g_Snd_SHSM_GONE, &obj->pos, obj);
         OBJ_FIELD(obj, int, 0x244) = 0;
         RemoveHullSounds(obj);
     }
-    if (!deep) {
-        if (obj->pos.z < h) {
-            OBJ_FIELD(obj, int, 0x244) = 0;
-            obj->pos.z = h;
-            StopObjectMove(obj);
-        }
-    } else {
+    if (deep) {
         if (!(OBJ_FIELD(obj, int, 0x244) & 0x10)) {
             OBJ_FIELD(obj, int, 0x244) |= 0x10;
             PlaySoundDelayed((void *)g_Snd_SHSM_HEEL, &obj->pos, obj);
@@ -1735,6 +1743,10 @@ void ShipSinkObject(OBJECT *obj)
             OBJ_FIELD(obj, int, 0x244) = 0;
             FinishObject(obj);
         }
+    } else if (obj->pos.z < h) {
+        OBJ_FIELD(obj, int, 0x244) = 0;
+        obj->pos.z = h;
+        StopObjectMove(obj);
     }
 }
 
@@ -1749,38 +1761,48 @@ extern "C++" int g_Snd_FLAME_ON;                                   // 0xa020d8
 extern "C++" int g_Snd_FLAME_OFF;                                  // 0xa020dc
 extern "C++" int g_Effect_Boatexp_Bub2m;                           // 0xe91dd8 (ptlfiles.cpp)
 
+// The smoke of point i of a burning ship (OBJECT+0x1e0: of point 1).
+#define SMOKE(i) ((&OBJ_FIELD(obj, EFFECT *, 0x1dc))[i])
+// ShipBurnSink, near (2272 / 2263 bytes). Wave 5 made the frame (four vectors: v, p,
+// the hole, and one for each block), the order of the branches and the
+// loop as retail. Left: 1. the choice of the model: retail has "mov 0x30;
+// test; jne L; mov 0x2c; L: xor esi,esi; cmp esi,eax; mov eax,0x8(%ebp)"
+// (one store after the join); the ?: here gives a store in each arm and a
+// load, the if form a store after each load (see ShipSinkObject). 2. From
+// there retail has the zero in esi and &obj->pos, then e, in edi; ours has
+// them the other way round (most of the differences). 3. Retail keeps the
+// address of the count of the parts in eax over the loop (mov 0x10(%eax),
+// %ecx; add $0x10,%eax at the test; mov (%eax),%edx at the top of the
+// body); "i < *(cnt = &count)" makes the address first and keeps the value.
 // 0x459f90: a destroyed ship burns and sinks (as ShipSinkObject, 0x459b40):
 // the alarms, fire and smoke on its parts (+0x1e0) above the water and an
 // oil fire on the water, the heel or (in deep water) it tips up and goes
 // down with the sounds of its hull and the bubbles, to the ground (or
 // below it in deep water, where it is finished).
-// near: 27 bytes more than retail (not compared in detail).
 void ShipBurnSink(OBJECT *obj)
 {
     int h;
     PLACE *save;
     int deep;
-    int mx, my;
     int s;
     char *model;
     char *part;
     int i, off, n;
+    int *cnt;
+    EFFECT **e;
     int r, roll;
     unsigned int u, m;
     int t;
-    EFFECT **e;
     VECTOR v;
     VECTOR p;
-    VECTOR q;
+    VECTOR hole;
 
     h = GroundHeight(obj->pos.x, obj->pos.y);
     save = &OBJ_FIELD(obj, PLACE, 0x54);
     deep = 0;
     *save = obj->place;
     MoveDeathEffects(obj);
-    model = OBJ_FIELD(obj, char *, 0x30);
-    if (!model)
-        model = (char *)obj->unknown2c;
+    model = OBJ_FIELD(obj, char *, 0x30) ? OBJ_FIELD(obj, char *, 0x30) : (char *)obj->unknown2c;
     if (!model)
         return;
     if (g_Frame - OBJ_FIELD(obj, int, 0x150) > 0x1f0 && !(OBJ_FIELD(obj, int, 0x244) & 1)) {
@@ -1790,28 +1812,28 @@ void ShipBurnSink(OBJECT *obj)
     }
     if (g_Sky.water - h > 0x140000)
         deep = 1;
-    mx = obj->motion[0];
-    my = obj->motion[1];
-    obj->pos.x += mx;
-    obj->pos.y += my;
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
     obj->pos.z += obj->motion[2];
-    obj->motion[0] = (int)(mx * 0.995f);
+    obj->motion[0] = (int)(obj->motion[0] * 0.995f);
     if (abs(obj->motion[0]) < 8)
         obj->motion[0] = 0;
-    obj->motion[1] = (int)(my * 0.995f);
+    obj->motion[1] = (int)(obj->motion[1] * 0.995f);
     if (abs(obj->motion[1]) < 8)
         obj->motion[1] = 0;
     s = obj->unknown12c;
-    if (!s && (!obj->def || !(s = obj->def->unknown184)))
-        PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
-    else
+    if (s)
         PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, s);
+    else if (obj->def && (s = obj->def->unknown184) != 0)
+        PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, s);
+    else
+        PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
     off = 0x80;
     e = &OBJ_FIELD(obj, EFFECT *, 0x1e0);
-    for (i = 1; i < OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10); i++, off += 0x80, e++) {
+    for (i = 1; i < *(cnt = &OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10)); i++, off += 0x80, e++) {
         if (off > 0x400)
             break;
-        n = OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10);
+        n = i + *cnt;
         part = OBJ_FIELD(OBJ_FIELD(model, char *, 0x84), char *, 0x4c) + off;
         v.x = OBJ_FIELD(part, int, 0x34);
         v.y = OBJ_FIELD(part, int, 0x38);
@@ -1830,22 +1852,23 @@ void ShipBurnSink(OBJECT *obj)
                     SpawnNamedEffect(0, 0, obj->pos.x + v.x, v.y + obj->pos.y, v.z + obj->pos.z,
                                      "Effect_FireballOnly");
                     if (g_Replay) {
-                        q.x = obj->pos.x + v.x;
-                        q.y = v.y + obj->pos.y;
-                        q.z = v.z + obj->pos.z;
-                        AddHole(g_a0534c, &q, 0, 0, 0, 0, 0, 0x40a00000);
+                        hole.x = obj->pos.x + v.x;
+                        hole.y = v.y + obj->pos.y;
+                        hole.z = v.z + obj->pos.z;
+                        AddHole(g_a0534c, &hole, 0, 0, 0, 0, 0, 0x40a00000);
                     }
                 }
             }
-            if (off >= 0x200 && !(obj->hitmask & (1 << (i + n))))
+            if (off >= 0x200 && !(obj->hitmask & (1 << n)))
                 continue;
             if (!(g_Frame & 0x3f)) {
-                if (!*e) {
-                    PlaySoundDelayed((void *)g_Snd_FLAME_ON, &obj->pos, obj);
-                } else {
+                if (*e) {
                     StopEffect(*e);
                     *e = 0;
-                }
+                } else
+                    PlaySoundDelayed((void *)g_Snd_FLAME_ON, &obj->pos, obj);
+                VECTOR q;
+
                 q.x = obj->pos.x + v.x;
                 q.y = v.y + obj->pos.y;
                 q.z = v.z + obj->pos.z;
@@ -1893,10 +1916,16 @@ void ShipBurnSink(OBJECT *obj)
             AddHullSound(3, 6, g_Snd_SHIP_GURGLE, obj);
         }
         r = OBJ_FIELD(obj, int, 0x78);
-        roll = obj->roll + r;
-        obj->roll = roll;
+        obj->roll += r;
+        roll = obj->roll;
         obj->motion[2]--;
-        if (r < 0 ? roll < OBJ_FIELD(obj, int, 0x80) : r > 0 && roll > OBJ_FIELD(obj, int, 0x80)) {
+        if (r < 0) {
+            if (roll < OBJ_FIELD(obj, int, 0x80)) {
+                OBJ_FIELD(obj, int, 0x80) = 0;
+                OBJ_FIELD(obj, int, 0x244) = 0;
+                RemoveHullSounds(obj);
+            }
+        } else if (r > 0 && roll > OBJ_FIELD(obj, int, 0x80)) {
             OBJ_FIELD(obj, int, 0x80) = 0;
             OBJ_FIELD(obj, int, 0x244) = 0;
             RemoveHullSounds(obj);
@@ -1915,9 +1944,7 @@ void ShipBurnSink(OBJECT *obj)
             AddHullSound(3, 6, g_Snd_SHIP_CRUSH, obj);
             AddHullSound(3, 6, g_Snd_SHIP_CREAK, obj);
         }
-        if (!deep) {
-            obj->motion[2] -= 5;
-        } else {
+        if (deep) {
             if (!(OBJ_FIELD(obj, int, 0x244) & 8)) {
                 OBJ_FIELD(obj, int, 0x244) |= 8;
                 PlaySoundDelayed((void *)g_Snd_SHIP_HEEL, &obj->pos, obj);
@@ -1925,7 +1952,10 @@ void ShipBurnSink(OBJECT *obj)
             if (obj->pitch < 0x40000000) {
                 r = OBJ_FIELD(obj, int, 0x78);
                 u = (unsigned int)obj->roll;
-                if (r < 0 ? u > 0x80000000 : u < 0x80000000)
+                if (r < 0) {
+                    if (u > 0x80000000)
+                        obj->roll = (r >> 1) + u + (r >> 2);
+                } else if (u < 0x80000000)
                     obj->roll = (r >> 1) + u + (r >> 2);
                 if (!(OBJ_FIELD(obj, int, 0x244) & 0x10)) {
                     OBJ_FIELD(obj, int, 0x244) |= 0x10;
@@ -1956,48 +1986,57 @@ void ShipBurnSink(OBJECT *obj)
                 if (t > 0x3e)
                     m = 0x20;
                 if ((g_Frame & m) == m) {
+                    VECTOR q;
+
                     q.x = obj->pos.x;
                     q.y = obj->pos.y;
                     q.z = g_Sky.water;
                     SpawnEffect(0, 0, &q, g_Effect_Boatexp_Bub2m);
                 }
                 if ((g_Frame & 7) == 7) {
+                    VECTOR q;
+
                     q.x = obj->pos.x;
                     q.y = obj->pos.y;
                     q.z = g_Sky.water;
                     SpawnEffect(0, 0, &q, g_e91de0);
                 }
             }
-        }
+        } else
+            obj->motion[2] -= 5;
     }
     if (obj->pos.z + OBJ_FIELD(model, int, 0x60) < g_Sky.water
-        && g_Sky.water <= obj->pos.z - obj->motion[2] + OBJ_FIELD(model, int, 0x60)) {
+        && obj->pos.z - obj->motion[2] + OBJ_FIELD(model, int, 0x60) >= g_Sky.water) {
         PlaySoundDelayed((void *)g_Snd_SHIP_GONE, &obj->pos, obj);
         OBJ_FIELD(obj, int, 0x244) = 0;
         RemoveHullSounds(obj);
     }
-    if (!deep) {
-        if (obj->pos.z < h) {
+    if (deep) {
+        if (obj->pos.z + OBJ_FIELD(model, int, 0x60) < h) {
+            VECTOR q;
+
             q.x = obj->pos.x;
             q.y = obj->pos.y;
             q.z = g_Sky.water;
             SpawnEffect(0, 0, &q, g_Effect_Boatexp_Lastbubm);
             OBJ_FIELD(obj, int, 0x244) = 0;
             RemoveHullSounds(obj);
-            OBJ_FIELD(obj, int, 0x224) = 0;
-            OBJ_FIELD(obj, int, 0x228) = 0;
-            obj->pos.z = h;
-            *save = obj->place;
+            if (g_Replay)
+                FinishObject(obj);
         }
-    } else if (obj->pos.z + OBJ_FIELD(model, int, 0x60) < h) {
+    } else if (obj->pos.z < h) {
+        VECTOR q;
+
         q.x = obj->pos.x;
         q.y = obj->pos.y;
         q.z = g_Sky.water;
         SpawnEffect(0, 0, &q, g_Effect_Boatexp_Lastbubm);
         OBJ_FIELD(obj, int, 0x244) = 0;
         RemoveHullSounds(obj);
-        if (g_Replay)
-            FinishObject(obj);
+        OBJ_FIELD(obj, int, 0x224) = 0;
+        OBJ_FIELD(obj, int, 0x228) = 0;
+        obj->pos.z = h;
+        *save = obj->place;
     }
 }
 
@@ -2005,34 +2044,27 @@ void ShipBurnSink(OBJECT *obj)
 // each frame), its alarms sound, the points 1..7 of its model (above the
 // water) smoke, with fireballs at the first three; stopped, it heels to the
 // roll OBJECT+0x80 with its horn, then it stops with a last bubble.
-// near: the registers and the order of the tests of the smoke points.
 void ShipBurnObject(OBJECT *obj)
 {
+    int i, bit;
     MODEL *model;
-    int mx, my;
-    int i, n, off, bit;
     char *pt;
-    EFFECT **e;
     int r, roll;
     VECTOR v;
-    VECTOR w;
+    VECTOR hole;
 
     GroundHeight(obj->pos.x, obj->pos.y);
-    model = OBJ_FIELD(obj, MODEL *, 0x30);
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
-    if (!model)
-        model = (MODEL *)obj->unknown2c;
+    model = OBJ_FIELD(obj, MODEL *, 0x30) ? OBJ_FIELD(obj, MODEL *, 0x30) : (MODEL *)obj->unknown2c;
     if (!model)
         return;
-    mx = obj->motion[0];
-    my = obj->motion[1];
-    obj->pos.x += mx;
-    obj->pos.y += my;
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
     obj->pos.z += obj->motion[2];
-    obj->motion[0] = (int)(mx * 0.995f);
+    obj->motion[0] = (int)(obj->motion[0] * 0.995f);
     if (abs(obj->motion[0]) < 8)
         obj->motion[0] = 0;
-    obj->motion[1] = (int)(my * 0.995f);
+    obj->motion[1] = (int)(obj->motion[1] * 0.995f);
     if (abs(obj->motion[1]) < 8)
         obj->motion[1] = 0;
     if (g_Frame - OBJ_FIELD(obj, int, 0x150) > 0x1f0 && !(OBJ_FIELD(obj, int, 0x244) & 1)) {
@@ -2048,49 +2080,56 @@ void ShipBurnObject(OBJECT *obj)
         else
             PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
     }
-    n = OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10);
-    for (i = 1, off = 0x80, e = &OBJ_FIELD(obj, EFFECT *, 0x1e0); i < n; i++, off += 0x80, e++) {
-        if (off > 0x400)
+    for (i = 1; i < OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10); i++) {
+        if (i > 8)
             break;
-        bit = n + i;
-        pt = OBJ_FIELD(OBJ_FIELD(model, char *, 0x84), char *, 0x4c) + off;
+        bit = OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10) + i;
+        pt = OBJ_FIELD(OBJ_FIELD(model, char *, 0x84), char *, 0x4c) + i * 0x80;
         v.x = OBJ_FIELD(pt, int, 0x34);
         v.y = OBJ_FIELD(pt, int, 0x38);
         v.z = OBJ_FIELD(pt, int, 0x3c) - OBJ_FIELD(pt, int, 0x64);
         TransformDir(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
         if (obj->pos.z + v.z > g_Sky.water) {
-            if (off < 0x200 && !(rand() % 20000)) {
+            if (i < 4 && !(rand() % 20000)) {
                 PlaySoundDelayed(g_a020a0, &obj->pos, 0);
                 SpawnNamedEffect(0, 0, obj->pos.x + v.x, v.y + obj->pos.y, obj->pos.z + v.z, "Effect_FireballOnly");
                 if (g_Replay) {
-                    w.x = obj->pos.x + v.x;
-                    w.y = v.y + obj->pos.y;
-                    w.z = obj->pos.z + v.z;
-                    AddHole(g_a0534c, &w, 0, 0, 0, 0, 0, 0x40400000);
+                    hole.x = obj->pos.x + v.x;
+                    hole.y = v.y + obj->pos.y;
+                    hole.z = obj->pos.z + v.z;
+                    AddHole(g_a0534c, &hole, 0, 0, 0, 0, 0, 0x40400000);
                 }
             }
-            if ((off < 0x200 || (OBJ_FIELD(obj, unsigned int, 0x104) & (1 << bit))) && !(g_Frame & 0x3f)) {
-                if (*e) {
-                    StopEffect(*e);
-                    *e = 0;
+            if ((i < 4 || (OBJ_FIELD(obj, unsigned int, 0x104) & (1 << bit))) && !(g_Frame & 0x3f)) {
+                if (SMOKE(i)) {
+                    StopEffect(SMOKE(i));
+                    SMOKE(i) = 0;
                 }
+                VECTOR w;
+
                 w.x = obj->pos.x + v.x;
                 w.y = v.y + obj->pos.y;
                 w.z = obj->pos.z + v.z;
-                *e = SpawnEffect(obj, 0, &w, g_Effect_ShipSmoke);
-            } else if (*e) {
-                OBJ_FIELD(*e, int, 4) = obj->pos.x + v.x;
-                OBJ_FIELD(*e, int, 8) = v.y + obj->pos.y;
-                OBJ_FIELD(*e, int, 0xc) = obj->pos.z + v.z;
+                SMOKE(i) = SpawnEffect(obj, 0, &w, g_Effect_ShipSmoke);
+            } else {
+                EFFECT *fx = SMOKE(i);
+
+                if (fx) {
+                    OBJ_FIELD(fx, int, 4) = obj->pos.x + v.x;
+                    OBJ_FIELD(fx, int, 8) = v.y + obj->pos.y;
+                    OBJ_FIELD(fx, int, 0xc) = obj->pos.z + v.z;
+                }
             }
-        } else if (*e) {
-            StopEffect(*e);
-            *e = 0;
+        } else if (SMOKE(i)) {
+            StopEffect(SMOKE(i));
+            SMOKE(i) = 0;
         }
     }
     if (obj->motion[0] || obj->motion[1])
         return;
     if ((g_Frame & 7) == 7) {
+        VECTOR w;
+
         w.x = obj->pos.x;
         w.y = obj->pos.y;
         w.z = g_Sky.water;
@@ -2102,14 +2141,16 @@ void ShipBurnObject(OBJECT *obj)
             AddHullSound(0xc, 0x12, g_Snd_SHIP_HORN, obj);
         }
         r = OBJ_FIELD(obj, int, 0x78);
-        roll = obj->roll + r;
-        obj->roll = roll;
+        obj->roll += r;
+        roll = obj->roll;
         if (r < 0) {
             if (roll < OBJ_FIELD(obj, int, 0x80))
                 OBJ_FIELD(obj, int, 0x80) = 0;
         } else if (r > 0 && roll > OBJ_FIELD(obj, int, 0x80))
             OBJ_FIELD(obj, int, 0x80) = 0;
     } else {
+        VECTOR w;
+
         w.x = obj->pos.x;
         w.y = obj->pos.y;
         w.z = g_Sky.water;
