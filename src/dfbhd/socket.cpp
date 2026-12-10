@@ -705,6 +705,12 @@ int compress_SendPort(void *data, unsigned int size, int to, short port)
 // the prologue) and returns inet_addr's value from eax. Tried: "addr = 0"
 // in the branch (then addr goes in esi), a local r = 0 (VC6 folds it),
 // r set in the success path (then edi is pushed late), a dead "if (t)".
+// Wave 5 (first difference: retail pushes edi at 0x5c08a5; the zero is
+// `xor %edi,%edi` after the load of lookup, and `mov %edi,%eax` is the
+// shared return): also no result from `h = 0; if (lookup) h = ...; if (h)
+// return ...; return (u_long)h;`, from `if (lookup) h = ...; else h = 0;`
+// (VC6 makes the 0 a constant in both) and from a struct in_addr local
+// (as `addr = 0`: 78 bytes, the result copied to esi).
 // 0x5c08a0: the address
 // of a name ("1.2.3.4", or a host name when lookup is set). INADDR_NONE
 // for "255.255.255.255", 0 when it is not found.
