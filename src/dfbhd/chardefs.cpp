@@ -579,7 +579,8 @@ int CharAttrCheck(char id, int crc)
 // around the inline strcpy (retail loads unknown14 before the first
 // rep movsb and stores it before the second rep movsl). Tried without
 // result: the other order of the two stores, the stores before the first
-// strcpy, volatile stores.
+// strcpy, volatile stores. Wave 6: a copy of the two values as one
+// structure of two ints gives the same code as the two assignments.
 void ReadPlayerRec(char *name)
 {
     PLAYERREC rec;

@@ -1677,6 +1677,8 @@ void RunMenus(MENUREC *rec)
 // (at most 50; the last place is written again); it becomes 0xa02254.
 // near: retail pushes the saved registers before the call of key_Flush
 // (ours after the test of rec; also with SP4). Tried: if (rec) { ... }.
+// Wave 6, without result (same code): `goto done`, `while (rec) { ...
+// break; }`, `do { if (!rec) break; ... } while (0)`.
 void SetGameMenu(MENUREC *rec)
 {
     MENUREC *r;

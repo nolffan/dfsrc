@@ -766,6 +766,10 @@ void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
 // near: we keep r + range in a slot over the loop of the held objects;
 // retail adds it again after the loop (one slot fewer). Tried: range + r
 // (no change), s->radius + range in the last test (2 bytes more).
+// Wave 6, without result (same code): a local for the sum of the first
+// two tests, an unsigned sum in the last test, the operands of the last
+// test exchanged, s->radius in the first two tests. `r +
+// g_Sky.fogdist` gives 413 bytes, `abs(out.x) - range >= r` 408.
 void FindVisibleScars(void)
 {
     int vis;
