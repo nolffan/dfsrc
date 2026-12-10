@@ -1069,28 +1069,26 @@ void gate_Cleanup(void)
     }
 }
 
-/* 0x5ba2f0 (near: retail reads the value of an option with a pointer
- * that is 4 bytes after the option (add $4 before the loop, add $8 in
- * it); opts[1] gives retail's registers (0 in ebp, search and user in
- * memory), but 0x4(%eax). switch (*opts++) with *opts gives the add, but
- * user in ebp; a for loop with opts++ and *opts++ in each case are
- * worse): a new UDP socket (not blocking). opts is a list of pairs
+/* 0x5ba2f0: a new UDP socket (not blocking). opts is a list of pairs
  * (option, value) that ends with 0: GATEOPT_PORT, GATEOPT_SNDBUF,
  * GATEOPT_RCVBUF, GATEOPT_BROADCAST, GATEOPT_SEARCH (from the port & 0xfff,
- * try each 0x1000th port), GATEOPT_USER. */
+ * try each 0x1000th port), GATEOPT_USER. The loop reads the values with a
+ * pointer that is one int after the option, as retail. */
 GATESOCK *gate_SockOpen(int *opts)
 {
     GATESOCK *sock;
     SOCKET s;
-    struct sockaddr_in sa;
-    unsigned long arg;
-    int port;
     int sndbuf;
     int rcvbuf;
     int broadcast;
     int search;
     int user;
+    struct sockaddr_in sa;
+    unsigned long arg;
+    int port;
     int size;
+    int opt;
+    int *val;
 
     if (!g_WSAInit)
         return 0;
@@ -1100,32 +1098,34 @@ GATESOCK *gate_SockOpen(int *opts)
     broadcast = 1;
     search = 0;
     user = 0;
-    if (opts) {
-        while (*opts) {
-            switch (*opts) {
+    if (opts && (opt = *opts) != 0) {
+        val = opts + 1;
+        do {
+            switch (opt) {
             case GATEOPT_PORT:
-                port = opts[1];
+                port = *val;
                 break;
             case GATEOPT_SNDBUF:
-                sndbuf = opts[1];
+                sndbuf = *val;
                 break;
             case GATEOPT_RCVBUF:
-                rcvbuf = opts[1];
+                rcvbuf = *val;
                 break;
             case GATEOPT_BROADCAST:
-                broadcast = opts[1];
+                broadcast = *val;
                 break;
             case GATEOPT_SEARCH:
-                search = opts[1];
+                search = *val;
                 break;
             case GATEOPT_USER:
-                user = opts[1];
+                user = *val;
                 break;
             default:
                 return 0;
             }
-            opts += 2;
-        }
+            opt = val[1];
+            val += 2;
+        } while (opt);
     }
     s = socket(AF_INET, SOCK_DGRAM, 0);
     if (s == INVALID_SOCKET) {
@@ -1160,7 +1160,7 @@ GATESOCK *gate_SockOpen(int *opts)
         sa.sin_addr.s_addr = 0;
         while (bind(s, (struct sockaddr *)&sa, sizeof(sa)) == SOCKET_ERROR) {
             port += 0x1000;
-            if (port > 0xffff) {
+            if ((unsigned int)port > 0xffff) {
                 gate_SockError();
                 closesocket(s);
                 return 0;
@@ -1187,12 +1187,12 @@ GATESOCK *gate_SockOpen(int *opts)
     }
     memset(sock, 0, size);
     sock->sendbuf = (char *)(sock + 1);
-    sock->s = s;
     sock->recvbuf = sock->sendbuf + sndbuf;
+    sock->s = s;
     sock->port = port;
     sock->sendsize = sndbuf;
-    sock->user = user;
     sock->recvsize = rcvbuf;
+    sock->user = user;
     return sock;
 }
 

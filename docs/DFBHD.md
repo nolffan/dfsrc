@@ -2040,6 +2040,18 @@ file.
   parameter. A 32-bit read with `and $0xffff` shows an int lvalue (or a
   cast to one) in the source; a 16-bit bit-field gives shifts.
 
+* A pair loop that retail reads with a pointer one element after the
+  start of the pair (`add $4,%eax` before the loop, `mov (%eax)` for the
+  value, `mov 0x4(%eax)` then `add $8,%eax` for the next key): VC6 does
+  not make this from `p[1]` and `p += 2`, and `switch (*p++)` keeps an
+  `add` at the top of the loop. The source form is `if (p && (key = *p)
+  != 0) { val = p + 1; do { switch (key) { ... = *val; } key = val[1];
+  val += 2; } while (key); }` (`gateapi.c` `gate_SockOpen` 0x5ba2f0).
+* In a function without a frame pointer (the network library), the order
+  of the last stores and of the `pop`s of the epilogue comes from the
+  order of the statements: exchange two statements when two stores are
+  exchanged (`gate_SockOpen`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
