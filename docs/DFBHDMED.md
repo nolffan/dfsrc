@@ -56,25 +56,30 @@ compiled from another version or with other options:
   `FindBlendMode` (grm).
 * The C library: `pff_Load`, `text_Find`, `mnu_Bind`, `prim_Find`.
 
-Find the cause for each file before the write work starts: compare one
-function of each with `fndiff.py`. If the cause is a structure of another
-size or a global of another type, the editor needs its own copy of the
-file. If it is a compile option, the file can be shared.
+The cause is the source, not the compile options. `fndiff.py` of one
+function of each file against the editor shows other statements:
+`Ghw_Snapshot` and `pff_Load` of the game test their parameters for NULL,
+the editor's do not; `GTexture::Reduce`, `MakeAlphaPermutation`,
+`GHW::SetWorkarounds` and `GImage_DestroyAll` have other code. Thus the
+editor links an earlier version of GLib2 and of `pff.c`. These files
+need copies of their own in `src/dfbhdmed/` (gsnap, gpermute, gtexture,
+gdevice, gimage, pff, and the model and definition files of the list
+above), made from the game's files and changed to the editor's code. The
+files whose functions are all identical stay shared.
 
 ## The order of the work
 
-1. **The project** (the main session). Make `src/dfbhdmed/` with a VC6
+1. **The project** (done, d611aff). Make `src/dfbhdmed/` with a VC6
    project. It compiles the shared files of the game (GLib2, the C
    library, the fixed-point math) and the files of the editor, into a
    static library while the editor is incomplete, as `dfbhd.dsp` did
    (`docs/DFBHD.md`, "The build while the game is incomplete").
    Score the editor from that library in `progress/targets.py` in place
-   of the game's objects. Extract the resources (`rsrc2rc.py`): the
-   dialogs give the names of the controls that the dialog procedures
-   use.
-2. **The second copies** (the main session or one agent). Do the
-   comparison of the list above, and decide for each file if it is
-   shared or copied.
+   of the game's objects. Extract the resources (`rsrc2rc.py`, done:
+   `src/dfbhdmed/dfbhdmed.rc`, 32 dialogs and 3 menus): the dialogs give
+   the names of the controls that the dialog procedures use.
+2. **The second copies** (one agent). The comparison is done (above).
+   Make the copies and change them to the editor's code.
 3. **The file boundaries.** Find the boundaries of the editor's files
    from the strings, the guards (`$E` functions), the `.bss` order and
    the changes of subject, as `docs/DFBHD.md` "The map of the whole
