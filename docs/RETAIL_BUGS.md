@@ -719,6 +719,12 @@ Sources: `src/dfbhd/`.
 * `VehCombat`, the ATEAM_LOCK burst: the test that clears the fire flag
   of the secondary weapon uses the rate of the primary weapon (`rate -
   rate / 4` of weapon 0), as the branch of the primary weapon does.
+* `UpdateCamera` (0x43b5e0), the camera behind a vehicle: the test of the
+  camera against the objects of the vehicle calls `SpheresHitObject`
+  (0x47f2e0) with a count of 2, but it has one sphere. The second sphere
+  that the function reads is the memory after the first one: the sum of
+  the pushes of the earlier objects, with the x of that sum as its
+  radius.
 
 ### Calls with other arguments than the function takes
 
