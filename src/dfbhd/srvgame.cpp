@@ -545,13 +545,14 @@ extern "C" int PutQueued(char *buf, int flags, char type, int unused, void *data
 // 0x4a4030: sends the waiting messages of the player pl in one packet
 // (as the client's SendQueued 0x4253c0); a player in the game (states
 // 8, 9) with the bytes +0xad9bc and +0xad9bd gets a message 0x3a instead.
-// near (454 of 454 bytes): the volatile reads give retail's second loads
-// of the bytes +0xad9bc and +0xad9bd, and ++ gives the increment in two
-// registers. Left: retail stores the sequence number in pl just after the
-// load of the ack (ours after the pushes of ebx and esi), and in the loop
-// it loads e->len before pl's sequence number. Tried: a volatile ++ (the
-// store goes first), n = e->len before the store of e->seq (worse), a
-// local n for the new number (worse).
+// The sequence number is changed through a pointer to the connection:
+// thus VC6 loads the bytes +0xad9bc and +0xad9bd again after that store.
+// near (454 of 454 bytes): one pair of instructions in the loop: retail
+// loads e->len (movswl 0x14(%esi),%eax) before the sequence number of the
+// connection (mov 0x6980(%edi),%edx), ours after it. Tried (wave 5): the
+// store of e->seq in a comma expression in each argument of PutQueued, a
+// local for e->len, a pointer to e->len, a volatile read of the number,
+// pl->net in place of net, pkt.seq as the source (much worse).
 void ServerSendQueued(SVRPLAYER *pl)
 {
     SVRPACKET pkt;
@@ -561,15 +562,17 @@ void ServerSendQueued(SVRPLAYER *pl)
     char m[0x40];
     int *w;
     int n;
+    CNetClient *net;
 
     if (!pl->used || pl->net.full)
         return;
     if (!(pl->unknownad9bd && pl->unknownad9bc) && !pl->net.changed && !pl->net.unknown19)
         return;
-    pkt.seq = ++pl->net.unknown1c;
-    pkt.ack = pl->net.unknown20;
+    net = &pl->net;
+    pkt.seq = ++net->unknown1c;
+    pkt.ack = net->unknown20;
     q = pkt.data;
-    if ((pl->state == 8 || pl->state == 9) && *(volatile char *)&pl->unknownad9bc && *(volatile char *)&pl->unknownad9bd) {
+    if ((pl->state == 8 || pl->state == 9) && pl->unknownad9bc && pl->unknownad9bd) {
         w = (int *)m;
         *w++ = pl->unknownad9c0;
         n = (char *)w - m;
@@ -584,7 +587,7 @@ void ServerSendQueued(SVRPLAYER *pl)
                 if ((char *)&pkt + sizeof(pkt) - q < e->len + 10)
                     next = 0;
                 else {
-                    e->seq = pl->net.unknown1c;
+                    e->seq = net->unknown1c;
                     q += PutQueued(q, e->flags, e->type, e->sent, e->data, e->len);
                     if (g_KeepStats)
                         AddIdKey((IDTABLE *)g_StatsBlock, e->type, e->len);

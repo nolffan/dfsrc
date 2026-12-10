@@ -803,12 +803,11 @@ void WriteKeyList(void)
     fclose(f);
 }
 
-// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx.
-// g_KeyDefs[n].field (not a pointer d) gives retail's pointer. Tried: five
-// names for n and for i, "n++; if (n == 190)", ">= 190"): the
-// key map of the game: def_keys.bin (a player), else the
+// 0x4e45c0: the key map of the game: def_keys.bin (a player), else the
 // commands of the table that can be remapped (190 at most); then the keys
 // of zboard.key (when the API is registered) and of default.key.
+// g_KeyDefs[n].field (not a pointer d) gives retail's pointer; each branch
+// stores its own count.
 void LoadKeyDefs(void)
 {
     PLAYER p;
@@ -820,10 +819,10 @@ void LoadKeyDefs(void)
     f = fopen("def_keys.bin", "rb");
     if (f) {
         fseek(f, 0x10, SEEK_SET);
-        fread(&p, 1, sizeof(p), f);
+        fread(&p, sizeof(p), 1, f);
         memcpy(g_KeyDefs, p.keys, sizeof(g_KeyDefs));
         fclose(f);
-        n = p.numKeys;
+        g_NumKeys = p.numKeys;
     } else {
         memset(g_KeyDefs, 0, sizeof(g_KeyDefs));
         n = 0;
@@ -845,8 +844,8 @@ void LoadKeyDefs(void)
             if (++n == 190)
                 break;
         }
+        g_NumKeys = n;
     }
-    g_NumKeys = n;
     if (g_ApiRegistered) {
         old = g_FileSource;
         g_a87040 = 0;

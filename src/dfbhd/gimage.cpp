@@ -489,7 +489,14 @@ int GImage_Delete(GImage *img)
 // of the head). Tried: a local p ("while ((p = g_ImageList) != 0)",
 // "p = g_ImageList; delete p;", for (;;) with a break), a cast, an inline
 // function for the delete (also with its own test of the pointer), an
-// inline function that returns the head.
+// inline function that returns the head. Wave 5: retail is `mov g,%ecx;
+// test; je end; top: test %ecx,%ecx; mov %ecx,%esi; je end; ...; mov
+// g,%ecx; test; jne top`. VC6 removes the second test in each of these
+// forms (all give the same 41 bytes): `if (g) do { delete g; } while (g);`,
+// a local p with `if (!p) break;` in a while, a for and a do-while (p set
+// again from the list at the end), a goto loop, an inline function that
+// returns -1 for a null pointer (with `break`, `return 0`, `&&`), an
+// inline member `delete this`.
 int GImage_DestroyAll()
 {
     while (g_ImageList)

@@ -1390,7 +1390,17 @@ void FloatOnCarrier(OBJECT *obj)
 // "vel.y = speed >> 6; pos.y += vel.y", "step + speed". Wave 3: the down
 // arm through a pointer to vel.y gives the add to memory, but no copy in
 // edx (209 bytes); `speed += step` for the last store changes nothing, and
-// one store after the two arms is worse (221).
+// one store after the two arms is worse (221). Wave 5: the first place
+// that differs is the start of the two arms of `if (up)`: ours has one
+// `mov %esi,%eax` before the `je` for the two arms, retail has `mov
+// 0xc(%ecx),%edx; mov %esi,%eax` in the up arm and `mov %esi,%edx` in the
+// down arm. A store through `int *vy = &obj->vel.y` and the add of
+// `obj->vel.y` (or the reverse) gives retail's `mov reg,0x70(%ecx); mov
+// reg,reg2; add reg2,0xc(%ecx)` in the down arm, but with eax and edx
+// exchanged, because the copy of speed stays before the `je` (211 bytes).
+// No effect at all (the same code): d or up as the variable of the two
+// arms, chains, `pos.y = pos.y + (vel.y = ...)`, a reload of with->vel.y
+// into d, `speed += step`.
 void LiftUpdate(OBJECT *obj, int event, int arg)
 {
     int up;
