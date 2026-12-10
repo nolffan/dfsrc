@@ -1524,6 +1524,24 @@ file.
   * A float literal that is 1.0 after rounding (`0.99999999f`) is
     folded as 1.0. A 1.0 that retail multiplies with from its own
     .rdata is a constant object, not a literal (`PtlNormalMap`).
+  * Retail calls the copy of the constructor `D3DXVECTOR3(x, y, z)`
+    (0x5536a0) for one sum or product of a function and expands it
+    for a later one (`_ParticleEffect::SetPos` 0x5535a0,
+    `_PtlEmitter::Move` 0x5544c0). The budget refuses the deepest
+    level first: the operator that retail calls the constructor for
+    is one inline level deeper (`PtlVecAdd`, `PtlVecScale`), and dead
+    sums or products at the end of the function use the budget (4 in
+    `SetPos`, 14 in `Move`). The original functions that made this
+    level are not known.
+  * A pointer `d = base + 8` that is read one time after stores to
+    `this` is folded (`mov 0x90(%eax)`). With the stores in an inline
+    member function of a part of `this` (`PTLBOX::Clear`), VC6 keeps
+    `add $8; mov 0x88(%eax)` and the load before the stores (`Move`).
+  * A `static` local with a guard is initialised at the place of its
+    declaration: the guard of `t` in `Move` is after the three
+    statements before it.
+  * A `switch` of three cases gives `dec; je` chains; retail's `cmp
+    $1; jne` is an `if`/`else if` chain (`_PtlEmitter::Emit`).
 
 ## The translation units
 
