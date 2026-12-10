@@ -409,7 +409,7 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 
 int g_962270;                                                // 0x962270
 int g_965158;                                                // 0x965158, the soldier moved against a part (MoveSoldier)
-char g_9651b8;                                               // 0x9651b8, the soldier that moves is the player
+int g_9651b8;                                                // 0x9651b8, the soldier that moves is the player
 int g_962274;                                                // 0x962274
 MATRIX g_AimMatrix;                                          // 0x965160
 MATRIX g_AimMatrix2;                                         // 0x9651a0
@@ -536,10 +536,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
         g_PlayerState.player->flags &= ~0x10;
         g_9f371c = 0;
     }
-    g_HitPlane[0] = 0;
-    g_HitPlane[1] = 0;
-    g_HitPlane[2] = 0;
-    g_HitPlane[3] = 0;
+    memset(g_HitPlane, 0, 16);
     g_HitObject = 0;
     g_HitUnknown961640 = 0;
     g_9651b8 = (char)obj->flags & 1;
@@ -1644,15 +1641,17 @@ void FallObject(OBJECT *obj)
 
 // 1 when one of the spheres pts (n of them, the radii in radius) is in
 // the box of the radius of obj.
+inline int PointNear(VECTOR4 *p, VECTOR *c, int r)
+{
+    return abs(p->x - c->x) <= r && abs(p->y - c->y) <= r && abs(p->z - c->z) <= r;
+}
+
 inline int SpheresNear(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
 {
     int i;
-    int r;
 
     for (i = 0; i < n; i++) {
-        r = obj->radius + radius[i];
-        if (abs(pts[i].x - obj->pos.x) <= r && abs(pts[i].y - obj->pos.y) <= r
-            && abs(pts[i].z - obj->pos.z) <= r)
+        if (PointNear(&pts[i], &obj->pos, obj->radius + radius[i]))
             return 1;
     }
     return 0;
@@ -1700,7 +1699,7 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
     int firstnode;
     int net;
     int result;
-    int first;
+
     int start;
     int count;
     int i;
@@ -1731,6 +1730,7 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
     int sn;
     int cs;
     MATRIX inv;
+    MODELMATRIXFN fn;
 
     doors = 0;
     ndoors = 0;
@@ -1757,7 +1757,8 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
         return 0;
     if (!FIELD(mesh, 0x60, int))
         return 0;
-    m = model->matrix(mesh, obj, 0);
+    fn = model->matrix;
+    m = fn(mesh, obj, 0);
     if (!m)
         return 0;
     result = 0;
@@ -1768,7 +1769,7 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
         firstdoor = obj->firstdoor;
         doors = 1;
     }
-    first = -1;
+    count = -1;
     part = mesh->parts;
     for (i = 0; i < mesh->numparts; i++, part++, m++) {
         any = 0;
@@ -1786,7 +1787,7 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
         pb.x = 0;
         pb.y = 0;
         pb.z = 0;
-        start = first;
+        start = count;
         for (k = 0; k < n; k++) {
             was = any;
             r = radius[k];
@@ -1935,25 +1936,52 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
 // 1 when a sphere is in one. The flags of the hull (+0x04, xor 6) go into
 // g_HitUnknown961640, and the first four hits into g_HitPlane (the object,
 // the part and the hull as one number).
-// near: registers and the place of the zero register.
+// near (1187 of 1178 bytes, 425 of 425 instructions, retail's frame). Wave 6
+// fixed: `count` is one variable for the whole function (it starts at -1 and
+// each part starts from the value that the part before it left; the source
+// had a constant -1 for each part); the box of the part is read through the
+// macro at each use (retail's pointer base +0x40); the matrix function is in
+// a local (`call *%eax`). What is left, in this order:
+// 1. The zero register. Retail has `xor %ebx,%ebx` directly after the choice
+//    of the model, and then uses ebx for `!model`, `!mesh`, the 0x60 test,
+//    the argument 0, `!m`, `numparts <= 0`, `hit = 0` and `i = 0` (and each
+//    early return has its own `xor %eax,%eax`). Ours has immediates. A zero
+//    store at that place (`hit = 0;` or `i = 0;` before `if (!model)`) gives
+//    all of retail's code but puts that store there; retail has the stores
+//    of hit and i before the loop. These do NOT give it: `model = 0` first or
+//    in an else branch, a dead `hit = 0` or a never-read local there, a
+//    zero local as the argument of the call, an inline function for the
+//    tests with the 0 as a parameter, `for (hit = i = 0; ...)`.
+//    Unknown474330 has the same `xor` at the same place in retail.
+// 2. The order of the six hoisted `lea` of the RowDot22 arguments before
+//    the loop of k: retail has v, row for each call in turn (b1 a1 b2 a2 b3
+//    a3), ours b1 a1 a2 b2 b3 a3; then pts, radius, n (ours radius, n, pts).
+//    The registers of the loop body follow from this (retail: x in ecx, y in
+//    edx, pts.z in esi before inv.m[11]; t.x stays in ecx for the hull
+//    loop). The other order of RowDot22's parameters, `&inv.m[4]`, locals
+//    for the three coordinates and `v.z` in two statements do not change it.
+// 3. SpheresNear: retail loads radius[i] before obj->radius. An inline
+//    function for the three compares with `obj->radius + radius[i]` as its
+//    argument gave this order one time; the order changes with other,
+//    unrelated edits of this function.
 int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
 {
     int i;
     MODEL *model;
     MESH *mesh;
+    MODELMATRIXFN fn;
     MATRIX *m;
     int hit;
-    int first;
     MESHPART *part;
     int k;
     int sx;
+
     int start;
     int r;
     int h;
     int count;
     PARTHULL *hull;
     int p;
-    int *box;
     VECTOR v;
     VECTOR t;
     MATRIX inv;
@@ -1973,17 +2001,18 @@ int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
         return 0;
     if (!FIELD(mesh, 0x60, int))
         return 0;
-    m = model->matrix(mesh, obj, 0);
+    fn = model->matrix;
+    m = fn(mesh, obj, 0);
     if (!m)
         return 0;
     hit = 0;
-    first = -1;
+    count = -1;
     part = mesh->parts;
     for (i = 0; i < mesh->numparts; i++, part++, m++) {
         if (!PART_NUMHULLS(part) || (m->m[15] & 1))
             continue;
         InvertMatrix(m, &inv);
-        start = first;
+        start = count;
         for (k = 0; k < n; k++) {
             v.x = pts[k].x + inv.m[3];
             v.y = pts[k].y + inv.m[7];
@@ -1992,9 +2021,9 @@ int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
             t.y = RowDot22(inv.m + 4, &v);
             t.z = RowDot22(inv.m + 8, &v);
             r = radius[k];
-            box = PART_BOX(part);
-            if (t.x - r > box[1] || r + t.x < box[0] || t.y - r > box[3] || r + t.y < box[2]
-                || t.z - r > box[5] || r + t.z < box[4])
+            if (t.x - r > PART_BOX(part)[1] || r + t.x < PART_BOX(part)[0]
+                || t.y - r > PART_BOX(part)[3] || r + t.y < PART_BOX(part)[2]
+                || t.z - r > PART_BOX(part)[5] || r + t.z < PART_BOX(part)[4])
                 continue;
             count = start;
             hull = PART_HULLS(part);
@@ -6034,6 +6063,7 @@ int SpheresHitObject(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR *push
     MODEL *model;
     MESH *mesh;
     MATRIX *m;
+    MODELMATRIXFN fn;
     int hit;
     MESHPART *part;
     int k;
@@ -6067,7 +6097,8 @@ int SpheresHitObject(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR *push
         return 0;
     if (!FIELD(mesh, 0x60, int))
         return 0;
-    m = model->matrix(mesh, obj, 0);
+    fn = model->matrix;
+    m = fn(mesh, obj, 0);
     if (!m)
         return 0;
     hit = 0;

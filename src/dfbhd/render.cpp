@@ -1517,19 +1517,12 @@ struct WORLDLIGHT {
     int unknown5c;
 };
 
-// 0x524200 (near: retail reloads obj->pos.z and the copy p from memory in
-// the test of the roof; ours keeps them in registers): the lights of the
-// world for obj (SetObjectLight): the first
+// 0x524200: the lights of the world for obj (SetObjectLight): the first
 // colour by the light of obj (0x10000 - light / 2) and, when obj is under a
 // roof (OBJECT +0x220), by the part of the four lines from it to the sky
-// that nothing blocks.
-// Tried: "p = obj->pos" (VC6 then copies through ebx), a volatile store
-// of p.z (it stays before the memset, as in retail, and p.z is read
-// again), and also a volatile obj->pos.z (then VC6 adds in memory).
-// Wave 5: retail loads light into edx before the memset (thus p.z does
-// not stay in edx), and the last change of obj->pos.z is load, sub, store
-// (ours: sub to memory). Tried: the light line before the memset (more
-// differences), `a = a + b` for the three sums (no change).
+// that nothing blocks. The first change of obj->pos.z is done through a
+// pointer local to the field: VC6 then reads the field again and does not
+// use the value that it copied to p.z.
 void SetObjectLightAt(OBJECT *obj, int light)
 {
     VECTOR p;
@@ -1537,19 +1530,21 @@ void SetObjectLightAt(OBJECT *obj, int light)
     int c;
     int n;
     float f;
+    int *z;
 
     p.x = obj->pos.x;
     p.y = obj->pos.y;
     p.z = obj->pos.z;
+    z = &obj->pos.z;
     memset(&l, 0, sizeof(l));
-    light = 0x10000 - (light >> 1);
     l.unknown00 = 1;
     c = g_Sky.fades[5].cur;
+    light = 0x10000 - (light >> 1);
     n = 4;
     if (OBJINT(obj, 0x220)) {
         p.z += 0x640000;
-        obj->pos.z += OBJINT(obj, 0x270);
         p.x -= 0x320000;
+        *z += OBJINT(obj, 0x270);
         n -= !VisibleParts(obj, obj, &obj->pos, &p, 0, 1, 0);
         n -= !VisibleParts(obj, obj, &obj->pos, &p, 0x4000, 1, 0);
         n -= !VisibleParts(obj, obj, &obj->pos, &p, -0x4000, 1, 0);
