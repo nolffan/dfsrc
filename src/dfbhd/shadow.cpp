@@ -109,7 +109,30 @@ int g_ShadowTimes[8];                                        // 0xe14270
 int g_ShadowTimes2[8];                                       // 0xe0d3a4
 
 extern "C" {
-void PrepareShadows(void);                                   // 0x534d30
+void PrepareShadows(void);                                   // Makes the length of a vector 1.0 (16.16); a vector of length 0 becomes 0.
+inline void VecNormalize(VECTOR *p)
+{
+    float x, y, z;
+    int len;
+
+    y = (float)p->y;
+    z = (float)p->z;
+    x = (float)p->x;
+    len = (int)sqrt(x * x + z * z + y * y);
+    if (len) {
+        p->x = FixedDiv(p->x, len);
+        p->y = FixedDiv(p->y, len);
+        p->z = FixedDiv(p->z, len);
+    } else
+        p->x = p->y = p->z = 0;
+}
+
+inline int VecDot(VECTOR *a, VECTOR *b)
+{
+    return FixedMul(a->x, b->x) + FixedMul(a->y, b->y) + FixedMul(a->z, b->z);
+}
+
+// 0x534d30
 void InitShadowZTex(void);
 void UpdateShadow(int id, OBJECT *obj);                      // 0x535110
 void DrawShadowTarget(int i, OBJECT *obj, MODEL *model);     // 0x535570
@@ -624,81 +647,71 @@ void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmat
 void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
 }
 
+// near (PrepareShadows): 4 bytes, only in the fourth loop (the places and
+// the levels). The other loops are retail's. What is left: retail loads
+// s->kind into ecx, keeps a zero in edx for the block of the levels and
+// writes each 1 as an immediate; it has one copy of that block. Ours
+// keeps the 1 in edx, compares s->kind in memory and has a second copy of
+// the start of the block after the search loop. Tried: `j = s->kind; if
+// (j)`, the search loop in an inline function with `return` (no change);
+// the search loop with only `break` in it and `if (j < 48)` after it (one
+// copy and the zero in edx, as retail, but a compare with 48 more and the
+// 1 in ecx in the last block: 2 bytes over). Not tried: other forms of
+// the block of the levels.
+// What made the other loops identical in wave 5: the entries as
+// g_ShadowSort[i] and g_Shadows[i] without pointer locals (the bases of the
+// loop pointers); the inline functions VecNormalize and VecDot with
+// pointers (the copies of the operands of the divisions and the y of r in
+// a register); `v.z = r.z = 0`; the inner bound of the sort written
+// `g_NumShadows - 1` again (retail tests it in each pass); `i < 48 && i <
+// g_NumShadows` in this order (the count is compared at the top of the loop).
 // 0x534d30: the shadows by their distance in front of the camera: the 48
 // nearest have a grid (and a place in the vertex buffer), the 12 nearest
 // of the kinds with a target have a target (the nearest the largest).
 void PrepareShadows(void)
 {
-    SHADOWSORT *e;
     SHADOWSORT t;
     SHADOW *s;
     int i, j, k, n;
     int dx, dy;
     float x, y, z;
-    int len;
     VECTOR r;
     VECTOR v;
     MATRIX m;
     int sorted;
 
     for (i = 0; i < g_NumShadows; i++) {
-        e = &g_ShadowSort[i];
-        s = &g_Shadows[i];
-        e->s = s;
-        if (!s->obj) {
-            e->dist = 0x40000000;
+        g_ShadowSort[i].s = &g_Shadows[i];
+        if (!g_Shadows[i].obj) {
+            g_ShadowSort[i].dist = 0x40000000;
             continue;
         }
-        if (s->obj->flags & 2) {
-            e->dist = 0x40000000;
+        if (g_Shadows[i].obj->flags & 2) {
+            g_ShadowSort[i].dist = 0x40000000;
             continue;
         }
-        dx = abs(s->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        dx = abs(g_Shadows[i].pos.x - ((VECTOR *)(g_Camera + 4))->x);
         x = (float)dx;
-        dy = abs(s->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        dy = abs(g_Shadows[i].pos.y - ((VECTOR *)(g_Camera + 4))->y);
         y = (float)dy;
-        e->dist = (int)sqrt(x * x + y * y);
-        if (e->dist > 0x500000) {
-            e->dist = 0x40000000;
+        g_ShadowSort[i].dist = (int)sqrt(x * x + y * y);
+        if (g_ShadowSort[i].dist > 0x500000) {
+            g_ShadowSort[i].dist = 0x40000000;
             continue;
         }
         InvertMatrix((MATRIX *)(g_Camera + 0xbc), &m);
         MatrixColumn0(&m, &v);
-        r.x = s->pos.x - ((VECTOR *)(g_Camera + 4))->x;
-        r.y = s->pos.y - ((VECTOR *)(g_Camera + 4))->y;
-        r.z = 0;
-        v.z = 0;
-        y = (float)r.y;
-        x = (float)r.x;
-        len = (int)sqrt(x * x + y * y);
-        if (len) {
-            r.x = FixedDiv(r.x, len);
-            r.y = FixedDiv(r.y, len);
-            r.z = FixedDiv(r.z, len);
-        } else {
-            r.z = 0;
-            r.y = 0;
-            r.x = 0;
-        }
-        y = (float)v.y;
-        z = (float)v.z;
-        x = (float)v.x;
-        len = (int)sqrt(x * x + z * z + y * y);
-        if (len) {
-            v.x = FixedDiv(v.x, len);
-            v.y = FixedDiv(v.y, len);
-            v.z = FixedDiv(v.z, len);
-        } else {
-            v.z = 0;
-            v.y = 0;
-            v.x = 0;
-        }
-        e->dist = FixedMul(e->dist, 0x18000 - FixedMul(r.z, v.z) - FixedMul(r.y, v.y) - FixedMul(r.x, v.x));
+        r.x = g_Shadows[i].pos.x - ((VECTOR *)(g_Camera + 4))->x;
+        r.y = g_Shadows[i].pos.y - ((VECTOR *)(g_Camera + 4))->y;
+        v.z = r.z = 0;
+        VecNormalize(&r);
+        VecNormalize(&v);
+        g_ShadowSort[i].dist = FixedMul(g_ShadowSort[i].dist, 0x18000 - VecDot(&r, &v));
     }
     n = g_NumShadows - 1;
     for (i = 0; i < n; i++) {
         sorted = 1;
-        for (j = 0; j < n; j++) {
+        for (j = 0; j < g_NumShadows - 1; j++) {
             if (g_ShadowSort[j].dist > g_ShadowSort[j + 1].dist) {
                 t = g_ShadowSort[j];
                 g_ShadowSort[j] = g_ShadowSort[j + 1];
@@ -725,7 +738,7 @@ void PrepareShadows(void)
         }
     }
     k = 0;
-    for (i = 0; i < g_NumShadows && i < 48; i++) {
+    for (i = 0; i < 48 && i < g_NumShadows; i++) {
         if (g_ShadowSort[i].dist == 0x40000000)
             continue;
         s = g_ShadowSort[i].s;
@@ -760,7 +773,7 @@ void PrepareShadows(void)
             }
         }
     }
-    for (i = 0; i < g_NumShadows && i < 48; i++)
+    for (i = 0; i < 48 && i < g_NumShadows; i++)
         g_ShadowSort[i].s->MakeGrid();
 }
 

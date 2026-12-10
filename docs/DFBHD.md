@@ -1505,6 +1505,28 @@ file.
     the test and the read, a structure for the cursor, a `short *`
     cursor, `memcpy` for the read, `msg + len - p`, the step in a
     local) all give the down counter.
+  * A local for a difference that goes into a field of a vector in the
+    frame (`dx = abs(...); v.x = dx >> 8;`) takes a callee-saved register
+    before the pointer of the loop. `v.x = abs(...); ... v.x >>= 8;`
+    (the field is the variable) gives retail's registers: the pointer in
+    `%ecx` and the value in `%esi`, which retail saves late (`push %esi`
+    before the loop) (`FarpDistance` 0x448bc0).
+  * The pointer of a loop that is set between the first statements (`z =
+    pos->z; o = g_Objects2; *found = 0;`) and not in the `for` statement
+    changes the order of the first loads and stores (`FarpCheck`
+    0x448cf0).
+  * `for (i = 0; i < 48 && i < g_Count; i++)` compares the global count at
+    the top of each pass and the constant bound at the bottom. The other
+    order of the two conditions tests the count once before the loop
+    (`PrepareShadows` 0x534d30).
+  * A normalise or a dot product written as an inline function with
+    pointers (`VecNormalize(&r)`, `VecDot(&r, &v)`) gives copies of the
+    operands of the `__asm` inline functions into temporary slots and one
+    field of the vector in a register. The same code written in the
+    function reads the fields directly (`PrepareShadows`).
+  * An inner loop bound that is written again as its expression
+    (`g_NumShadows - 1`, not the local `n` of the outer loop) is tested
+    in each pass of the outer loop (`PrepareShadows`).
 
 ## The translation units
 
