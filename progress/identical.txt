@@ -485,6 +485,7 @@ dfbhd.exe	sub_41a8b0
 dfbhd.exe	sub_41a8d0
 dfbhd.exe	sub_41a8e0
 dfbhd.exe	sub_41a900
+dfbhd.exe	sub_41a910
 dfbhd.exe	sub_41a930
 dfbhd.exe	sub_41a960
 dfbhd.exe	sub_41a9a0

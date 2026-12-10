@@ -40,12 +40,7 @@ int g_Scroll4;                                               // 0x7cfed0
 int g_Scroll5;                                               // 0x7cfed4
 int g_CmapDone;                                              // 0x7cfed8
 char g_CmapText[0x804];                                      // 0x7cfedc, the text with its names
-// The array has 16 lines. The element 17 is not used: it keeps the
-// address after the lines (the end of the loops of CmapVonPage and
-// CmapPlayersPage, 0x7d0a20) in this array. Without it, that address is
-// another global of this file in our link, and the linked score gives
-// that global to 0x7d0a20.
-CMAPLINE g_VonLines[17];                                     // 0x7d06e0, the players of the page "VON" (control.cpp)
+CMAPLINE g_VonLines[16];                                     // 0x7d06e0, the players of the page "VON" (control.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
