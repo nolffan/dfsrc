@@ -328,28 +328,22 @@ void bmp_Flip(unsigned char *p)
     fmem_Free(line);
 }
 
-/* 0x56da80: the size of a .bmp image.
- * near: registers (retail keeps the bit count in esi and the colours in
- * edi; ours computes the second size in edi). Retail also loads the
- * height before the width. Tried (no change): the factors in other
- * orders, a local for the colours, h.biBitCount or g_ImgBits in place of
- * bits, a WORD bits. */
+/* 0x56da80: the size of a .bmp image. The header fields are used
+ * directly (no locals), and the width and the height are set first. */
 void bmp_Header(void)
 {
     BITMAPINFOHEADER h;
-    unsigned int bits;
 
     file_SeekEx(0xe, 0);
     file_ReadEx(&h, sizeof(h));
-    g_ImgSize = (g_ImgDepth * h.biWidth * h.biHeight) >> 3;
-    bits = h.biBitCount;
     g_ImgWidth = h.biWidth;
     g_ImgHeight = h.biHeight;
+    g_ImgSize = (g_ImgDepth * h.biWidth * h.biHeight) >> 3;
     g_ImgColours = h.biClrUsed;
-    g_ImgBits = bits;
-    if (bits < 8) {
-        g_ImgSize = (bits * h.biWidth * h.biHeight) >> 3;
-        g_ImgDepth = bits;
+    g_ImgBits = h.biBitCount;
+    if (g_ImgBits < 8) {
+        g_ImgSize = ((unsigned int)h.biBitCount * h.biWidth * h.biHeight) >> 3;
+        g_ImgDepth = g_ImgBits;
     }
     if (!h.biClrUsed)
         g_ImgColours = 256;

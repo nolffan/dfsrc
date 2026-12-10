@@ -2260,8 +2260,15 @@ int LoadObjectInfo(OBJECT *obj, char *save, int event)
     return 0;
 }
 
-// 0x441f00: near: retail keeps save in ebx and obj in esi from the entry
-// (one more saved register). The save (event 1) and the load (event 0) of a soldier that can
+// near: retail keeps save in ebx and obj in esi from the entry (it saves
+// ebx, esi and edi in the prologue, before the jump of the event test);
+// ours loads obj and save again in each branch (esi and ecx, then edx and
+// esi) and saves the registers after the test. Tried (wave 5, no change):
+// `return 0` at the end of the event 0 branch and a separate `if (event ==
+// 1)`, local copies of obj and save with initialisers (VC6 removes them);
+// a switch (worse: sub, dec). This is the open class of docs/DFBHD.md
+// (SetGameMenu, FreeParticles).
+// 0x441f00: the save (event 1) and the load (event 0) of a soldier that can
 // use a weapon of a vehicle: its weapon, and the vehicle and the weapon that
 // it uses.
 int SaveGunner(OBJECT *obj, char *save, int event)
