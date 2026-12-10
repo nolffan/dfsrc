@@ -1407,6 +1407,8 @@ void Unknown472ab0(int frame)
     g_Unknown9f3730++;
 }
 
+
+
 // 0x472ea0: obj bounces off the polygon of hit (+0x68: the part, +0x6c:
 // the polygon) of the model of other: its velocity is reflected about the
 // normal of the polygon (with a loss); without a polygon it turns back
@@ -1414,7 +1416,9 @@ void Unknown472ab0(int frame)
 // near: retail keeps other in edx and the mesh of the model in ecx
 // (registers). Found: the two tests of +0x84 and +0x80 are separate ifs
 // (the order of the TURNBACK copies). Tried: a local for +0x84, the call
-// through (*fn).
+// through (*fn). Wave 6 (no change, the same code): locals for +0x84 and
+// +0x80 together (tested and passed), an inline function for the choice of
+// the model. The only difference is edx/ecx for other and the +0x84 value.
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
 {
     MODEL *model;
@@ -1426,6 +1430,7 @@ void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
     int d;
     VECTOR *vel;
     VECTOR v;
+
 
     if (!other)
         return;

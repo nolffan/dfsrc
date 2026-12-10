@@ -1964,6 +1964,53 @@ file.
   the globals members of one structure; do not use `volatile`. pcx.c's
   bmp_Palette 0x56dc20 (IMGINFO: the palette, the size and the count of
   colours).
+* (wave 6) `(c >> 16) & 0xff` of a register local gives a store of the
+  local to its home slot and a byte load from the slot at +2 (`mov
+  %eax,0x8(%ebp); mov 0xa(%ebp),%dl`); `(c >> 8) & 0xff` gives `mov
+  %ah,%cl`. `((unsigned char *)&c)[2]` (and a union) takes the address:
+  the local then has a slot of its own and VC6 loads a dword and masks
+  it (`_PtlParticleDef::Save` 0x5521b0). A byte load from a home slot
+  is thus a shift, not a cast of the address.
+* (wave 6) The base of the pointer that VC6 makes for a loop with a
+  pointer local in its body (`g = (char *)this + 0x98 + i * 0x314`) is
+  the second offset that is not zero in the source order of the uses of
+  g and of the pointers made from g: with the uses +0x144, +0x2cc the
+  base is +0x2cc. A second local `q = g + 0x2b8` with the uses `q[6]`,
+  `q[1]` moves the base to `q[1]` (`Save`). A pointer that steps in the
+  `for` statement and has a use at offset 0 stays the base, but an
+  address made from it (`p - 0x2bc` as an argument) became a second
+  loop pointer.
+* (wave 6) Three floats of a vector as arguments of a variadic call:
+  with the members of a structure (`PDF(this, D3DXVECTOR3, off).x`)
+  VC6 gives `flds; fstpl 4(%esp); add $4,%esp` and `sub $8,%esp; flds;
+  fstpl (%esp)`; with three `float` casts of the offsets it gives
+  `flds; add; fstpl` (`Save`).
+* (wave 6) `n = g_Count; if (n >= 32) n = 32; if (i >= n) break;` in a
+  `while (1)` loads the global again at the head of each pass (one test
+  at the top, a `jmp` back). `i < (g_Count < 32 ? g_Count : 32)`, in a
+  `for` or in `while (1)`, keeps the global in a register and loads it
+  again at the end of the body (`Save`).
+* (wave 6) Two webs of one local (`fl` for two different words in two
+  if blocks) and two locals (`fl`, `mv`) give different stack slots to
+  the other locals; the names and the order of the declarations did not
+  move them. A local of an inner block against a local of the function
+  changed the order of two reloads (`mov 0x8(%ebp),%edi; mov
+  -0x4(%ebp),%esi`) after a block that uses esi and edi (`Save`).
+* (wave 6) A first update of a field through a pointer local to the
+  field (`int *z = &obj->pos.z; ... *z += k;`), declared after the copy
+  `p.z = obj->pos.z`, stops the reuse of the copied value: VC6 reads the
+  field again with the addressing of the object (`0x10(%esi)`). Three
+  adjacent updates (`p.z += A; p.x -= B; *z += C;`) give three loads,
+  the operations, then the stores in the source order
+  (`SetObjectLightAt` 0x524200).
+* (wave 6) The size of the frame is a check of the sizes of the local
+  structures: `ParseDefs` (0x54ee50) showed that PTLPARTICLEDATA has
+  0x123c bytes. Two structures that are local to sibling blocks share
+  the stack, and their constructors run in the blocks.
+* (wave 6) A constructor made larger with dead locals does not change
+  the inline decision of the other callees of a function (`Reset`
+  0x54be50). `#pragma inline_depth(0)` also removes the null test of
+  `delete p`.
 
 ## The translation units
 

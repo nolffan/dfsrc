@@ -1984,38 +1984,71 @@ static inline char *BlendName(int blend)
 }
 
 // 0x5521b0: writes the definition to a definition file.
+// The details that make this identical: the two flag words have a local
+// each (fl, mv); the count of the names is clamped with an if in a
+// `while (1)` loop; a colour is a register local and its red byte is
+// `(c >> 16) & 0xff` (VC6 stores c and reads the byte at +2); the vectors
+// are read as members of a D3DXVECTOR3; g and q are local to the loop of
+// the graphics. flip_rate is read through q (one dword before the
+// colours): VC6 takes the second offset that is not zero of the pointers
+// of the loop as the base of its pointer, and retail's base is the first
+// colour (+0x2bc).
 int _PtlParticleDef::Save(void *file)
 {
-    FILE *f = (FILE *)file;
+    PTLFLAGNAME *t;
     int fl;
+    int mv;
+    FILE *f = (FILE *)file;
     int i;
     char *p;
     unsigned long c;
     char key[40];
     char buf[512];
-    char pre[20];
+    char pre[16];
 
     fprintf(f, "\n[particledef]\n{\n");
     fprintf(f, "id\t= %s;\n", name);
     if (PDF(this, int, 0x88))
         fprintf(f, "child_id\t= %s;\n", (char *)this + 0x48);
-    if ((fl = PDF(this, int, 0x8c)) != 0) {
+    fl = PDF(this, int, 0x8c);
+    if (fl) {
         strcpy(buf, " ");
-        for (i = 0; i < (g_NumPtlFlagNames < 32 ? g_NumPtlFlagNames : 32); i++) {
-            if (fl & g_PtlFlagNames[i].mask) {
-                strcat(buf, g_PtlFlagNames[i].name);
+        i = 0;
+        t = g_PtlFlagNames;
+        while (1) {
+            int n = g_NumPtlFlagNames;
+
+            if (n >= 32)
+                n = 32;
+            if (i >= n)
+                break;
+            if (fl & t->mask) {
+                strcat(buf, t->name);
                 strcat(buf, " ");
             }
+            i++;
+            t++;
         }
         fprintf(f, "flags\t= %s;\n", buf);
     }
-    if ((fl = PDF(this, int, 0x90)) != 0) {
+    mv = PDF(this, int, 0x90);
+    if (mv) {
         strcpy(buf, " ");
-        for (i = 0; i < (g_NumPtlMoveNames < 32 ? g_NumPtlMoveNames : 32); i++) {
-            if (fl & g_PtlMoveNames[i].mask) {
-                strcat(buf, g_PtlMoveNames[i].name);
+        i = 0;
+        t = g_PtlMoveNames;
+        while (1) {
+            int n = g_NumPtlMoveNames;
+
+            if (n >= 32)
+                n = 32;
+            if (i >= n)
+                break;
+            if (mv & t->mask) {
+                strcat(buf, t->name);
                 strcat(buf, " ");
             }
+            i++;
+            t++;
         }
         fprintf(f, "move\t= %s;\n", buf);
     }
@@ -2026,7 +2059,9 @@ int _PtlParticleDef::Save(void *file)
     fprintf(f, "\temit_rate\t= %5.3f;\n", PDF(this, float, 0xe2c));
     fprintf(f, "\temit_rate_adj\t= %5.3f;\n", PDF(this, float, 0xe30));
     if (PDF(this, char, 0xe34)) {
-        TableFlagText(buf, PDF(this, int, 0xe74));
+        // Retail bug: the flags of scale_func (+0xee4), not those of this
+        // table (+0xe74). See docs/RETAIL_BUGS.md.
+        TableFlagText(buf, PDF(this, int, 0xee4));
         fprintf(f, "\temit_rate_func\t= %s%s;\n", (char *)this + 0xe34, buf);
     }
     fprintf(f, "\temit_delay\t= %5.3f;\n", PDF(this, float, 0xe7c));
@@ -2036,20 +2071,20 @@ int _PtlParticleDef::Save(void *file)
     fprintf(f, "\ty_offset\t= %5.3f;\n", PDF(this, float, 0xe90));
     fprintf(f, "\tz_offset\t= %5.3f;\n", PDF(this, float, 0xe94));
     fprintf(f, "\temit_shape\t= %d;\n", PDF(this, int, 0xf58));
-    fprintf(f, "\temit_shape_size\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf5c), PDF(this, float, 0xf60), PDF(this, float, 0xf64));
-    fprintf(f, "\temit_shape_size_skip\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf68), PDF(this, float, 0xf6c), PDF(this, float, 0xf70));
+    fprintf(f, "\temit_shape_size\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xf5c).x, PDF(this, D3DXVECTOR3, 0xf5c).y, PDF(this, D3DXVECTOR3, 0xf5c).z);
+    fprintf(f, "\temit_shape_size_skip\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xf68).x, PDF(this, D3DXVECTOR3, 0xf68).y, PDF(this, D3DXVECTOR3, 0xf68).z);
     fprintf(f, "\n");
     fprintf(f, "\tage\t= %5.3f;\n", PDF(this, float, 0xe88));
     fprintf(f, "\tage_adj\t= %5.3f;\n", PDF(this, float, 0xe8c));
     fprintf(f, "\talpha\t= %5.3f;\n", PDF(this, float, 0xcec));
-    c = PDF(this, unsigned long, 0xe10);
-    fprintf(f, "\tcolor1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
-    c = PDF(this, unsigned long, 0xe14);
-    fprintf(f, "\tcolor2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
-    c = PDF(this, unsigned long, 0xe18);
-    fprintf(f, "\tcolor3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
-    c = PDF(this, unsigned long, 0xe1c);
-    fprintf(f, "\tcolor4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        c = PDF(this, unsigned long, 0xe10);
+        fprintf(f, "\tcolor1\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+        c = PDF(this, unsigned long, 0xe14);
+        fprintf(f, "\tcolor2\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+        c = PDF(this, unsigned long, 0xe18);
+        fprintf(f, "\tcolor3\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+        c = PDF(this, unsigned long, 0xe1c);
+        fprintf(f, "\tcolor4\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
     fprintf(f, "\tbump_scale\t= %5.3f;\n", PDF(this, float, 0xe20));
     fprintf(f, "\tscale\t= %5.3f;\n", PDF(this, float, 0xe98));
     fprintf(f, "\tscale_adj\t= %5.3f;\n", PDF(this, float, 0xea0));
@@ -2074,8 +2109,8 @@ int _PtlParticleDef::Save(void *file)
         fprintf(f, "\tblue_func\t= %s%s;\n", (char *)this + 0xdc8, buf);
     }
     fprintf(f, "\n");
-    fprintf(f, "\torientation\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xeec), PDF(this, float, 0xef0), PDF(this, float, 0xef4));
-    fprintf(f, "\torientationadj\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xef8), PDF(this, float, 0xefc), PDF(this, float, 0xf00));
+    fprintf(f, "\torientation\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xeec).x, PDF(this, D3DXVECTOR3, 0xeec).y, PDF(this, D3DXVECTOR3, 0xeec).z);
+    fprintf(f, "\torientationadj\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xef8).x, PDF(this, D3DXVECTOR3, 0xef8).y, PDF(this, D3DXVECTOR3, 0xef8).z);
     fprintf(f, "\tyaw_rot\t= %5.3f;\n", PDF(this, float, 0xf04));
     fprintf(f, "\tyaw_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf08));
     fprintf(f, "\tpitch_rot\t= %5.3f;\n", PDF(this, float, 0xf0c));
@@ -2086,62 +2121,70 @@ int _PtlParticleDef::Save(void *file)
     fprintf(f, "\tspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf3c));
     fprintf(f, "\telastic\t= %5.3f;\n", PDF(this, float, 0xf40));
     fprintf(f, "\tgravity\t= %5.3f;\n", PDF(this, float, 0xf44));
-    fprintf(f, "\tgravity_mask\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf48), PDF(this, float, 0xf4c), PDF(this, float, 0xf50));
+    fprintf(f, "\tgravity_mask\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xf48).x, PDF(this, D3DXVECTOR3, 0xf48).y, PDF(this, D3DXVECTOR3, 0xf48).z);
     fprintf(f, "\tdrag\t= %5.3f;\n", PDF(this, float, 0xf54));
     fprintf(f, "\tspread\t= %5.3f;\n", PDF(this, float, 0xf30));
     fprintf(f, "\tspread_skip\t= %5.3f;\n", PDF(this, float, 0xf34));
     fprintf(f, "\torbitalspeed\t= %5.3f;\n", PDF(this, float, 0xf1c));
     fprintf(f, "\torbitalspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf20));
-    fprintf(f, "\torbital_axis\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf24), PDF(this, float, 0xf28), PDF(this, float, 0xf2c));
-    for (i = 1, p = (char *)this + 0x354; i - 1 < PDF(this, int, 0xce8); i++, p += 0x314) {
-        fprintf(f, "\tgraphic%d =\t%s, %s;\n", i, p - 0x2bc, BlendName(PDF(p, int, -0x178)));
-        sprintf(pre, "\tg%d_", i);
+    fprintf(f, "\torbital_axis\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, D3DXVECTOR3, 0xf24).x, PDF(this, D3DXVECTOR3, 0xf24).y, PDF(this, D3DXVECTOR3, 0xf24).z);
+#define GFX(type, off) (*(type *)(g + (off)))
+    for (i = 0; i < PDF(this, int, 0xce8); i++) {
+        unsigned long c;
+        char *g = (char *)this + 0x98 + i * 0x314;
+        unsigned long *q = (unsigned long *)(g + 0x2b8);
+
+        fprintf(f, "\tgraphic%d =\t%s, %s;\n", i + 1, &GFX(char, 0), BlendName(GFX(int, 0x144)));
+        sprintf(pre, "\tg%d_", i + 1);
         fprintf(f, pre);
-        fprintf(f, "flip_frames\t= %d;\n", PDF(p, int, 0x10));
+        fprintf(f, "flip_frames\t= %d;\n", GFX(int, 0x2cc));
         fprintf(f, pre);
-        fprintf(f, "flip_rate\t= %d;\n", PDF(p, int, 0x14));
+        fprintf(f, "flip_rate\t= %d;\n", q[6]);
         fprintf(f, pre);
-        c = PDF(p, unsigned long, 0x0);
-        fprintf(f, "color1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        c = q[1];
+        fprintf(f, "color1\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
         fprintf(f, pre);
-        c = PDF(p, unsigned long, 0x4);
-        fprintf(f, "color2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        c = q[2];
+        fprintf(f, "color2\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
         fprintf(f, pre);
-        c = PDF(p, unsigned long, 0x8);
-        fprintf(f, "color3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        c = q[3];
+        fprintf(f, "color3\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
         fprintf(f, pre);
-        c = PDF(p, unsigned long, 0xc);
-        fprintf(f, "color4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        c = q[4];
+        fprintf(f, "color4\t= %d, %d, %d;\n", (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
         fprintf(f, pre);
-        fprintf(f, "scale\t= %5.3f;\n", PDF(p, float, -0x174));
+        fprintf(f, "scale\t= %5.3f;\n", GFX(float, 0x148));
         fprintf(f, pre);
-        fprintf(f, "scale_adj\t= %5.3f;\n", PDF(p, float, -0x170));
-        if (PDF(p, char, -0x16c)) {
+        fprintf(f, "scale_adj\t= %5.3f;\n", GFX(float, 0x14c));
+        // Retail bug: the five tests read the names of the tables of the
+        // definition, not those of the part. See docs/RETAIL_BUGS.md.
+        if (PDF(this, char, 0xea4)) {
             fprintf(f, pre);
-            TableFlagText(buf, PDF(p, int, -0x12c));
-            fprintf(f, "scale_func\t= %s%s;\n", p + -0x16c, buf);
+            TableFlagText(buf, GFX(int, 0x190));
+            fprintf(f, "scale_func\t= %s%s;\n", &GFX(char, 0x150), buf);
         }
-        if (PDF(p, char, -0x120)) {
+        if (PDF(this, char, 0xcf0)) {
             fprintf(f, pre);
-            TableFlagText(buf, PDF(p, int, -0xe0));
-            fprintf(f, "alpha_func\t= %s%s;\n", p + -0x120, buf);
+            TableFlagText(buf, GFX(int, 0x1dc));
+            fprintf(f, "alpha_func\t= %s%s;\n", &GFX(char, 0x19c), buf);
         }
-        if (PDF(p, char, -0xd8)) {
+        if (PDF(this, char, 0xd38)) {
             fprintf(f, pre);
-            TableFlagText(buf, PDF(p, int, -0x98));
-            fprintf(f, "red_func\t= %s%s;\n", p + -0xd8, buf);
+            TableFlagText(buf, GFX(int, 0x224));
+            fprintf(f, "red_func\t= %s%s;\n", &GFX(char, 0x1e4), buf);
         }
-        if (PDF(p, char, -0x90)) {
+        if (PDF(this, char, 0xd80)) {
             fprintf(f, pre);
-            TableFlagText(buf, PDF(p, int, -0x50));
-            fprintf(f, "green_func\t= %s%s;\n", p + -0x90, buf);
+            TableFlagText(buf, GFX(int, 0x26c));
+            fprintf(f, "green_func\t= %s%s;\n", &GFX(char, 0x22c), buf);
         }
-        if (PDF(p, char, -0x48)) {
+        if (PDF(this, char, 0xdc8)) {
             fprintf(f, pre);
-            TableFlagText(buf, PDF(p, int, -0x8));
-            fprintf(f, "blue_func\t= %s%s;\n", p + -0x48, buf);
+            TableFlagText(buf, GFX(int, 0x2b4));
+            fprintf(f, "blue_func\t= %s%s;\n", &GFX(char, 0x274), buf);
         }
     }
+#undef GFX
     for (i = 0, p = (char *)this + 0xf74; i < 20; i++, p += 0x20) {
         if (*p) {
             sprintf(key, "collide_sound%d", i);

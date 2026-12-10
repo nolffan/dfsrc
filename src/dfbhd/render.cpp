@@ -2822,7 +2822,15 @@ RITEM *FindRenderItemNear(VECTOR *p, int range)
 // slot of the first (-0xc), ours in the slot of az (-8). Tried: k at the
 // level of the function (any order of the declarations, ten names: then
 // k gets -4), k in the block of "if (f)" or of "dist > 0x100", another
-// name): the push of the item id (a rotor) on the point p: the force
+// name. Wave 6: VC6 gives one slot to locals whose lives do not overlap.
+// In retail the quotient of the first block shares -8 with az and k has
+// -0xc in the two blocks. One k for the two blocks (in a block around
+// them, or declared after the early return) shares the slot of az and gets
+// -4, with fz at -8. With `az = FixedDiv(dist, r->c3)` too (k then cannot
+// share with az) the order is k -4, fz -8, az -0xc: retail's is fz, az, k.
+// Other names of k and one more use of az at the end do not change this
+// order; k declared first in the block of "dist > 0x100" changes nothing):
+// the push of the item id (a rotor) on the point p: the force
 // (x and y away from the axis, z down) and the strength. The point stays
 // over the ground and over the water.
 void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
