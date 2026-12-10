@@ -473,6 +473,11 @@ Sources: `src/dfbhd/`.
 * `ServerPingTime` (0x49c2e0, P6 `server.cpp`) keeps the last pings of a player in an array of 10 entries, but its index goes from 0 to 10: the ping 10 is written over the index (`SVRPLAYER::pingindex`, the next field), thus the next index is the ping time plus 1.
 
 * `FallMove` (0x457ea0, P3 `explode.cpp`) starts the splash where a falling wreck enters the water at a local position that it never sets.
+* `GroundVehicleUpdate` (0x455050, `explode.cpp`), on a client: the
+  engine sound has two volumes. When the second one (8 times the speed)
+  is more than 0x10000, the code sets the FIRST volume to 0x10000 and
+  does not limit the second one. Thus the first volume can be 0x10000
+  (its own limit is 0xffff) and the second volume has no upper limit.
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
   list of dialogs and adds it to the list before it tests the allocation.
   When the allocation fails, the game writes to address 0.
