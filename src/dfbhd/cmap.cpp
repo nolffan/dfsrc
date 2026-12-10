@@ -40,7 +40,12 @@ int g_Scroll4;                                               // 0x7cfed0
 int g_Scroll5;                                               // 0x7cfed4
 int g_CmapDone;                                              // 0x7cfed8
 char g_CmapText[0x804];                                      // 0x7cfedc, the text with its names
-CMAPLINE g_VonLines[16];                                     // 0x7d06e0, the players of the page "VON" (control.cpp)
+// The array has 16 lines. The element 17 is not used: it keeps the
+// address after the lines (the end of the loops of CmapVonPage and
+// CmapPlayersPage, 0x7d0a20) in this array. Without it, that address is
+// another global of this file in our link, and the linked score gives
+// that global to 0x7d0a20.
+CMAPLINE g_VonLines[17];                                     // 0x7d06e0, the players of the page "VON" (control.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
@@ -440,6 +445,17 @@ inline void ButtonImage(BUTTON *b, void *image, int size)
     b->flags &= ~1;
 }
 
+// near: one block (5 instructions). After the first switch retail stores
+// the flags and the state of the button two instructions later (after
+// the two pushes of the next MenuText, and after the stores of the next
+// x and y). The second and the third switch agree. Tried: the order of
+// the two statements, 0x20 and 0x200 as two statements. Wave 5: retail
+// has the stores in the order flags, y, x, state, where ours has flags,
+// state, y, x. Tried: a local for the state (other registers), the two
+// statements as one comma expression and as an inline function (no
+// change), the state through a pointer local (state, then `orl`), the
+// flags through a pointer local (`orl` first). The nearcheck TWIN
+// findings of this function are pairings (the callbacks have one shape).
 // 0x42a220: draws the page of the map: the map, its switches and its
 // buttons (zoom, new waypoint), and the selected waypoint.
 // The switches set their state before the flags 0x20 and 0x200 (the
@@ -447,11 +463,6 @@ inline void ButtonImage(BUTTON *b, void *image, int size)
 // reads the switch global before the flags of the button. The dead locals
 // d1 to d8 make the function larger for the inline budget: without them
 // VC6 refuses the last TextButton, which retail has inline.
-// near: one block (5 instructions). After the first switch retail stores
-// the flags and the state of the button two instructions later (after
-// the two pushes of the next MenuText, and after the stores of the next
-// x and y). The second and the third switch agree. Tried: the order of
-// the two statements, 0x20 and 0x200 as two statements.
 void CmapMapPage(VIEWPORT *v)
 {
     unsigned int flags;
@@ -767,16 +778,24 @@ void CmapInfoVehicle(VIEWPORT *v, OBJECT *obj, int x, int y)
 
 #pragma auto_inline(on)
 
+// A button of the pages of the players: the place is in the
+// coordinates of the page.
+inline BUTTON *VonButton(char *text, int x, int y, BUTTONFN fn)
+{
+    ViewPoint(&g_Viewport, &x, &y);
+    return AddButton(&g_Viewport, text, x, y, fn);
+}
+
 // 0x42bb10: the page of the voice chat (VON): the players with their
 // numbers, the selected one between brackets, and the buttons "talk",
 // "mute all" and "unmute all".
-// near: the stack slots and the registers of the loop.
+// The locals of the loop are block locals (y has a register), and the
+// three buttons come from an inline function (their x and y share the
+// slots of the loop). The name of the line in a pointer local gives the
+// loop pointer the base +0.
 void CmapVonPage(VIEWPORT *v)
 {
     int i;
-    OBJECT *obj;
-    int x, y;
-    int color;
     int bracket;
     SCROLLBAR *s;
     BUTTON *b;
@@ -800,6 +819,10 @@ void CmapVonPage(VIEWPORT *v)
     DrawViewText(v, 0x21e, 0xc4, 0, MenuText("Cmap", "CMAP_COL_PLAYER"), &g_SmallFont, 0x9600, 2);
     DrawViewText(v, 0x21e, 0xd4, 0, MenuText("Cmap", "CMAP_COL_LISTENING"), &g_SmallFont, 0x9600, 2);
     for (i = 0; i < 16; i++) {
+        OBJECT *obj;
+        int x, y;
+        int color;
+
         obj = g_VonLines[i].obj;
         x = g_VonLines[i].x1;
         y = g_VonLines[i].y1;
@@ -811,33 +834,26 @@ void CmapVonPage(VIEWPORT *v)
         DrawMenuText(v, x - 4, y + 1, 0, num, &g_SmallFont, 0, 1);
         DrawMenuText(v, x - 5, y, 0, num, &g_SmallFont, color, 1);
         if (i < g_NumVonLines) {
+            char *name = g_VonLines[i].text;
+
             color = 0x9600;
             if (obj == g_CmapSel) {
                 DrawMenuText(v, g_VonLines[i].x1, y, 0, "[", &g_SmallFont, bracket, 1);
                 DrawMenuText(v, g_VonLines[i].x2, y, 0, "]", &g_SmallFont, bracket, 0);
                 color = 0xff00;
             }
-            DrawMenuText(v, x + 1, y + 1, 0, g_VonLines[i].text, &g_SmallFont, 0, 0);
-            DrawMenuText(v, x, y, 0, g_VonLines[i].text, &g_SmallFont, color, 0);
+            DrawMenuText(v, x + 1, y + 1, 0, name, &g_SmallFont, 0, 0);
+            DrawMenuText(v, x, y, 0, name, &g_SmallFont, color, 0);
         }
     }
     if (g_Multiplayer) {
-        x = 0x210;
-        y = 700;
-        ViewPoint(&g_Viewport, &x, &y);
-        b = AddButton(&g_Viewport, g_ReplayNames[5], x, y, (BUTTONFN)Nothing);
+        b = VonButton(g_ReplayNames[5], 0x210, 700, (BUTTONFN)Nothing);
         b->leave = Nothing;
         b->flags |= 0x20;
     }
-    x = 0x38;
-    y = 700;
-    ViewPoint(&g_Viewport, &x, &y);
-    b = AddButton(&g_Viewport, g_ReplayNames[3], x, y, (BUTTONFN)Nothing);
+    b = VonButton(g_ReplayNames[3], 0x38, 700, (BUTTONFN)Nothing);
     b->flags |= 0x20;
-    x = 0xf8;
-    y = 700;
-    ViewPoint(&g_Viewport, &x, &y);
-    b = AddButton(&g_Viewport, g_ReplayNames[4], x, y, (BUTTONFN)Nothing);
+    b = VonButton(g_ReplayNames[4], 0xf8, 700, (BUTTONFN)Nothing);
     b->flags |= 0x20;
     if (g_CmapDone)
         CmapPlayers(v, 2);
@@ -851,15 +867,16 @@ void CmapVonPage(VIEWPORT *v)
 // 0x42c000: the page of the players: the players with their numbers,
 // the selected one between brackets, and for each other player the
 // switches "receive waypoints" and "text chat".
-// near: the stack slots and the registers of the loop.
+// The locals of the loop are block locals (y has a register). The name
+// of the line in a pointer local gives the loop pointer the base +0. The
+// corners and the bar of a switch are set through pointers to the
+// fields: retail does each of these statements fully before the next,
+// and reads the flags again after them.
 void CmapPlayersPage(VIEWPORT *v)
 {
     int i;
-    CMAPLINE *l;
-    OBJECT *obj;
-    int x, y;
-    int color;
     int bracket;
+    int *p, *q, *bar;
     SCROLLBAR *s;
     BUTTON *b;
     char num[16];
@@ -883,10 +900,14 @@ void CmapPlayersPage(VIEWPORT *v)
     DrawViewText(v, 0x1c9, 0xc4, 0, text, &g_SmallFont, 0x9600, 2);
     sprintf(text, MenuText("Cmap", "CMAP_TEXT_CHAT"));
     DrawViewText(v, 0x1c9, 0xd4, 0, text, &g_SmallFont, 0x9600, 2);
-    for (i = 0, l = g_VonLines; l < g_VonLines + 16; i++, l++) {
-        obj = l->obj;
-        x = l->x1;
-        y = l->y1;
+    for (i = 0; i < 16; i++) {
+        OBJECT *obj;
+        int x, y;
+        int color;
+
+        obj = g_VonLines[i].obj;
+        x = g_VonLines[i].x1;
+        y = g_VonLines[i].y1;
         sprintf(num, "%ld", g_Scroll1 + i + 1);
         if (!obj)
             color = 0x9600;
@@ -895,14 +916,16 @@ void CmapPlayersPage(VIEWPORT *v)
         DrawMenuText(v, x - 4, y + 1, 0, num, &g_SmallFont, 0, 1);
         DrawMenuText(v, x - 5, y, 0, num, &g_SmallFont, color, 1);
         if (i < g_NumVonLines) {
+            char *name = g_VonLines[i].text;
+
             color = 0x9600;
             if (obj == g_CmapSel) {
-                DrawMenuText(v, l->x1, y, 0, "[", &g_SmallFont, bracket, 1);
-                DrawMenuText(v, l->x2, y, 0, "]", &g_SmallFont, bracket, 0);
+                DrawMenuText(v, g_VonLines[i].x1, y, 0, "[", &g_SmallFont, bracket, 1);
+                DrawMenuText(v, g_VonLines[i].x2, y, 0, "]", &g_SmallFont, bracket, 0);
                 color = 0xff00;
             }
-            DrawMenuText(v, x + 1, y + 1, 0, l->text, &g_SmallFont, 0, 0);
-            DrawMenuText(v, x, y, 0, l->text, &g_SmallFont, color, 0);
+            DrawMenuText(v, x + 1, y + 1, 0, name, &g_SmallFont, 0, 0);
+            DrawMenuText(v, x, y, 0, name, &g_SmallFont, color, 0);
             y -= 2;
             if (obj != g_PlayerState.player) {
                 x = v->width * 0x13c / 1024;
@@ -915,9 +938,12 @@ void CmapPlayersPage(VIEWPORT *v)
                 }
                 b->image = g_RecvImage;
                 b->flags |= 4;
-                b->bar = i;
-                b->x2 = b->x1 + 0x10;
-                b->y2 = b->y1 + 0x10;
+                p = &b->x1;
+                q = &b->x2;
+                bar = &b->bar;
+                *bar = i;
+                q[0] = p[0] + 0x10;
+                q[1] = p[1] + 0x10;
                 b->flags &= ~1;
                 b->flags |= 0x80;
                 x = v->width * 0x1b9 / 1024;
@@ -928,33 +954,27 @@ void CmapPlayersPage(VIEWPORT *v)
                     b = AddButton(&g_Viewport, "No Recv", x, y, CmapMute);
                     b->state = 0;
                 }
-                b->flags |= 4;
                 b->image = g_MuteImage;
-                b->bar = i;
-                b->x2 = b->x1 + 0x10;
-                b->y2 = b->y1 + 0x10;
+                b->flags |= 4;
+                p = &b->x1;
+                q = &b->x2;
+                bar = &b->bar;
+                *bar = i;
+                q[0] = p[0] + 0x10;
+                q[1] = p[1] + 0x10;
                 b->flags &= ~1;
                 b->flags |= 0x80;
             }
         }
     }
     if (g_Multiplayer) {
-        x = 0x210;
-        y = 0x2bc;
-        ViewPoint(&g_Viewport, &x, &y);
-        b = AddButton(&g_Viewport, g_ReplayNames[5], x, y, (BUTTONFN)Nothing);
+        b = VonButton(g_ReplayNames[5], 0x210, 0x2bc, (BUTTONFN)Nothing);
         b->leave = Nothing;
         b->flags |= 0x20;
     }
-    x = 0x38;
-    y = 0x2bc;
-    ViewPoint(&g_Viewport, &x, &y);
-    b = AddButton(&g_Viewport, g_ReplayNames[3], x, y, (BUTTONFN)Nothing);
+    b = VonButton(g_ReplayNames[3], 0x38, 0x2bc, (BUTTONFN)Nothing);
     b->flags |= 0x20;
-    x = 0xf8;
-    y = 0x2bc;
-    ViewPoint(&g_Viewport, &x, &y);
-    b = AddButton(&g_Viewport, g_ReplayNames[4], x, y, (BUTTONFN)Nothing);
+    b = VonButton(g_ReplayNames[4], 0xf8, 0x2bc, (BUTTONFN)Nothing);
     b->flags |= 0x20;
     if (g_CmapDone)
         CmapPlayers(v, 2);
