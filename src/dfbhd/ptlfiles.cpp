@@ -953,7 +953,7 @@ EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params)
     VecToD3D(&d3ddir, &dir);
     n = p->particle;
     if (n > 0)
-        def = *(_ParticleDef **)g_ParticleDefs->At(n - 1);
+        def = *(_ParticleDef **)g_ParticleDefs->Get(n - 1);
     else
         def = g_ParticleManager->FindDef(p->name);
     if (def) {
@@ -1375,7 +1375,7 @@ int FindParticle(char *name)
         return 0;
     if (!name)
         return 0;
-    defs = (_ParticleDef **)g_ParticleDefs->At(0);
+    defs = (_ParticleDef **)g_ParticleDefs->Get(0);
     for (i = 0; i < g_ParticleDefCount; i++) {
         if (!_stricmp(name, defs[i]->Name())) {
             if (!defs[i])
@@ -1392,7 +1392,7 @@ int FindParticle(char *name)
         g_StockCloned = 1;
     }
     g_ParticleDefs->Reserve(g_ParticleDefCount + 1);
-    ((_ParticleDef **)g_ParticleDefs->At(0))[g_ParticleDefCount] = def;
+    ((_ParticleDef **)g_ParticleDefs->Get(0))[g_ParticleDefCount] = def;
     return ++g_ParticleDefCount;
 }
 

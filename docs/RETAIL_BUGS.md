@@ -705,6 +705,11 @@ Sources: `src/dfbhd/`.
 * `joy_Add` (0x56aab0) releases the DirectInput device when `malloc`
   fails, but does not set `g_JoyDevice` (0xf64ebc) to 0 as its other
   failure paths do. The pointer then refers to a released device.
+* `PlayerSoldierUpdate` (0x47ca90, `bms.cpp`), the sway of the view
+  (0x47defc): the step of the pitch has the limits -0x2800000 and
+  0x2800000, but the test of the upper limit compares with 0x28000000
+  (one zero too many). A step between the two values is not limited.
+  The lower limit is correct.
 
 ### Calls with other arguments than the function takes
 

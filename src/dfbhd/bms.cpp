@@ -618,7 +618,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                     obj->health -= 50;
                     obj->explosion = (int)obj;
                 }
-                if (hp > 0 && obj->health < 1)
+                if (hp > 0 && obj->health <= 0)
                     obj->flags |= 0x2000000;
                 if (fl & 0x200) {
                     o = (OBJECT *)parts[i];
@@ -2868,12 +2868,12 @@ void SoldierUpdate2(OBJECT *obj)
             FIELD(obj, 0x118, int) = def->delayrandom - 0x3d;
         } else {
             FIELD(obj, 0x118, int) = def->delayrandom;
-            if (g_715720 & 0x100000) {
-                if (FIELD(def, 0x758, int))
-                    PlaySound3(FIELD(def, 0x758, int), &obj->pos, obj);
-            } else {
+            if (!(g_715720 & 0x100000)) {
                 if (def->deathsound)
                     PlaySound3(def->deathsound, &obj->pos, obj);
+            } else {
+                if (FIELD(def, 0x758, int))
+                    PlaySound3(FIELD(def, 0x758, int), &obj->pos, obj);
             }
         }
         if (!obj->anim) {
@@ -5543,7 +5543,8 @@ void PlayerSoldierUpdate(OBJECT *obj)
             obj->yaw += roll >> 3;
         }
         d = (FIELD(obj, 0x18c, int) - obj->pitch + 2) >> 2;
-        if (d > 0x2800000)
+        // Retail bug: the test has one zero too many (see RETAIL_BUGS.md).
+        if (d > 0x28000000)
             d = 0x2800000;
         else if (d < -0x2800000)
             d = -0x2800000;
@@ -5871,7 +5872,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     obj->pos.z += step[3];
     if (r <= 0) {
         obj->pos.z -= r;
-        if (obj->vel.z < -0x37ff && !GetUnk680d0c()) {
+        if (obj->vel.z <= -0x3800 && !GetUnk680d0c()) {
             if (g_PlayerState.player == obj)
                 PlayerHitFlash(obj, &obj->pos);
             if (g_Replay) {
@@ -7840,7 +7841,7 @@ void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c)
             sway = FIELD(obj, 0x200, int);
             bob = 0;
             if (FIELD(obj, 0x216, unsigned char)) {
-                f = FIELD(obj, 0x216, unsigned char) * 0.0785397f;
+                f = FIELD(obj, 0x216, unsigned char) * 0.07853975f;
                 sway -= abs((int)(sin(f * 3.0f) * 178956960.0));
                 bob = (int)(sin(f) * -238609280.0);
                 if (bob > 0)

@@ -1464,6 +1464,38 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+  * A recursive inline function is expanded one time, and the second
+    level is a call to its out-of-line copy (`PtlArray::Get` 0x5531c0
+    calls itself after `Reserve`; `particle.cpp`). The out-of-line
+    copy of a callee (`PtlArray::Reserve` 0x553230) comes from the
+    first caller that does not expand it: no pragma is necessary.
+  * The inline budget refuses the deepest level first. One more level
+    (`PtlNewItem` around `Get` in `_PtlEmitter::Draw` 0x555360) moves
+    the refusal to `Reserve` in that expansion only. Dead inline calls
+    (`{ int t = 0; if (t) { ... } }`) use the budget and give no code.
+  * A function that retail calls in one place and expands in another
+    (`PTLBOX::Sphere` 0x554450) needs `#pragma auto_inline(off)` on it
+    and a second inline copy (`BoundSphere`) for the expansion.
+  * Locals of sibling blocks share stack slots. Retail's frame size
+    shows which locals were declared in blocks (`DrawGroup` 0x550e00,
+    `_PtlEmitter::Draw`, `_PtlEmitter::Update` 0x554010).
+  * A float compare of two memory operands is `fld a; fcomp b` when
+    the operands are members (`v->y`) or indexes (`((float *)v)[1]`).
+    It is `fld a; fld b; fcompp` when an operand has the form
+    `*(float *)((char *)p + off)` with `off` not 0 (`PTLBOX::Add`).
+    With the same form, `1.0f / x` is `fld x; fdivr 1.0` and `acc += x`
+    loads `x` first; a typed structure pointer gives `fld 1.0; fdiv x`
+    and `fld acc; fadd x` (`PTLCHILDREC` in `_PtlEmitter::Update`).
+  * Two structure copies from one source (`e0 = pos; d4 = pos;`) store
+    the words of the first copy in the order y, z only with the
+    destination of the first copy in a pointer local (`PTLVEC3 *v =
+    &unknowne0; *v = pos;`).
+  * `if (c) { A; tail; continue; } B; tail;` in a loop keeps the two
+    tails apart, in that order. `if (!c) { ...; continue; }` at the
+    start of the loop body puts its tail between them. A `goto` to a
+    shared tail gives other code (`_PtlEmitter::Update`).
+  * A second pointer local for a second loop (`char *s`) in place of a
+    used one (`p`) changes the stack slot of the spilled pointer.
 
 ## The translation units
 
