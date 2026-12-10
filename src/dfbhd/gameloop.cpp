@@ -2714,52 +2714,52 @@ void Unknown4b8fb0(void)
         ServerStatusStart();
 }
 
-// Copies src (or "") into dst of size bytes; returns the length with the
-// end of the string, or 0 when size is 0.
-inline int PackString(char *dst, char *src, int size)
+// Copies src (or "") into dst of size bytes; returns the address after
+// the end of the string, or dst when size is 0.
+inline char *PackString(char *dst, char *src, int size)
 {
-    char *end;
-
-    end = dst;
     if (size > 0) {
         if (src)
             StrCopy(dst, src, size);
         else
             *dst = 0;
-        end = dst + strlen(dst) + 1;
+        dst += strlen(dst) + 1;
     }
-    return end - dst;
+    return dst;
 }
 
-// near: retail keeps the size of PackString in ebx and tests it, and
-// subtracts the start of the buffer at each use (source shape not found).
+// The size is the difference of two pointers (end - buffer), and each
+// length is p - buffer: VC6 folds these too late to remove the test of
+// the size in PackString, as in retail.
 // 0x4b9000: writes the description of the server to a data block
 // (SERVERNAME, MISSIONNAME, GAMETYPE, CUSTOMTEXT).
 void WriteServerInfo(DATABLOCK *block)
 {
     char buffer[1024];
-    int n;
+    char *p;
+    char *end;
 
-    n = PackString(buffer, g_SessionName, sizeof(buffer));
+    end = buffer + sizeof(buffer);
+    p = PackString(buffer, g_SessionName, end - buffer);
     block->WriteText("SERVERNAME");
-    block->WriteInt(n);
-    block->Write(buffer, n);
+    block->WriteInt(p - buffer);
+    block->Write(buffer, p - buffer);
     if (g_GameType == 2)
-        n = PackString(buffer, g_Unknown9f1fe8, sizeof(buffer));
+        p = PackString(buffer, g_Unknown9f1fe8, end - buffer);
     else
-        n = PackString(buffer, g_MissionFile, sizeof(buffer));
+        p = PackString(buffer, g_MissionFile, end - buffer);
     block->WriteText("MISSIONNAME");
-    block->WriteInt(n);
-    block->Write(buffer, n);
+    block->WriteInt(p - buffer);
+    block->Write(buffer, p - buffer);
     *(int *)buffer = g_GameType;
+    p = buffer + sizeof(int);
     block->WriteText("GAMETYPE");
-    n = 4;
-    block->WriteInt(n);
-    block->Write(buffer, n);
-    n = PackString(buffer, g_CustomText, sizeof(buffer));
+    block->WriteInt(p - buffer);
+    block->Write(buffer, p - buffer);
+    p = PackString(buffer, g_CustomText, end - buffer);
     block->WriteText("CUSTOMTEXT");
-    block->WriteInt(n);
-    block->Write(buffer, n);
+    block->WriteInt(p - buffer);
+    block->Write(buffer, p - buffer);
 }
 
 // 0x4b91d0: reads the description of the server from a data block.

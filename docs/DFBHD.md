@@ -1999,6 +1999,14 @@ file.
 * VC6 makes `((f >> 3) & 8) | 5` into `(f & 0x40 | 0x28) >> 3`, and reads
   a char field for it as one zero-extended byte.
 
+* A constant that retail keeps in a register and TESTS (`mov
+  $0x400,%ebx; test %ebx,%ebx; jle`) is a difference of two pointers
+  (`end = buf + sizeof(buf); ... F(buf, src, end - buf)`): VC6 folds the
+  difference after it removes constant tests. The same for a length
+  that retail computes late with `lea buf; sub` (`p - buf`, with p the
+  address that an inline function returns): `gameloop.cpp`
+  `WriteServerInfo` (0x4b9000).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
