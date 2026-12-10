@@ -289,6 +289,15 @@ int _ParticleManager::TextureSize(PTLTEXREF *r)
 // constructor of PtlTexture; here all are inlined. Not the inline budget
 // (dead code and a larger caller change nothing), not the order of the
 // definitions; the cause is not known.
+// Wave 6: dead locals in the constructor of PtlTexture do not move the
+// decision to the other callees (up to 30 all are inline, from 32 only the
+// constructor is a call). `#pragma inline_depth(0)` on Reset gives retail's
+// calls (326 of 349 instructions), but then the constructor is a call too,
+// `delete t` has no null test and the loop ends do not have the copy of the
+// two tests: retail is not that pragma. Retail's first difference is the
+// first statement: `call First` (0x551fd0), ours expands it.
+// `#pragma optimize("s", on)` gives calls for the list functions, but also
+// `__EH_prolog` and a call of the constructor: retail is not that.
 int _ParticleManager::Reset()
 {
     static char file[0x104];
@@ -775,6 +784,17 @@ void PtlDefaults(PTLPARTICLEDATA *d);                        // 0x551aa0
 // effectdef, tabledef). A definition whose name is known already goes to
 // the log function, which can keep it (not 2 or 3); without a log function
 // it is freed. The count of the groups.
+// near (2232 of 1989 bytes). Wave 6 fixed: the two data records are locals
+// of their blocks (retail constructs pdata after the compare of the type,
+// and the two share the stack), and PTLPARTICLEDATA has 0x123c bytes, not
+// 0x1350 (retail's frame). The frame is still 4 bytes larger than retail's
+// (0x1b88 for 0x1b84: one scalar too many). What is left is inlining:
+// retail calls vector::_Ucopy (0x558410) for the copy of the groups,
+// FindDef2 (0x54f840), FindDef (0x54c5f0) and the constructor of
+// PTLPARTDEF (0x54f6b0, four times in a loop, for pdata) and of
+// PTLPARTICLEDATA (0x54f620, in `new _PtlParticleDef`); ours expands
+// them. Retail also has a zero register (ebx) from the entry (`n = 0`).
+// The first difference: `xor %ebx,%ebx` after the pushes of the prologue.
 int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
 {
     int n;
@@ -787,8 +807,7 @@ int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
     int i;
     int r;
     D3DCAPS8 caps;
-    PTLEFFECTDATA edata;
-    PTLPARTICLEDATA pdata;
+
 
     n = 0;
     dev = Ghw_GetDevice();
@@ -799,6 +818,8 @@ int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
     for (std::vector<PDEFGROUP>::iterator g = groups.begin(); g != groups.end(); g++) {
         std::string type = (*g).name;
         if (type == "particledef") {
+            PTLPARTICLEDATA pdata;
+
             PtlDefaults(&pdata);
             LoadParticleData(&*g, &pdata);
             pd = new _PtlParticleDef(this);
@@ -819,6 +840,8 @@ int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
             pd->LoadPartTextures();
             unknown104.AddTail(pd);
         } else if (type == "effectdef") {
+            PTLEFFECTDATA edata;
+
             memset(&edata, 0, sizeof(edata));
             LoadEffectData(&*g, &edata);
             ed = new _PtlEffectDef(edata.name, this);

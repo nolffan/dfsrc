@@ -327,7 +327,7 @@ struct PTLPARTDEF {
     PTLPARTDEF();                                                // 0x54f6b0
 };
 
-// The data of a particle definition (0x1350 bytes, _PtlParticleDef+0x08).
+// The data of a particle definition (0x123c bytes, _PtlParticleDef+0x08).
 struct PTLPARTICLEDATA {
     char name[0x40];                            // +0x000
     char unknown040[0x90 - 0x40];
@@ -342,7 +342,7 @@ struct PTLPARTICLEDATA {
     PTLTABLEREF table5;                         // +0xe2c
     char unknowne74[0xe9c - 0xe74];
     PTLTABLEREF table6;                         // +0xe9c
-    char unknownee4[0x1350 - 0xee4];
+    char unknownee4[0x123c - 0xee4];
 
     PTLPARTICLEDATA();                                           // 0x54f620
 };
