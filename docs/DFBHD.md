@@ -1464,6 +1464,43 @@ file.
   * fndiff and try.sh give the size of a function with a jump table
     without the table in ours and with it in retail: trust the
     identical count, not the sizes (`CountVehicles`, `GetSysInfo`).
+  * A shared exit (`goto stop`) for code that occurs two times makes
+    VC6 keep the address of a field in a register for the two paths.
+    The code written two times, each with its `return`, gives retail's
+    direct stores (`guns.cpp` `VehFollowPath` 0x451a40, as
+    `PlaneFollowPath`).
+  * The order of the first use in the source sets the registers of
+    the fields of a local structure: `g_ImgWidth = h.biWidth;
+    g_ImgHeight = h.biHeight;` before the product of the two puts the
+    width in ecx and the height in edx. A field that is used directly
+    (no local for it) stays in esi through a later `if` (`pcx.c`
+    `bmp_Header` 0x56da80).
+  * Block layout with a result local: `if (!hit) { S } else { P;
+    return; }` puts P after all the code that follows in the enclosing
+    block. A label with one `goto` is moved inline. A condition with a
+    comma expression puts P inline. A `switch` on a local with a
+    constant value is not threaded (`guns.cpp` `VehCombat` 0x4523c0,
+    open).
+  * Stores of constants: when a store of constant B is before the last
+    store of constant A in the source, VC6 loads first (into eax) the
+    constant with more stores (`gpermute.cpp` `GMaterial_ResetStates`
+    0x5b3090, open).
+  * The inline budget of a function is used up in source order, and
+    dead inline calls (`int t = 0; if (t) { ... }`) use it too. An
+    inline function inside an inline function (the delete loop of
+    `ClearCinema` as `DeleteActors`) changes which destructor VC6
+    calls: the scalar deleting destructor in place of the destructor
+    and `operator delete`. A change of an inline function changes the
+    budget of each caller: do a check of all of them
+    (`cinema.cpp` `StartMissionEnd` 0x4ef500, `ShowCinemaImage`
+    0x4f0d70).
+  * A local for a value between a load and a store (`col = c->color;
+    g_CinemaColor = col;`) takes eax; the direct assignment after a
+    call takes ecx (`StartMissionEnd`).
+  * `v.z -= C` on a field of a local structure gives `sub $C`; `z - C`
+    on a local `int` gives `add $-C`, and each form with a local z is
+    made into the same code (`dlgitems.cpp` `ReturnFlag` 0x43e3d0,
+    open).
 
 ## The translation units
 
