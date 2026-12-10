@@ -394,16 +394,23 @@ inline void SendPlayerState(OBJECT *obj, int kind)
     }
 }
 
-// 0x447af0: near: one byte. Refuels and rearms the helicopter of the player.
-// Two locals with the value of g_Replay (`replay` for the first test,
-// `client` for the test in the else) keep retail's second test: the size and
-// all instructions are retail's. What is left: the `jne` of the first test
-// goes to the `cmp` after the second test, retail's goes to the second test
-// (75 45 / 75 49). Tried without result: one local (VC6 drops the second
-// test fully), g_Replay read again in the else or in the two tests (other
-// registers), an unsigned `client`, `client = replay != 0`, `host =
-// !replay`, a ternary, the reversed condition with the branches exchanged,
-// a `switch (replay)` that falls through, an inline function for the block.
+// near (FarpRefuel): one byte. Two locals with the value of g_Replay
+// (`replay` for the first test, `client` for the test in the else) keep
+// retail's second test: the size and all instructions are retail's. What is
+// left: the `jne` of the first test goes to the `cmp` after the second
+// test, retail's goes to the second test (75 45 / 75 49). VC6 moves only
+// this jump past the test (it knows there that the register is not zero).
+// Tried without result: one local (VC6 drops the second test fully),
+// g_Replay read again in the else or in the two tests (other registers),
+// an unsigned `client`, `client = replay != 0`, `host = !replay`, a
+// ternary, the reversed condition with the branches exchanged, a `switch
+// (replay)` that falls through, an inline function for the block.
+// Wave 5, without result: `return 0` at the end of the first block in the
+// place of the else (same code), a dead branch that sets `client` (same
+// code), a flag `host` for the first three tests, inline functions for
+// the two conditions, an unsigned local with `< 1` or `> 0`, `replay &
+// -1`, a bool. The direct globals without locals give other registers.
+// 0x447af0: refuels and rearms the helicopter of the player.
 int FarpRefuel(OBJECT *obj)
 {
     if (obj == g_PlayerState.player) {
@@ -909,13 +916,11 @@ void FarpCheckPlayer(OBJECT *obj)
         FarpArrive(obj);
 }
 
-// 0x448bc0: near: retail keeps the object in ecx and dx in esi (registers).
-// The distance of the player to the nearest other FARP, in its
+// 0x448bc0: the distance of the player to the nearest other FARP, in its
 // radii (16.16); 0x7fffffff when there is none. The length is in x and y
-// only (1/256 of the units, in the FPU).
-// Tried in the m7 round, without result: dx, dy and len in the block of
-// the loop, o as the first local, other names for o, the order of the loop
-// steps.
+// only (1/256 of the units, in the FPU). The differences go into the
+// fields of v and are shifted there: locals for them give other registers
+// (the object in esi, not in ecx).
 int FarpDistance(OBJECT *obj)
 {
     int i;
@@ -925,8 +930,6 @@ int FarpDistance(OBJECT *obj)
     int z;
     OBJECT *o;
     unsigned int min;
-    unsigned int dx;
-    unsigned int dy;
     int len;
     int found;
     VECTOR v;
@@ -941,13 +944,13 @@ int FarpDistance(OBJECT *obj)
         for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
             if (o->used != g_FarpDef || o == g_FarpObject)
                 continue;
-            dx = abs(x - o->pos.x);
-            dy = abs(y - o->pos.y);
-            if (dx > min || dy > min)
+            v.x = abs(x - o->pos.x);
+            v.y = abs(y - o->pos.y);
+            if ((unsigned int)v.x > min || (unsigned int)v.y > min)
                 continue;
             v.z = z - o->pos.z;
-            v.x = (int)dx >> 8;
-            v.y = (int)dy >> 8;
+            v.x >>= 8;
+            v.y >>= 8;
             len = FixedMul(v.x, v.x) + FixedMul(v.y, v.y);
             __asm {
                 fild len
@@ -969,8 +972,8 @@ int FarpDistance(OBJECT *obj)
 
 // 0x448cf0: the nearest FARP to pos (not the FARP of the player); pos
 // becomes its place. 0 if there is none.
-// near: retail loads pos->y first (the order of the first loads). Tried: the
-// orders of the three loads and of *found = 0, a VECTOR copy of pos.
+// The pointer of the loop is set before `*found = 0`, not in the `for`
+// statement: this gives retail's order of the first loads.
 int FarpCheck(VECTOR *pos, OBJECT **found)
 {
     int i;
@@ -985,9 +988,10 @@ int FarpCheck(VECTOR *pos, OBJECT **found)
     x = pos->x;
     y = pos->y;
     z = pos->z;
+    o = g_Objects2;
     *found = 0;
     best = 0xffffffff;
-    for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+    for (i = 0; i < g_NumObjects2; i++, o++) {
         if (o->used != g_FarpDef || o == g_FarpObject)
             continue;
         dist = abs(x - o->pos.x);

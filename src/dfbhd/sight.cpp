@@ -31,7 +31,7 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 extern "C" {
 void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
-int PointInTriangle(int *p, short *idx, short *verts, unsigned char axes); // 0x4192f0 (chardefs.cpp)
+int PointInTriangle(int *p, short *idx, short *verts, int axes); // 0x4192f0 (chardefs.cpp)
 void Error(char *message);                                   // 0x4c5ee0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 int RayObjectsNear(OBJECT *objs, int count, RAY *ray);
@@ -117,7 +117,36 @@ inline int FixedMulDiv(int a, int b, int c)
 }
 #pragma warning(default: 4035)
 
-// near: 34 bytes over (the registers, the order of the tests).
+// A point of the world in the axes of a part: the inverse matrix inv of
+// the part (2.22) by the point, with the translation.
+inline void PointToModel(VECTOR *in, MATRIX *inv, VECTOR *out)
+{
+    VECTOR v;
+
+    v.x = inv->m[3] + in->x;
+    v.y = in->y + inv->m[7];
+    v.z = in->z + inv->m[11];
+    out->x = DotV22R(&inv->m[0], &v);
+    out->y = DotV22R(&inv->m[4], &v);
+    out->z = DotV22R(&inv->m[8], &v);
+}
+
+// near: the same size and instructions as retail but for two things.
+// (1) The second PointToModel (retail 0x4198a1): retail has inv.m[3] in ecx
+// and ray->end.x in edi (`add %edi,%ecx`), ours has them exchanged. The
+// first one agrees only with the inline function (two vectors a and b in
+// the function give the exchange in the two places). No change from: the
+// order of the operands, `v.x = inv->m[3]; v.x += in->x;`, the order of
+// the parameters of the inline function, another name for inv.
+// (2) The stack slots. Retail, from the top: the three slots of the asm
+// functions, d (-0x18), s0 (-0x24), the slot of the asm operand (-0x28),
+// s1 (-0x34), dir (-0x40), f, part, r/p, hit (-0x58), v of the second
+// PointToModel (-0x64), i, e1, one more, v of the first one (-0x7c). Ours:
+// s0, s1, d, hit, dir, the asm operand, f, part, r/p, e1, v, i. Thus d and
+// the asm operand are higher and hit and e1 lower in retail. No change
+// from: the order of the declarations, the names v1..v5 for the vectors.
+// Not tried: locals in the blocks that use them, inline functions for the
+// point of the hit and for the checked division.
 // 0x4194b0: the nearest hit of the line ray with the faces of the meshes
 // of the objects (the bounding sphere first): ray->t is the distance,
 // with the face, its kind, the object and the part. Returns the distance,
@@ -125,24 +154,23 @@ inline int FixedMulDiv(int a, int b, int c)
 int RayObjectsNear(OBJECT *objs, int count, RAY *ray)
 {
     int i;
-    OBJECT *o;
     int r;
-    int x, y, z;
     int t;
+    int px, py, pz;
+    int dx, dy;
+    MATRIX *(*fn)(MESH *, OBJECT *, int);
     VECTOR d;
     MODEL *model;
-    MESH *mesh;
     MATRIX *mats;
     MESHPART *part;
     MESHFACE *face;
     int p;
+    int np;
     int f;
     short *n;
     int d0, d1;
     int e0, e1;
     int minx, maxx, miny, maxy, minz, maxz;
-    VECTOR a;
-    VECTOR b;
     VECTOR s0;
     VECTOR s1;
     VECTOR dir;
@@ -150,71 +178,69 @@ int RayObjectsNear(OBJECT *objs, int count, RAY *ray)
     MATRIX inv;
     char text[0x50];
 
+    i = ray->hit = 0;
     ray->t = ray->len;
-    ray->hit = 0;
-    for (i = 0, o = objs; i < count; i++, o++) {
-        if (!o->used || !(r = o->radius))
+    for (; i < count; i++, objs++) {
+        if (!objs->used || !(r = objs->radius))
             continue;
-        x = o->pos.x;
-        if (ray->min.x > x + r || x - r > ray->max.x)
+        if (ray->min.x > objs->pos.x + r || ray->max.x < objs->pos.x - r)
             continue;
-        y = o->pos.y;
-        if (ray->min.y > y + r || y - r > ray->max.y)
+        if (ray->min.y > objs->pos.y + r || ray->max.y < objs->pos.y - r)
             continue;
-        z = o->pos.z;
-        if (ray->min.z > r + z || z - r > ray->max.z)
+        if (ray->min.z > r + objs->pos.z || ray->max.z < objs->pos.z - r)
             continue;
-        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
             continue;
-        d.x = x - ray->start.x;
-        d.y = y - ray->start.y;
-        d.z = z - ray->start.z;
+        d.x = objs->pos.x - ray->start.x;
+        d.y = objs->pos.y - ray->start.y;
+        d.z = objs->pos.z - ray->start.z;
         t = DotV16(&d, &ray->dir);
-        if (Distance(abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x),
-                     abs(ray->start.y + FixedMul(t, ray->dir.y) - o->pos.y),
-                     abs(ray->start.z + FixedMul(t, ray->dir.z) - o->pos.z)) > r)
+        px = FixedMul(t, ray->dir.x) + ray->start.x;
+        py = ray->start.y + FixedMul(t, ray->dir.y);
+        pz = ray->start.z + FixedMul(t, ray->dir.z);
+        dx = abs(px - objs->pos.x);
+        dy = abs(py - objs->pos.y);
+        if (Distance(dx, dy, abs(pz - objs->pos.z)) > r)
             continue;
-        model = o->model;
+        model = objs->model;
         if (!model)
             continue;
-        mats = model->matrix(model->mesh, o, 0);
+        fn = model->matrix;
+        mats = fn(model->mesh, objs, 0);
         if (mats) {
-            mesh = model->mesh;
-            for (p = 0, part = mesh->parts; p < mesh->numparts; p++, mats++, part++) {
+            np = model->mesh->numparts;
+            part = model->mesh->parts;
+            for (p = 0; p < np; p++, mats++, part++) {
                 if (mats->m[15] & 1)
                     continue;
                 InvertMatrix(mats, &inv);
-                a.x = inv.m[3] + ray->start.x;
-                a.y = ray->start.y + inv.m[7];
-                a.z = ray->start.z + inv.m[11];
-                s0.x = DotV22R(&inv.m[0], &a);
-                s0.y = DotV22R(&inv.m[4], &a);
-                s0.z = DotV22R(&inv.m[8], &a);
-                b.x = inv.m[3] + ray->end.x;
-                b.y = ray->end.y + inv.m[7];
-                b.z = ray->end.z + inv.m[11];
-                s1.x = DotV22R(&inv.m[0], &b);
-                s1.y = DotV22R(&inv.m[4], &b);
-                s1.z = DotV22R(&inv.m[8], &b);
+                PointToModel(&ray->start, &inv, &s0);
+                PointToModel(&ray->end, &inv, &s1);
                 TransformDir(&inv, &ray->dir, &dir);
-                minx = s0.x <= s1.x ? s0.x : s1.x;
-                maxx = s0.x >= s1.x ? s0.x : s1.x;
-                miny = s0.y <= s1.y ? s0.y : s1.y;
-                maxy = s0.y >= s1.y ? s0.y : s1.y;
-                minz = s0.z <= s1.z ? s0.z : s1.z;
-                maxz = s0.z >= s1.z ? s0.z : s1.z;
-                for (f = 0, face = part->faces; f < part->numfaces; f++, face++) {
-                    if (minx > FACEI(face, 0x10) || FACEI(face, 0xc) > maxx || miny > FACEI(face, 0x18)
-                        || FACEI(face, 0x14) > maxy || minz > FACEI(face, 0x20) || FACEI(face, 0x1c) > maxz
+                minx = s0.x < s1.x ? s0.x : s1.x;
+                maxx = s0.x > s1.x ? s0.x : s1.x;
+                miny = s0.y < s1.y ? s0.y : s1.y;
+                maxy = s0.y > s1.y ? s0.y : s1.y;
+                minz = s0.z < s1.z ? s0.z : s1.z;
+                maxz = s0.z > s1.z ? s0.z : s1.z;
+                face = part->faces;
+                for (f = 0; f < part->numfaces; f++, face++) {
+                    if (minx > FACEI(face, 0x10) || maxx < FACEI(face, 0xc) || miny > FACEI(face, 0x18)
+                        || maxy < FACEI(face, 0x14) || minz > FACEI(face, 0x20) || maxz < FACEI(face, 0x1c)
                         || (FACEI(face, 0x24) & 2) || (!ray->to && face->kind == 0x10))
                         continue;
                     n = PARTNORMALS(part) + *(short *)((char *)face + 6) * 4;
                     d0 = FACEI(face, 8) + DotS14(n, &s0);
                     d1 = FACEI(face, 8) + DotS14(n, &s1);
-                    if (d0 < 1 ? d1 > 0 : d1 < 1) {
+                    if (d0 <= 0) {
+                        if (d1 <= 0)
+                            continue;
+                    } else if (d1 > 0)
+                        continue;
+                    {
                         e0 = abs(d0);
                         e1 = abs(d1) + e0;
-                        if (e1 < e0) {
+                        if (e0 > e1) {
                             sprintf(text, "Check Divide Error: %i / %i", e0, e1);
                             Error(text);
                             t = 0x40000000;
@@ -223,12 +249,12 @@ int RayObjectsNear(OBJECT *objs, int count, RAY *ray)
                         hit[0] = FixedMul(t, dir.x) + s0.x;
                         hit[1] = FixedMul(t, dir.y) + s0.y;
                         hit[2] = FixedMul(t, dir.z) + s0.z;
-                        if (PointInTriangle(hit, (short *)face, (short *)part->verts, (unsigned char)n[3]) && t < ray->t) {
+                        if (PointInTriangle(hit, (short *)face, (short *)part->verts, n[3]) && t < ray->t) {
                             ray->faceflags = FACEI(face, 0x24);
+                            ray->facekind = (unsigned char)face->kind;
                             ray->hit = 1;
                             ray->t = t;
                             ray->index = i;
-                            ray->facekind = (unsigned char)face->kind;
                             ray->part = p;
                         }
                     }
@@ -236,36 +262,36 @@ int RayObjectsNear(OBJECT *objs, int count, RAY *ray)
             }
         }
     }
-    if (!ray->hit)
-        return 0;
-    return ray->t;
+    if (ray->hit)
+        return ray->t;
+    return 0;
 }
 
-// near: 11 bytes over (as RayObjectsNear).
+// near: the two differences of RayObjectsNear and no other (the second
+// PointToModel at retail 0x419f91, and the stack slots).
 // 0x419ba0: the first hit of the line ray with the faces of the meshes of
 // the objects; 0 when one is hit (ray->t and the face as RayObjectsNear),
 // else 1.
 int RayObjects(OBJECT *objs, int count, RAY *ray)
 {
     int i;
-    OBJECT *o;
     int r;
-    int x, y, z;
     int t;
+    int px, py, pz;
+    int dx, dy;
+    MATRIX *(*fn)(MESH *, OBJECT *, int);
     VECTOR d;
     MODEL *model;
-    MESH *mesh;
     MATRIX *mats;
     MESHPART *part;
     MESHFACE *face;
     int p;
+    int np;
     int f;
     short *n;
     int d0, d1;
     int e0, e1;
     int minx, maxx, miny, maxy, minz, maxz;
-    VECTOR a;
-    VECTOR b;
     VECTOR s0;
     VECTOR s1;
     VECTOR dir;
@@ -273,67 +299,67 @@ int RayObjects(OBJECT *objs, int count, RAY *ray)
     MATRIX inv;
     char text[0x50];
 
-    for (i = 0, o = objs; i < count; i++, o++) {
-        if (!o->used || !(r = o->radius))
+    i = ray->hit = 0;
+    ray->t = ray->len;
+    for (; i < count; i++, objs++) {
+        if (!objs->used || !(r = objs->radius))
             continue;
-        x = o->pos.x;
-        if (ray->min.x > x + r || x - r > ray->max.x)
+        if (ray->min.x > objs->pos.x + r || ray->max.x < objs->pos.x - r)
             continue;
-        y = o->pos.y;
-        if (ray->min.y > y + r || y - r > ray->max.y)
+        if (ray->min.y > objs->pos.y + r || ray->max.y < objs->pos.y - r)
             continue;
-        z = o->pos.z;
-        if (ray->min.z > r + z || z - r > ray->max.z)
+        if (ray->min.z > r + objs->pos.z || ray->max.z < objs->pos.z - r)
             continue;
-        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
             continue;
-        d.x = x - ray->start.x;
-        d.y = y - ray->start.y;
-        d.z = z - ray->start.z;
+        d.x = objs->pos.x - ray->start.x;
+        d.y = objs->pos.y - ray->start.y;
+        d.z = objs->pos.z - ray->start.z;
         t = DotV16(&d, &ray->dir);
-        if (Distance(abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x),
-                     abs(ray->start.y + FixedMul(t, ray->dir.y) - o->pos.y),
-                     abs(ray->start.z + FixedMul(t, ray->dir.z) - o->pos.z)) > r)
+        px = FixedMul(t, ray->dir.x) + ray->start.x;
+        py = ray->start.y + FixedMul(t, ray->dir.y);
+        pz = ray->start.z + FixedMul(t, ray->dir.z);
+        dx = abs(px - objs->pos.x);
+        dy = abs(py - objs->pos.y);
+        if (Distance(dx, dy, abs(pz - objs->pos.z)) > r)
             continue;
-        model = o->model;
-        mats = model->matrix(model->mesh, o, 0);
+        model = objs->model;
+        fn = model->matrix;
+        mats = fn(model->mesh, objs, 0);
         if (mats) {
-            mesh = model->mesh;
-            for (p = 0, part = mesh->parts; p < mesh->numparts; p++, mats++, part++) {
+            np = model->mesh->numparts;
+            part = model->mesh->parts;
+            for (p = 0; p < np; p++, mats++, part++) {
                 if (mats->m[15] & 1)
                     continue;
                 InvertMatrix(mats, &inv);
-                a.x = inv.m[3] + ray->start.x;
-                a.y = ray->start.y + inv.m[7];
-                a.z = ray->start.z + inv.m[11];
-                s0.x = DotV22R(&inv.m[0], &a);
-                s0.y = DotV22R(&inv.m[4], &a);
-                s0.z = DotV22R(&inv.m[8], &a);
-                b.x = inv.m[3] + ray->end.x;
-                b.y = ray->end.y + inv.m[7];
-                b.z = ray->end.z + inv.m[11];
-                s1.x = DotV22R(&inv.m[0], &b);
-                s1.y = DotV22R(&inv.m[4], &b);
-                s1.z = DotV22R(&inv.m[8], &b);
+                PointToModel(&ray->start, &inv, &s0);
+                PointToModel(&ray->end, &inv, &s1);
                 TransformDir(&inv, &ray->dir, &dir);
-                minx = s0.x <= s1.x ? s0.x : s1.x;
-                maxx = s0.x >= s1.x ? s0.x : s1.x;
-                miny = s0.y <= s1.y ? s0.y : s1.y;
-                maxy = s0.y >= s1.y ? s0.y : s1.y;
-                minz = s0.z <= s1.z ? s0.z : s1.z;
-                maxz = s0.z >= s1.z ? s0.z : s1.z;
-                for (f = 0, face = part->faces; f < part->numfaces; f++, face++) {
-                    if (minx > FACEI(face, 0x10) || FACEI(face, 0xc) > maxx || miny > FACEI(face, 0x18)
-                        || FACEI(face, 0x14) > maxy || minz > FACEI(face, 0x20) || FACEI(face, 0x1c) > maxz
+                minx = s0.x < s1.x ? s0.x : s1.x;
+                maxx = s0.x > s1.x ? s0.x : s1.x;
+                miny = s0.y < s1.y ? s0.y : s1.y;
+                maxy = s0.y > s1.y ? s0.y : s1.y;
+                minz = s0.z < s1.z ? s0.z : s1.z;
+                maxz = s0.z > s1.z ? s0.z : s1.z;
+                face = part->faces;
+                for (f = 0; f < part->numfaces; f++, face++) {
+                    if (minx > FACEI(face, 0x10) || maxx < FACEI(face, 0xc) || miny > FACEI(face, 0x18)
+                        || maxy < FACEI(face, 0x14) || minz > FACEI(face, 0x20) || maxz < FACEI(face, 0x1c)
                         || (FACEI(face, 0x24) & 2) || (!ray->to && face->kind == 0x10))
                         continue;
                     n = PARTNORMALS(part) + *(short *)((char *)face + 6) * 4;
                     d0 = FACEI(face, 8) + DotS14(n, &s0);
                     d1 = FACEI(face, 8) + DotS14(n, &s1);
-                    if (d0 < 1 ? d1 > 0 : d1 < 1) {
+                    if (d0 <= 0) {
+                        if (d1 <= 0)
+                            continue;
+                    } else if (d1 > 0)
+                        continue;
+                    {
                         e0 = abs(d0);
                         e1 = abs(d1) + e0;
-                        if (e1 < e0) {
+                        if (e0 > e1) {
                             sprintf(text, "Check Divide Error: %i / %i", e0, e1);
                             Error(text);
                             t = 0x40000000;
@@ -342,12 +368,12 @@ int RayObjects(OBJECT *objs, int count, RAY *ray)
                         hit[0] = FixedMul(t, dir.x) + s0.x;
                         hit[1] = FixedMul(t, dir.y) + s0.y;
                         hit[2] = FixedMul(t, dir.z) + s0.z;
-                        if (PointInTriangle(hit, (short *)face, (short *)part->verts, (unsigned char)n[3])) {
+                        if (PointInTriangle(hit, (short *)face, (short *)part->verts, n[3])) {
                             ray->faceflags = FACEI(face, 0x24);
+                            ray->facekind = (unsigned char)face->kind;
                             ray->t = t;
                             ray->hit = 1;
                             ray->index = i;
-                            ray->facekind = (unsigned char)face->kind;
                             ray->part = p;
                             return 0;
                         }
@@ -364,6 +390,8 @@ int RayObjects(OBJECT *objs, int count, RAY *ray)
 // + the number of things (objects, water) that the line passes through.
 int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
 {
+    int inv;
+    VECTOR dir;
     int len;
     int dy;
     int dz;
@@ -380,13 +408,14 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
         return 1;
     if (len > g_Sky.fogdist)
         return 0;
-    ray.len = len;
-    len = FixedDiv(0x10000, len);
-    ray.dir.x = FixedMul(dx, len);
-    ray.dir.y = FixedMul(dy, len);
-    ray.dir.z = FixedMul(dz, len);
+    inv = FixedDiv(0x10000, len);
+    dir.x = FixedMul(dx, inv);
+    dir.y = FixedMul(dy, inv);
+    dir.z = FixedMul(dz, inv);
     ray.start = *a;
     ray.end = *b;
+    ray.dir = dir;
+    ray.len = len;
     ray.from = from;
     ray.to = to;
     ray.fromholder = from->holder;
@@ -414,11 +443,12 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
     }
     if (!(from->flags & 0x10) && !(to->flags & 0x10) && !TerrainSight(a, b, 0))
         return 3;
-    if (!(n = RayObjects(g_Objects2, g_NumObjects2, &ray)))
+    if (!(m = RayObjects(g_Objects2, g_NumObjects2, &ray)))
         return -ray.t;
+    n = m - 1;
     if (!(m = RayObjects(g_ObjectsB, g_NumObjectsB, &ray)))
         return -ray.t;
-    n = n - 1 + m;
+    n = n + m - 1;
     if (g_Sky.water && (a->z <= g_Sky.water || b->z <= g_Sky.water))
         n++;
     return n + 1;
@@ -426,16 +456,11 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
 
 // 0x41a490: the same test for a shot from from at a to b, against the
 // terrain along the line (TerrainRay), to at most 50 units.
-// near: retail keeps len (and the operand of ISqrt) in a new slot -0x4 and
-// a in ebx; here VC6 puts len into the slot of the parameter a (a is in
-// esi). A dead use of &len ("{ int t = 0; if (t) f(&len); }") gives
-// retail's frame and halves the difference, but len then stays in the slot
-// of a and the operand of ISqrt goes to -0x10. Tried: other names, len
-// declared last, the asm of ISqrt written on len, a local for the sum.
 int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
 {
-    int len;
+    int inv;
     VECTOR dir;
+    int len;
     int dy;
     int dx;
     int dz;
@@ -451,14 +476,14 @@ int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
         return 1;
     if (len >= 0x3200000)
         return 0;
-    ray.len = len;
-    len = FixedDiv(0x10000, len);
-    dir.x = FixedMul(dx, len);
-    dir.y = FixedMul(dy, len);
-    dir.z = FixedMul(dz, len);
+    inv = FixedDiv(0x10000, len);
+    dir.x = FixedMul(dx, inv);
+    dir.y = FixedMul(dy, inv);
+    dir.z = FixedMul(dz, inv);
     ray.start = *a;
     ray.end = *b;
     ray.dir = dir;
+    ray.len = len;
     ray.from = from;
     ray.unknown48 = unknown;
     if (ray.start.x < ray.end.x) {
@@ -482,13 +507,14 @@ int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
         ray.min.z = ray.end.z;
         ray.max.z = ray.start.z;
     }
-    if (!(from->flags & 0x10) && (n = TerrainRay(a, &dir, ray.len)) != 1)
+    if (!(from->flags & 0x10) && (n = TerrainRay(a, &dir, len)) != 1)
         return n;
-    if (!(n = RayObjects(g_Objects2, g_NumObjects2, &ray)))
+    if (!(m = RayObjects(g_Objects2, g_NumObjects2, &ray)))
         return -ray.t;
+    n = m - 1;
     if (!(m = RayObjects(g_ObjectsB, g_NumObjectsB, &ray)))
         return -ray.t;
-    n = n - 1 + m - 1;
+    n = n + m - 1;
     if (g_Sky.water && (a->z <= g_Sky.water || b->z <= g_Sky.water))
         n++;
     return n + 1;

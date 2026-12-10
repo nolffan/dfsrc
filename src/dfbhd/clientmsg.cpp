@@ -1966,9 +1966,9 @@ void MsgObjSide(int from, short *msg)
 
 // 0x421d90: the counter of an object (a timer that the HUD shows): the
 // client keeps the one of the nearest object.
-// near: retail loads time again from its stack slot; ours copies the
-// register. Tried: a block local copy of time, a cast of time, the last
-// test written the other way (`if (ok) ...; else return;`): no change.
+// The volatile read of time after the two calls gives retail's second load
+// of time from its stack slot (without it VC6 copies the register). The
+// kind is stored before the state: this gives retail's registers at the end.
 void MsgCounter(int from, char *msg)
 {
     char *p = msg;
@@ -1997,10 +1997,10 @@ void MsgCounter(int from, char *msg)
         d2 = Distance(dx, dy, dz);
         if (d1 < d2 || d2 > 0x140000)
             return;
-        g_CounterTime3 = time * 0x3e;
+        g_CounterTime3 = *(volatile int *)&time * 0x3e;
     }
-    g_CounterState = state;
     g_CounterKind = kind;
+    g_CounterState = state;
     g_CounterObj = obj;
     g_CounterTime = time * 0x3e;
     g_CounterTime2 = time2 * 0x3e;

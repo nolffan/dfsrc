@@ -1497,6 +1497,88 @@ file.
     a member of a VECTOR local it does not (`models.cpp` `SunOnWater`
     0x50edd0).
 
+* Facts of wave 5 (`sight.cpp`, `mapfile.cpp`, `texcache.cpp`):
+  * A value that `__asm` inline functions use and that the function also
+    keeps across a call: two locals give retail's frame (`len` in a
+    register, `inv = FixedDiv(0x10000, len)` in the stack slot), with a
+    local `VECTOR dir` that the function copies into the ray (`ray.dir =
+    dir; ray.len = len;`) (`LineOfFire` 0x41a490, `LineOfSight`
+    0x41a270).
+  * `if (!(m = f())) return 0; n = m - 1; if (!(m = g())) return 0; n = n
+    + m - 1;` gives `lea -0x1(%eax),%esi` before the second call. `n = n
+    - 1 + m - 1` in one expression becomes one `lea -0x2` (`LineOfSight`).
+  * A chain `i = ray->hit = 0;` as the first statement gives the zero
+    register first (`%ecx`) and a compare of the count in memory; it
+    also changes the scratch registers of the later code. `i = 0` and a
+    separate `ray->hit = 0` store `i` first (`RayObjects` 0x419ba0).
+  * Retail calls a small static function that VC6 puts in line at /Ob2:
+    `#pragma auto_inline(off)` before the function (above its address
+    comment) and `#pragma auto_inline(on)` after it give the call
+    (`WriteSaveGame` 0x470200 and its two section writers).
+  * Locals of a block get their stack slots in the order of their
+    declarations in the block. The first gets the slot of a parameter
+    that is dead at that point, the next get -4 and -8. A local of the
+    function level comes after them (`WriteSaveGame`).
+  * `if (p) { ... } if (!p || w != m) FAIL;` gives retail's jump of the
+    failed allocation to the shared failure block. `if (!p) FAIL;` first
+    makes a second copy of the block (`WriteSaveGame`).
+  * A `push %edi` after the first test, with the tested byte in `%cl` and
+    the value in `%eax`: the body of the `if` is an inline function
+    (`CtrlValue` 0x4fc350: `r = CtrlInt(c, time) * (1.0f / 255.0f)`).
+  * An inline function that returns `float` (each `return` has its own
+    cast of an int) gives the store of the int before the conditional
+    jump (`mov %edi,0x8(%ebp); jne`); an inline function that returns
+    `int` with the cast in the caller gives the store after the jump
+    (`CtrlValueNow` 0x4fc3f0).
+  * `#pragma optimize("s", on)` or `("t", off)` keeps the difference `end
+    - p` of a loop `while (end - p > 0)` out of a down counter, but it
+    also changes the other code of the function (8 bytes less in
+    `MsgRemoveObjects` 0x4227c0). Eight more source forms of the loop
+    (a `for (;;)` with a local for the difference, inline functions for
+    the test and the read, a structure for the cursor, a `short *`
+    cursor, `memcpy` for the read, `msg + len - p`, the step in a
+    local) all give the down counter.
+  * A local for a difference that goes into a field of a vector in the
+    frame (`dx = abs(...); v.x = dx >> 8;`) takes a callee-saved register
+    before the pointer of the loop. `v.x = abs(...); ... v.x >>= 8;`
+    (the field is the variable) gives retail's registers: the pointer in
+    `%ecx` and the value in `%esi`, which retail saves late (`push %esi`
+    before the loop) (`FarpDistance` 0x448bc0).
+  * The pointer of a loop that is set between the first statements (`z =
+    pos->z; o = g_Objects2; *found = 0;`) and not in the `for` statement
+    changes the order of the first loads and stores (`FarpCheck`
+    0x448cf0).
+  * `for (i = 0; i < 48 && i < g_Count; i++)` compares the global count at
+    the top of each pass and the constant bound at the bottom. The other
+    order of the two conditions tests the count once before the loop
+    (`PrepareShadows` 0x534d30).
+  * A normalise or a dot product written as an inline function with
+    pointers (`VecNormalize(&r)`, `VecDot(&r, &v)`) gives copies of the
+    operands of the `__asm` inline functions into temporary slots and one
+    field of the vector in a register. The same code written in the
+    function reads the fields directly (`PrepareShadows`).
+  * An inner loop bound that is written again as its expression
+    (`g_NumShadows - 1`, not the local `n` of the outer loop) is tested
+    in each pass of the outer loop (`PrepareShadows`).
+  * The order of the declarations gives the stack slots; the order of the
+    first assignments gives the registers. Locals declared without
+    initialisers in the order of their slots and then set in another
+    order (`c = g_DialogChannels; found = 0; data = ...; channel = ...;`)
+    give retail's two loads through `%ecx` and the compare of a global
+    with the zero register of `found`, without a volatile read
+    (`PlayDialog` 0x4bda00). The 24 orders of declarations with
+    initialisers do not give this.
+  * The order of two stores of locals to globals at the end of a function
+    decides the scratch registers of the loads before them: `g_Kind =
+    kind; g_State = state;` loads the kind into `%ecx` while the state is
+    in `%edx`; VC6 can emit the store of the state first (`MsgCounter`
+    0x421d90).
+  * A second load of a local from its stack slot after calls, where VC6
+    would copy the register of the first load: a volatile read of the
+    local (`*(volatile int *)&time`) for the first use gives the two
+    loads; the local stays in its register before the calls
+    (`MsgCounter`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
