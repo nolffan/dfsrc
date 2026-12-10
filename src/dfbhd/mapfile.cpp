@@ -1256,13 +1256,10 @@ extern OBJECT g_Rounds[512];                                 // 0x983970 (rounds
 // with the places of the sections. A map .bmx gets a picture of the view
 // (.pcx). The result is 0, 1 when the game has no saves left, 3 when the
 // file cannot be made and 4 when a write fails.
-// near: ours is 230 bytes larger (the shared ends of the failures).
 unsigned char WriteSaveGame(char *name, char *slot)
 {
     HANDLE f;
-    char *p;
     DWORD n;
-    DWORD m;
     char *t;
     int lights[4];
     char header[0x428];
@@ -1310,87 +1307,153 @@ unsigned char WriteSaveGame(char *name, char *slot)
         SAVEFAIL
     if (!WriteTriggerSections(f, header))
         SAVEFAIL
-    SEC_SET(header, 0x208, g_NumTriggers, 0x18);
-    WriteFile(f, g_Triggers, m = g_NumTriggers * 0x18, &n, 0);
-    if (n != m)
-        SAVEFAIL
-    SEC_SET(header, 0x218, g_NumConds, 0x20);
-    WriteFile(f, g_Conds, m = g_NumConds * 0x20, &n, 0);
-    if (n != m)
-        SAVEFAIL
-    SEC_SET(header, 0x228, g_NumActions, 0x20);
-    WriteFile(f, g_Actions, m = g_NumActions * 0x20, &n, 0);
-    if (n != m)
-        SAVEFAIL
+    {
+        DWORD m;
+        DWORD w;
+
+        SEC_SET(header, 0x208, g_NumTriggers, 0x18);
+        WriteFile(f, g_Triggers, m = g_NumTriggers * 0x18, &w, 0);
+        if (w != m)
+            SAVEFAIL
+    }
+    {
+        DWORD m;
+        DWORD w;
+
+        SEC_SET(header, 0x218, g_NumConds, 0x20);
+        WriteFile(f, g_Conds, m = g_NumConds * 0x20, &w, 0);
+        if (w != m)
+            SAVEFAIL
+    }
+    {
+        DWORD m;
+        DWORD w;
+
+        SEC_SET(header, 0x228, g_NumActions, 0x20);
+        WriteFile(f, g_Actions, m = g_NumActions * 0x20, &w, 0);
+        if (w != m)
+            SAVEFAIL
+    }
     if (!WriteDoorsSection(f, header))
         SAVEFAIL
     if (!WriteRoundsSection(f, header))
         SAVEFAIL
     FIELD(&g_Stats, 0x7d, char)--;
-    SEC_SET(header, 0x278, 1, 0x84);
-    WriteFile(f, &g_Stats, 0x84, &m, 0);
-    if (m != 0x84)
-        SAVEFAIL
-    ScriptSave(script);
-    SEC_SET(header, 0x288, 1, sizeof(script));
-    WriteFile(f, script, sizeof(script), &m, 0);
-    if (m != sizeof(script))
-        SAVEFAIL
-    SaveRadio((RADIOMSG *)radio);
-    SEC_SET(header, 0x2a8, 1, sizeof(radio));
-    WriteFile(f, radio, sizeof(radio), &m, 0);
-    if (m != sizeof(radio))
-        SAVEFAIL
-    SaveMusic(music);
-    SEC_SET(header, 0x298, 1, sizeof(music));
-    WriteFile(f, music, sizeof(music), &m, 0);
-    if (m != sizeof(music))
-        SAVEFAIL
-    m = GetNodeVars(0);
-    SEC_SET(header, 0x2b8, 1, m);
-    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
-        GetNodeVars((int *)p);
-        WriteFile(f, p, m, &n, 0);
-        fmem_TempFree(p);
-        if (m != n)
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x278, 1, 0x84);
+        WriteFile(f, &g_Stats, 0x84, &m, 0);
+        if (m != 0x84)
             SAVEFAIL
+    }
+    ScriptSave(script);
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x288, 1, sizeof(script));
+        WriteFile(f, script, sizeof(script), &m, 0);
+        if (m != sizeof(script))
+            SAVEFAIL
+    }
+    SaveRadio((RADIOMSG *)radio);
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x2a8, 1, sizeof(radio));
+        WriteFile(f, radio, sizeof(radio), &m, 0);
+        if (m != sizeof(radio))
+            SAVEFAIL
+    }
+    SaveMusic(music);
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x298, 1, sizeof(music));
+        WriteFile(f, music, sizeof(music), &m, 0);
+        if (m != sizeof(music))
+            SAVEFAIL
+    }
+    {
+        DWORD m;
+        char *p;
+        DWORD w;
+
+        m = GetNodeVars(0);
+        SEC_SET(header, 0x2b8, 1, m);
+        if (m) {
+            p = (char *)fmem_TempAlloc(m);
+            if (p) {
+                GetNodeVars((int *)p);
+                WriteFile(f, p, m, &w, 0);
+                fmem_TempFree(p);
+            }
+            if (!p || w != m)
+                SAVEFAIL
+        }
     }
     if (!SaveHudState(f, header))
         SAVEFAIL
     GetSky(sky);
-    SEC_SET(header, 0x2d8, 1, sizeof(sky));
-    WriteFile(f, sky, sizeof(sky), &m, 0);
-    if (m != sizeof(sky))
-        SAVEFAIL
-    m = SaveTeams(0);
-    SEC_SET(header, 0x2f8, 1, m);
-    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
-        SaveTeams((TEAMSAVE *)p);
-        WriteFile(f, p, m, &n, 0);
-        fmem_TempFree(p);
-        if (m != n)
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x2d8, 1, sizeof(sky));
+        WriteFile(f, sky, sizeof(sky), &m, 0);
+        if (m != sizeof(sky))
             SAVEFAIL
     }
-    m = SaveBrains(0);
-    SEC_SET(header, 0x2e8, 1, m);
-    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
-        SaveBrains((BRAINSAVE *)p);
-        WriteFile(f, p, m, &n, 0);
-        fmem_TempFree(p);
-        if (m != n)
-            SAVEFAIL
+    {
+        DWORD m;
+        char *p;
+        DWORD w;
+
+        m = SaveTeams(0);
+        SEC_SET(header, 0x2f8, 1, m);
+        if (m) {
+            p = (char *)fmem_TempAlloc(m);
+            if (p) {
+                SaveTeams((TEAMSAVE *)p);
+                WriteFile(f, p, m, &w, 0);
+                fmem_TempFree(p);
+            }
+            if (!p || w != m)
+                SAVEFAIL
+        }
+    }
+    {
+        DWORD m;
+        char *p;
+        DWORD w;
+
+        m = SaveBrains(0);
+        SEC_SET(header, 0x2e8, 1, m);
+        if (m) {
+            p = (char *)fmem_TempAlloc(m);
+            if (p) {
+                SaveBrains((BRAINSAVE *)p);
+                WriteFile(f, p, m, &w, 0);
+                fmem_TempFree(p);
+            }
+            if (!p || w != m)
+                SAVEFAIL
+        }
     }
     GetLightScales(lights);
-    SEC_SET(header, 0x318, 1, sizeof(lights));
-    WriteFile(f, lights, sizeof(lights), &m, 0);
-    if (m != sizeof(lights))
-        SAVEFAIL
+    {
+        DWORD m;
+
+        SEC_SET(header, 0x318, 1, sizeof(lights));
+        WriteFile(f, lights, sizeof(lights), &m, 0);
+        if (m != sizeof(lights))
+            SAVEFAIL
+    }
     SetFilePointer(f, 0, 0, FILE_BEGIN);
     WriteFile(f, header, sizeof(header), &n, 0);
     if (n != sizeof(header))
         SAVEFAIL
     CloseHandle(f);
-    p = strstr(_strlwr(name), ".bmx");
+    char *p = strstr(_strlwr(name), ".bmx");
     if (p) {
         *p = 0;
         strcat(name, ".pcx");
@@ -1531,6 +1594,8 @@ int WriteTriggerSections(HANDLE f, char *header)
     return n == sizeof(g_TrigBits80e0d4) / 2;
 }
 
+// Retail calls this function from WriteSaveGame.
+#pragma auto_inline(off)
 // 0x471010: two blocks of the AI (0x80ecd8, 0x7fc8c8) at the end of f,
 // with their places in the header.
 int WriteAiSections(HANDLE f, char *header)
@@ -1549,6 +1614,8 @@ int WriteAiSections(HANDLE f, char *header)
     WriteFile(f, g_7fc8c8, sizeof(g_7fc8c8), &n, 0);
     return n == sizeof(g_7fc8c8);
 }
+
+#pragma auto_inline(on)
 
 // 0x4710c0: the section of the ammunition of the player (one record of
 // 0x550 bytes; see ReadAmmoSection).
@@ -1579,6 +1646,8 @@ int WriteAmmoSection(HANDLE f, char *header)
     return n == sizeof(s);
 }
 
+// Retail calls this function from WriteSaveGame.
+#pragma auto_inline(off)
 // 0x4711a0: the 250 weapons of the player (the definitions as their ids,
 // the owner as the number of the player).
 int WriteWeaponsSection(HANDLE f, char *header)
@@ -1599,6 +1668,8 @@ int WriteWeaponsSection(HANDLE f, char *header)
     WriteFile(f, w, sizeof(w), &n, 0);
     return n == sizeof(w);
 }
+
+#pragma auto_inline(on)
 
 // 0x471270: the states of the 0x9600 doors (opening as open, closing as
 // closed).
