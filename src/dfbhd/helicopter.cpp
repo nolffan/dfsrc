@@ -1239,8 +1239,7 @@ void OrthoMatrix(MATRIX *m);                                 // 0x55fb10 (fixmat
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
 }
 
-extern "C++" int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
-extern "C++" PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C++" int g_9f212c;                                         // 0x9f212c (links.cpp)
 extern "C++" int g_9f2174;                                         // 0x9f2174, the flight model is simple
 extern "C++" int g_9f2178;                                         // 0x9f2178

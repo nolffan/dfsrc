@@ -680,7 +680,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
 extern int g_Unknown9f3680;                                  // 0x9f3680
-extern int g_CamMode;                                        // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" {
 int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500 (dlgitems.cpp)
 VECTOR *Hook467950(OBJECT *obj, int a, int b);               // 0x467950 (main.cpp)

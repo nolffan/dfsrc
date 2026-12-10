@@ -117,7 +117,7 @@ extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f212c;                                         // 0x9f212c
-extern int g_CamMode;                                         // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_MissionsOver;                                   // 0x9f52bc
 #define g_SysWidth (g_Sys.screenW)                           // 0xf65520 (nlib.h)
 #define g_SysHeight (g_Sys.screenH)                          // 0xf65524

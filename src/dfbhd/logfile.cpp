@@ -18,7 +18,7 @@ extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.c
 extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
 #define g_PlayerRefs (*(HUDPLAYERREF **)&g_ClientStats2)
 extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
-extern PLACE g_CamPlace;                                     // 0x7f2dd8
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 #define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
 extern int g_Unknown9fb3f8;                                  // 0x9fb3f8 (gameloop.cpp)

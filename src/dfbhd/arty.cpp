@@ -51,7 +51,7 @@ void EwepInit(OBJECT *obj, int event, int arg);
 void EwepUpdate(OBJECT *obj, int event, int arg);
 extern "C" void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
 extern "C" void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
-extern int g_CamMode;                                         // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;

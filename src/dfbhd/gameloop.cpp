@@ -322,7 +322,7 @@ extern unsigned short g_7c7248;                              // 0x7c7248 (client
 #define g_Unknown7c7248 (*(short *)&g_7c7248)
 extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
 #define g_Unknown7c7246 (*(short *)&g_7c7246)
-extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_ShutDown;                                  // 0x95baf0
 extern TEXTRES *g_MenuTexts;                                      // 0x95b8d4
 extern TEXTRES *g_MenuTexts2;                                     // 0x95b8d8
@@ -1823,9 +1823,6 @@ extern "C++" {
 void Ghw_SetZ(float z);                                      // 0x5a9d50 (glib.h)
 void DrawScopeRing(void);                                    // 0x52c470 (shaders.cpp)
 }
-extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
-extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
-extern int g_CamAngle;                                       // 0x7f2e08 (rotor.cpp)
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 #define g_CamRect ((int *)(g_Camera + 0x24))                 // 0x715954: left, top, right, bottom
 #define g_CamFov (*(int *)(g_Camera + 0x3c))                 // 0x71596c

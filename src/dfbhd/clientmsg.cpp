@@ -200,7 +200,7 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_GameState4;                                     // 0x7c71e8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_872360;                                         // 0x872360
-extern int g_CamMode;                                      // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 
 // g_96c76c: a field of g_PlayerState (player.h)
 extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)

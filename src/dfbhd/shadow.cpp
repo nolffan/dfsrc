@@ -25,7 +25,7 @@ void FlushObjects(void);                                     // 0x4f9e40 (render
 }
 void Unknown4fb880(D3DVECTOR *dir, float size);              // 0x4fb880 (texcache.cpp)
 
-extern int g_CamMode;                                         // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 extern int g_ShadowDetail;                                   // 0x9f20c4
 
@@ -1323,7 +1323,6 @@ void DrawSightLines(void);                                   // 0x488e20 (player
 void DrawTerrainLitAt(float sx, float sy);                   // 0x542af0 (tiles.cpp: int there)
 }
 void DrawScopeRing(void);                                    // 0x52c470 (shaders.cpp)
-extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
 #define g_96c4bc (g_PlayerState.unknown22c)                  // 0x96c4bc
 
 // The view of the camera of the renderer (CINEVIEW of cinema.cpp).
@@ -1466,7 +1465,6 @@ void *fmem_TempAlloc(int size);                              // 0x563980 (nlib.h
 void fmem_TempFree(void *p);                                 // 0x5639f0 (nlib.h)
 void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfile.cpp)
 }
-extern PLACE g_CamPlace;                                     // 0x7f2dd8
 
 // The header of a PCX file (without its filler).
 struct PCXHEAD {

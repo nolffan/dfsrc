@@ -104,7 +104,7 @@ extern "C++" int g_AnimRegs[16];                             // (its file)
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
 extern char g_9f21e8;                                        // 0x9f21e8 (links.cpp)
 extern VECTOR g_CamSpeed;                                    // 0x7f2dc0 (rotor.cpp)
-extern int g_CamMode;                                         // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_GameType;                                       // 0x9f21a4
 extern VIEWSTATE g_View;                                     // 0x96b618 (waypoint.cpp)

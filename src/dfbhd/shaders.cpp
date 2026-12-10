@@ -23,8 +23,7 @@ int ClampZoom(void);                                         // 0x488260 (waypoi
 }
 
 extern int g_9f2128;                                         // 0x9f2128
-extern int g_CamMode;                                         // 0x7f2dd0
-extern PLACE g_CamPlace;                                       // 0x7f2dd8, the camera
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 
 #define PLAYERDCB(obj) (*(OBJECT **)((char *)(obj) + 0xdc))
 #define OBJFLAGS100(obj) (*(int *)((char *)(obj) + 0x100))

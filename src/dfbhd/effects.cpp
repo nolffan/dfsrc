@@ -86,8 +86,7 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern DOOR g_Doors[];                                       // 0x87a7d8
 #define g_DoorAnim (&g_CtrlRegs[15])                         // 0xb5bb30
-extern OBJECT *g_CamTarget;                                  // 0x7f2dd4 (rotor.cpp)
-extern int g_CamMode;                                        // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_Multiplayer;                                    // 0x9f2188
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8

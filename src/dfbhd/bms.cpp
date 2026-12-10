@@ -4944,8 +4944,7 @@ int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgite
 
 extern int g_AnimEvents;                                     // 0x683f04 (animmap.c), the events of the frame
 extern char g_TokenClass[256];                               // 0x9d7b94 (script.cpp)
-extern int g_CamMode;                                        // 0x7f2dd0
-extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 // g_96c768: a field of g_PlayerState (player.h)
 // g_96c76c: a field of g_PlayerState (player.h)
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard

@@ -120,7 +120,7 @@ struct VIEWPORT {
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern OBJECT *g_CamTarget;                                         // 0x7f2dd4
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_Frame;                                          // 0x9f374c
 extern int g_NumObjects2;                                    // 0x683f14
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128 (dialog.h)
@@ -133,7 +133,6 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern char g_RoundUsed[512];                                // 0x96eb50
-extern int g_CamMode;                                         // 0x7f2dd0
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698

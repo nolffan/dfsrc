@@ -24,8 +24,7 @@ extern char g_9f1f62[];                                      // 0x9f1f62
 extern unsigned char g_Unknown71816c;                        // 0x71816c
 extern int g_Unknown95bb14;                                  // 0x95bb14
 
-extern int g_CamMode;                                  // 0x7f2dd0
-extern PLACE g_CamPlace;                                // 0x7f2dd8
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_Unknowna033c0;                                  // 0xa033c0
 
 FILE *g_CinemaFile;                                          // 0xb5a470, the script that is saved
@@ -590,7 +589,6 @@ int WeaponMode2(void);                                       // 0x488dc0 (player
 void ResetZoom(void);                                        // 0x4889f0 (player.cpp)
 }
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
-extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
 extern int g_Unknown9f20c8;                                  // 0x9f20c8, the detail of the particles
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0

@@ -11,6 +11,7 @@
 #include "object.h"
 #include "vehicle.h"
 #include "player.h"
+#include "camera.h"
 
 // An object with an empty constructor (the initialisers 0x43b560,
 // 0x43b570, 0x43b580 and 0x43b590).
@@ -57,7 +58,7 @@ ZVECTOR g_7f2e18;                                            // 0x7f2e18
 // the .bss in the order of their definitions (retail's order), with each
 // structure at a multiple of 8. Without initialisers their order comes
 // from their names. UpdateCamera and FollowCamera read the state of the
-// camera through g_CamMode (see CAM), thus the order must not change.
+// camera through g_Cam (camera.h), thus the order must not change.
 int g_CamShakePitch = 0;                                     // 0x7f2d98, the shake of the camera
 int g_CamYaw = 0;                                            // 0x7f2d9c, the yaw of the object
 VECTOR g_CamMove = { 0 };                                    // 0x7f2da0, the last move of the player (x 256)
@@ -68,16 +69,7 @@ VECTOR g_CamSpeed = { 0 };                                   // 0x7f2dc0, the sm
 int g_7f2dcc = 0;                                            // 0x7f2dcc, not used
 
 // The state of the camera (0x7f2dd0, 0x44 bytes, cleared as one block).
-int g_CamMode = 0;                                           // 0x7f2dd0
-OBJECT *g_CamTarget = 0;                                     // 0x7f2dd4
-PLACE g_CamPlace = { 0 };                                    // 0x7f2dd8
-VECTOR g_CamPos = { 0 };                                     // 0x7f2df0, the fixed place of mode 3
-int g_CamPosYaw = 0;                                         // 0x7f2dfc, the angles of the fixed place (zero)
-int g_CamPosPitch = 0;                                       // 0x7f2e00
-int g_CamPosRoll = 0;                                        // 0x7f2e04
-int g_CamAngle = 0;                                          // 0x7f2e08
-int g_CamDist = 0;                                           // 0x7f2e0c
-int g_CamHeight = 0;                                         // 0x7f2e10
+CAMSTATE g_Cam = { 0 };                                        // 0x7f2dd0 (camera.h)
 
 // Moves p a quarter of the way to v.
 inline void Ease(VECTOR *p, VECTOR *v)
@@ -97,25 +89,10 @@ extern "C" {
 // 0x43b5c0: clears the state of the camera.
 void ClearCamera(void)
 {
-    memset(&g_CamMode, 0, 0x44);
+    memset(&g_Cam, 0, sizeof(g_Cam));
 }
 
-// The state of the camera is one structure in retail (ClearCamera clears
-// it as one block, and UpdateCamera has retail's registers only when its
-// parts are members of one structure). Other files name its parts as
-// separate globals, thus this file reads them through the first part. The
-// order of the definitions of the globals (see there) keeps this correct.
-// When the other files can change: make one global of this structure.
-struct CAMERA {
-    int mode;                                                // 0x00
-    OBJECT *target;                                          // 0x04
-    PLACE place;                                             // 0x08
-    PLACE fixed;                                             // 0x20, the fixed place of mode 3
-    int angle;                                               // 0x38
-    int dist;                                                // 0x3c
-    int height;                                              // 0x40
-};
-#define CAM ((CAMERA *)&g_CamMode)
+#define CAM (&g_Cam)
 
 // near: one byte long; 21 instructions differ, in four places. All the
 // stack slots and the other code agree with retail.

@@ -80,8 +80,7 @@ void DrawWorldTerrain(void);
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern int g_EnvPos[3];                                      // 0x9fb13c
 extern unsigned char g_9f2f0e;                               // 0x9f2f0e
-extern int g_CamMode;                                  // 0x7f2dd0
-extern OBJECT *g_CamTarget;                              // 0x7f2dd4
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_Unknowne90a0c;                                  // 0xe90a0c (polytrnmp.cpp)
 extern "C" int g_EnvLocked;                                  // 0xe8ef38
 extern "C" int g_SeaVisible;                                 // 0xe8ef40

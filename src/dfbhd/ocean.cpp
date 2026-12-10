@@ -67,7 +67,7 @@ int RandomB(void);                                           // 0x55e780 (fixmat
 }
 
 #define MODELD4(m) (*(int *)((char *)(m) + 0xd4))
-extern PLACE g_CamPlace;                                       // 0x7f2dd8, the camera
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 
 // 0x51dea0: the marks of the objects on the map: those of 256..511 on
 // the vehicles first, then the others, then those of 0..255.

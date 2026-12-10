@@ -104,9 +104,7 @@ extern int g_ShotFlags;                                      // 0x95b9e8 (main.c
 extern int g_95baf4;                                         // 0x95baf4 (main.cpp), save the scores
 extern int g_95d478;                                         // 0x95d478 (main.cpp; not defined yet)
 extern int g_7c7230;                                         // 0x7c7230 (client.cpp)
-extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
-extern int g_CamDist;                                        // 0x7f2e0c (rotor.cpp)
-extern int g_CamHeight;                                      // 0x7f2e10 (rotor.cpp)
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_7fab20;                                         // 0x7fab20, the editor of dlgmgr.cpp is on (not defined yet)
 // 0x96c768: a field of g_PlayerState (player.h)
 struct PLAYERSTATE;

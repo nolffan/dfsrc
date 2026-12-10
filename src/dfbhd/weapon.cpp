@@ -186,7 +186,7 @@ int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);   
 
 extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 extern int g_9f212c;                                         // 0x9f212c
-extern int g_CamMode;                                      // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_AutoReload;                                     // 0x9f2184
 

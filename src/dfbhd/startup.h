@@ -260,9 +260,7 @@ struct VIDEOCARD;
 extern VIDEOCARD g_VideoCards[3];                            // 0xa04998 (sysinfo.cpp)
 #define g_Devices (*(GHWDEV (*)[3])&g_VideoCards)
 extern int g_NumCards;                                       // 0xa0533c (vidtest.cpp)
-extern int g_CamAngle;                                       // 0x7f2e08
-extern int g_CamDist;                                      // 0x7f2e0c
-extern int g_CamHeight;                                       // 0x7f2e10
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_9f2134;                                         // 0x9f2134 (not rotor.cpp's g_CamMode)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10

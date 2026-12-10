@@ -119,7 +119,7 @@ struct GRMSORT {
     int dist;                                   // +0x04
 };
 GRMSORT g_ModelSort[256];                                    // 0xb78a30
-extern int g_CamMode;                                         // 0x7f2dd0
+#include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" VIEWCAM g_Camera;                                 // 0x715930
 
 // 0x4f6860: the models of the objects sorted by their distance (0x40000000:
