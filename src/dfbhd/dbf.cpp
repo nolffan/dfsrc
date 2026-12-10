@@ -686,24 +686,23 @@ static void StopDialogSound(int sound, int channel)
 // channel gets the new position, else a free channel gets them. Without a
 // volume (or with the flag unknown1c 0) it stops the sound on the channel.
 // Retail bug: c and found are not set again for each part (RETAIL_BUGS.md).
-// The volatile read of g_9f2194 gives retail's compare of the global with
-// the zero register. The search of a free channel sets c before i.
-// near: same size; the first instructions have another order. Retail
-// loads data and channel one after the other into ecx (load, store, load,
-// store), compares g_9f2194, then sets c and found before the branch.
-// Ours loads them into eax and ecx, stores all the locals, then compares.
-// Tried: all 24 orders of the four declarations, c and found assigned
-// after the test (they go after the branch), found only before the test.
+// The locals are declared in the order of their stack slots and set in
+// another order (c, found, data, channel): this gives retail's registers
+// and its compare of g_9f2194 with the zero register.
 void PlayDialog(DLGSOUND *s)
 {
-    SOUNDDATA *data = (SOUNDDATA *)s->sound;
-    int channel = s->channel;
-    int found = 0;
-    DLGCHANNEL *c = g_DialogChannels;
+    SOUNDDATA *data;
+    int channel;
+    int found;
+    DLGCHANNEL *c;
     unsigned int part;
     int i;
 
-    if (!*(volatile int *)&g_9f2194)
+    c = g_DialogChannels;
+    found = 0;
+    data = (SOUNDDATA *)s->sound;
+    channel = s->channel;
+    if (!g_9f2194)
         return;
     if ((s->unknown1c == 0) | (s->volume == 0)) {
         StopDialogSound(s->unknown00, channel);

@@ -1527,6 +1527,24 @@ file.
   * An inner loop bound that is written again as its expression
     (`g_NumShadows - 1`, not the local `n` of the outer loop) is tested
     in each pass of the outer loop (`PrepareShadows`).
+  * The order of the declarations gives the stack slots; the order of the
+    first assignments gives the registers. Locals declared without
+    initialisers in the order of their slots and then set in another
+    order (`c = g_DialogChannels; found = 0; data = ...; channel = ...;`)
+    give retail's two loads through `%ecx` and the compare of a global
+    with the zero register of `found`, without a volatile read
+    (`PlayDialog` 0x4bda00). The 24 orders of declarations with
+    initialisers do not give this.
+  * The order of two stores of locals to globals at the end of a function
+    decides the scratch registers of the loads before them: `g_Kind =
+    kind; g_State = state;` loads the kind into `%ecx` while the state is
+    in `%edx`; VC6 can emit the store of the state first (`MsgCounter`
+    0x421d90).
+  * A second load of a local from its stack slot after calls, where VC6
+    would copy the register of the first load: a volatile read of the
+    local (`*(volatile int *)&time`) for the first use gives the two
+    loads; the local stays in its register before the calls
+    (`MsgCounter`).
 
 ## The translation units
 
