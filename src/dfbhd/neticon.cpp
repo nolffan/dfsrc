@@ -1304,6 +1304,8 @@ void DrawButtons(VIEWPORT *v)
 // in edx (ours: the other way), and reloads the two globals in the other
 // order. Tried: a pointer to the button (as a local, as the loop
 // variable), the operands of the compares.
+// Wave 5: a local for the hover button with the global set after the
+// loop (341 bytes: the second store goes), with a pointer loop (336).
 // 0x429310: the mouse is at x, y.
 void HoverButtons(int x, int y)
 {
