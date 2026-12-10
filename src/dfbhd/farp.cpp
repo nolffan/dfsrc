@@ -394,22 +394,6 @@ inline void SendPlayerState(OBJECT *obj, int kind)
     }
 }
 
-// near (FarpRefuel): one byte. Two locals with the value of g_Replay
-// (`replay` for the first test, `client` for the test in the else) keep
-// retail's second test: the size and all instructions are retail's. What is
-// left: the `jne` of the first test goes to the `cmp` after the second
-// test, retail's goes to the second test (75 45 / 75 49). VC6 moves only
-// this jump past the test (it knows there that the register is not zero).
-// Tried without result: one local (VC6 drops the second test fully),
-// g_Replay read again in the else or in the two tests (other registers),
-// an unsigned `client`, `client = replay != 0`, `host = !replay`, a
-// ternary, the reversed condition with the branches exchanged, a `switch
-// (replay)` that falls through, an inline function for the block.
-// Wave 5, without result: `return 0` at the end of the first block in the
-// place of the else (same code), a dead branch that sets `client` (same
-// code), a flag `host` for the first three tests, inline functions for
-// the two conditions, an unsigned local with `< 1` or `> 0`, `replay &
-// -1`, a bool. The direct globals without locals give other registers.
 // 0x447af0: refuels and rearms the helicopter of the player.
 int FarpRefuel(OBJECT *obj)
 {
@@ -420,18 +404,12 @@ int FarpRefuel(OBJECT *obj)
         HealHeli(obj);
         SendPlayerState(obj, 3);
         RearmHeli(obj);
-        if (g_Multiplayer) {
-            int replay = g_Replay;
-            int client = g_Replay;
-            OBJECT *player = g_PlayerState.player;
-
-            if (!replay && g_9f2194 && obj == player) {
-                g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
-                if (g_Msg.len > 0)
-                    NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
-            } else if (client && obj == player)
-                LimitLoadout(obj);
-        }
+        if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+            g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
+            if (g_Msg.len > 0)
+                NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+        } else if (g_Multiplayer && g_Replay && obj == g_PlayerState.player)
+            LimitLoadout(obj);
     }
     return 0;
 }
@@ -485,8 +463,7 @@ int FarpArrive(OBJECT *obj)
     return 0;
 }
 
-// 0x447e00: near: one byte, as 0x447af0 (the target of the first `jne`:
-// 75 42 / 75 46; read the note there). The helicopter of the player lands at the FARP (it is
+// 0x447e00: the helicopter of the player lands at the FARP (it is
 // refuelled once); in a multiplayer game it looks for the nearest FARP.
 void FarpLand(OBJECT *obj)
 {
@@ -502,20 +479,12 @@ void FarpLand(OBJECT *obj)
     g_CmdFilter = 0;
     SetHeliFlag10(obj);
     QueueRadio(obj, g_RefuelSound);
-    if (!g_Multiplayer)
-        return;
-    {
-        int replay = g_Replay;
-        int client = g_Replay;
-        OBJECT *player = g_PlayerState.player;
-
-        if (!replay && g_9f2194 && obj == player) {
-            g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
-            if (g_Msg.len > 0)
-                NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
-        } else if (client && obj == player)
-            LimitLoadout(obj);
-    }
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
+        if (g_Msg.len > 0)
+            NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+    } else if (g_Multiplayer && g_Replay && obj == g_PlayerState.player)
+        LimitLoadout(obj);
     FarpPlayer(obj);
 }
 

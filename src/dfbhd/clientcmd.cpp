@@ -67,6 +67,21 @@ inline void SendText(char *s)
 // 0x427100: a command of the console. 0: not a command of the client.
 // near: retail does not merge the tails of the sprintf calls of a
 // literal text (ours jump to one copy); the rest is the same.
+// Wave 6: retail merges only the tails of the calls with a number
+// argument (0x427417: `push %edi; push $text; jmp`), each call with only
+// a literal text has its full copy and its own return (0x4273b5). Tried:
+// an inline function with its own buffer for the 8 literal lines (2119
+// bytes; no merge of them, but the frame is 0xd00, retail's 0xb00, and
+// the tails of the number calls are not merged then), the same inline
+// function with the buffer as a parameter (2028 bytes, other merges).
+// In retail each literal line has `lea text; push $literal; push reg`
+// (0x4274a2), with other scratch registers in each block (eax, ecx, edx
+// at 0x4274a2; edx, eax, ecx at 0x42760c): the tails are thus not equal.
+// The calls with a number have `push n; push $format; lea text; push`
+// and the same registers. Ours has `push $literal; lea; push` in the
+// one copy that stays. Not tried: other types for the literal lines (a
+// type difference of a store keeps equal blocks apart in hudmisc.cpp
+// FlagColor), a local pointer to the buffer.
 int ClientCommand(char *cmd)
 {
     char *p = cmd;

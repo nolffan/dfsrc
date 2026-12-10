@@ -831,15 +831,39 @@ inline char *TeamTopText(int team)
     }
 }
 
-// A text in the middle of the view at y (in the units of the view).
+// A text in the middle of the view at y (in the units of the view). It is
+// not used: DrawTeamScores has the blocks in place. Keep it: DrawEndGame is
+// identical only with this declaration before it.
 inline void ScoreText(int x, int y, char *text, int color)
 {
     ViewPoint(&g_Viewport, &x, &y);
     DrawFontText2(&g_GameFonts[1], x, g_ViewTop + y, text, color, 1);
 }
 
-// 0x51a530 (near: registers; retail keeps color in memory and first,
-// last and y in ebx, edi and esi): the end of a game of teams: the box with the title of the
+// near (wave 6): the registers of first, last, y and color, and the order
+// of the blocks in the page loop.
+// - Retail has first in ebx, last in edi and y in esi from the set-up to
+//   the page loop. It stores first and last in their slots after each
+//   assignment and loads them again at the top of the loop. It keeps
+//   color in its slot only, and npages in eax from the set-up to the
+//   first test of the loop. Ours gives ebx to color and keeps last and
+//   npages in memory.
+// - The cause is the use count: with one use of color less in the page
+//   loop (a test, not a correct source), VC6 gives the registers to first,
+//   last and y, as retail (but last in esi and y in edi). The source form
+//   that gives retail's counts is not found.
+// - Retail puts the `else` arm of `first == last && !first` (with the
+//   text block that follows it) and the cases 1.. of the two team
+//   switches after the tests of all pages. Ours has them in the source
+//   order. A switch written in place and one text call after the chain
+//   do not give this order.
+// - Retail's first text block has py above px; the three blocks that
+//   follow have px above py; ours is the reverse. The order of the
+//   declarations does not change this.
+// Done in wave 6: `last = numplayers - 1` is written again for page 3,
+// the page 4 test compares with last, and the text blocks are written in
+// place (retail adds g_ViewTop and py in two orders).
+// 0x51a530: the end of a game of teams: the box with the title of the
 // winner, the top players of each team (by the page g_ScrollPos: 0 the
 // team of the player, 1 the other team, 2 both teams with the line of
 // the team, 3 and 4 the players 1..25 and 26..50 of all teams) and the
@@ -849,7 +873,6 @@ void DrawTeamScores(void)
     int npages;
     int n;
     int lineh;
-    int color = g_TextColor;
     int team;
     int c;
     int last;
@@ -861,6 +884,7 @@ void DrawTeamScores(void)
     int y;
     int i;
     char text[0x80];
+    int color = g_TextColor;
 
     SetStatFields(0x28, 0x3d8);
     if (g_GameStats.winner == 1)
@@ -876,17 +900,18 @@ void DrawTeamScores(void)
     MenuTextDefault("Overlays", "STROVER_ENDGAME", "!End Game");
     DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom, title, 0xff);
     npages = 1;
-    y = 0x28;
     first = 0;
     last = g_GameStats.numplayers - 1;
+    y = 0x28;
     if (g_ScrollPos == 3) {
         first = 0;
+        last = g_GameStats.numplayers - 1;
         if (last > 0x18)
             last = 0x18;
     } else if (g_ScrollPos == 4) {
         first = 0x19;
         last = 0x31;
-        if (g_GameStats.numplayers - 1 < 0x31)
+        if (g_GameStats.numplayers - 1 < last)
             last = g_GameStats.numplayers - 1;
     } else if (g_ScrollPos == 2)
         npages = 2;
@@ -909,7 +934,14 @@ void DrawTeamScores(void)
                 sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS", "!Top Players"));
             else
                 sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS_XXXTOXXX", "!Top Players (%ld-%ld)"), first + 1, last + 1);
-            ScoreText(0x200, y, text, color);
+            {
+                int py, px;
+
+                py = y;
+                px = 0x200;
+                ViewPoint(&g_Viewport, &px, &py);
+                DrawFontText2(&g_GameFonts[1], px, g_ViewTop + py, text, color, 1);
+            }
         } else if (g_ScrollPos == 4) {
             team = 0;
             lineh = 0x13;
@@ -917,12 +949,26 @@ void DrawTeamScores(void)
                 sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS", "!Top Players"));
             else
                 sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS_XXXTOXXX", "!Top Players (%ld-%ld)"), first + 1, last + 1);
-            ScoreText(0x200, y, text, color);
+            {
+                int px, py;
+
+                py = y;
+                px = 0x200;
+                ViewPoint(&g_Viewport, &px, &py);
+                DrawFontText2(&g_GameFonts[1], px, g_ViewTop + py, text, color, 1);
+            }
         } else if (g_ScrollPos == 2) {
             lineh = 0x14;
             team = (page != 0) + 1;
             sprintf(text, TeamTopText(team));
-            ScoreText(0x200, y, text, color);
+            {
+                int px, py;
+
+                py = y;
+                px = 0x200;
+                ViewPoint(&g_Viewport, &px, &py);
+                DrawFontText2(&g_GameFonts[1], px, g_ViewTop + py, text, color, 1);
+            }
         } else {
             if (g_ScrollPos == 0) {
                 team = g_PlayerState.player->side;
@@ -932,7 +978,14 @@ void DrawTeamScores(void)
                 lineh = 0x14;
             }
             sprintf(text, TeamTopText(team));
-            ScoreText(0x200, y, text, color);
+            {
+                int px, py;
+
+                py = y;
+                px = 0x200;
+                ViewPoint(&g_Viewport, &px, &py);
+                DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+            }
         }
         DrawStatHeader(y += 0x19, color);
         y += 0x2a;
@@ -986,12 +1039,33 @@ void DrawTeamScores(void)
     }
     if (g_ScrollMax) {
         sprintf(text, MenuText2Default("Text", "PAGE", "!Page %i of %i"), g_ScrollPos + 1, g_ScrollMax + 1);
-        ScoreText(0x200, 0x2b8, text, color);
+        {
+            int px, py;
+
+            py = 0x2b8;
+            px = 0x200;
+            ViewPoint(&g_Viewport, &px, &py);
+            DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+        }
         sprintf(text, MenuText2Default("Text", "CHANGE_SCREEN", "!PgUp and PgDn to change pages"));
-        ScoreText(0x200, 0x2ca, text, color);
+        {
+            int px, py;
+
+            py = 0x2ca;
+            px = 0x200;
+            ViewPoint(&g_Viewport, &px, &py);
+            DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+        }
     }
     sprintf(text, MenuText2Default("Text", "MPSCREENKEYS", "!Press 'A' for advanced stats, 'S' to save to file"));
-    ScoreText(0x200, 0x2dc, text, color);
+    {
+        int px, py;
+
+        py = 0x2dc;
+        px = 0x200;
+        ViewPoint(&g_Viewport, &px, &py);
+        DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+    }
 }
 
 // 0x51acd0: the end of the game: the box, a page of 17 top players with

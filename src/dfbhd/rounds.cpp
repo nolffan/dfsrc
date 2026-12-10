@@ -358,10 +358,6 @@ int FireShot(SHOTREQ *req)
 // count +0x40 of the definition, 1..32) from place, each turned at random
 // in the spread +0x4c (the yaw both ways, the pitch only up: see
 // RETAIL_BUGS.md), with the id id. Returns the number of the last round.
-// near (460/458 bytes): the slots of yaw and pitch are exchanged, and
-// retail adds the yaw to t before the pushes of the first SinCos2 (ours
-// after them). Tried: other names and order of yaw and pitch, t and p
-// completed in statements before the calls.
 int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
 {
     AMMODEF *ammo;
@@ -377,6 +373,7 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
     int yaw;
     int pitch;
     int p;
+    int turn;
 
     ammo = &g_AmmoDefs[type];
     yaw = place->angle.x & 0xffff0000;
@@ -391,8 +388,9 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
         r->unknown15e = id;
         t = FixedMul(Random(), ammo->unknown4c * 2);
         p = FixedMul(Random(), ammo->unknown4c);
+        turn = t - ammo->unknown4c + yaw;
         SinCos2(p + pitch, &sn, &cs);
-        SinCos2(t - ammo->unknown4c + yaw, &sn2, &cs2);
+        SinCos2(turn, &sn2, &cs2);
         cs2 = FixedMul22(cs2, cs);
         sn2 = FixedMul22(sn2, cs);
         speed = (ammo->unknown04 << 16) / 62;
@@ -410,8 +408,8 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
         r->unknown134 = (int)owner;
         r->delay = ammo->unknown08;
         r->anim = ammo->unknown08;
-        r->wantspeed = type;
         r->unknown164 = ammo->unknown24;
+        r->wantspeed = type;
         r->holder = (OBJECT *)ammo->unknown20;
         r->used = 0;
         r->def = 0;

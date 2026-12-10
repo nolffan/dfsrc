@@ -340,10 +340,9 @@ void DrawObjMark(OBJECT *obj, int x1, int y1, int x2, int y2, int angle, int alp
 // 0x506c20: the colour of a flag or a base of the game types 7 and 8 on
 // the map (kind 2: the flags 0xffb..0xfff, kind 6: the bases
 // 0x1002..0x1007).
-// near: retail keeps the last block of the flags (0xfff) and the equal
-// block of the base 0x1006 apart; VC6 merges ours. Tried: a dead HudTrace
-// after each of the returns and before the last one, a switch for the
-// flags (smaller), an else-if chain.
+// Retail keeps the last block of the flags (0xfff) and the equal block of
+// the base 0x1006 apart: the stores of the flags have another type (int)
+// than the stores of the bases (DWORD), thus VC6 does not merge them.
 int FlagColor(OBJECT *obj, int *kind, DWORD *color)
 {
     int type;
@@ -375,14 +374,14 @@ int FlagColor(OBJECT *obj, int *kind, DWORD *color)
         *kind = 2;
         type = obj->def->kind;
         if (type == 0xffb) {
-            *color = 0xff304080;
+            *(int *)color = 0xff304080;
             return 1;
         }
         if (type == 0xffd) {
-            *color = 0xff802020;
+            *(int *)color = 0xff802020;
             return 1;
         }
-        *color = 0xff208020;
+        *(int *)color = 0xff208020;
         return 1;
     }
     return 0;
@@ -2049,7 +2048,13 @@ inline int HudLength3(int x, int y, int z)
 // ours -0x30 is at retail's -0x28). Retail's slots from -0x4 down:
 // color, text, model, pt, list and i, j, pos, dz, obj, dy, size, v, m.
 // The order of the declarations does not change our slots (tried: that
-// order, and two others).
+// order, and two others). Ours from -0x4 down: color, text, pt, model,
+// i, j, list, size, pos, obj, dz, v, dy, m. Wave 6, without result (same
+// slots): the names v1..ve in retail's order, the locals of the inner
+// loop declared in its block, pt->name without the local. Changes of the
+// use counts change the order but also the code (obj->model in the
+// PartPointMatrix call, v.x and v.y without x and y, a list pointer that
+// steps).
 void DrawUserPointLabels(void)
 {
     int color;

@@ -2318,6 +2318,94 @@ file.
   sums for u1 and v1 come after the stores of u0 and v0)
   (`GFont::Create`).
 
+* Facts from the wave 6 work on the near functions:
+  * VC6 merges two equal blocks (`*color = C; return 1;`) of one
+    function: the jump to the second goes to the first. A different type
+    of the store (`*(int *)color = C;` and `*color = C;` with a DWORD
+    pointer) keeps the two blocks apart, with the same bytes
+    (`hudmisc.cpp` `FlagColor` 0x506c20).
+  * A sum in a NEW local (`turn = t - a + b;`) is calculated at its
+    statement, in the written order. The same sum assigned to one of its
+    operands (`t = t - a + b;`, `t -= a; t += b;`) becomes `t += (b -
+    a)`, and a sum written in an argument is calculated at the call
+    (`rounds.cpp` `FireSpread` 0x48e9c0).
+  * When retail calculates differences in the scratch registers and
+    keeps the values of one of the two points only in stack slots, the
+    differences are written from the fields (`dx = b->x - a->x;`) BEFORE
+    the copies of the points (`ax = a->x; bx = b->x;`). VC6 joins the
+    loads; the copies that have only one more use stay in memory
+    (`sky.cpp` `WaterCross` 0x4f6080).
+  * Two tests that read the same global again, each with the full
+    condition (`if (g_Multiplayer && !g_Replay && ...) {...} else if
+    (g_Multiplayer && g_Replay && ...)` after a `return` on
+    `!g_Multiplayer`), give retail's second `test` of the register and
+    its jump targets. Locals that hold the global do not (`farp.cpp`
+    `FarpRefuel`, `FarpLand`).
+  * `memset(pos, 0, sizeof(pos))` of three ints gives `xor %ecx,%ecx`
+    and three stores from the scratch register. Three statements `pos[i]
+    = 0;` with other zero stores near them can put the zero in a
+    callee-saved register for the loop that follows (`cmp %edi,%esi`,
+    `push %edi`). The place of the memset between the other stores sets
+    the order of the stores (`menuctrl.cpp` `init_3di` 0x4d5ea0).
+  * A pointer that steps with the index (`for (c = arr; i < 14; i++,
+    c++)`) gives a loop that ends with `cmp $0xe` on the index. `c =
+    &arr[i]` in the body gives a compare of the pointer with its end
+    (`chardefs.cpp` `LoadCharAttrs` 0x418a20).
+  * A pointer that is set before a test (`a = g_Names; if (name) for
+    (; a->name[0]; a++)`) has its `mov` before the `je` of the test. Set
+    in the `for`, the `mov` is after the second test (`AttrBit`, inline
+    in `LoadCharAttrs`).
+  * An inline function with three double parameters (`ScarLen(x, y,
+    z)`) that gets int fields loads them z, y, x. When the caller uses
+    the conversion of the first field again after the call, VC6 keeps
+    it in a stack slot (`fstl`, then `fldl`); a local double for it
+    stays on the FPU stack (`scorch.cpp` `AddScar` 0x527e10).
+  * Field copies to a vector whose address was used before (`Cross(&u,
+    ...)` and then `u.x = p->u.x; u.y = ...`) are not moved after the
+    next loads: each store is directly after its load. Copies to a
+    vector whose address is not used have their stores one load later.
+    Retail's pattern thus shows that the copy and the earlier output
+    are one variable (`AddScar`).
+  * A short that retail stores with 16 bits at +2 of a 4-byte slot
+    (`mov %dx,0xe(%ebp)`) is the second element of an array of two
+    shorts. A single short in that slot gets a 32-bit store at +0
+    (`dcb.cpp` `MsgStart` 0x41a9e0).
+  * `if (x & 0x60)` in a loop with a free register puts the mask in a
+    byte register before the loop (`mov $0x60,%dl; test %dl,...`). `if
+    (x & 0x20 || x & 0x40)` gives one `testb $0x60` with the immediate
+    (`MsgStart`).
+  * A store before the add of a message pointer (`*(short *)q = 0; q +=
+    2;`) can give `lea 0x2(%esi),%eax` for the length when a register
+    holds zero. The MSGWRITE form (add first, store at `q - 2`) gives
+    `mov $0x2,%eax` (`MsgStart`).
+  * Inline functions that return `D3DXVECTOR3` by value give a
+    temporary vector and a copy at each call. A product with 1.0f of a
+    vector field gives integer copies of the matrix fields to scalar
+    slots. A `D3DXVECTOR3` local in the inline function gives the store
+    and the load of its y while its x stays on the FPU stack
+    (`ocean.cpp` `ViewRay`, `SeaRay`).
+  * A chain assignment stores its last (innermost) target first: `a =
+    b = c = v;` stores c, then b, then a (`ocean.cpp` `DrawSeaPlane`).
+  * VC6 folds `x * 0.5f * 0.0078125f` into one multiply. A statement
+    between them (`q = q * 0.5f; sc = 1.0f - q * 0.0078125f;`) keeps
+    two. `0.9f * 0.75f` in the source gives the float 0x3f2ccccc,
+    which is retail's value; the literal 0.675f does not (`ocean.cpp`
+    `DrawSeaWaves`).
+  * A difference of two pointers to rows (`(float (*)[48])row - s.v`)
+    gives one division by the size of a row in bytes (`DrawSeaWaves`,
+    `DrawSeaPlane`).
+  * A `volatile float` local stays in memory with one load for each
+    read in the source (`DrawSeaWaves`, the reciprocal of the depth).
+  * `D3DXVec3Length(&v)` gives the same code as the written square
+    root of the sum of the squares in the order z, x, y.
+  * The number of inline functions that are declared before a function
+    can change its code: `scores.cpp` `DrawEndGame` is identical only
+    with the unused inline `ScoreText` before it.
+  * The order of the stack slots of spilled locals can change with the
+    use counts, and not with the names, the declarations or the block
+    of the declaration (`hudmisc.cpp` `DrawUserPointLabels` 0x50b050,
+    open: the code is retail's, the slots are not).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
