@@ -1047,6 +1047,13 @@ inline void CopyText(char *dst, char *src, int n)
 // also exchanges the slots -4 and -8 (i). The names and the order of the
 // declarations do not change them. A help buffer in the "/?" block or in an
 // inline function moves it to the top of the frame.
+// Wave 6: our compiler puts the buffers in the sequence of size / number
+// of uses in the code (help 0xc0/2, fd 0x140/2, line 0x200/2, fd2 0x140/1,
+// text 0x400/3). Proof: help[0x180] goes between fd and line; a second
+// use of fd2 puts it between fd and line. Retail's sequence needs two
+// uses of fd2 and one of help, but its code has one and two. Dead uses do
+// not count (a dead trace block, dead loads, a pointer local for help, an
+// inline function with the buffer as parameter, a block around the body).
 int GameInit(void)
 {
     CPUSYSINFO info;

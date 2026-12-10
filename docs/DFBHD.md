@@ -2052,6 +2052,19 @@ file.
   order of the statements: exchange two statements when two stores are
   exchanged (`gate_SockOpen`).
 
+* The frame sequence of the local buffers and structures (from the top
+  of the frame down): VC6 sorts them by size divided by the number of
+  their uses in the code, smallest first. The locals of an inline
+  function that is called at the top level are in the same sequence.
+  Proof in `main.cpp` `GameInit` (0x468f10): `help` 0xc0/2, `fd` 0x140/2,
+  `line` 0x200/2, `fd2` 0x140/1, `text` 0x400/3 is our sequence; with
+  `help[0x180]` it is `fd`, `help`, `line`; with a second use of `fd2`
+  it is `help`, `fd`, `fd2`, `line`. A use that the optimiser removes
+  does not count. Thus when two buffers are exchanged, look for one more
+  (or one fewer) use of one of them, or for another size. (Retail's
+  sequence in `GameInit` does not follow from its code with this rule:
+  not solved.)
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
