@@ -200,7 +200,20 @@ extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);        // 0x55eee0 (fixmat
 // heights of its four corners, its fall to the ground, the push of the
 // other vehicles near it, the move on its carrier, the wakes "FX00" and
 // "FX01", the sound of the tires in a fast turn and the engine sound.
-// near: written from the code; the registers and the stack slots.
+// near: the registers and the stack slots. Retail has 8 scalar slots
+// (-0x4..-0x20: s at -0x4, ai at -0x8), then axis (-0x2c), then pos and m
+// on one area (-0x38 and -0x40: locals of their blocks), then mat
+// (-0x80); it keeps ai in esi and &obj->pos in edi in the server part,
+// and uses the home slot of obj for vol2, for co and for the operand of
+// FixedMul. Ours has 9 scalar slots in two groups, ai in edi and the
+// position in esi. Wave 6 corrected the source from retail's code: the
+// order of the two abs() before Distance, "if (sp > 0x100)" with the
+// copy of +0x178 to +0x1a8 after the test of the sound (two places), the
+// limits of the volumes (see docs/RETAIL_BUGS.md), the turn before its
+// limit, FixedMul with +0x160 read again, the product by -12 as two
+// shifts, FixedMul22 with the constant first, m and pos in their blocks.
+// Not tried: other scopes for the scalar locals (which ones retail
+// declares in the inner blocks).
 void GroundVehicleUpdate(OBJECT *obj)
 {
     VEHAI *ai;
@@ -228,8 +241,6 @@ void GroundVehicleUpdate(OBJECT *obj)
     int adz;
     int a;
     int dz;
-    VEHMSG m;
-    VECTOR pos;
     VECTOR axis;
     MATRIX mat;
 
@@ -254,34 +265,37 @@ void GroundVehicleUpdate(OBJECT *obj)
         obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
         OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
         OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
-        sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+        adx = abs(obj->motion[0]);
+        ady = abs(obj->motion[1]);
+        sp = Distance(adx, ady, 0);
         if (sp > 0x1000 && !(g_Frame & 3)) {
             PointEffects(obj, obj->model, "FX00", g_Effect_snowmobilewake);
             PointEffects(obj, obj->model, "FX01", g_Effect_DirtWake);
         }
-        if (sp <= 0x100) {
-            GV(int, 0x178) = 0;
-            GV(int, 0x1a8) = 0;
-        } else {
+        if (sp > 0x100) {
             GV(int, 0x178) = g_7c72ac;
             GV(int, 0x18c) += sp * 0x2000;
             if (GV(unsigned int, 0x178) > 0x71c71c0 && GV(int, 0x1a8) <= 0x71c71c0 &&
-                abs((int)sp) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800)) {
+                abs((int)sp) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800))
                 PlaySoundDelayed((void *)g_Snd_TIRE_SKID, &obj->pos, obj);
-                GV(int, 0x1a8) = GV(int, 0x178);
-            }
+            GV(int, 0x1a8) = GV(int, 0x178);
+        } else {
+            GV(int, 0x178) = 0;
+            GV(int, 0x1a8) = 0;
         }
         if (!g_Unknowna0224c || (obj->flags & 4) || !sp)
             return;
+        VECTOR pos;
+
         vol2 = sp * 8;
         vol = sp * 16;
-        if (vol < 0x10000) {
-            if (vol < 0x8000)
-                vol = 0x8000;
-        } else
+        if (vol > 0xffff)
             vol = 0xffff;
+        else if (vol < 0x8000)
+            vol = 0x8000;
+        // Retail bug: the limit of the second volume is put in the first.
         if (vol2 > 0x10000)
-            vol2 = 0x10000;
+            vol = 0x10000;
         if (vol2 < 0x4000)
             vol2 = 0x4000;
         PointAhead(&pos, &obj->place, obj->radius / 2);
@@ -290,17 +304,16 @@ void GroundVehicleUpdate(OBJECT *obj)
     }
     if (ai->laststate == 0x17)
         return;
-    if (!ai->unknown21c)
-        obj->motion[3] = 0;
-    else {
-        max = OBJ_FIELD(ai->def, int, 200);
+    if (ai->unknown21c) {
         turn = (ai->unknown20c - obj->yaw + 0x20) >> 6;
+        max = OBJ_FIELD(ai->def, int, 200);
         if (turn > max)
             turn = max;
         if (turn < -max)
             turn = -max;
         obj->motion[3] = turn;
-    }
+    } else
+        obj->motion[3] = 0;
     obj->yaw += obj->motion[3];
     sp = (obj->pos.y + obj->pos.x) * 0x4000;
     GV(int, 0x80) += ((int)(sp ^ 0x16968000) >> 15) + (obj->motion[3] >> 3);
@@ -319,22 +332,20 @@ void GroundVehicleUpdate(OBJECT *obj)
     if (!GV(int, 0x164))
         GV(int, 0x160) = ai->unknown21c;
     MatrixColumn0(&mat, &axis);
-    r = GV(int, 0x160);
-    obj->motion[0] = FixedMul(axis.x, r);
-    obj->motion[1] = FixedMul(axis.y, r);
+    obj->motion[0] = FixedMul(axis.x, GV(int, 0x160));
+    obj->motion[1] = FixedMul(axis.y, GV(int, 0x160));
     obj->pos.x += obj->motion[0];
     obj->pos.y += obj->motion[1];
     GV(int, 0x18c) += GV(int, 0x160) * 0x2000;
-    GV(int, 0x178) = obj->motion[3] * -12;
+    GV(int, 0x178) = -((obj->motion[3] << 2) + (obj->motion[3] << 3));
     if (GV(unsigned int, 0x178) > 0x71c71c0 && GV(int, 0x1a8) <= 0x71c71c0 &&
-        abs(GV(int, 0x160)) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800)) {
+        abs(GV(int, 0x160)) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800))
         PlaySoundDelayed((void *)g_Snd_TIRE_SKID, &obj->pos, obj);
-        GV(int, 0x1a8) = GV(int, 0x178);
-    }
+    GV(int, 0x1a8) = GV(int, 0x178);
     if (!((g_Frame + (int)obj) & 3)) {
         SinCos(obj->yaw, &s, &co);
-        fx = FixedMul22(s, 0x2c000);
-        fy = FixedMul22(co, 0x2c000);
+        fx = FixedMul22(0x2c000, s);
+        fy = FixedMul22(0x2c000, co);
         by = fy >> 2;
         bx = fx >> 2;
         h1 = HeightAt(obj, fy - bx, by + fx, 0x10000, 0x10000, 0);
@@ -404,6 +415,8 @@ void GroundVehicleUpdate(OBJECT *obj)
         if (obj->pos.z < z - 0x3000)
             obj->pos.z = z - 0x3000;
         if (obj->pos.z < z && obj->motion[2] < -0x1e00) {
+            VEHMSG m;
+
             obj->pos.z = z;
             m.type = 4;
             m.vehicle = (short)(ai - g_VehAIs);
@@ -489,6 +502,8 @@ void GroundVehicleUpdate(OBJECT *obj)
         OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
     if (!g_Unknowna0224c || (obj->flags & 4) || !GV(int, 0x160))
         return;
+    VECTOR pos;
+
     vol = GV(int, 0x160) * 8;
     if (vol > 0xffff)
         vol = 0xffff;
@@ -1289,32 +1304,20 @@ int VehicleWeapon2(OBJECT *obj, int *out)
 // 0x458de0: the light of an object.
 void ObjectLight2(OBJECT *obj)
 {
-    unsigned int v;
-
     g_b5bbdc = (obj->doormask >> 16) & 0xffff;
-    v = (unsigned int)obj->weapondef >> 16;
-    g_b5bbe0 = 0x10000;
-    if (v <= 0x10000)
-        g_b5bbe0 = v;
+    g_b5bbe0 = ((unsigned int)obj->weapondef >> 16) > 0x10000 ? 0x10000 : ((unsigned int)obj->weapondef >> 16);
     ObjectLight(obj);
 }
 
-// 0x459090: near: register allocation (retail keeps obj in eax and the
-// values in ecx and edx; ours obj in ecx and the values in eax). Tried:
-// "< 0x10001", the store of 0x10000 first, a local copy of obj; in wave 2:
-// v set in the test, a ternary, a dead store to obj before the call. The
-// light of a vehicle with a turret.
+// 0x459090: the light of a vehicle with a turret. The limit is a
+// conditional expression without a local: a local for the value gets eax
+// and moves obj to ecx (retail has obj in eax).
 void TurretLight(OBJECT *obj)
 {
-    unsigned int v;
-
     g_b5bba8 = (obj->unknown190 >> 16) & 0xffff;
     g_b5bbac = (obj->unknown190 >> 16) & 0xffff;
     g_b5bbdc = (obj->doormask >> 16) & 0xffff;
-    v = (unsigned int)obj->weapondef >> 16;
-    g_b5bbe0 = 0x10000;
-    if (v <= 0x10000)
-        g_b5bbe0 = v;
+    g_b5bbe0 = ((unsigned int)obj->weapondef >> 16) > 0x10000 ? 0x10000 : ((unsigned int)obj->weapondef >> 16);
     ObjectLight(obj);
 }
 
@@ -1344,28 +1347,28 @@ void MoveDebris(DEBRIS *d)
 #pragma auto_inline(on)
 
 // The length of a vector (16.16): the sum of the 64-bit squares.
-inline int VecLength(VECTOR v)
+inline int VecLength(int x, int y, int z)
 {
     __asm {
-        mov eax, v.x
-        imul v.x
+        mov eax, x
+        imul x
         mov ebx, eax
         mov ecx, edx
-        mov eax, v.y
-        imul v.y
+        mov eax, y
+        imul y
         add ebx, eax
         adc ecx, edx
-        mov eax, v.z
-        imul v.z
+        mov eax, z
+        imul z
         add eax, ebx
         adc edx, ecx
         shrd eax, edx, 16
-        mov v.z, eax
-        fild v.z
+        mov z, eax
+        fild z
         fsqrt
-        fistp v.z
+        fistp z
     }
-    return v.z;
+    return z;
 }
 
 // 0x4594e0: the update of a piece of debris: it moves; in the water it
@@ -1373,28 +1376,40 @@ inline int VecLength(VECTOR v)
 // sound when it is fast) until it has no bounces left, then it stops (and
 // is cleared, or stays when the flag 1 is set). In the air its trail
 // follows it.
-// near: registers (retail keeps def in the home slot of d, &d->pos in esi
-// and h in ebx).
+// near: one register choice. Retail keeps h in ebx and def only in the
+// home slot of d (0x8(%ebp)), which it loads again before each use; ours
+// keeps def in ebx and h in the home slot. All other code agrees: one more
+// real read of h in the first or the second branch (a test: "if (h ==
+// 0x12345) return;") gives retail's choice, thus the two locals have
+// almost the same priority. Wave 6 corrected the source: the length
+// helper has the parameters (x, y, z) (retail copies z, y, x as
+// arguments), there is no "pos" local (it was not initialised; VC6 makes
+// esi = &d->pos by itself), and the end is "if (!(flags & 1)) { memset;
+// return; }". Tried without effect on the choice: the order and the
+// names of the locals, initialisers, "h += 0x400" as a statement, "h +
+// 0x400" at each use, a dead use of h, the first test as "if (!d->def)"
+// or in an assignment, the body in "if (def) { }", early returns between
+// the branches, inline helpers for the bounce, the effects and the
+// sounds, def in the parameter variable.
 void UpdateDebris(DEBRIS *d)
 {
-    DEBRISDEF *def;
-    VECTOR *pos;
     int h;
     VECTOR p;
+    DEBRISDEF *def;
 
     def = d->def;
     if (!def)
         return;
     MoveDebris(d);
-    pos = pos;
-    h = GroundHeight(d->pos.x, d->pos.y) + 0x400;
+    h = GroundHeight(d->pos.x, d->pos.y);
+    h += 0x400;
     if (d->pos.z < g_Sky.water) {
         if (d->pos.z - d->vel.z > g_Sky.water) {
             if (d->effect) {
                 StopEffect(d->effect);
                 d->effect = 0;
             }
-            p.x = pos->x;
+            p.x = d->pos.x;
             p.y = d->pos.y;
             p.z = g_Sky.water;
             if (def->splashfx)
@@ -1414,31 +1429,32 @@ void UpdateDebris(DEBRIS *d)
             d->vel.z = -(int)(d->vel.z * d->def->bounce);
             d->pos.z = h;
             if (def->bouncefx)
-                SpawnEffect(0, 0, pos, *def->bouncefx);
-            if (VecLength(d->vel) > 0x50 && def->bouncesnd && *def->bouncesnd)
-                PlaySoundDelayed(*def->bouncesnd, pos, 0);
+                SpawnEffect(0, 0, &d->pos, *def->bouncefx);
+            if (VecLength(d->vel.x, d->vel.y, d->vel.z) > 0x50 && def->bouncesnd && *def->bouncesnd)
+                PlaySoundDelayed(*def->bouncesnd, &d->pos, 0);
         } else {
             if (d->effect) {
                 StopEffect(d->effect);
                 d->effect = 0;
             }
-            MapCrater(pos->x, d->pos.y, 7);
+            MapCrater(d->pos.x, d->pos.y, 7);
             if (def->landsnd && *def->landsnd)
-                PlaySoundDelayed(*def->landsnd, pos, 0);
+                PlaySoundDelayed(*def->landsnd, &d->pos, 0);
             if (def->landfx)
-                SpawnEffect(0, 0, pos, *def->landfx);
-            if (d->flags & 1) {
-                d->unknown28 = 0;
-                d->unknown2c = 0;
-                d->vel.x = 0;
-                d->vel.y = 0;
-                d->vel.z = 0;
-                d->fn = 0;
-            } else
+                SpawnEffect(0, 0, &d->pos, *def->landfx);
+            if (!(d->flags & 1)) {
                 memset(d, 0, sizeof(DEBRIS));
+                return;
+            }
+            d->unknown28 = 0;
+            d->unknown2c = 0;
+            d->vel.x = 0;
+            d->vel.y = 0;
+            d->vel.z = 0;
+            d->fn = 0;
         }
     } else if (d->effect)
-        MoveParticle(d->effect, pos, 0);
+        MoveParticle(d->effect, &d->pos, 0);
 }
 
 extern void *g_a02080;                                       // 0xa02080, a sound
@@ -2711,6 +2727,10 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
 // near: scheduling (retail loads the rider for its test before the store
 // of z, and reloads ai before obj at the end of the loop). A struct copy of
 // the position and the test the other way do not change it.
+// Wave 6: no change from: the order of the declarations (three orders), an
+// `if (off)` block in place of `continue`, memcpy for the copy of the
+// place, `p->pos = v`, v read field by field, `health < 1`. The stores
+// through r->place give other code (333 bytes).
 void MoveRiders(OBJECT *obj)
 {
     MATRIX m;

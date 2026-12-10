@@ -2136,6 +2136,49 @@ file.
   0x54be50). `#pragma inline_depth(0)` also removes the null test of
   `delete p`.
 
+* (wave 6, t3) An inline `__asm` function whose arguments retail copies
+  to the stack from the last to the first (`mov 0x24(%edi),%eax; mov
+  0x20(%edi),%ecx; mov 0x1c(%edi),%edx`, then three stores) has scalar
+  parameters (`int x, int y, int z`). A structure by value gives a `lea`
+  of the source and a copy from the first member to the last
+  (`explode.cpp` `UpdateDebris` 0x4594e0).
+* (wave 6, t3) All the forms of `x * -12` (`-(x * 12)`, `-x * 12`, a
+  local for the product) give `lea 0(,%eax,4); sub; neg; shl $2`.
+  Retail's `lea 0(,%eax,4),%ecx; lea (%ecx,%eax,8),%eax; neg %eax` is
+  `-((x << 2) + (x << 3))` (`GroundVehicleUpdate` 0x455050).
+* (wave 6, t3) Two locals that compete for the last register: one more
+  real read of the loser changes the choice; the order and the names of
+  the declarations, a dead use, initialisers and inline helpers do not
+  (`UpdateDebris`: h and def). The loser stays in a dead parameter slot
+  and is loaded again before each use.
+* (wave 6, t3) `next = e; ...; next++;` with e not used after the
+  increment is one variable for VC6. With e used after the increment
+  (`next++; memcpy(e->buffer, ...)`) VC6 makes `lea 0x10(%esi),%edx` at
+  the increment. When the loaded variable is the one that is incremented
+  and a copy of it is used for the fields (`next = q->tail; ...; e =
+  next; ...; next++;`), VC6 copies the register at once (`mov`), adds
+  later, and the zero register that had the register of the copy ends
+  there (`que.cpp` `que_Add` 0x5c19e0, not identical yet: the registers
+  are rotated).
+* (wave 6, t3) A `volatile` read stops VC6 from moving a later compare
+  above it (`neticon.cpp` `NewPlayerList` 0x4288d0: the compare of the
+  loop entry stays after the volatile load of the loop pointer).
+* (wave 6, t3) A local for a value that is used two times takes a
+  register before the parameter does. With `v = (unsigned)obj->f >> 16;
+  g = 0x10000; if (v <= 0x10000) g = v;` the local has eax and obj has
+  ecx. Retail has obj in eax and the values in ecx and edx: the source
+  is one conditional expression with the value written two times, `g =
+  (x >> 16) > 0x10000 ? 0x10000 : (x >> 16);`. VC6 joins the two reads,
+  and the code of the limit is the same (`cmp; movl $0x10000,g; ja; mov
+  %ecx,g`). `TurretLight` 0x459090 is identical only with this form
+  (and `DrawTurretVehicle`, which inlines it, stays identical). An `if`
+  and `else` with the value written two times puts the store of the
+  constant before the load.
+* (wave 6, t3) The operand order of the float products in a sum does not
+  come from the source order: 16 orders of `from[i] * to[i]` give the
+  same code. The split of the sum into statements (`c = a + b + d; c +=
+  e;`) changes it (`QuatSlerp` 0x5606d0).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

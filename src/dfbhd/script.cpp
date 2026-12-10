@@ -2047,6 +2047,9 @@ int ScFxRain(int *fx)
 // (with the arguments in the two orders), locals for *fx and for
 // &obj->pos: the same code as now. A VECTOR local for the position gives
 // three loads first, but with esi for *fx.
+// Wave 6: no change from: the position field by field, memcpy,
+// obj->place.pos, an inline helper with pointers; target before type and
+// a VECTOR temporary give more differences.
 // 0x4968a0: "fx2tgt fx tgt": a particle effect at a target, in its
 // direction.
 int ScFx2Tgt(int *fx, int *tgt)

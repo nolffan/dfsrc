@@ -1097,6 +1097,7 @@ dfbhd.exe	sub_458c20
 dfbhd.exe	sub_458ca0
 dfbhd.exe	sub_458de0
 dfbhd.exe	sub_458e30
+dfbhd.exe	sub_459090
 dfbhd.exe	sub_459110
 dfbhd.exe	sub_459460
 dfbhd.exe	sub_459470
@@ -5174,6 +5175,7 @@ dfbhdlc.exe	sub_458960
 dfbhdlc.exe	sub_4589e0
 dfbhdlc.exe	sub_458b20
 dfbhdlc.exe	sub_458b70
+dfbhdlc.exe	sub_458dd0
 dfbhdlc.exe	sub_458e50
 dfbhdlc.exe	sub_4591a0
 dfbhdlc.exe	sub_4591b0
