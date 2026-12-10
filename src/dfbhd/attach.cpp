@@ -62,29 +62,40 @@ inline void RopeNormalize(D3DXVECTOR3 *v)
 {
     float l = (float)sqrt(v->x * v->x + v->y * v->y + v->z * v->z);
 
-    if (l == 0.0f) {
-        v->x = 0.0f;
-        v->y = 0.0f;
-        v->z = 0.0f;
+    if (l != 0.0f) {
+        double inv = 1.0f / l;
+
+        v->x *= inv;
+        v->y *= inv;
+        v->z *= inv;
     } else {
-        l = 1.0f / l;
-        v->x *= l;
-        v->y *= l;
-        v->z *= l;
+        v->y = 0.0f;
+        v->x = 0.0f;
+        v->z = 0.0f;
     }
 }
 
+// near: retail's size and frame; two schedule differences are left. (1) In
+// the first loop retail does `add %ebx,%ecx` (the end of `dy +=`) before
+// `sar $0xf,%edi` (the `sy >> 15` of the next statement); ours after it.
+// (2) In the second RopeNormalize retail has `fld %st(0); fmuls x` for the
+// x product; ours `flds x; fmul %st(1),%st` (as the first one, which is
+// correct). Tried for (1): `cs + sn`, `dx = dx - ...`, the two last
+// statements as one comma expression, a local for the sum or for the
+// second FixedMul22 (the slots change). Tried for (2): `inv * v->x`, the
+// normalise written in the function (VC6 gives the same product and
+// changes the cross product), each normalise after its own difference.
+// The names sy, cy, sn, cs give retail's slots (s1, c1, s2, c2 do not).
 // 0x44c380: the rope of a helicopter (from its "attach" point): 30 points
 // that sway with the time and the turn of the helicopter, drawn as a strip
-// of 58 vertices that faces the eye.
-// near: the slots of t and i and the schedule of the first loop.
+// of 58 vertices that faces the eye (the array has space for 60).
 void DrawRope(OBJECT *obj)
 {
     IDirect3DDevice8 *dev;
     VEHAI *ai;
-    int n, step, len;
+    int n;
     int dx, dy;
-    int s1, c1, s2, c2;
+    int cs, sn, cy, sy;
     int i, h;
     float t;
     double d1, d2, d3, d4;
@@ -93,7 +104,7 @@ void DrawRope(OBJECT *obj)
     VECTOR pts[30];
     D3DXVECTOR3 eye, a, b, n1, n2, c, c2v;
     D3DXMATRIX ident;
-    ROPEVERT verts[58];
+    ROPEVERT verts[60];
     ROPEVERT *v;
 
     dev = Ghw_GetDevice();
@@ -102,43 +113,42 @@ void DrawRope(OBJECT *obj)
     t = (float)(g_Frame * 4) * 0.00390625f;
     dx = 0;
     dy = 0;
-    SinCos(obj->place.angle.x, &s1, &c1);
-    SinCos(g_Frame << 27, &s2, &c2);
+    SinCos(obj->place.angle.x, &sy, &cy);
+    SinCos(g_Frame << 27, &sn, &cs);
     UserPointPlace(obj, "attach", &pt, 0);
-    d1 = t * 4.1;
-    d2 = t * 6.1;
-    d3 = t * 5.1;
-    d4 = t * 7.1;
-    step = n >> 7;
-    len = 0;
-    p = pts;
-    for (i = 0; i < 30; i++, p++) {
+    { double td = t;
+    d1 = td * 4.1;
+    d2 = td * 6.1;
+    d3 = td * 5.1;
+    d4 = td * 7.1; }
+    for (i = 0; i < 30; i++) {
         float fi;
+        int m;
 
-        p->z = pt.z - len;
+        pts[i].z = pt.z - i * n;
         if (i) {
             h = i >> 1;
-            p->z -= (int)(cos(t * 4.5 + h) * -3224.0);
+            pts[i].z -= (int)(cos(t * 4.5 + h) * -3224.0);
         }
-        if (p->z > OBJ_FIELD(ai, int, 0x228)) {
+        if (pts[i].z > OBJ_FIELD(ai, int, 0x228)) {
             dx = 0;
             dy = 0;
         }
-        p->x = ((dx >> 8) * step * i >> 5) + pt.x;
-        p->y = ((dy >> 8) * step * i >> 5) + pt.y;
+        pts[i].x = ((dx >> 8) * (n >> 7) * i >> 5) + pt.x;
+        pts[i].y = ((dy >> 8) * (n >> 7) * i >> 5) + pt.y;
+        m = FixedMul22(cy >> 13, sn);
         fi = (float)i;
-        dx += (int)(sin(fi * 0.41f + d1) * 3224.0) - (c1 >> 10)
-            - (int)(cos(fi * 0.31f + d2) * -4224.0) - FixedMul22(c1 >> 13, s2);
-        dy += (int)(cos(fi * 0.36f + d3) * 4224.0) - (s1 >> 10)
-            - (int)(sin(fi * 0.21f + d4) * -3224.0) - FixedMul22(s1 >> 13, c2);
-        dx -= FixedMul22(s1 >> 15, s2 + c2);
-        dy -= FixedMul22(c1 >> 15, c2 - s2);
-        len += n;
+        dx += (int)(sin(fi * 0.41f + d1) * 3224.0) - (cy >> 10)
+            - (int)(cos(fi * 0.31f + d2) * -4224.0) - m;
+        dy += (int)(cos(fi * 0.36f + d3) * 4224.0) - (sy >> 10)
+            - (int)(sin(fi * 0.21f + d4) * -3224.0) - FixedMul22(sy >> 13, cs);
+        dx -= FixedMul22(sy >> 15, sn + cs);
+        dy -= FixedMul22(cy >> 15, cs - sn);
     }
-    VecToD3D(&eye, &g_EyePos);
     v = verts;
+    VecToD3D(&eye, &g_EyePos);
     p = &pts[1];
-    for (i = 29; i; i--, p++, v += 2) {
+    for (i = 29; i; i--, p++) {
         VecToD3D(&a, p - 1);
         VecToD3D(&b, p);
         n1 = a - eye;
@@ -147,15 +157,17 @@ void DrawRope(OBJECT *obj)
         RopeNormalize(&n2);
         D3DXVec3Cross(&c, &n1, &n2);
         c2v = c;
+        v->diffuse = 0;
         c2v *= 0.05f;
-        v[0].diffuse = 0;
-        v[0].x = c2v.x + a.x;
-        v[0].y = c2v.y + a.y;
-        v[0].z = c2v.z + a.z;
-        v[1].diffuse = 0;
-        v[1].x = a.x - c2v.x;
-        v[1].y = a.y - c2v.y;
-        v[1].z = a.z - c2v.z;
+        v->x = a.x + c2v.x;
+        v->y = a.y + c2v.y;
+        v->z = a.z + c2v.z;
+        v++;
+        v->diffuse = 0;
+        v->x = a.x - c2v.x;
+        v->y = a.y - c2v.y;
+        v->z = a.z - c2v.z;
+        v++;
     }
     D3DXMatrixIdentity(&ident);
     dev->SetTransform(D3DTS_WORLD, &ident);
@@ -2075,7 +2087,8 @@ void VehicleMode10d(OBJECT *obj)
 // ai->def into ecx, ours into edx (2 instructions). The two arms have the
 // same text. Tried in the second arm: a local for the definition or for
 // the value, the assignment in the test, a goto, the two stores in the
-// other order, VEHAI_OF(obj) for ai. The zero in ebx for the compares,
+// other order, VEHAI_OF(obj) for ai, one inline function for the two
+// arms (wave 5; no change). The zero in ebx for the compares,
 // the push and the stores comes from `else t = 0;` (not `t = 0` at the
 // declaration). A vehicle looks for a target (it attacks it: the state 8, and
 // the bits of the triggers of the two groups and paths); a dead vehicle
@@ -2205,14 +2218,23 @@ int VehicleCommand450960(OBJECT *obj, int *msg)
 
 extern "C" VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x436d80 (helicopter.cpp)
 
+// The end of a command that changes the state of the vehicle.
+#define LINKSTATE(ai) if ((ai)->laststate != 0x10) (ai)->state = 0x10; return 1;
+
+// near: one pair of instructions. Retail's `je` of the state test goes to
+// the `return 1` that follows the store of the state (after case 14); ours
+// goes to the `return 1` of case 13, and the copy after the store has
+// `pop edi` before the store. All forms below keep case 13's return as the
+// target: `break` to a last `return 1` for the cases 13 and 18 or for each
+// return, a dead trace before the return of case 13 or between the state
+// change and its return, an inline function for case 13, case 13 as a
+// `goto` to a block at the end of the function. A label in case 14 for the
+// state change and one for `return 1`, with a `goto` in each other case,
+// gives retail's code, but VC6 puts that block after case 19 (the last
+// `goto`), not after case 14; the same with the block after `return 0`.
 // 0x44d9f0: the commands 13..19 of a vehicle with a link (to the player):
 // none, 1, escort the player or its target, follow the target of the
 // player, go to the player or back to the start. 1: the command is used.
-// near: retail puts the change of the state after case 14, ours after the
-// last case. Tried: a label in case 14 that the other cases go to (VC6
-// moves it to the end); the change of the state and "return 1" in each
-// case (the tail then comes after case 14, but the return of case 13 is
-// the shared one and "pop edi" moves before the store: 2 blocks).
 int VehLinkCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai;
@@ -2234,7 +2256,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         ai->unknown98 = 0;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     case 15:
         VEHLINK_OF(ai)->mode = 3;
         if (VEHLINK_OF(ai)->target == g_PlayerState.player)
@@ -2242,7 +2264,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         VEHLINK_OF(ai)->target = g_PlayerState.player;
         ai->unknown98 = 0;
-        break;
+        LINKSTATE(ai)
     case 16:
         VEHLINK_OF(ai)->mode = 3;
         HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
@@ -2251,7 +2273,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         VEHLINK_OF(ai)->target = o;
         ai->unknown98 = 0;
-        break;
+        LINKSTATE(ai)
     case 17:
         VEHLINK_OF(ai)->mode = 2;
         HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
@@ -2260,7 +2282,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, o);
         ai->unknown98 = (int)o;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     case 18:
         VEHLINK_OF(ai)->mode = 4;
         VEHLINK_OF(ai)->goal = g_PlayerState.player->place;
@@ -2273,13 +2295,11 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         SetVehicleTarget(obj, 0);
         ai->unknown98 = 0;
         VEHLINK_OF(ai)->target = 0;
-        break;
+        LINKSTATE(ai)
     default:
     none:
         return 0;
     }
-    if (ai->laststate != 0x10)
-        ai->state = 0x10;
     }
     return 1;
 }

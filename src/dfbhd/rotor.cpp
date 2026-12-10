@@ -87,7 +87,14 @@ void ClearCamera(void)
 }
 
 // near: 85 bytes short (the order of the float terms of the shake and the
-// registers of the loop of the objects).
+// registers of the loop of the objects). Retail computes the five terms
+// of the shake in the order of the statements, keeps fs in memory as a
+// float and keeps the amplitude and (float)g_Frame on the FPU stack; ours
+// computes the sine of the frame before the pitch term and keeps fs on
+// the stack. Tried (no change): a double local for the amplitude, the
+// pitch in two statements, a dead use of the address of fs. A double
+// local for the frame gives fmull (wrong). The CONST finding of nearcheck
+// is noise.
 // 0x43b5e0: the place of the camera of a vehicle. Mode 0: the place of
 // the object (a soldier: the eye of the player or the place of the
 // gunner), with the shake of the view; mode 1: behind the smoothed place

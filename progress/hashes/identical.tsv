@@ -3625,6 +3625,7 @@ C	dfbhd.exe	0056ed30	162	memmap.obj:_mm_Use	18+4	55be6e5ba3b0c72f0c8825be086fa10
 C	dfbhd.exe	0056ede0	170	memmap.obj:_mm_Release	-	019772cb09bb74dc2e799df16cac49eae7526a56ba9261606408f522eaf51154
 C	dfbhd.exe	0056ee90	141	memmap.obj:_mm_Alloc	52+4,108+4,119+4	4c6fd615200926fbea4d0c55f6a518fe9099c4f1c0b174cd745904ab0cdc4a84
 C	dfbhd.exe	0056ef20	91	memmap.obj:_mm_Free	21+4,52+4,82+4	8753bedc1631b8f57cd72c67a97740dc8d00cbadbd55999de5bf2313003b13cd
+C	dfbhd.exe	0056ef80	452	memmap.obj:_mm_Realloc	92+4,109+4,116+4,140+4,171+4,201+4,228+4,258+4,289+4,319+4,353+4,377+4,408+4,438+4	7a272d18550cc84b6cf6fb601ab9859aef4fa02fa3480bbcb0fa2f515447afb6
 C	dfbhd.exe	0056f150	16	memmap.obj:_mm_SetId	-	66e4dc0fe9bb4cb7b5f239158702e385a8f5bdbdcdf5ec47aa4dff8ede1c46bc
 C	dfbhd.exe	0056f160	33	memmap.obj:_mm_SetName	25+4	0ae195e13fbcb967cc7f0efb288bfba5b4d4f9c301c8f39f573b2abe8e34b0cc
 C	dfbhd.exe	0056f1f0	94	extcall.obj:_ext_Call	1+4,72+4	fce8b3fcdd6c17ef0dd9244ca9a9080892e8627205c10d62e16184e4cb787791
