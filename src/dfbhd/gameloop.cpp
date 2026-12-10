@@ -3139,17 +3139,16 @@ inline int LoadAborted(void)
 // and its terrain, the definitions (ammunition, weapons, powerups), the
 // objects, the textures and the targets of the graphics, the music; waits
 // for a key after the load; then the player, the cinema and the triggers.
-// near: 12939 of 12988 bytes (wave 6 compared the whole function with
+// near: 12959 of 12988 bytes (wave 6 compared the whole function with
 // retail and made its structure agree: the order of the if/else arms, the
 // one exit `done`, the inline LoadAborted, the macros that use the
 // locals of this function, the calls that retail does not expand). What
 // is left:
 // 1. 0x4b9594: retail has `movb $0,g_MissionFile` after the memset
-//    (ours: `mov %al`).
-// 2. 0x4b95f5: retail puts the end of the `full` arm (the tests of
-//    g_Unknown9f20bc == 1, InitGSys, sys_Pump) after the else arm, and
-//    does not merge the two calls of LoadoutAvail. Tried: a conditional
-//    expression as the argument (it gives setne).
+//    (ours: `mov %al`). Tried: two `if (full)`, a fill loop, strcpy
+//    of "" (it changes the registers of the whole function).
+// 2. (done: two `if (full)` blocks, one after the other; VC6 joins
+//    them and moves the start of the second one up.)
 // 3. 0x4b9828 and 0x4b99ec: the registers of the constants (retail
 //    loads 0x10000 into ebx in the two arms of the first MenuText, and
 //    keeps 0 in ebx and -1 in edi from 0x4b99ec).
@@ -3235,14 +3234,6 @@ void StartMission(int restart)
         if (g_a3422c)
             flags |= 4;
         SetGSysFlags(flags);
-        if (g_Unknown9f20bc == 2)
-            SetGSysUnknown64b4fc(0);
-        else if (g_Unknown9f20bc == 1)
-            SetGSysUnknown64b4fc(1);
-        else
-            SetGSysUnknown64b4fc(2);
-        InitGSys(0x400);
-        sys_Pump();
     } else {
         if (*((char *)g_Pilot + 0x2464))
             CopyString(g_9f2f11, (char *)g_Pilot + 0x2464, 600);
@@ -3254,6 +3245,16 @@ void StartMission(int restart)
             LoadoutAvail(g_SideState, (int *)((char *)g_CurMission + 0x61c), 0);
         else
             LoadoutAvail(g_SideState, 0, 0);
+    }
+    if (full) {
+        if (g_Unknown9f20bc == 2)
+            SetGSysUnknown64b4fc(0);
+        else if (g_Unknown9f20bc == 1)
+            SetGSysUnknown64b4fc(1);
+        else
+            SetGSysUnknown64b4fc(2);
+        InitGSys(0x400);
+        sys_Pump();
     }
     if (g_Multiplayer && g_Replay) {
         if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
@@ -3971,6 +3972,10 @@ IDNAME *FindIdName(IDNAME *list, int id)
 // &list->name))" (a second load, no lea), "p = &list->name" in the body,
 // the comma form, (&list->name)[0]. Wave 3: the comma form and a for loop
 // with a volatile read through p (the load moves into the body, no lea).
+// Wave 6: a volatile read of *p in the call, a for loop that sets p again
+// in its step, the test of `*(int *)p`, and a dead trace of p (a branch
+// that only the back end removes) all give two loads of 4(%esi) and no
+// lea.
 // 0x4bd0d0: the entry of name (any case) in the same list.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {

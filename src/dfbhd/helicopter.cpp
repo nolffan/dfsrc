@@ -2470,7 +2470,14 @@ char *ClearBays(OBJECT *obj)
 // ("int f = (char)flags; { int t = 0; if (t) Trace(f); }") gives movsx,
 // but in eax with a copy to ecx (1 byte longer). No change: an inline
 // function with a char, int or unsigned parameter, a char field, a
-// bit-field of 8 bits (VC6 then shifts after the or).
+// bit-field of 8 bits (VC6 then shifts after the or). Wave 6, also no
+// change (VC6 reads one byte with xor and mov for each): a char field
+// with `((f >> 3) & 8) | 5` (VC6 makes the same and/or/shr from it),
+// `((f & 0x40) >> 3) | 5`, an unsigned division by 8, separate
+// statements on an unsigned local, an inline function with an int
+// parameter or a pointer to the struct. `((unsigned)(f >> 3) & 8) | 5`
+// gives byte operations, then movsx and a separate test (retail has the
+// separate `test eax,eax` in FindBayWeapon, but after 32-bit operations).
 int FreeBay(OBJECT *obj)
 {
     unsigned int n;
@@ -2623,12 +2630,35 @@ inline int ToggleWings(HELI *h, int keep)
     return 1;
 }
 
-// 0x43b030 (near: retail loads keep after the store of the flags; ours
-// loads it before. An own body, the wing pointer in each arm, the arms in the
-// other order and two returns do not change it.)
+// near: 2 instructions have another register. Retail loads keep into eax
+// after the store of the flags (`mov 0xc(%ebp),%eax; test %eax,%eax; lea
+// 0x4c(%ecx),%eax; je`); ours has the same sequence with keep in edx. The
+// volatile read gives the load after the store (the call of the inline
+// ToggleWings loads keep before the store). Tried: the wing pointer set
+// in each arm (keep is in eax, but VC6 does not move the lea above the
+// je: 82 bytes), a pointer loop (91 bytes), a pointer to the parameter
+// (VC6 loads keep before the store again).
+// 0x43b030
 int SetWings(OBJECT *obj, int keep)
 {
-    return ToggleWings(HELIOF(obj), keep);
+    HELI *h = HELIOF(obj);
+    unsigned char *wing;
+    int i;
+    int k;
+
+    if (h->flags & HELI_WINGS) {
+        h->flags &= ~HELI_WINGS;
+        k = *(int volatile *)&keep;
+        wing = &h->bays[6];
+        if (k) {
+            for (i = 6; i < HELI_BAYS; i++)
+                h->bays[i] &= 0xf;
+        } else
+            memset(wing, 0, 8);
+        return 0;
+    }
+    h->flags |= HELI_WINGS;
+    return 1;
 }
 
 // 0x43b080: rearms a helicopter: the rounds of the gun and the weapons of
