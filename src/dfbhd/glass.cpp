@@ -1092,6 +1092,13 @@ void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, 
 // near: retail keeps health in bx and hit in edi (ours: the other way).
 // Tried: the order of the declarations, initialisers, before from
 // obj->health, health -= damage, the flags test through hit again.
+// Wave 6: the code is all of retail's but for the two registers (first
+// pair: retail 0x492d89 `mov 0xe2(%esi),%bx`, ours `%di` after `push
+// %edi`). No change from: a local copy of hit, the shooter without a local
+// or with a local before the store of +0x138 (worse), an inline function
+// for the damage, `before = health = obj->health`, obj->health in the
+// test, an unsigned damage, an int side, the declarations in the opposite
+// order. An int `before` set first and a short damage give other code.
 void SoldierRoundHit(OBJECT *obj, char *hit)
 {
     short health;
