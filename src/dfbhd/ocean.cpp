@@ -857,7 +857,7 @@ inline D3DXVECTOR3 SeaRay(float sx, float sy, D3DXMATRIX &inv)
     return ViewRay((sx - cx) / w2, -((sy - cy) / h2), inv);
 }
 
-// near (wave 6): 3851 of 3959 bytes; the frame is 0x128, retail's 0x140.
+// near (wave 6): 3886 of 3959 bytes; the frame is 0x12c, retail's 0x140.
 // The rays are the inline functions SeaView and ViewRay (see DrawSeaWaves).
 // What is left, in order:
 // - 0x51f4a0..: the counter of the clip loop is in memory in retail (-4),
@@ -866,9 +866,12 @@ inline D3DXVECTOR3 SeaRay(float sx, float sy, D3DXMATRIX &inv)
 //   y after `fchs` (fa, ga, fb, gb), ours saves them at other places.
 // - The alpha and the colour of kind 1 and 2 are in memory in retail
 //   (`mov %eax,S; movl $0,S; movl $0xff,S`), in edi and ecx in ours.
-// Done in wave 6 (real errors): t has no start value, the row count is a
-// difference of pointers to rows (one division by 120 bytes), the strip
-// test is `end - first >= 2`.
+// - 0x51f9e0: ours keeps one value more on the FPU stack from the second
+//   ray to the end of the kind switch (`fxch` pairs, then `fstp %st(0)`).
+// Done in wave 6 (real errors): t, alpha, spec and rgb have no start
+// value, the alpha of kind 2 and 3 uses the y of the scaled ray (ours
+// used z), the row count is a difference of pointers to rows (one
+// division by 120 bytes), the strip test is `end - first >= 2`.
 // 0x51f300 (near): the plane of the sea at the height water, in rows of
 // three vertices from the horizon to the eye (as DrawSeaWaves), with the
 // colours of kind (1: color and the fog, 2 and 3: from the angle of the
@@ -971,9 +974,6 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
         row[21] = clip[3];
         row[27] = vb;
         SEA_DEPTH(row + 20, tb);
-        alpha = 0;
-        spec = 0xff;
-        rgb = 0;
         switch (kind) {
         case 1:
             alpha = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
@@ -985,7 +985,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
             spec = alpha;
             break;
         case 2:
-            f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
+            f = (float)fabs(v.y) / D3DXVec3Length(&v) * 0.75f;
             // The parentheses are necessary: without them VC6 folds the
             // two constants into one (retail has two multiplies).
             alpha = 0x10f - (int)((f * 0.75f) * 255.0f);
@@ -1009,7 +1009,7 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
                 spec = 0xff;
             break;
         case 3:
-            f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
+            f = (float)fabs(v.y) / D3DXVec3Length(&v) * 0.75f;
             alpha = (int)((f * 1.2f) * 255.0f);
             if (alpha < 0)
                 alpha = 0;
@@ -1031,8 +1031,8 @@ void DrawSeaPlane(int water, SEACOLOR color, int under, float a, float b, float 
                 spec = 0xff;
             break;
         }
-        *(DWORD *)&row[24] = *(DWORD *)&row[14] = *(DWORD *)&row[4] = alpha << 24 | rgb;
-        *(DWORD *)&row[25] = *(DWORD *)&row[15] = *(DWORD *)&row[5] = spec << 24;
+        *(DWORD *)&row[4] = *(DWORD *)&row[14] = *(DWORD *)&row[24] = alpha << 24 | rgb;
+        *(DWORD *)&row[5] = *(DWORD *)&row[15] = *(DWORD *)&row[25] = spec << 24;
         if (kind == 3) {
             float q, r, s0, du, dv;
             int sn, cs;
