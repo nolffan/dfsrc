@@ -2002,6 +2002,28 @@ file.
   A structure of two floats is at the top of the frame, above the scalar
   slots.
 
+* A `do` loop with `if (stop) break; step;` in its body: VC6 copies the
+  first statements and the stop test to the end of the loop. With `if
+  (!stop) step; else break;` the loop has one test and jumps back to its
+  start, as retail (`pdef.h` `SkipToValue`; this made
+  `PDEFSECTION::PDEFSECTION` 0x544090 identical).
+* Two pointers that one loop index reads (`a[x] ^= b[x];`): VC6 steps the
+  address of `a[x]` and reads `b[x]` at that address plus `b - a` (`sub
+  %eax,%ecx` before the loop, `mov (%ecx,%eax,1)` in it). Two stepped
+  pointers (`a++, b++`) give two `add`. `tiles.cpp` `FileFind::Find`.
+* An RLE reader that keeps the packet count in a byte (`c = (c & 0x7f) +
+  1; for (j = 0; j < c; j++)`) stores the byte in a dead parameter slot
+  and reads it back as an int (`mov %cl,0x8(%ebp); mov 0x8(%ebp),%ecx;
+  and $0xff,%ecx`). An int count does not do this.
+* `if (!a) return 0; if (!f()) { ...; return 1; } return 0;` gives one
+  `return 0` block at the first test, with the `xor eax,eax`, and the
+  second test jumps back to it. `if (!a) return 0; if (f()) return 0;`
+  gives two blocks (the first without the `xor`), and `if (a) { ... }
+  return 0;` puts the block after the second test (`FileFind::Find`).
+* A wrong `getline` for a `get` of the C++ library shows as a call to
+  another function only: the arguments are the same. Do a check of the
+  next statement (a `read` of one character after it shows `get`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

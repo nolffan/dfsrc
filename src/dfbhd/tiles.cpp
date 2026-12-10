@@ -1064,9 +1064,6 @@ PDEFVALUE::PDEFVALUE(std::string s)
 }
 
 // 0x544090
-// near: the loops of SkipToValue (pdef.h): retail jumps back to the
-// start of the loop, our compilers copy its first test to the end (the
-// loop of FindNodePath 0x408927, docs/DFBHD.md).
 PDEFSECTION::PDEFSECTION(std::string n, std::istream &in)
 {
     char q;
@@ -1083,7 +1080,7 @@ PDEFSECTION::PDEFSECTION(std::string n, std::istream &in)
         SkipToValue(list);
         while (!list.eof()) {
             char buf[0x200] = {0};
-            list.getline(buf, sizeof(buf), list.widen(','));
+            list.get(buf, sizeof(buf), list.widen(','));
             PDEFVALUE v(TrimString(std::string(buf)));
             values.push_back(v);
             SkipToValue(list);
@@ -1102,7 +1099,15 @@ PDEFSECTION::PDEFSECTION(std::string n, std::istream &in)
 }
 
 // 0x5445b0
-// near: as PDEFSECTION::PDEFSECTION.
+// near: retail has the destructor of each of the three strstream locals
+// inline (`call strstream::~strstream; call basic_ios::~basic_ios`, first
+// at 0x544a8e); ours has it inline for `rest` only and calls the vbase
+// destructor for `entry` and `body`. All the other instructions are
+// retail's. This is the inline budget. Tried: dead locals in a dead block
+// (4 to 17 make the one of `entry` inline; 18 make the one of `body`
+// inline also, but then the basic_ios constructor of each strstream is
+// inline too, which retail does not have), empty inline calls after the
+// scopes, an early return for the end of the file.
 PDEFGROUP::PDEFGROUP(std::string n, std::istream &in)
 {
     name = TrimString(n);
@@ -1118,7 +1123,7 @@ PDEFGROUP::PDEFGROUP(std::string n, std::istream &in)
             std::strstream entry;
             body.get(*entry.rdbuf(), body.widen(';'));
             char key[0x200] = {0};
-            entry.getline(key, sizeof(key), entry.widen('='));
+            entry.get(key, sizeof(key), entry.widen('='));
             std::strstream rest;
             entry.read(&c, 1);
             entry.get(*rest.rdbuf());
