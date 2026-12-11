@@ -1160,51 +1160,53 @@ static __inline void FillItemList(HWND hDlg, int cls)
 }
 
 /* 0x4050c0 */
-/* near: WM_DRAWITEM: retail puts the full call in the IDC_RECT case and
-   the IDC_CIRCLE case jumps into it (ours: the reverse; the order of the
-   cases and an if/else chain did not change it). WM_PAINT: retail keeps
-   hdc on the stack and GetDlgItem in ebp (ours: hdc in ebp; other names
-   did not change it). */
+/* near: WM_PAINT: retail keeps hdc on the stack and GetDlgItem in ebp
+   (ours: hdc in ebp; the names, the place of the declaration and a block
+   did not change it); thus the scratch registers of the later code differ.
+   WM_COMMAND: retail has its own InvalidateRect in the cases 0xaf4 and
+   IDC_ITEMLIST and a part of it in 0xaf8 (ours: they jump to the common
+   code after the switch). Each case of WM_DRAWITEM has its own RECT: then
+   VC6 merges the tails as retail. */
 BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     int tab = 0x2d;
     HDC hdc;
     RECT rc;
-    RECT wr;
     PAINTSTRUCT ps;
     char buf[0x50];
-    char name[0x1f0];
+    char name[0x200];
     int sel;
     int i, n;
     int style;
     HWND hList;
     HWND hWnd;
-    BOOL ok;
 
     switch (msg) {
     case WM_DRAWITEM:
         switch (wParam) {
-        case IDC_RECT: {
-            DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
-            MEDBITMAP *b;
-
-            n = g_4a7158 == 0;
-            GetWindowRect(dis->hwndItem, &wr);
-            b = &med_425ae0()->buttons[n];
-            if (b)
-                med_4309d0(b, dis->hDC, 0, 0, wr.right - wr.left, wr.bottom - wr.top);
-            break;
-        }
         case IDC_CIRCLE: {
             DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
             MEDBITMAP *b;
+            RECT r;
 
             n = g_4a7158;
-            GetWindowRect(dis->hwndItem, &wr);
+            GetWindowRect(dis->hwndItem, &r);
             b = &med_425ae0()->buttons[2 + n];
             if (b)
-                med_4309d0(b, dis->hDC, 0, 0, wr.right - wr.left, wr.bottom - wr.top);
-            break;
+                med_4309d0(b, dis->hDC, 0, 0, r.right - r.left, r.bottom - r.top);
+            return FALSE;
+        }
+        case IDC_RECT: {
+            DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
+            MEDBITMAP *b;
+            RECT r;
+
+            n = g_4a7158 == 0;
+            GetWindowRect(dis->hwndItem, &r);
+            b = &med_425ae0()->buttons[n];
+            if (b)
+                med_4309d0(b, dis->hDC, 0, 0, r.right - r.left, r.bottom - r.top);
+            return FALSE;
         }
         }
         return FALSE;
@@ -1305,7 +1307,10 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         g_4a7138 = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETITEMDATA, sel, 0);
         SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETTEXT, sel, (LPARAM)name);
         strcpy(g_4a70d0, name);
-        CheckDlgButton(hDlg, IDC_FACING, g_4a7140 ? 1 : 0);
+        if (g_4a7140)
+            CheckDlgButton(hDlg, IDC_FACING, 1);
+        else
+            CheckDlgButton(hDlg, IDC_FACING, 0);
         if (g_4a7150) {
             EnableWindow(GetDlgItem(hDlg, IDC_AREACOUNT), TRUE);
             EnableWindow(GetDlgItem(hDlg, IDC_CIRCLE), TRUE);
@@ -1316,7 +1321,10 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             ShowWindow(GetDlgItem(hDlg, IDC_CIRCLE), SW_SHOW);
             ShowWindow(GetDlgItem(hDlg, IDC_RECT), SW_SHOW);
             SetDlgItemInt(hDlg, IDC_AREACOUNT, g_4a7154, FALSE);
-            CheckDlgButton(hDlg, IDC_CIRCLE, g_4a7158 ? 1 : 0);
+            if (g_4a7158)
+                CheckDlgButton(hDlg, IDC_CIRCLE, 1);
+            else
+                CheckDlgButton(hDlg, IDC_CIRCLE, 0);
             if (g_4a715c)
                 CheckDlgButton(hDlg, IDC_FACING, 1);
             else
@@ -1361,8 +1369,11 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETTEXT, sel, (LPARAM)name);
             strcpy(g_4a70d0, name);
-            if (g_4a7150)
+            if (g_4a7150) {
+                BOOL ok;
+
                 g_4a7154 = GetDlgItemInt(hDlg, IDC_AREACOUNT, &ok, FALSE);
+            }
             EndDialog(hDlg, 1);
             return TRUE;
         case IDC_RECT:
@@ -1370,20 +1381,16 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             return FALSE;
         case 0xaf2:
             FillItemList(hDlg, 3);
-            InvalidateRect(hDlg, &rc, TRUE);
-            return TRUE;
+            break;
         case 0xaf1:
             FillItemList(hDlg, 2);
-            InvalidateRect(hDlg, &rc, TRUE);
-            return TRUE;
+            break;
         case 0xaf0:
             FillItemList(hDlg, 9);
-            InvalidateRect(hDlg, &rc, TRUE);
-            return TRUE;
+            break;
         case 0xaf3:
             FillItemList(hDlg, 5);
-            InvalidateRect(hDlg, &rc, TRUE);
-            return TRUE;
+            break;
         case 0xaf8:
             SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_RESETCONTENT, 0, 0);
             for (i = 0; i < med_425ae0()->numAiTypes[g_849833c]; i++)
@@ -1416,8 +1423,11 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             else
                 g_4a7140 = IsDlgButtonChecked(hDlg, IDC_FACING) == 1;
             return TRUE;
+        default:
+            return FALSE;
         }
-        break;
+        InvalidateRect(hDlg, &rc, TRUE);
+        return TRUE;
     }
     return FALSE;
 }
