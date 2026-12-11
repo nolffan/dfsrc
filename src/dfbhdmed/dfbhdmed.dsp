@@ -351,6 +351,11 @@ SOURCE=.\maptile.c
 SOURCE=.\medexport.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\medview.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e07"
 
