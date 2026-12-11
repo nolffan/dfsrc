@@ -6,6 +6,7 @@
  * buttons of the map, the start of the editor and the preferences.
  */
 #include <windows.h>
+#include <math.h>
 #include <commctrl.h>
 #include <stdio.h>
 #include <string.h>
@@ -275,7 +276,12 @@ int med_42fd00(void *tok);
 int med_4250e0(const char *name);                          // 0x4250e0 loads the tiles
 void med_4301b0(MED *med, const char *name);
 void med_425270(int tiles, const char *name);
-void med_425420(int tiles);                                // 0x425420 frees the tiles
+void med_425420(int tiles);
+int med_43eb50(MEDPAGE *pg, int x, int y);                 // 0x43eb50 the height of the ground
+void med_425070(void *tile);                               // 0x425070 turns a tile
+void med_424fe0(void *tile);                               // 0x424fe0 turns a tile
+void med_425000(void *tile);                               // 0x425000 turns a tile
+void med_424ff0(void *tile);                               // 0x424ff0 turns a tile                                // 0x425420 frees the tiles
 void med_430f10(MED *med);                                 // 0x430f10 (e08)
 void med_444360(void *prefs, const char *name);            // 0x444360 saves the preferences
 void med_444350(void *p);                                  // 0x444350 frees a string list
@@ -1800,4 +1806,112 @@ void med_Shutdown(MED *med)
             *p = 0;
         }
     }
+}
+
+// 0x42d8b0
+// near: the same size; the order of the first instructions (fcos and the
+// page address) and of two loads at the turn of f18 differ.
+void med_RotateGroup(MED *med, int angle, int ground, int neg)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDITEM *it;
+    MEDTILE *t;
+    double r;
+    double c, s;
+    double fdx, fdy;
+    __int64 sx, sy, tx, ty;
+    __int64 dx, dy;
+    int ntiles;
+    int rot;
+    int n;
+    int i;
+    int x, y;
+
+    r = -(angle * 0.017453292519943295);
+    c = cos(r);
+    s = sin(r);
+    ntiles = 0;
+    if (pg->nsel == 0)
+        return;
+    rot = angle;
+    if (neg)
+        rot = -angle;
+    med->changed[g_849833c] = 1;
+    n = pg->nsel;
+    sy = 0;
+    sx = 0;
+    ty = 0;
+    tx = 0;
+    for (i = 0; i < n; i++) {
+        it = &pg->items[pg->sel[i]];
+        if (it->type == 0x65 && it->f0 >= 3) {
+            ntiles++;
+            tx += it->x;
+            ty += it->y;
+        } else {
+            sx += it->x;
+            sy += it->y;
+        }
+    }
+    if (n - ntiles) {
+        sx /= n - ntiles;
+        sy /= n - ntiles;
+    }
+    if (ntiles) {
+        tx /= ntiles;
+        ty /= ntiles;
+    }
+    for (i = 0; i < n; i++) {
+        it = &pg->items[pg->sel[i]];
+        if (it->type == 0x65 && it->f0 >= 3) {
+            x = it->x - (int)tx;
+            y = it->y - (int)ty;
+            if (ground)
+                it->z += med_43eb50(pg, it->x, it->y);
+            t = (MEDTILE *)med_425730(med->f76cb78[g_849833c], it->f108);
+            if (rot > 0) {
+                if (rot < 90) {
+                    med_425070(t);
+                    it->x = (int)tx + y;
+                    it->y = (int)ty - x;
+                } else {
+                    med_424fe0(t);
+                    it->x = (int)tx - x;
+                }
+            } else if (rot < 0) {
+                if (rot > -90) {
+                    med_425000(t);
+                    it->x = (int)tx - y;
+                    it->y = (int)ty + x;
+                } else {
+                    med_424ff0(t);
+                    it->y = (int)ty - y;
+                }
+            }
+            if (ground)
+                it->z -= med_43eb50(pg, it->x, it->y);
+            it->x &= 0xffff0000;
+            it->y &= 0xffff0000;
+            t->x = it->x;
+            t->y = it->y;
+            it->f104 = t->f9;
+        } else {
+            dx = it->x - sx;
+            dy = it->y - sy;
+            fdx = dx * (1.0 / 65536.0);
+            fdy = dy * (1.0 / 65536.0);
+            if (ground)
+                it->z += med_43eb50(pg, it->x, it->y);
+            it->x = (int)sx - (int)((fdx * c - fdy * s) * -65536.0);
+            it->y = (int)sy - (int)((fdx * s + fdy * c) * -65536.0);
+            it->f18 = (it->f18 + angle) % 360;
+            if (ground)
+                it->z -= med_43eb50(pg, it->x, it->y);
+        }
+        n = pg->nsel;
+    }
+    if (!SendMessageA(g_8bf0520, 0x132f, 0, 0))
+        InvalidateRect(g_84983e0, NULL, TRUE);
+    InvalidateRect(g_84983d8, NULL, FALSE);
+    med_448c70(&g_8bf0524);
 }
