@@ -8533,10 +8533,16 @@ dfbhdmed.exe	sub_446570
 dfbhdmed.exe	sub_4465a0
 dfbhdmed.exe	sub_4467a0
 dfbhdmed.exe	sub_448c70
+dfbhdmed.exe	sub_44eeb0
+dfbhdmed.exe	sub_44f460
+dfbhdmed.exe	sub_44f610
 dfbhdmed.exe	sub_44f7d0
 dfbhdmed.exe	sub_44f940
 dfbhdmed.exe	sub_44fa80
 dfbhdmed.exe	sub_44fb90
+dfbhdmed.exe	sub_44fd50
+dfbhdmed.exe	sub_44fe60
+dfbhdmed.exe	sub_451340
 dfbhdmed.exe	sub_451970
 dfbhdmed.exe	sub_482750
 dfbhdmed.exe	sub_4829d0
