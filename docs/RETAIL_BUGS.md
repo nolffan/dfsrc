@@ -924,3 +924,6 @@ Sources: `src/dfbhdmed/`.
 * `CreateMapButtons` (0x425b00) stores the handles of the buttons
   `WP_DIST` and `TEAM_GREEN` in the same global (0x8498468). The handle
   of `WP_DIST` is lost.
+
+* `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
+  fails. The find handle is not released (a handle leak).

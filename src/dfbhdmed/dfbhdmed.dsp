@@ -96,7 +96,7 @@ SOURCE=..\dfbhd\snddone.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sndtrig.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -131,7 +131,7 @@ SOURCE=..\dfbhd\input.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sysmgr.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -156,7 +156,7 @@ SOURCE=..\dfbhd\reverb.c
 # Begin Source File
 
 SOURCE=..\dfbhd\pff.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -171,7 +171,7 @@ SOURCE=..\dfbhd\dsound.c
 # Begin Source File
 
 SOURCE=..\dfbhd\memmap.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -337,6 +337,66 @@ SOURCE=.\meddlg.c
 # Begin Group "e05"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\fileio.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\infownd.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\dxt.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\cmdline.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\lod.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\dirlist.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\msglog.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\strutil.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\toolbar.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\vshader.cpp
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\objdefs.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\mapview.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e06"
 
