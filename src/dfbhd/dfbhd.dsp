@@ -880,6 +880,19 @@ SOURCE=.\connect.cpp
 SOURCE=.\que.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
+# Begin Source File
+
+SOURCE=.\mixer.asm
+# Begin Custom Build
+IntDir=.\..\built\Release\dfbhd
+InputPath=.\mixer.asm
+InputName=mixer
+
+"$(IntDir)\$(InputName).obj" : $(SOURCE) "$(INTDIR)" "$(OUTDIR)"
+	t:\msvc-6.00-9044\BIN\ml.exe /nologo /c /coff /Cp /Fo$(IntDir)\$(InputName).obj $(InputPath)
+
+# End Custom Build
+# End Source File
 # End Group
 # End Target
 # End Project

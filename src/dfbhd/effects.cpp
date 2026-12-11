@@ -75,7 +75,7 @@ extern int g_Frame;                                          // 0x9f374c
 
 extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
 #define g_9dadd0 g_SpeechObj2
-extern unsigned int g_Ticks60a924;                           // 0x60a924 (_text)
+extern "C" unsigned int g_Ticks60a924;                       // 0x60a924 (_text, mixer.asm)
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 #define g_b5bb24 (g_CtrlRegs[12])                            // 0xb5bb24
 #define g_b5bb28 (g_CtrlRegs[13])                            // 0xb5bb28
