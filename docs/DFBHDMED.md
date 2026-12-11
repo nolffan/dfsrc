@@ -56,16 +56,17 @@ compiled from another version or with other options:
   `FindBlendMode` (grm).
 * The C library: `pff_Load`, `text_Find`, `mnu_Bind`, `prim_Find`.
 
-The cause is the source, not the compile options. `fndiff.py` of one
-function of each file against the editor shows other statements:
-`Ghw_Snapshot` and `pff_Load` of the game test their parameters for NULL,
-the editor's do not; `GTexture::Reduce`, `MakeAlphaPermutation`,
-`GHW::SetWorkarounds` and `GImage_DestroyAll` have other code. Thus the
-editor links an earlier version of GLib2 and of `pff.c`. These files
-need copies of their own in `src/dfbhdmed/` (gsnap, gpermute, gtexture,
-gdevice, gimage, pff, and the model and definition files of the list
-above), made from the game's files and changed to the editor's code. The
-files whose functions are all identical stay shared.
+The first comparison was wrong. It compared the editor with OUR objects
+of the game, and those functions were near in the game too: the
+differences were errors of our source, not of the editor. Write wave 2
+(w12) found that the retail code of GLib2 has the same shape in the game
+and in the editor, and its fixes of `Ghw_Snapshot`, `GTexture::Reduce`
+and `GHW::SetWorkarounds` made these functions identical in the game too
+(4166). Thus the editor links the same GLib2 as the game, and the copies
+in `src/dfbhdmed/` (gsnap, gpermute, gtexture, gdevice, gimage) can go
+back to the game's files when the two are the same. The C library is
+different: `memmgr.c` (the editor's older heap manager), `textmgr.c`,
+`file.c` and `pff.c` (no NULL tests) are really older versions.
 
 ## The order of the work
 

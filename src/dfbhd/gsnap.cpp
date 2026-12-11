@@ -15,21 +15,31 @@ extern GHWCAPS g_Caps;              // 0xe96798 (glib.cpp)
 extern D3DGAMMARAMP g_GammaRamp;    // 0xe948b0 (glib.cpp)
 
 // The pixels of the snapshot go through the gamma ramp of the device.
-#define SNAP565(c) ((((c & 0xffe0) + (c >> 6 & 0x18)) << 5 & 0xff00) \
-                    + (((c & 0xf800) + (c >> 5 & 0x700)) << 8 & 0xff0000) \
-                    + ((c * 8 + (c >> 2 & 7)) & 0xff))
-#define SNAP555(c) ((((c & 0xffe0) + (c >> 5 & 0x1c)) << 6 & 0xff00) \
-                    + (((c & 0x7ffc00) + (c >> 5 & 0x380)) << 9 & 0xff0000) \
-                    + ((c * 8 + (c >> 2 & 7)) & 0xff))
-#define SNAPGAMMA(p) (((g_GammaRamp.red[(p) >> 16 & 0xff] & 0xff00) << 8) \
-                      + (g_GammaRamp.green[(p) >> 8 & 0xff] & 0xff00) \
+// The three parts of a 16-bit pixel are int values: the cast to DWORD
+// before the shift of the index stops VC6 from joining the two shifts
+// (retail: shl 8, shr 16, and 0xff).
+#define SNAP565R(c) ((int)((c & 0xfffff800) + (c >> 5 & 0x700)) << 8)
+#define SNAP565G(c) ((int)((c & 0xffffffe0) + (c >> 6 & 0x18)) << 5)
+#define SNAP565B(c) (c * 8 + (c >> 2 & 7))
+#define SNAP555R(c) ((int)((c & 0x7ffc00) + (c >> 5 & 0x380)) << 9)
+#define SNAP555G(c) ((int)((c & 0xffffffe0) + (c >> 5 & 0x1c)) << 6)
+#define SNAP555B(c) (c * 8 + (c >> 2 & 7))
+#define SNAPGAMMA3(r, g, b) (((g_GammaRamp.red[(DWORD)(r) >> 16 & 0xff] << 8) & 0xffff0000) \
+                      + (g_GammaRamp.green[(DWORD)(g) >> 8 & 0xff] & 0xffffff00) \
+                      + (g_GammaRamp.blue[(b) & 0xff] >> 8))
+#define SNAPGAMMA(p) (((g_GammaRamp.red[(p) >> 16 & 0xff] << 8) & 0xffff0000) \
+                      + (g_GammaRamp.green[(p) >> 8 & 0xff] & 0xffffff00) \
                       + (g_GammaRamp.blue[(p) & 0xff] >> 8))
 
 // 0x5aa7e0. Copies the pixels of the render target (of rect, or of the
 // viewport) to out in 32 bits through the gamma ramp, at most count
 // pixels, through a surface in system memory. Only mode 1 converts the
-// pixels. The game calls it ReadScreen.
-// near: registers (as GTarget::GetSnapshot).
+// pixels. The game calls it ReadScreen. It tests the format of the back
+// buffer (not that of the render target) and finds the three entries of
+// the gamma ramp from three parts of the pixel (as the editor's copy,
+// dfbhdmed 0x483a80). The loop counters are locals of the function (not
+// of each loop): then VC6 puts them in the stack slots of the
+// parameters, as retail does.
 int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode)
 {
     IDirect3DSurface8 *sys;
@@ -40,7 +50,8 @@ int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode)
     D3DVIEWPORT8 vp;
     D3DSURFACE_DESC desc;
     int h;
-    int n;
+    int y;
+    int x;
 
     if (!out)
         return -1;
@@ -56,7 +67,6 @@ int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode)
     if (g_Ghw.m_pDevice->CopyRects(surf, 0, 0, sys, 0) < 0)
         return -1;
     sys->LockRect(&lr, 0, D3DLOCK_READONLY);
-    n = count;
     row = (DWORD *)lr.pBits;
     if (rect) {
         row += (rect->top * lr.Pitch >> 2) + rect->left;
@@ -69,52 +79,39 @@ int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode)
         h = vp.Height;
     }
     if (mode == 1) {
-        if (desc.Format == D3DFMT_X1R5G5B5 || desc.Format == D3DFMT_A1R5G5B5) {
-            int y;
-
+        if (g_Ghw.m_pp.BackBufferFormat == D3DFMT_X1R5G5B5 || g_Ghw.m_pp.BackBufferFormat == D3DFMT_A1R5G5B5) {
             for (y = h; y > 0; y--) {
                 unsigned short *src = (unsigned short *)row;
-                int x;
-
                 for (x = w; x > 0; x--) {
                     unsigned short c = *src++;
-                    DWORD p = SNAP555(c);
 
-                    *out++ = SNAPGAMMA(p);
-                    if (!--n)
+                    *out++ = SNAPGAMMA3(SNAP555R(c), SNAP555G(c), SNAP555B(c));
+                    if (!--count)
                         goto done;
                 }
                 row += lr.Pitch >> 2;
             }
-        } else if (desc.Format == D3DFMT_R5G6B5) {
-            int y;
-
+        } else if (g_Ghw.m_pp.BackBufferFormat == D3DFMT_R5G6B5) {
             for (y = h; y > 0; y--) {
                 unsigned short *src = (unsigned short *)row;
-                int x;
-
                 for (x = w; x > 0; x--) {
                     unsigned short c = *src++;
-                    DWORD p = SNAP565(c);
 
-                    *out++ = SNAPGAMMA(p);
-                    if (!--n)
+                    *out++ = SNAPGAMMA3(SNAP565R(c), SNAP565G(c), SNAP565B(c));
+                    if (!--count)
                         goto done;
                 }
                 row += lr.Pitch >> 2;
             }
-        } else if (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) {
-            int y;
-
+        } else if (g_Ghw.m_pp.BackBufferFormat == D3DFMT_X8R8G8B8 || g_Ghw.m_pp.BackBufferFormat == D3DFMT_A8R8G8B8) {
             for (y = h; y > 0; y--) {
                 DWORD *src = row;
-                int x;
-
                 for (x = w; x > 0; x--) {
-                    DWORD p = *src++;
+                    DWORD p = *src;
 
                     *out++ = SNAPGAMMA(p);
-                    if (!--n)
+                    src++;
+                    if (!--count)
                         goto done;
                 }
                 row += lr.Pitch >> 2;
