@@ -822,3 +822,15 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/`.
+
+* `PlaceItems` (0x401430, `mission.c`): `sprintf(buf, "%s%02i", buf, n)`
+  gives the destination also as the source of `%s`. The C library does
+  not permit overlapping arguments (the result is undefined).
+* `PlaceItems` (0x401430): for an AI item (class 0x65) the code writes
+  `m->items[n].unknown108` and the facing without a test of `n` (the
+  result of 0x42f2f0). The other item classes test `n >= 0`. This is a
+  bug if 0x42f2f0 can fail (not examined).

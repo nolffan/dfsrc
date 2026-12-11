@@ -29,14 +29,28 @@ typedef struct MEDITEM {
     char unknown10c[0x17c - 0x10c];
 } MEDITEM;
 
-#define MAXMEDITEMS 9838
+#define MAXMEDITEMS 8096
 
 /* One mission (0x1951ec8 bytes) */
 typedef struct MEDMISSION {
     char unknown0[0x15c137c];
     int numItems;                       /* +0x15c137c */
     MEDITEM items[MAXMEDITEMS];         /* +0x15c1380 */
+    int numSel;                         /* +0x18b0500: the number of selected items */
+    int sel[MAXMEDITEMS];               /* +0x18b0504: the selected items */
+    char unknown18b8384[0x1951ec8 - 0x18b8384];
 } MEDMISSION;
+
+/* An AI type of a mission (0x24 bytes) */
+typedef struct MEDAITYPE {
+    char name[0x20];                    /* +0x0 */
+    int unknown20;                      /* +0x20 */
+} MEDAITYPE;
+
+/* A bitmap of a button (0x2c bytes) */
+typedef struct MEDBITMAP {
+    int unknown0[11];
+} MEDBITMAP;
 
 /* The application data (0x425ae0 gives it) */
 typedef struct MEDAPP {
@@ -44,26 +58,32 @@ typedef struct MEDAPP {
     HINSTANCE hInst;                    /* +0x18 */
     int unknown1c;                      /* +0x1c */
     HWND hWnd;                          /* +0x20 */
-    char unknown24[0x7586b0 - 0x24];
-    int unknown7586b0[9][255][9];       /* +0x7586b0 */
-    char unknown76c76c[0x76cb78 - 0x76c76c];
-    int unknown76cb78[9];               /* +0x76cb78 */
-    char unknown76cb9c[0x76cf14 - 0x76cb9c];
-    int unknown76cf14[2][11];           /* +0x76cf14 */
+    char unknown24[0x758670 - 0x24];
+    int unknown758670[2];               /* +0x758670 */
+    char unknown758678[0x758688 - 0x758678];
+    int numAiTypes[2];                  /* +0x758688 */
+    MEDAITYPE aiTypes[2][255];          /* +0x758690 */
+    char unknown75ce48[0x76cb78 - 0x75ce48];
+    int unknown76cb78[2];               /* +0x76cb78 */
+    HWND unknown76cb80;                 /* +0x76cb80 */
+    char unknown76cb84[0x76cf14 - 0x76cb84];
+    MEDBITMAP buttons[4];               /* +0x76cf14 */
 } MEDAPP;
 
 /* An entry of the object definitions (0x358 bytes) */
 typedef struct MEDOBJDEF {
     char unknown0[0x20];
     int unknown20;                      /* +0x20 */
-    char unknown24[0x9c - 0x24];
+    int flags;                          /* +0x24 */
+    int itemClass;                      /* +0x28 */
+    char unknown2c[0x9c - 0x2c];
     char *unknown9c;                    /* +0x9c */
     char unknowna0[0x358 - 0xa0];
 } MEDOBJDEF;
 
 /* An entry of the object groups (0x94 bytes) */
 typedef struct MEDOBJGROUP {
-    char unknown0[0x80];
+    char name[0x80];                    /* +0x0 */
     int count;                          /* +0x80 */
     char unknown84[0x94 - 0x84];
 } MEDOBJGROUP;
@@ -81,7 +101,13 @@ int med_42f2f0(MEDAPP *app, int type, int x, int y, int z); /* 0x42f2f0 */
 void med_417100(MEDMISSION *m);                     /* 0x417100 */
 int med_423a20(char *name);                         /* 0x423a20: find an object group */
 int med_43ce10(MEDMISSION *m, int def, int x, int y, int z); /* 0x43ce10: add an item */
-void med_42b0c0(void);                              /* 0x42b0c0 */
+void med_42b0c0(void);
+void med_424750(HWND hDlg);                         /* 0x424750 */
+void med_4309d0(MEDBITMAP *b, HDC hdc, int x, int y, int w, int h); /* 0x4309d0: draw a bitmap */
+void med_4257a0(HDC hdc, int a, int n, int x, int y); /* 0x4257a0 (e07) */
+void med_42c120(char *p, HDC hdc, int x, int y);    /* 0x42c120 */
+void med_420bc0(MEDBITMAP *b);                      /* 0x420bc0: clear a bitmap */
+int med_420800(MEDBITMAP *b, char *name);           /* 0x420800: load a bitmap (0 = done) */                              /* 0x42b0c0 */
 int *med_443b70(char *model, char *name);           /* 0x443b70: find a point of a model */
 BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 void med_43d280(MEDMISSION *m, int item);           /* 0x43d280 */
@@ -103,6 +129,8 @@ extern char g_4bd950[];         /* 0x4bd950: the status text */
 extern int g_849833c;           /* 0x849833c: the current mission */
 extern MEDOBJGROUP *g_8c082b0;  /* 0x8c082b0: the object groups */
 extern MEDOBJDEF *g_8c082c0;    /* 0x8c082c0: the object definitions */
+extern int g_8c082c4;           /* 0x8c082c4: the number of object definitions */
+extern int g_8c096e4;           /* 0x8c096e4: show all the objects (/SHOWALL) */
 
 /* ------------------------------------------------------------------ */
 /* The globals of this file */
@@ -112,8 +140,8 @@ int g_4a7134 = 0;               /* 0x4a7134: the item class */
 int g_4a7138 = 0;               /* 0x4a7138: the object group */
 int g_4a713c = 0;               /* 0x4a713c: the item type */
 int g_4a7140 = 0;               /* 0x4a7140: a random facing (one item) */
-int g_4a7144 = 0;               /* 0x4a7144 */
-int g_4a7148 = 0;               /* 0x4a7148 */
+int g_4a7144 = 0;               /* 0x4a7144: the item has a height */
+float g_4a7148 = 0;             /* 0x4a7148: the height of the item */
 int g_4a714c = 0;               /* 0x4a714c: the dialog was cancelled */
 int g_4a7150 = 1;               /* 0x4a7150: put items in an area */
 int g_4a7154 = 0;               /* 0x4a7154: the number of items in the area */
@@ -315,7 +343,7 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
                     x &= 0xffff0000;
                     y &= 0xffff0000;
                     r = med_4255f0(med_425ae0()->unknown76cb78[g_849833c],
-                        med_425ae0()->unknown7586b0[g_849833c][g_4a713c][0], x, y, 0, 0);
+                        med_425ae0()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
                     if (r < 0)
                         return;
                 }
@@ -358,7 +386,7 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
             x &= 0xffff0000;
             y &= 0xffff0000;
             r = med_4255f0(med_425ae0()->unknown76cb78[g_849833c],
-                med_425ae0()->unknown7586b0[g_849833c][g_4a713c][0], x, y, 0, 0);
+                med_425ae0()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
             if (r < 0)
                 return;
         }
@@ -491,4 +519,1631 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
     }
     return FALSE;
+}
+
+#define IDC_ITEMLIST    0xb0e
+#define IDC_FACING      0xb10
+#define IDC_HEIGHT      0xb12
+#define IDC_AREACOUNT   0x3e9
+#define IDC_CIRCLE      0x413
+#define IDC_RECT        0x414
+
+/* The radio buttons of the item classes, 0xaf0..0xaf8 */
+static __inline void GetItemClass(HWND hDlg)
+{
+    if (IsDlgButtonChecked(hDlg, 0xaf0) == 1)
+        g_4a7134 = 9;
+    else if (IsDlgButtonChecked(hDlg, 0xaf1) == 1)
+        g_4a7134 = 2;
+    else if (IsDlgButtonChecked(hDlg, 0xaf2) == 1)
+        g_4a7134 = 3;
+    else if (IsDlgButtonChecked(hDlg, 0xaf3) == 1)
+        g_4a7134 = 5;
+    else if (IsDlgButtonChecked(hDlg, 0xaf4) == 1)
+        g_4a7134 = 1;
+    else if (IsDlgButtonChecked(hDlg, 0xaf5) == 1)
+        g_4a7134 = 6;
+    else if (IsDlgButtonChecked(hDlg, 0xaf6) == 1)
+        g_4a7134 = 10;
+    else if (IsDlgButtonChecked(hDlg, 0xaf7) == 1)
+        g_4a7134 = 4;
+    else if (IsDlgButtonChecked(hDlg, 0xaf8) == 1)
+        g_4a7134 = 0x65;
+}
+
+/* Fill the item list with the objects of one class */
+static __inline void FillItemList(HWND hDlg, int cls)
+{
+    HWND hList;
+    int i, n;
+
+    hList = GetDlgItem(hDlg, IDC_ITEMLIST);
+    SendMessageA(hList, LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < g_8c082c4; i++) {
+        if (g_8c082c0[i].itemClass == cls && (g_8c096e4 || !(g_8c082c0[i].flags & 0x2000))) {
+            n = SendMessageA(hList, LB_ADDSTRING, 0, (LPARAM)g_8c082b0[i].name);
+            SendMessageA(hList, LB_SETITEMDATA, n, i);
+        }
+    }
+}
+
+/* 0x4050c0 */
+/* near: WM_DRAWITEM: retail puts the full call in the IDC_RECT case and
+   the IDC_CIRCLE case jumps into it (ours: the reverse; the order of the
+   cases and an if/else chain did not change it). WM_PAINT: retail keeps
+   hdc on the stack and GetDlgItem in ebp (ours: hdc in ebp; other names
+   did not change it). */
+BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    int tab = 0x2d;
+    HDC hdc;
+    RECT rc;
+    RECT wr;
+    PAINTSTRUCT ps;
+    char buf[0x50];
+    char name[0x1f0];
+    int sel;
+    int i, n;
+    int style;
+    HWND hList;
+    HWND hWnd;
+    BOOL ok;
+
+    switch (msg) {
+    case WM_DRAWITEM:
+        switch (wParam) {
+        case IDC_RECT: {
+            DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
+            MEDBITMAP *b;
+
+            n = g_4a7158 == 0;
+            GetWindowRect(dis->hwndItem, &wr);
+            b = &med_425ae0()->buttons[n];
+            if (b)
+                med_4309d0(b, dis->hDC, 0, 0, wr.right - wr.left, wr.bottom - wr.top);
+            break;
+        }
+        case IDC_CIRCLE: {
+            DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
+            MEDBITMAP *b;
+
+            n = g_4a7158;
+            GetWindowRect(dis->hwndItem, &wr);
+            b = &med_425ae0()->buttons[2 + n];
+            if (b)
+                med_4309d0(b, dis->hDC, 0, 0, wr.right - wr.left, wr.bottom - wr.top);
+            break;
+        }
+        }
+        return FALSE;
+    case WM_PAINT:
+        hdc = BeginPaint(hDlg, &ps);
+        GetClientRect(hDlg, &rc);
+        sel = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETCURSEL, 0, 0);
+        if (sel != -1) {
+            GetItemClass(hDlg);
+            if (med_425ae0()->unknown76cb78[g_849833c] && g_4a7134 == 0x65 && sel >= 3) {
+                med_4257a0(hdc, med_425ae0()->unknown76cb78[g_849833c], sel - 3, rc.right - 0xd2, rc.top + 10);
+                EndPaint(hDlg, &ps);
+                return TRUE;
+            }
+            g_4a7138 = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETITEMDATA, sel, 0);
+            if (g_4a7138 != -1)
+                med_42c120(g_8c082c0[g_4a7138].unknown2c, hdc, rc.right - 0xd2, rc.top + 10);
+        }
+        EndPaint(hDlg, &ps);
+        return TRUE;
+    case WM_INITDIALOG:
+        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
+        med_420bc0(&med_425ae0()->buttons[0]);
+        med_420bc0(&med_425ae0()->buttons[1]);
+        style = 0;
+        if (!med_420800(&med_425ae0()->buttons[0], "rect_up.pcx")) {
+            style = BS_OWNERDRAW;
+            if (med_420800(&med_425ae0()->buttons[1], "rect_dn.pcx"))
+                med_420800(&med_425ae0()->buttons[1], "rect_up.pcx");
+        }
+        hWnd = CreateWindowExA(0, "button", "RECT", style | 0x4c000000, 0x218, 0xbf, 0x18, 0x18,
+            hDlg, (HMENU)IDC_RECT, med_425ae0()->hInst, 0);
+        med_425ae0()->unknown76cb80 = hWnd;
+        med_420bc0(&med_425ae0()->buttons[2]);
+        med_420bc0(&med_425ae0()->buttons[3]);
+        style = 0;
+        if (!med_420800(&med_425ae0()->buttons[2], "circle_up.pcx")) {
+            style = BS_OWNERDRAW;
+            if (med_420800(&med_425ae0()->buttons[3], "circle_dn.pcx"))
+                med_420800(&med_425ae0()->buttons[3], "circle_up.pcx");
+        }
+        hWnd = CreateWindowExA(0, "button", "CIRC", style | 0x4c000000, 0x230, 0xbf, 0x18, 0x18,
+            hDlg, (HMENU)IDC_CIRCLE, med_425ae0()->hInst, 0);
+        med_425ae0()->unknown76cb80 = hWnd;
+        SetDlgItemTextA(hDlg, 0x4b4, med_444c60("Dialog Message", "TYPE"));
+        SetDlgItemTextA(hDlg, 0xaf0, med_444c60("Dialog Message", "FOLIAGE"));
+        SetDlgItemTextA(hDlg, 0xaf1, med_444c60("Dialog Message", "DECORATIONS"));
+        SetDlgItemTextA(hDlg, 0xaf2, med_444c60("Dialog Message", "PEOPLE"));
+        SetDlgItemTextA(hDlg, 0xaf3, med_444c60("Dialog Message", "BUILDINGS"));
+        SetDlgItemTextA(hDlg, 0xaf4, med_444c60("Dialog Message", "VEHICLES"));
+        SetDlgItemTextA(hDlg, 0xaf5, med_444c60("Dialog Message", "OBJECTS"));
+        SetDlgItemTextA(hDlg, 0xaf6, med_444c60("Dialog Message", "POWERUP"));
+        SetDlgItemTextA(hDlg, 0xaf7, med_444c60("Dialog Message", "MARKERS"));
+        SetDlgItemTextA(hDlg, 0xaf8, med_444c60("Dialog Message", "MEDFLY"));
+        SetDlgItemTextA(hDlg, IDC_FACING, med_444c60("Dialog Message", "RANDOM_FACING"));
+        switch (g_4a7134) {
+        case 2:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf1);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf1, 0);
+            break;
+        case 3:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf2);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf2, 0);
+            break;
+        case 5:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf3);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf3, 0);
+            break;
+        case 1:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf4);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf4, 0);
+            break;
+        case 6:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf5);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf5, 0);
+            break;
+        case 10:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf6);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf6, 0);
+            break;
+        case 4:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf7);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf7, 0);
+            break;
+        case 0x65:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf8);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf8, 0);
+            break;
+        default:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf0);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf0, 0);
+            break;
+        }
+        SendDlgItemMessageA(hDlg, IDC_ITEMLIST, LB_SETTABSTOPS, 1, (LPARAM)&tab);
+        sel = SendDlgItemMessageA(hDlg, IDC_ITEMLIST, LB_SETCURSEL, g_4a713c, 0);
+        if (sel == -1)
+            sel = SendDlgItemMessageA(hDlg, IDC_ITEMLIST, LB_SETCURSEL, 0, 0);
+        g_4a7138 = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETITEMDATA, sel, 0);
+        SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETTEXT, sel, (LPARAM)name);
+        strcpy(g_4a70d0, name);
+        CheckDlgButton(hDlg, IDC_FACING, g_4a7140 ? 1 : 0);
+        if (g_4a7150) {
+            EnableWindow(GetDlgItem(hDlg, IDC_AREACOUNT), TRUE);
+            EnableWindow(GetDlgItem(hDlg, IDC_CIRCLE), TRUE);
+            EnableWindow(GetDlgItem(hDlg, IDC_RECT), TRUE);
+            ShowWindow(GetDlgItem(hDlg, 0x40f), SW_SHOW);
+            ShowWindow(GetDlgItem(hDlg, IDC_AREACOUNT), SW_SHOW);
+            ShowWindow(GetDlgItem(hDlg, 0x410), SW_SHOW);
+            ShowWindow(GetDlgItem(hDlg, IDC_CIRCLE), SW_SHOW);
+            ShowWindow(GetDlgItem(hDlg, IDC_RECT), SW_SHOW);
+            SetDlgItemInt(hDlg, IDC_AREACOUNT, g_4a7154, FALSE);
+            CheckDlgButton(hDlg, IDC_CIRCLE, g_4a7158 ? 1 : 0);
+            if (g_4a715c)
+                CheckDlgButton(hDlg, IDC_FACING, 1);
+            else
+                CheckDlgButton(hDlg, IDC_FACING, 0);
+            return TRUE;
+        }
+        EnableWindow(GetDlgItem(hDlg, IDC_AREACOUNT), FALSE);
+        EnableWindow(GetDlgItem(hDlg, IDC_CIRCLE), FALSE);
+        EnableWindow(GetDlgItem(hDlg, IDC_RECT), FALSE);
+        ShowWindow(GetDlgItem(hDlg, 0x40f), SW_HIDE);
+        ShowWindow(GetDlgItem(hDlg, IDC_AREACOUNT), SW_HIDE);
+        ShowWindow(GetDlgItem(hDlg, 0x410), SW_HIDE);
+        ShowWindow(GetDlgItem(hDlg, IDC_CIRCLE), SW_HIDE);
+        ShowWindow(GetDlgItem(hDlg, IDC_RECT), SW_HIDE);
+        return TRUE;
+    case WM_COMMAND:
+        GetClientRect(hDlg, &rc);
+        rc.left = rc.right - 0xd2;
+        rc.right -= 10;
+        rc.bottom = rc.top + 0x104;
+        rc.top += 10;
+        switch (LOWORD(wParam)) {
+        case IDC_CIRCLE:
+            g_4a7158 = 1;
+            return FALSE;
+        case IDCANCEL:
+            g_4a714c = 1;
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->unknown758670[g_849833c] = 1;
+            g_4a714c = 0;
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETCURSEL, 0, 0);
+            g_4a713c = sel;
+            g_4a7138 = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETITEMDATA, sel, 0);
+            GetItemClass(hDlg);
+            if (g_4a7144) {
+                GetDlgItemTextA(hDlg, IDC_HEIGHT, buf, 0x14);
+                g_4a7148 = (float)atof(buf);
+            } else {
+                g_4a7148 = 0;
+            }
+            SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETTEXT, sel, (LPARAM)name);
+            strcpy(g_4a70d0, name);
+            if (g_4a7150)
+                g_4a7154 = GetDlgItemInt(hDlg, IDC_AREACOUNT, &ok, FALSE);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_RECT:
+            g_4a7158 = 0;
+            return FALSE;
+        case 0xaf2:
+            FillItemList(hDlg, 3);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf1:
+            FillItemList(hDlg, 2);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf0:
+            FillItemList(hDlg, 9);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf3:
+            FillItemList(hDlg, 5);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf8:
+            SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_RESETCONTENT, 0, 0);
+            for (i = 0; i < med_425ae0()->numAiTypes[g_849833c]; i++)
+                SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_ADDSTRING, 0,
+                    (LPARAM)med_425ae0()->aiTypes[g_849833c][i].name);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf4:
+            FillItemList(hDlg, 1);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf5:
+            FillItemList(hDlg, 6);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case IDC_ITEMLIST:
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf6:
+            FillItemList(hDlg, 10);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case 0xaf7:
+            FillItemList(hDlg, 4);
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case IDC_FACING:
+            if (g_4a7150)
+                g_4a715c = IsDlgButtonChecked(hDlg, IDC_FACING) == 1;
+            else
+                g_4a7140 = IsDlgButtonChecked(hDlg, IDC_FACING) == 1;
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+/* 0x406490 */
+void ShowItemControls(HWND hDlg, MEDMISSION *m, int sub)
+{
+    int i;
+    int v;
+
+    ShowWindow(GetDlgItem(hDlg, 0x4cc), 0x5);
+    ShowWindow(GetDlgItem(hDlg, 0x3f9), 0x5);
+    ShowWindow(GetDlgItem(hDlg, 0xfd2), 0x5);
+    EnableWindow(GetDlgItem(hDlg, 0xfd2), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4cf), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0xfcd), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4cf), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0xfcd), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x402), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x402), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x407), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x41b), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x400), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x404), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x419), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x407), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x41b), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x401), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x400), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x4eb), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x4ea), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x4e9), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x4e8), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x405), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3ff), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4eb), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4ea), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4e9), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4e8), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x405), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3ff), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3fe), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3ef), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3fa), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3fc), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3f0), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3fb), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x3fd), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3ef), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3fa), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3fc), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3f0), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3fb), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x3fd), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0x403), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x429), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4de), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa0), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa8), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa3), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfac), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa4), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfad), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfcd), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc6), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc7), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc9), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd2), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfbe), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb3), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfcb), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb4), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x507), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x508), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4e0), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb6), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc5), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb9), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb7), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb8), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa6), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfa7), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfbd), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc0), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x100d), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x510), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfbf), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfae), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfaf), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb0), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb1), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfb2), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc1), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc4), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd6), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd7), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xff9), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfba), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x44a), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc2), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfc3), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfbb), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfbc), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfce), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd0), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd1), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfcf), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd3), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd4), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0xfd5), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4e4), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4e5), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4e6), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4e7), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x425), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x3ea), 0x1);
+    EnableWindow(GetDlgItem(hDlg, 0x4cf), 0x0);
+    EnableWindow(GetDlgItem(hDlg, 0xfcd), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0x4cf), 0x0);
+    ShowWindow(GetDlgItem(hDlg, 0xfcd), 0x0);
+    for (i = 0; i < m->numSel; i++) {
+        switch (m->items[m->sel[i]].type) {
+        case 2:
+        case 9:
+            EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+            break;
+        case 5:
+            EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+            break;
+        case 6:
+            v = sub;
+            if (v == -1)
+                v = m->items[m->sel[i]].unknown0;
+            switch (v) {
+            default:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0xffb:
+            case 0xffd:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            }
+            break;
+        case 10:
+            EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+            break;
+        case 3:
+            EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            break;
+        case 1:
+            EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            break;
+        case 4:
+            v = sub;
+            if (v == -1)
+                v = m->items[m->sel[i]].unknown0;
+            switch (v) {
+            default:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbe), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x177d:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbe), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xff9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfba), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x44a), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfce), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd0), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd5), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3eb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3fe), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x4cc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f8), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc9), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x404), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x419), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x407), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x41b), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x401), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x400), TRUE);
+                ShowWindow(GetDlgItem(hDlg, 0x404), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x419), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x407), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x41b), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x401), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x400), SW_SHOW);
+                med_424750(hDlg);
+                break;
+            case 0x1776:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfac), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xff9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfba), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x44a), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfce), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd0), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd5), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3eb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3fe), SW_SHOW);
+                EnableWindow(GetDlgItem(hDlg, 0x3ef), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x3fa), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x3fc), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x3f0), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x3fb), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0x3fd), TRUE);
+                ShowWindow(GetDlgItem(hDlg, 0x3ef), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x3fa), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x3fc), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x3f0), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x3fb), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x3fd), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0x4cc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f8), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc9), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x1775:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc6), SW_SHOW);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f6), SW_SHOW);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x1771:
+            case 0x1773:
+            case 0x1774:
+            case 0x17ce:
+            case 0x17d0:
+            case 0x17d1:
+            case 0x17d2:
+            case 0x17d3:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x1772:
+            case 0x17cf:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x17c8:
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xff9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfba), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x44a), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfbc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfce), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd0), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd1), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd3), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd4), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd5), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3eb), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cc), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f9), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0x3f8), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc6), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc7), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfd2), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfc9), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), TRUE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), TRUE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_SHOW);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_SHOW);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x178a:
+            case 0x178b:
+            case 0x178c:
+            case 0x17cc:
+            case 0x17cd:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            case 0x178e:
+            case 0x178f:
+            case 0x1790:
+            case 0x1791:
+                EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                ShowWindow(GetDlgItem(hDlg, 0x4cf), SW_HIDE);
+                ShowWindow(GetDlgItem(hDlg, 0xfcd), SW_HIDE);
+                EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbe), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+                EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+                break;
+            }
+            break;
+        case 101:
+            EnableWindow(GetDlgItem(hDlg, 0x403), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x429), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4de), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfad), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcd), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbe), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x507), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x508), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb8), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbd), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x100d), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x510), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfae), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfaf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfb2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xff9), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfba), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x44a), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbb), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfbc), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfce), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd0), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd1), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfcf), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e4), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e5), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x4e7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x425), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0x3ea), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfa3), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfac), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc1), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc4), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd6), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd7), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xff9), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfba), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x44a), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc2), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc3), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfbb), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfbc), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfce), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd0), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd1), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfcf), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd3), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd4), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd5), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x3eb), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x4cc), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x3f6), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x3f9), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0x3f8), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc6), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc7), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfd2), SW_HIDE);
+            ShowWindow(GetDlgItem(hDlg, 0xfc9), SW_HIDE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc6), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc7), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfd2), FALSE);
+            EnableWindow(GetDlgItem(hDlg, 0xfc9), FALSE);
+            ShowWindow(GetDlgItem(hDlg, 0x3fe), SW_SHOW);
+            EnableWindow(GetDlgItem(hDlg, 0x3ef), TRUE);
+            EnableWindow(GetDlgItem(hDlg, 0x3fa), TRUE);
+            ShowWindow(GetDlgItem(hDlg, 0x3ef), SW_SHOW);
+            ShowWindow(GetDlgItem(hDlg, 0x3fa), SW_SHOW);
+            EnableWindow(GetDlgItem(hDlg, 0x402), TRUE);
+            ShowWindow(GetDlgItem(hDlg, 0x402), SW_SHOW);
+            break;
+        }
+    }
 }
