@@ -266,7 +266,24 @@ int med_423a70(int id);                                    // 0x423a70 the model
 int med_43ce10(MEDPAGE *pg, int a, int b, int c, int d);   // 0x43ce10 adds an item
 int med_42fd00(void *tok);
 int med_4250e0(const char *name);                          // 0x4250e0 loads the tiles
-void med_4301b0(MED *med, const char *name);               // 0x4301b0 (e07)
+void med_4301b0(MED *med, const char *name);
+void med_425270(int tiles, const char *name);
+/* A tile of a tile set (med_425730). */
+typedef struct MEDTILE {
+    int x;                      /* +0x00 */
+    int y;                      /* +0x04 */
+    unsigned char type;         /* +0x08 */
+    unsigned char f9;           /* +0x09 */
+    unsigned short fa;          /* +0x0a */
+} MEDTILE;
+void med_41bda0(HWND hwnd);                                // 0x41bda0 sets up the file dialog
+int med_41be60(HWND hwnd, char *file, char *title);        // 0x41be60 the open file dialog
+void med_425470(int tiles);                                // 0x425470 clears the tiles
+void med_425990(int tiles, const char *name);              // 0x425990 loads a .til file
+extern char g_567e60[];     /* 0x567e60 the filter of the file dialog */
+extern char g_8c098a0[256]; /* 0x8c098a0 the file name of the file dialog */
+extern char g_8c099a0[];    /* 0x8c099a0 the title of the file dialog */
+extern char *g_8c09aac;     /* 0x8c09aac the filter of the file dialog */              // 0x425270 reloads the tiles               // 0x4301b0 (e07)
 int med_42fe80(void *tok);                                 // 0x42fe80 (e07)
 int med_43e4d0(MEDPAGE *pg);                               // 0x43e4d0 a new item id                   // 0x444780 sl_AddHead
 void *med_444890(MEDLIST *l);                              // 0x444890 sl_Prev
@@ -1631,4 +1648,94 @@ int med_42fe80(void *t)
         strcpy(g_8498380.tileinfo[g_849833c], tok[2]);
     }
     return 0;
+}
+
+// 0x4301b0
+// near: the registers of the page and of med (retail reloads med at the end).
+void med_ReloadTiles(MED *med, const char *name)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    TCITEM tci;
+    char buf[256];
+    int i;
+
+    if (!med || !name || !*name)
+        return;
+    strcpy(g_8498380.tilestrip[g_849833c], pg->tilestrip);
+    med_444f70(g_8498380.tilestrip[g_849833c], "tga");
+    if (!med->f76cb78[g_849833c])
+        g_8498380.f76cb78[g_849833c] = med_4250e0(g_8498380.tilestrip[g_849833c]);
+    else
+        med_425270(g_8498380.f76cb78[g_849833c], g_8498380.tilestrip[g_849833c]);
+    if (med->f76cb78[g_849833c]) {
+        g_8498380.nrulers[g_849833c] = 3;
+        tci.mask = TCIF_TEXT;
+        tci.iImage = -1;
+        tci.pszText = "Tiler";
+        SendMessageA(g_8bf0520, TCM_SETITEM, 2, (LPARAM)&tci);
+        SendMessageA(g_8498380.listbox[g_849833c], LB_RESETCONTENT, 0, 0);
+        for (i = 0; i < *(int *)g_8498380.f76cb78[g_849833c]; i++) {
+            sprintf(buf, "%.2d :Char Tile (type %.2d)", i + 4, i + 1);
+            strcpy(g_8498380.rulers[g_849833c][g_8498380.nrulers[g_849833c]].name, buf);
+            g_8498380.rulers[g_849833c][g_8498380.nrulers[g_849833c]].scale = i;
+            g_8498380.nrulers[g_849833c]++;
+            SendMessageA(g_8498380.listbox[g_849833c], LB_ADDSTRING, 0, i);
+        }
+        if (!g_8498380.tileinfo[g_849833c][0] || !&g_8498380 || !g_8498380.f758680)
+            strcpy(g_8498380.tileinfo[g_849833c], pg->fa0);
+        InvalidateRect(g_8498380.f76d0d8, NULL, TRUE);
+    }
+    SendMessageA(med->list, 0x132f, 0, 0);
+    InvalidateRect(med->view3d, NULL, TRUE);
+}
+
+// 0x430450
+// near: ours spills the page pointer (retail keeps it in ebp); about 35 bytes more.
+void med_LoadTil(MED *med)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDTILE *t;
+    int ext;
+    int n;
+    int i;
+
+    sprintf(g_567e60, "%s%c%s%c%c", med_444c60("File I/O", "TILER_FILTER_DES"), 0,
+        med_444c60("File I/O", "TILER_FILTER_EXT"), 0, 0);
+    med_41bda0(med->hwnd);
+    g_8c09aac = g_567e60;
+    strcpy(g_8c098a0, med->tileinfo[g_849833c]);
+    med_444f70(g_8c098a0, "til");
+    g_8c099a0[0] = 0;
+    for (;;) {
+        if (!med_41be60(med->hwnd, g_8c098a0, g_8c099a0))
+            return;
+        ext = 0;
+        if (!strchr(g_8c099a0, '.'))
+            ext = 4;
+        if (strlen(g_8c099a0) + ext < 0x20)
+            break;
+        MessageBoxA(med->hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
+            med_444c60("Dialog Message", "ERROR"), 0);
+    }
+    med_43d240(pg);
+    for (i = 0; i < pg->nitems; i++) {
+        if (pg->items[i].type == 0x65 && pg->items[i].f0 >= 3)
+            med_43d280(pg, i);
+    }
+    med_43d3d0(pg);
+    med_425470(g_8498380.f76cb78[g_849833c]);
+    strcpy(med->tileinfo[g_849833c], g_8c098a0);
+    med_425990(med->f76cb78[g_849833c], g_8498380.tileinfo[g_849833c]);
+    for (i = 0; i < ((int *)med->f76cb78[g_849833c])[1]; i++) {
+        t = (MEDTILE *)med_425730(med->f76cb78[g_849833c], i);
+        t->y &= 0xffff0000;
+        t->x &= 0xffff0000;
+        n = med_AddItem(med, t->type + 3, t->x, t->y, 0);
+        pg->items[n].f108 = i;
+        pg->items[n].f104 = t->f9;
+        pg->items[n].f128 = t->type;
+        pg->items[n].x = t->x;
+        pg->items[n].y = t->y;
+        pg->items[n].fe0 = t->fa;
+    }
 }
