@@ -7,11 +7,14 @@
  * 0x4ab480). The strings of the fill functions (0x434e90..0x4364b0) and
  * of 0x436680 continue the same run, thus they are in this file. The
  * memory functions 0x4364b0 and 0x4365f0 (medmem.c) use no strings; they
- * can be in this file too. 0x436aa0 (the load of a mission) is not
- * written yet.
+ * can be in this file too. 0x436aa0 saves the mission as a binary
+ * mission file (.bms); retail inlines two selection functions of
+ * mission.c into it, thus the original file of 0x436680 and 0x436aa0 was
+ * probably the start of mission.c (which keeps /Ob2).
  */
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <commctrl.h>
 #include "medmap.h"
@@ -1961,8 +1964,8 @@ void med_434e90(HWND dlg, MedAction *a, FillFn *fill)
 }
 
 /* 0x434fd0: fill the combo boxes of the parameters of a condition. */
-/* near: retail reads c again from the stack for each block (ebx keeps h3);
-   the same source as 0x434e90 (identical) gives other registers. */
+/* Retail bug: the last block selects the value of the fourth parameter in
+   the first combo box (h0), not in h3 (docs/RETAIL_BUGS.md). */
 void med_434fd0(HWND dlg, MedAction *c, FillFn *fill)
 {
     HWND h0, h1, h2, h3;
@@ -2001,7 +2004,7 @@ void med_434fd0(HWND dlg, MedAction *c, FillFn *fill)
     } else {
         EnableWindow(h3, TRUE);
         fill[3](h3);
-        med_43eae0(h3, c->x18);
+        med_43eae0(h0, c->x18);
     }
 }
 
@@ -2290,7 +2293,7 @@ void med_435b80(HWND combo)
 void med_435ca0(HWND combo)
 {
     char key[32];
-    char buf[128];
+    char buf[512];
     char **t;
     int i, idx;
 
@@ -2577,4 +2580,772 @@ void med_436680(MedMap *m)
     MAPF(m, 0x1951ec0, int) = 10;
     MAPF(m, 0x1951ebc, int) = 3;
     MAPF(m, 0x1951ec4, float) = 0.5f;
+}
+
+/*
+ * The mission in the form of mission.c (mission.h of range e09), with the
+ * names of this file. The save of the binary mission file (0x436aa0) uses
+ * them.
+ */
+typedef struct MSITEM {
+    int type_id;  /* 0x0 */
+    int id;  /* 0x4 */
+    int cls;  /* 0x8 */
+    int pos[3];  /* 0xc */
+    int facing[2];  /* 0x18 */
+    int f_20;  /* 0x20 */
+    int team;  /* 0x24 */
+    int map_symbol;  /* 0x28 */
+    int bmsi_attributes;  /* 0x2c */
+    int nolessthan;  /* 0x30 */
+    int nomorethan;  /* 0x34 */
+    int name_index;  /* 0x38 */
+    int weapon_type;  /* 0x3c */
+    int sweapon_type;  /* 0x40 */
+    int group_id;  /* 0x44 */
+    int waypoint_id;  /* 0x48 */
+    int wpnumber;  /* 0x4c */
+    int wpdistance;  /* 0x50 */
+    int fov;  /* 0x54 */
+    int alert_state;  /* 0x58 */
+    int obliqueness;  /* 0x5c */
+    int movetimer;  /* 0x60 */
+    int crouchtimer;  /* 0x64 */
+    int shoottimer;  /* 0x68 */
+    int attention;  /* 0x6c */
+    int advancetimer;  /* 0x70 */
+    int waccuracy1;  /* 0x74 */
+    int waccuracy2;  /* 0x78 */
+    int perception2;  /* 0x7c */
+    int perfectionist2;  /* 0x80 */
+    int max_attack_distance;  /* 0x84 */
+    int edistances[2];  /* 0x88 */
+    char bumper[4];  /* 0x90 */
+    int camo_type;  /* 0x94 */
+    int speed;  /* 0x98 */
+    int ai;  /* 0x9c */
+    int advance;  /* 0xa0 */
+    int formation;  /* 0xa4 */
+    int icon_value;  /* 0xa8 */
+    int ammo_50_cal;  /* 0xac */
+    int ammo_tow;  /* 0xb0 */
+    int ammo_stinger;  /* 0xb4 */
+    int ammo_grenade;  /* 0xb8 */
+    int delay;  /* 0xbc */
+    int smoke_time;  /* 0xc0 */
+    char name_override[4];  /* 0xc4 */
+    char pad_c8[0x1];
+    char blink_parent_a;  /* 0xc9 */
+    char blink_parent_b;  /* 0xca */
+    char blink_group_a;  /* 0xcb */
+    char blink_group_b;  /* 0xcc */
+    char grenades;  /* 0xcd */
+    char wpgoal[4];  /* 0xce */
+    char pad_d2[0x2];
+    int attributes;  /* 0xd4 */
+    int def;  /* 0xd8 */
+    int hidden;  /* 0xdc */
+    int layer;  /* 0xe0 */
+    int flags;  /* 0xe4 */
+    char pad_e8[0x4];
+    char loadoutfile[0x10];  /* 0xec */
+    int group_rel;  /* 0xfc */
+    int ttoolindex;  /* 0x100 */
+    int extra_val[5];  /* 0x104 */
+    int extra_valmode;  /* 0x118 */
+    char extra_mlink[0xc];  /* 0x11c */
+    int extra_bheight;  /* 0x128 */
+    char ai_textfile[0x14];  /* 0x12c */
+    char gen_string[0x24];  /* 0x140 */
+    int mission_critical;  /* 0x164 */
+    int height_lock;  /* 0x168 */
+    int wp_adv_trigger;  /* 0x16c */
+    int next_ssn;  /* 0x170 */
+    int active_area;  /* 0x174 */
+    int color_override;  /* 0x178 */
+} MSITEM; /* 0x17c bytes */
+
+typedef struct MSWP {
+    char description[0x100];  /* 0x0 */
+    char pad_100[0x400];
+    int attrib;  /* 0x500 */
+    int color;  /* 0x504 */
+    int n;  /* 0x508 */
+    int ids[0x40];  /* 0x50c */
+} MSWP; /* 0x60c bytes */
+
+typedef struct MSWAV {
+    char description[0x100];  /* 0x0 */
+    char file_name[0x28];  /* 0x100 */
+} MSWAV; /* 0x128 bytes */
+
+typedef struct MSLAYER {
+    char description[0x100];  /* 0x0 */
+    int color;  /* 0x100 */
+} MSLAYER; /* 0x104 bytes */
+
+typedef struct MSGROUP {
+    char description[0x100];  /* 0x0 */
+    int attrib;  /* 0x100 */
+    int color;  /* 0x104 */
+    int commander;  /* 0x108 */
+    int nitems;  /* 0x10c */
+} MSGROUP; /* 0x110 bytes */
+
+typedef struct MSAREA {
+    char description[0x100];  /* 0x0 */
+    int attrib;  /* 0x100 */
+    int color;  /* 0x104 */
+    int id;  /* 0x108 */
+    int first;  /* 0x10c */
+    int x0;  /* 0x110 */
+    int y1;  /* 0x114 */
+    int x1;  /* 0x118 */
+    int y0;  /* 0x11c */
+    int z1;  /* 0x120 */
+    int z0;  /* 0x124 */
+    char pad_128[0x10];
+} MSAREA; /* 0x138 bytes */
+
+typedef struct MSTRIG {
+    int v[8];  /* 0x0 */
+} MSTRIG; /* 0x20 bytes */
+
+typedef struct MSEVENT {
+    char name[0x40];  /* 0x0 */
+    int attrib;  /* 0x40 */
+    int reset_value;  /* 0x44 */
+    int delay_value;  /* 0x48 */
+    int ntriggers;  /* 0x4c */
+    int nactions;  /* 0x50 */
+    MSTRIG triggers[20];  /* 0x54 */
+    MSTRIG actions[20];  /* 0x2d4 */
+    int firsttrig;  /* 0x554: the index of the first trigger in the file */
+    int firstact;  /* 0x558: the index of the first action in the file */
+} MSEVENT; /* 0x55c bytes */
+
+typedef struct MSTERRINFO {
+    char pad_0[0x400];
+    char cpt[0x100];  /* 0x400 */
+    char pad_500[0x61c];
+} MSTERRINFO; /* 0xb1c bytes */
+
+typedef struct MSWIND {
+    char name[0x18];  /* 0x0 */
+    int start;  /* 0x18 */
+    int stop;  /* 0x1c */
+    short heading;  /* 0x20 */
+    short speed;  /* 0x22 */
+    char pad_24[0x4];
+    void* next;  /* 0x28 */
+} MSWIND; /* 0x2c bytes */
+
+typedef struct MSMAP {
+    char name[0x50];  /* 0x0 */
+    char designer[0x50];  /* 0x50 */
+    char path[0x100];  /* 0xa0 */
+    char terrain[0x10];  /* 0x1a0 */
+    char cnv_file[0x10];  /* 0x1b0 */
+    char tt_file[0x10];  /* 0x1c0 */
+    int terrain_color;  /* 0x1d0 */
+    int attrib;  /* 0x1d4 */
+    int visible_if;  /* 0x1d8 */
+    int notvisible_if;  /* 0x1dc */
+    int arty;  /* 0x1e0 */
+    int water_level;  /* 0x1e4 */
+    int fog_level;  /* 0x1e8 */
+    int fog_color;  /* 0x1ec */
+    int weather_type;  /* 0x1f0 */
+    char default_primary[0x40];  /* 0x1f4 */
+    char default_secondary[0x40];  /* 0x234 */
+    char default_accessory[0x40];  /* 0x274 */
+    int weapons[0x80];  /* 0x2b4 */
+    char pad_4b4[0x8];
+    int wind[2];  /* 0x4bc */
+    char pad_4c4[0x4];
+    int layer;  /* 0x4c8 */
+    int lowest_elev;  /* 0x4cc */
+    int f_4d0;  /* 0x4d0 */
+    int wp_names_blue[8];  /* 0x4d4 */
+    int wp_names_red[8];  /* 0x4f4 */
+    int img[0x100000];  /* 0x514 */
+    int depth[0x100000];  /* 0x400514 */
+    int edge[0x100000];  /* 0x800514 */
+    int f_c00514[0x40000];  /* 0xc00514 */
+    int f_d00514[0xc0];  /* 0xd00514 */
+    int f_d00814[0x100000];  /* 0xd00814 */
+    int f_1100814[0x100000];  /* 0x1100814 */
+    char pad_1500814[0x4];
+    int f_1500818[0x30000];  /* 0x1500818 */
+    int f_15c0818;  /* 0x15c0818 */
+    char pad_15c081c[0x38];
+    int f_15c0854;  /* 0x15c0854 */
+    MSTERRINFO tinfo;  /* 0x15c0858 */
+    int f_15c1374;  /* 0x15c1374 */
+    int f_15c1378;  /* 0x15c1378 */
+    int nitems;  /* 0x15c137c */
+    MSITEM items[0x1fa0];  /* 0x15c1380 */
+    int nsel;  /* 0x18b0500 */
+    int sel[0x1fa0];  /* 0x18b0504 */
+    MSWP wps[0x80];  /* 0x18b8384 */
+    MSGROUP groups[0x40];  /* 0x18e8984 */
+    int nevents;  /* 0x18ecd84 */
+    MSEVENT events[0x100];  /* 0x18ecd88 */
+    char pad_1942988[0x4];
+    MSWAV wavs[0x20];  /* 0x194298c */
+    MSLAYER layers[0x20];  /* 0x1944e8c */
+    MSAREA areas[100];  /* 0x1946f0c */
+    char pad_194e8ec[0x1028];
+    MSWIND* winds;  /* 0x194f914 */
+    char pad_194f918[0x4];
+    int time_limit;  /* 0x194f91c */
+    int tank_loadout;  /* 0x194f920 */
+    char pad_194f924[0x4];
+    char briefing[0x100];  /* 0x194f928 */
+    char subgoals_win[8];  /* 0x194fa28 */
+    char subgoals_lose[8];  /* 0x194fa30 */
+    char sunset[0x10];  /* 0x194fa38 */
+    char loadoutfile[0x10];  /* 0x194fa48 */
+    char terrain_tile_tga[0x50];  /* 0x194fa58 */
+    int gen_def_val[4];  /* 0x194faa8 */
+    char pad_194fab8[0x23e0];
+    unsigned char hardwin;  /* 0x1951e98 */
+    unsigned char hardlose;  /* 0x1951e99 */
+    short win_scores[8];  /* 0x1951e9a */
+    short lose_scores[8];  /* 0x1951eaa */
+    char player_type;  /* 0x1951eba */
+    char pad_1951ebb[0x1];
+    int max_saves;  /* 0x1951ebc */
+    int bonus_expiration;  /* 0x1951ec0 */
+    float map_zoom;  /* 0x1951ec4 */
+} MSMAP; /* 0x1951ec8 bytes */
+
+/* The header of the binary mission file (0x268 bytes). */
+typedef struct MSHDR {
+    char magic[4];              /* 0x0: "BMS" and the version (0x11) */
+    char name[0x20];            /* 0x4 */
+    char designer[0x20];        /* 0x24 */
+    char terrain[0x10];         /* 0x44 */
+    char cnv_file[0x10];        /* 0x54 */
+    char tt_file[0x10];         /* 0x64 */
+    char loadoutfile[0x10];     /* 0x74 */
+    int terrain_color;          /* 0x84 */
+    int attrib;                 /* 0x88 */
+    int visible_if;             /* 0x8c */
+    int notvisible_if;          /* 0x90 */
+    int arty;                   /* 0x94 */
+    int water_level;            /* 0x98 */
+    int fog_level;              /* 0x9c */
+    int fog_color;              /* 0xa0 */
+    int nitems;                 /* 0xa4: the number of items (not the others below) */
+    int ndecor;                 /* 0xa8 */
+    int nmarkers;               /* 0xac */
+    int norganics;              /* 0xb0 */
+    int nevents;                /* 0xb4 */
+    int weather_type;           /* 0xb8 */
+    char subgoals_win[8];       /* 0xbc */
+    char subgoals_lose[8];      /* 0xc4 */
+    char padcc[0x10];           /* 0xcc */
+    char sunset[0x10];          /* 0xdc */
+    char padec[0x10];           /* 0xec */
+    int wind[2];                /* 0xfc */
+    char pad104[2];             /* 0x104 */
+    unsigned char hardwin;      /* 0x106 */
+    unsigned char hardlose;     /* 0x107 */
+    int gen_def_val[4];         /* 0x108 */
+    char terrain_tile_tga[0x10]; /* 0x118 */
+    char briefing[0x100];       /* 0x128 */
+    char pad228;                /* 0x228 */
+    char ncritical;             /* 0x229: the number of the mission critical items */
+    char player_type;           /* 0x22a */
+    char max_saves;             /* 0x22b */
+    char win_scores[8];         /* 0x22c: the scores / 100 */
+    char lose_scores[8];        /* 0x234: the scores / 100 */
+    float map_zoom;             /* 0x23c */
+    short nareas;               /* 0x240 */
+    short loadoutsize;          /* 0x242 */
+    short bonus_expiration;     /* 0x244 */
+    short selsize;              /* 0x246 */
+    char pad248[0x20];          /* 0x248 */
+} MSHDR;
+
+/* A waypoint list in the file (0x88 bytes). */
+typedef struct MSWPREC {
+    int attrib;
+    int n;
+    int count[32];
+} MSWPREC;
+
+/* A group, a wave or an area in the file (up to 0x20 bytes). */
+typedef struct MSREC {
+    int v[8];
+} MSREC;
+
+/* An event in the file (0x18 bytes). */
+typedef struct MSEVREC {
+    int attrib;                 /* 0x0 */
+    int firsttrig;              /* 0x4 */
+    int firstact;               /* 0x8 */
+    short padc;                 /* 0xc */
+    short reset;                /* 0xe: reset_value << 6 */
+    short pad10;                /* 0x10 */
+    short delay;                /* 0x12: delay_value << 6 */
+    char pad14;                 /* 0x14 */
+    char ntriggers;             /* 0x15 */
+    char nactions;              /* 0x16 */
+    char pad17;                 /* 0x17 */
+} MSEVREC;
+
+/* A wave in the file (0x14 bytes). */
+typedef struct MSWAVREC {
+    int x0;
+    char file_name[16];
+} MSWAVREC;
+
+extern char g_8c05480[];        /* 0x8c05480: a message buffer */
+HFILE file_Create(char *name);  /* 0x48fa00 (file.c) */
+UINT file_Write(void *buf, UINT size);  /* 0x48fb50 (file.c) */
+HFILE file_Close(void);         /* 0x48fb20 (file.c) */
+char *MakeLoadout(char *primary, char *secondary, char *accessory, short *size); /* 0x424130 (loadout.c) */
+char *MakeSelectable(int *states, short *size);         /* 0x424430 (loadout.c) */
+void ExportMarks(MSMAP *m);                             /* 0x424810 (medexport.c) */
+int SavePageTiles(void *mgr);                           /* 0x424f50 (medexport.c) */
+int med_424f90(MSMAP *m, int x, int y);                 /* 0x424f90: the height of the ground */
+void med_42fc90(MedWnd *med, char *name, int x, int y, int z); /* 0x42fc90 (medmain.c) */
+void med_43d020(MSITEM *src, void *dst);                /* 0x43d020 (mission.c): the record of an item */
+void med_43d690(MSMAP *m);                              /* 0x43d690 (mission.c) */
+void med_43d3d0(MSMAP *m);                              /* 0x43d3d0 (mission.c): delete the selection */
+
+/* The copies of MedClearSelection (0x43d260) and MedSelectItem (0x43d280)
+   of mission.c that retail inlines here. */
+static __inline void ClearSel(MSMAP *m)
+{
+    int i;
+
+    m->nsel = 0;
+    for (i = 0; i < m->nitems; i++)
+        m->items[i].flags &= ~2;
+}
+
+static __inline int SelectItem(MSMAP *m, int item)
+{
+    int i;
+
+    for (i = 0; i < m->nsel; i++)
+        if (m->sel[i] == item)
+            return 0;
+    if (item < m->nitems) {
+        m->sel[m->nsel] = item;
+        m->nsel++;
+        return 1;
+    }
+    return 0;
+}
+
+/* 0x436aa0: save the mission as a binary mission file (.bms). With
+   selonly, only the selected items are written. */
+int med_436aa0(MSMAP *m, char *path, int selonly)
+{
+    int npers;                  /* the persons (class 1) */
+    int norg;                   /* the organics (class 3) */
+    int k;
+    int i, j;
+    int nev, ntrig, nact;
+    int h;
+    MSHDR hdr;
+    char buf[256];
+    char rec[0xb0];
+    MSWPREC wrec;
+    MSITEM tmp;
+    WIN32_FIND_DATAA fd;
+    int saved[256];
+    MSREC r;
+    char *loadout, *sel;
+    int z;
+
+    norg = 0;
+    npers = 0;
+    /* Retail bug: the find handle is not closed. */
+    if (FindFirstFileA(path, &fd) != INVALID_HANDLE_VALUE && (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY)) {
+        sprintf(g_8c05480, med_444c60("Dialog Message", "OPENNING_READONLY"), path);
+        MessageBoxA(med_425ae0()->hwnd, g_8c05480, 0, 0);
+    }
+    for (i = m->nitems - 1; i >= 0; i--) {
+        _itoa(MAPF(&g_8c082c0[m->items[i].def], 0x20, int) + 100000, buf, 10);
+        med_42fc90(med_425ae0(), buf, m->items[i].pos[0], m->items[i].pos[1], m->items[i].pos[2]);
+    }
+    for (i = 0; i < m->nitems; i++) {
+        h = med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+        m->items[i].pos[2] += h;
+        m->items[i].extra_bheight += h;
+    }
+    for (i = 0; i < m->nitems - 1; i++) {
+        for (j = i + 1; j < m->nitems; j++) {
+            if (m->items[i].type_id > m->items[j].type_id) {
+                if (selonly) {
+                    for (k = 0; k < m->nsel; k++) {
+                        if (m->sel[k] == i)
+                            m->sel[k] = j;
+                        else if (m->sel[k] == j)
+                            m->sel[k] = i;
+                    }
+                }
+                tmp = m->items[i];
+                m->items[i] = m->items[j];
+                m->items[j] = tmp;
+            } else if (m->items[i].type_id == m->items[j].type_id
+                       && m->items[i].wpnumber > m->items[j].wpnumber) {
+                tmp = m->items[i];
+                m->items[i] = m->items[j];
+                m->items[j] = tmp;
+                if (selonly) {
+                    for (k = 0; k < m->nsel; k++) {
+                        if (m->sel[k] == i)
+                            m->sel[k] = j;
+                        else if (m->sel[k] == j)
+                            m->sel[k] = i;
+                    }
+                }
+            }
+        }
+    }
+    med_43d870((MedMap *)m);
+    if (file_Create(path) == HFILE_ERROR)
+        return 0;
+
+    memset(&hdr, 0, sizeof(hdr));
+    hdr.magic[0] = 'B';
+    hdr.magic[1] = 'M';
+    hdr.magic[2] = 'S';
+    hdr.magic[3] = 0x11;
+    strcpy(hdr.name, m->name);
+    strcpy(hdr.designer, m->designer);
+    strcpy(hdr.terrain, m->terrain);
+    strcpy(hdr.cnv_file, m->cnv_file);
+    strcpy(hdr.tt_file, m->tt_file);
+    strcpy(hdr.loadoutfile, m->loadoutfile);
+    strcpy(hdr.terrain_tile_tga, m->terrain_tile_tga);
+    hdr.terrain_color = m->terrain_color;
+    hdr.attrib = m->attrib;
+    hdr.visible_if = m->visible_if;
+    hdr.notvisible_if = m->notvisible_if;
+    hdr.arty = m->arty;
+    hdr.water_level = m->water_level;
+    hdr.fog_level = m->fog_level;
+    hdr.fog_color = m->fog_color;
+    hdr.gen_def_val[0] = m->gen_def_val[0];
+    hdr.gen_def_val[1] = m->gen_def_val[1];
+    hdr.gen_def_val[2] = m->gen_def_val[2];
+    hdr.gen_def_val[3] = m->gen_def_val[3];
+    hdr.weather_type = m->weather_type;
+    hdr.subgoals_win[0] = m->subgoals_win[0];
+    hdr.subgoals_win[1] = m->subgoals_win[1];
+    hdr.subgoals_win[2] = m->subgoals_win[2];
+    hdr.subgoals_win[3] = m->subgoals_win[3];
+    hdr.subgoals_win[4] = m->subgoals_win[4];
+    hdr.subgoals_win[5] = m->subgoals_win[5];
+    hdr.subgoals_win[6] = m->subgoals_win[6];
+    hdr.subgoals_win[7] = m->subgoals_win[7];
+    hdr.subgoals_lose[0] = m->subgoals_lose[0];
+    hdr.subgoals_lose[1] = m->subgoals_lose[1];
+    hdr.subgoals_lose[2] = m->subgoals_lose[2];
+    hdr.subgoals_lose[3] = m->subgoals_lose[3];
+    hdr.subgoals_lose[4] = m->subgoals_lose[4];
+    hdr.subgoals_lose[5] = m->subgoals_lose[5];
+    hdr.subgoals_lose[6] = m->subgoals_lose[6];
+    hdr.subgoals_lose[7] = m->subgoals_lose[7];
+    hdr.wind[0] = m->wind[0];
+    hdr.wind[1] = m->wind[1];
+    hdr.win_scores[0] = m->win_scores[0] / 100;
+    hdr.win_scores[1] = m->win_scores[1] / 100;
+    hdr.win_scores[2] = m->win_scores[2] / 100;
+    hdr.win_scores[3] = m->win_scores[3] / 100;
+    hdr.win_scores[4] = m->win_scores[4] / 100;
+    hdr.win_scores[5] = m->win_scores[5] / 100;
+    hdr.win_scores[6] = m->win_scores[6] / 100;
+    hdr.win_scores[7] = m->win_scores[7] / 100;
+    hdr.lose_scores[0] = m->lose_scores[0] / 100;
+    hdr.lose_scores[1] = m->lose_scores[1] / 100;
+    hdr.lose_scores[2] = m->lose_scores[2] / 100;
+    hdr.lose_scores[3] = m->lose_scores[3] / 100;
+    hdr.lose_scores[4] = m->lose_scores[4] / 100;
+    hdr.lose_scores[5] = m->lose_scores[5] / 100;
+    hdr.lose_scores[6] = m->lose_scores[6] / 100;
+    hdr.lose_scores[7] = m->lose_scores[7] / 100;
+    hdr.hardwin = m->hardwin;
+    hdr.hardlose = m->hardlose;
+    hdr.player_type = m->player_type;
+    hdr.max_saves = m->max_saves;
+    hdr.map_zoom = m->map_zoom;
+    hdr.bonus_expiration = m->bonus_expiration;
+    strcpy(hdr.sunset, m->sunset);
+
+    hdr.ncritical = 0;
+    for (i = 0; i < m->nitems; i++)
+        if (m->items[i].mission_critical == 1)
+            hdr.ncritical++;
+
+    for (i = 0; i < m->nitems; i++) {
+        if (m->items[i].cls == 4) {
+            if (m->items[i].type_id != 0x177d)
+                hdr.nmarkers++;
+        } else if (m->items[i].cls == 2 || m->items[i].cls == 9 || m->items[i].cls == 5) {
+            hdr.ndecor++;
+        } else if (m->items[i].cls == 3) {
+            hdr.norganics++;
+            norg++;
+        } else if (m->items[i].cls != 0x65) {
+            hdr.nitems++;
+            if (m->items[i].cls == 1)
+                npers++;
+        }
+    }
+    for (i = 0; i < 100; i++)
+        if (m->areas[i].id && m->items[m->areas[i].first].extra_valmode == 0)
+            hdr.nareas++;
+    if (hdr.ndecor > 1200) {
+        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_DECOR"), hdr.ndecor, 1200);
+        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        hdr.ndecor = 1200;
+    }
+    if (hdr.nmarkers > 0x300) {
+        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_MARKERS"), hdr.nmarkers, 0x300);
+        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        hdr.nmarkers = 0x300;
+    }
+    if (hdr.norganics > 0x100) {
+        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_ORGANICS"), hdr.norganics, 0x100);
+        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        hdr.norganics = 0x100;
+    }
+    if (hdr.nitems > 1200) {
+        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_ITEMS"), hdr.nitems, 1200);
+        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        hdr.nitems = 1200;
+    }
+    if (hdr.attrib & 0xf7800000) {
+        npers++;
+        if (selonly) {
+            /* Retail bug: the index is i (100 after the loop of the
+               areas), not j. */
+            for (j = 0; j < m->nsel; j++) {
+                if (m->items[m->sel[i]].cls == 1 && (m->items[m->sel[i]].bmsi_attributes & 0x40))
+                    npers--;
+                else if (m->items[m->sel[i]].cls == 3 && (m->items[m->sel[i]].bmsi_attributes & 0x40))
+                    norg--;
+            }
+        } else {
+            for (i = 0; i < m->nitems; i++) {
+                if (m->items[i].cls == 1 && (m->items[i].bmsi_attributes & 0x40))
+                    npers--;
+                else if (m->items[i].cls == 3 && (m->items[i].bmsi_attributes & 0x40))
+                    norg--;
+            }
+        }
+        if (npers + norg > 0x40) {
+            sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_OPLUSMITEMSNET"), npers + norg, 0x40);
+            MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        }
+    } else {
+        npers++;
+        if (npers > 0x100) {
+            sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_MITEMS"), npers, 0x100);
+            MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        }
+    }
+    hdr.nevents = m->nevents;
+    strcpy(hdr.briefing, m->briefing);
+    loadout = MakeLoadout(m->default_primary, m->default_secondary, m->default_accessory, &hdr.loadoutsize);
+    sel = MakeSelectable(m->weapons, &hdr.selsize);
+    file_Write(&hdr, sizeof(hdr));
+    if (hdr.loadoutsize)
+        file_Write(loadout, hdr.loadoutsize);
+    if (hdr.selsize)
+        file_Write(sel, hdr.selsize);
+
+    /* the items */
+    j = 0;
+    for (i = 0; i < m->nitems; i++) {
+        if (selonly) {
+            for (k = 0; k < m->nsel; k++)
+                if (m->sel[k] == i)
+                    break;
+            if (k == m->nsel)
+                continue;
+        }
+        if (m->items[i].cls != 2 && m->items[i].cls != 9 && m->items[i].cls != 5
+            && m->items[i].cls != 4 && m->items[i].cls != 3 && m->items[i].cls != 0x65) {
+            med_43d020(&m->items[i], rec);
+            file_Write(rec, sizeof(rec));
+            if (++j >= hdr.nitems)
+                break;
+        }
+    }
+    /* the decor */
+    j = 0;
+    for (i = 0; i < m->nitems; i++) {
+        if (selonly) {
+            for (k = 0; k < m->nsel; k++)
+                if (m->sel[k] == i)
+                    break;
+            if (k == m->nsel)
+                continue;
+        }
+        if (m->items[i].cls == 2 || m->items[i].cls == 9 || m->items[i].cls == 5) {
+            med_43d020(&m->items[i], rec);
+            file_Write(rec, sizeof(rec));
+            if (++j >= hdr.ndecor)
+                break;
+        }
+    }
+    /* the markers (also when selonly) */
+    j = 0;
+    for (i = 0; i < m->nitems; i++) {
+        z = m->items[i].pos[2];
+        if (m->items[i].cls == 4 && m->items[i].type_id != 0x177d) {
+            med_43d020(&m->items[i], rec);
+            file_Write(rec, sizeof(rec));
+            m->items[i].pos[2] = z;
+            if (++j >= hdr.nmarkers)
+                break;
+        }
+    }
+    /* the organics */
+    j = 0;
+    for (i = 0; i < m->nitems; i++) {
+        if (selonly) {
+            for (k = 0; k < m->nsel; k++)
+                if (m->sel[k] == i)
+                    break;
+            if (k == m->nsel)
+                continue;
+        }
+        if (m->items[i].cls == 3) {
+            med_43d020(&m->items[i], rec);
+            file_Write(rec, sizeof(rec));
+            if (++j >= hdr.norganics)
+                break;
+        }
+    }
+    med_43d690(m);
+
+    /* the waypoint lists */
+    for (i = 0; i < 128; i++) {
+        wrec.n = m->wps[i].n;
+        wrec.attrib = m->wps[i].attrib;
+        for (j = 0; j < 32; j++) {
+            wrec.count[j] = 0;
+            /* Retail bug: k counts the items, but the test of the type is
+               on item i (the index of the list). */
+            for (k = 0; k < m->wps[i].ids[j]; k++)
+                if (m->items[k].cls == 4 && m->items[i].type_id != 0x177d)
+                    wrec.count[j]++;
+        }
+        file_Write(&wrec, sizeof(wrec));
+    }
+
+    /* the groups */
+    for (i = 0; i < 64; i++)
+        m->groups[i].nitems = 0;
+    for (i = 0; i < m->nitems; i++)
+        if (m->items[i].group_id)
+            m->groups[m->items[i].group_id].nitems++;
+    for (i = 0; i < 64; i++) {
+        memset(&r, 0, sizeof(r));
+        r.v[0] = 0;
+        r.v[2] = m->groups[i].commander;
+        r.v[3] = 10;
+        if (m->groups[i].attrib & 1)
+            r.v[0] = 1;
+        if (m->groups[i].attrib & 2)
+            r.v[0] |= 2;
+        file_Write(&r, 0x20);
+    }
+
+    /* the waves */
+    for (i = 0; i < 32; i++) {
+        memset(&r, 0, sizeof(MSWAVREC));
+        strcpy(((MSWAVREC *)&r)->file_name, m->wavs[i].file_name);
+        file_Write(&r, sizeof(MSWAVREC));
+    }
+
+    /* the areas */
+    for (i = 0; i < 100; i++) {
+        if (m->areas[i].id && m->items[m->areas[i].first].extra_valmode == 0) {
+            memset(&r, 0, sizeof(r));
+            r.v[0] = m->areas[i].id;
+            r.v[1] = m->areas[i].x0;
+            r.v[2] = m->areas[i].x1;
+            r.v[3] = m->areas[i].y0;
+            r.v[4] = m->areas[i].y1;
+            r.v[5] = m->areas[i].z0;
+            r.v[6] = m->areas[i].z1;
+            r.v[7] = m->areas[i].attrib;
+            file_Write(&r, 0x20);
+        }
+    }
+
+    /* the events */
+    nev = m->nevents;
+    ntrig = 0;
+    nact = 0;
+    for (i = 0; i < m->nevents; i++) {
+        m->events[i].firsttrig = ntrig;
+        m->events[i].firstact = nact;
+        ntrig += m->events[i].ntriggers;
+        nact += m->events[i].nactions;
+    }
+    file_Write(&nev, 4);
+    file_Write(&ntrig, 4);
+    file_Write(&nact, 4);
+    for (i = 0; i < m->nevents; i++) {
+        memset(&r, 0, sizeof(MSEVREC));
+        ((MSEVREC *)&r)->attrib = m->events[i].attrib;
+        ((MSEVREC *)&r)->reset = m->events[i].reset_value << 6;
+        ((MSEVREC *)&r)->delay = m->events[i].delay_value << 6;
+        ((MSEVREC *)&r)->ntriggers = m->events[i].ntriggers;
+        ((MSEVREC *)&r)->nactions = m->events[i].nactions;
+        ((MSEVREC *)&r)->firsttrig = m->events[i].firsttrig;
+        ((MSEVREC *)&r)->firstact = m->events[i].firstact;
+        file_Write(&r, sizeof(MSEVREC));
+    }
+    for (i = 0; i < m->nevents; i++) {
+        for (j = 0; j < m->events[i].ntriggers; j++) {
+            saved[j] = m->events[i].triggers[j].v[1];
+            m->events[i].triggers[j].v[1] &= 0x3fffffff;
+        }
+        if (m->events[i].ntriggers)
+            file_Write(m->events[i].triggers, m->events[i].ntriggers << 5);
+        for (j = 0; j < m->events[i].ntriggers; j++)
+            m->events[i].triggers[j].v[1] = saved[j];
+    }
+    for (i = 0; i < m->nevents; i++) {
+        for (j = 0; j < m->events[i].nactions; j++) {
+            saved[j] = m->events[i].actions[j].v[1];
+            m->events[i].actions[j].v[1] &= 0x3fffffff;
+        }
+        if (m->events[i].nactions)
+            file_Write(m->events[i].actions, m->events[i].nactions << 5);
+        for (j = 0; j < m->events[i].nactions; j++)
+            m->events[i].actions[j].v[1] = saved[j];
+    }
+    ExportMarks(m);
+    file_Close();
+    SavePageTiles((void *)med_425ae0()->x76cb78[g_849833c]);
+
+    for (i = 0; i < m->nitems; i++) {
+        h = med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+        m->items[i].pos[2] -= h;
+        m->items[i].extra_bheight -= h;
+    }
+    med_43d870((MedMap *)m);
+    ClearSel(m);
+    for (i = 0; i < m->nitems; i++) {
+        if (m->items[i].extra_valmode & 0x80000000) {
+            SelectItem(m, i);
+            med_43d3d0(m);
+            i--;
+        }
+    }
+    return 1;
 }

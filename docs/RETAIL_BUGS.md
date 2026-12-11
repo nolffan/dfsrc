@@ -915,6 +915,22 @@ Source: `src/dfbhdmed/`.
   (labels copied from other entries).
 * `0x435b10` (`trigtext.c`): it sends `CB_SETITEMDATA` to the index that
   `CB_RESETCONTENT` returned, before the combo box has an item.
+* `0x434fd0` (`trigtext.c`, the parameters of a condition): the fourth
+  block selects the value of the fourth parameter in the FIRST combo box,
+  not in the fourth. The first combo box thus shows the wrong value and
+  the fourth shows none.
+* `med_436aa0` (`trigtext.c`, the save of the binary mission file, .bms):
+  - It calls `FindFirstFileA` to read the read-only flag, but does not
+    call `FindClose` (a handle leak).
+  - The count of the multiplayer items, when only the selection is
+    saved: the loop over the selection uses the index of the previous
+    loop (100) in place of its own index. It thus examines the item of
+    `sel[100]` for each selected item.
+  - The waypoint lists: for each list `i` and each number `j`, it counts
+    the items `0..ids[j]-1` of class 4 and tests the type of item `i`
+    (the index of the list), not of the counted item.
+  - The markers are written also when only the selection is saved (the
+    other classes test the selection).
 
 ### The map, the definitions and the tiles
 
