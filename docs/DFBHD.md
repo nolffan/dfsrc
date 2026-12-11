@@ -70,6 +70,15 @@ Wine on a virtual display, and `make run EXE=retail` runs the retail
 executable in the same environment (`build/run.sh`). Each run keeps a
 screenshot every 10 seconds in `out/run/`.
 
+`make modern` compiles the modern build (`/D DFSRC_MODERN`, the
+decisions of `docs/MODERN.md`) in a copy of the sources,
+`out/build-modern/`, and makes a game directory, `out/dfbhd-modern/`:
+hard links of the installed game, the movies of the disc in `dfbhd/`,
+our `dfbhd.exe` and `linux-run.sh`, which plays it with Wine.
+`make debug`, `make modern-debug` and `make game-dir` (the release build)
+do the same (`build/variant.sh`). `make run EXE=out/dfbhd-modern` runs a
+game directory on the virtual display.
+
 Identical functions do not prove that the game runs. The score masks
 the relocations, and thus does not see an error in the size or the
 layout of a global. To find such errors:

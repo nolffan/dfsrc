@@ -1276,6 +1276,12 @@ void CheckCD(void)
     FILE *f;
     int size;
 
+#ifdef DFSRC_MODERN
+    /* No CD check: the files of the disc are in dfbhd\ beside the game
+     * (docs/MODERN.md). */
+    g_HaveCD = 1;
+    return;
+#endif
     g_HaveCD = 0;
     sprintf(path, "%s\\%s\\%s", g_GameDir, "dfbhd", "dfbhdi.BIK");
     f = fopen(path, "rb");
@@ -1493,6 +1499,11 @@ int GameStart(char *cmdline)
         fclose(f);
     }
     strcpy(g_GameDir, g_AssetsCd);
+#ifdef DFSRC_MODERN
+    /* No disc: the files of the disc (the movies, CC.BIN) are read from
+     * dfbhd\ in the game directory, not from the drive of assets.cd. */
+    strcpy(g_GameDir, ".");
+#endif
     CheckCD();
     ReadCCBin(g_95bb00, 4);
     g_95bb04 = (((g_95bb00[3] << 8 | g_95bb00[2]) << 8 | g_95bb00[1]) << 8 | CCBYTE(0)) ^ 0xabadabad;

@@ -29,3 +29,16 @@ remove the behaviour; record the decision here.
   the server is full, a join request from the address 65.211.238.x with
   the port 0xdead gets the slot 1, and the client that had the slot 1 is
   disconnected.
+
+## Decisions
+
+* No CD check (`main.cpp`, `CheckCD` 0x4699d0 and `GameStart`). Retail
+  reads the drive letter of the disc from `assets.cd` into `g_GameDir`.
+  `CheckCD` then sets `g_HaveCD` only when `dfbhd\dfbhdi.BIK` on that
+  drive has 300000000 bytes or more and the volume is a CDFS volume with
+  the name DFBHD. On the disc the file has 30888360 bytes. Thus the
+  directory of the disc must give a false size, as a protection from
+  copies. Without `g_HaveCD` the main menu makes Single Player and
+  Multiplayer grey. The modern build sets `g_HaveCD` to 1, and
+  `g_GameDir` to `.`: the game reads the files of the disc (the movies)
+  from `dfbhd\` in its own directory. `build/variant.sh` puts them there.

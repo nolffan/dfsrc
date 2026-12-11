@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Run the game under Wine on a virtual display, and record what happens.
 #
-#   build/run.sh [ours|retail] [seconds]     (inside the build container;
-#                                             `make run`, `make run EXE=retail`)
+#   build/run.sh [ours|retail|<game dir>] [seconds]
+#                    (inside the build container; `make run`, `make run
+#                    EXE=retail`, `make run EXE=out/dfbhd-modern`)
 #
 # The game's files are those of the installed retail game (out/retail/<install>/
 # game): out/run/game holds hard links of them (no copies), and our link of
 # dfbhd.exe (src/built/Release/dfbhd-link/dfbhd.exe) in place of retail's,
 # unless `retail` is given (to check that the environment runs the game).
+# A game directory (build/variant.sh: out/dfbhd-<variant>/) runs in place.
 # The game runs for <seconds> (default 60) on an Xvfb display; then:
 #   out/run/wine.log      Wine's output (WINEDEBUG=+seh: the exceptions)
 #   out/run/shot-N.png    a picture of the screen every 10 seconds (after each,
@@ -24,20 +26,25 @@ secs=${2:-60}
 inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)
 [ -n "$inst" ] || { echo "run.sh: no installed game in out/retail (make retail)" >&2; exit 1; }
 ours=src/built/Release/dfbhd-link/dfbhd.exe
-[ "$which" = retail ] || [ -f "$ours" ] || { echo "run.sh: build and link first (make link)" >&2; exit 1; }
+[ "$which" = retail ] || [ -d "$which" ] || [ -f "$ours" ] || { echo "run.sh: build and link first (make link)" >&2; exit 1; }
 
 run=out/run
 mkdir -p "$run"
 rm -f "$run"/shot-*.png "$run"/wine.log "$run"/result.txt
-# the game's files: hard links, made once (the game may write in its folder)
-if [ ! -d "$run/game" ]; then
-  cp -al "$inst" "$run/game"
-fi
-rm -f "$run/game/dfbhd.exe"
-if [ "$which" = retail ]; then
-  cp "$inst/dfbhd.exe" "$run/game/dfbhd.exe"
+game="$run/game"
+if [ -d "$which" ]; then
+  game="$which"
 else
-  cp "$ours" "$run/game/dfbhd.exe"
+  # the game's files: hard links, made once (the game may write in its folder)
+  if [ ! -d "$game" ]; then
+    cp -al "$inst" "$game"
+  fi
+  rm -f "$game/dfbhd.exe"
+  if [ "$which" = retail ]; then
+    cp "$inst/dfbhd.exe" "$game/dfbhd.exe"
+  else
+    cp "$ours" "$game/dfbhd.exe"
+  fi
 fi
 
 export WINEPREFIX="$REPO/out/wineprefix-run"
@@ -49,7 +56,7 @@ Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 &
 xpid=$!
 export DISPLAY=:99
 sleep 2
-( cd "$run/game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
+( cd "$game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
 gpid=$!
 t=0; n=0
 while [ $t -lt "$secs" ] && kill -0 $gpid 2>/dev/null; do
@@ -69,7 +76,7 @@ if kill -0 $gpid 2>/dev/null; then
     # Only an ancestor of the game may open its memory (Yama ptrace_scope
     # 1): this shell opens it, and python reads the inherited descriptor.
     exec 3< "/proc/$pid/mem" &&
-    python3 - "$run/game/dfbhd.exe" "$run/mem.bin" <<'EOF' || echo "run.sh: no memory dump" >&2
+    python3 - "$game/dfbhd.exe" "$run/mem.bin" <<'EOF' || echo "run.sh: no memory dump" >&2
 import os, struct, sys
 exe, out = sys.argv[1:3]
 d = open(exe, 'rb').read(0x400)

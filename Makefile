@@ -30,7 +30,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(DFSRC_SKIP_RETAIL_CHECK),-e DFSRC_SKIP_RETAIL_CHECK=$(DFSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: link all game check-toolchain image retail retail-list reference progress progress-update progress-ci \
+.PHONY: link all game modern debug modern-debug game-dir check-toolchain image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
 # Parallel compile jobs inside the build (build/build.mk); empty: one per CPU
@@ -53,6 +53,11 @@ help:
 	@echo "make progress-update  record the score in progress/ and its README.md"
 	@echo "make progress-ci  the check without the retail game: the build against"
 	@echo "                progress/hashes/ (finds no new matches)"
+	@echo "make link       link our dfbhd.exe (stubs for what is not written)"
+	@echo "make run        run it under Wine on a virtual display (EXE=retail: retail's)"
+	@echo "make modern     the modern build (/D DFSRC_MODERN) and its game directory"
+	@echo "                out/dfbhd-modern/ (./linux-run.sh plays it); also debug,"
+	@echo "                modern-debug, and game-dir (the release build)"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
 	@echo "make clean      remove out/ (and with it the installed retail game) and every build output"
@@ -104,6 +109,13 @@ reference: check-tools retail
 # output in src/built/Release/dfbhd-link/
 link: game
 	$(DOCKER_RUN) bash build/link.sh
+
+# a variant and its game directory out/dfbhd-<variant>/ (build/variant.sh):
+# modern (/D DFSRC_MODERN), debug, modern-debug; game-dir: the release build
+modern debug modern-debug: check-toolchain check-tools image retail
+	$(DOCKER_RUN) bash build/variant.sh $@
+game-dir: check-toolchain check-tools image retail
+	$(DOCKER_RUN) bash build/variant.sh release
 
 # run the game under Wine on a virtual display (build/run.sh): EXE=retail
 # runs retail's dfbhd.exe, to check the environment; SECS how long
