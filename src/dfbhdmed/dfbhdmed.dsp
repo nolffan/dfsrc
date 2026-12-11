@@ -367,6 +367,16 @@ SOURCE=.\strlist.c
 SOURCE=.\prefs.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\effects.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\filelist.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
