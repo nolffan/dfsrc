@@ -28,7 +28,9 @@
  * DFSRC_WATCH=<hex address> (in the environment) also sets a hardware
  * watchpoint: each write to the 4 bytes at that address logs the code
  * address of the write and the code addresses on the stack (the first 32
- * writes). build/run.sh passes it to the game.
+ * writes). DFSRC_WATCH=*<hex global>+<hex offset> watches a field of an
+ * object on the heap: the global holds the pointer. build/run.sh passes
+ * it to the game.
  */
 #ifndef DFSRC_CRASH_H
 #define DFSRC_CRASH_H
@@ -101,7 +103,7 @@ static LONG WINAPI DfsrcCrashHandler(EXCEPTION_POINTERS *ep)
 /* sets the debug register 0 of the main thread: a write of 4 bytes at
  * g_DfsrcWatch. A thread cannot set its own debug registers while it runs,
  * thus a second thread does it. */
-static DWORD WINAPI DfsrcWatchProc(LPVOID unused)
+static void DfsrcSetWatch(void)
 {
     CONTEXT ctx;
 
@@ -113,23 +115,55 @@ static DWORD WINAPI DfsrcWatchProc(LPVOID unused)
     if (!SetThreadContext(g_DfsrcWatchThread, &ctx))
         DFSRC_LOG(("watch: SetThreadContext failed (%lu)", GetLastError()));
     ResumeThread(g_DfsrcWatchThread);
+    DFSRC_LOG(("watch: writes to 0x%08lx", g_DfsrcWatch));
+}
+
+static DWORD WINAPI DfsrcWatchProc(LPVOID unused)
+{
+    DfsrcSetWatch();
+    return 0;
+}
+
+/* DFSRC_WATCH=*<global>+<offset> (hex): the address is the pointer in the
+ * global plus the offset (a field of an object on the heap). This thread
+ * reads the pointer each 50 ms and moves the watch when it changes. */
+static DWORD g_DfsrcWatchPtr, g_DfsrcWatchOff;
+
+static DWORD WINAPI DfsrcWatchPtrProc(LPVOID unused)
+{
+    DWORD p;
+
+    for (;;) {
+        p = *(DWORD *)g_DfsrcWatchPtr;
+        if (p && p + g_DfsrcWatchOff != g_DfsrcWatch) {
+            g_DfsrcWatch = p + g_DfsrcWatchOff;
+            DfsrcSetWatch();
+        }
+        Sleep(50);
+    }
     return 0;
 }
 
 static void DfsrcInstallWatch(void)
 {
-    char buf[32];
+    char buf[32], *e;
     HANDLE t;
 
     if (!GetEnvironmentVariableA("DFSRC_WATCH", buf, sizeof(buf)))
         return;
-    g_DfsrcWatch = strtoul(buf, 0, 16);
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(),
                     &g_DfsrcWatchThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    if (buf[0] == '*') {
+        g_DfsrcWatchPtr = strtoul(buf + 1, &e, 16);
+        g_DfsrcWatchOff = *e == '+' ? strtoul(e + 1, 0, 16) : 0;
+        CloseHandle(CreateThread(0, 0, DfsrcWatchPtrProc, 0, 0, 0));
+        DFSRC_LOG(("watch: writes to *0x%08lx + 0x%lx", g_DfsrcWatchPtr, g_DfsrcWatchOff));
+        return;
+    }
+    g_DfsrcWatch = strtoul(buf, 0, 16);
     t = CreateThread(0, 0, DfsrcWatchProc, 0, 0, 0);
     WaitForSingleObject(t, INFINITE);
     CloseHandle(t);
-    DFSRC_LOG(("watch: writes to 0x%08lx", g_DfsrcWatch));
 }
 
 typedef PVOID (WINAPI *DfsrcAddVeh_t)(ULONG, LONG (WINAPI *)(EXCEPTION_POINTERS *));

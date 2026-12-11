@@ -108,6 +108,27 @@ with open(out, 'wb') as o:
     o.write(os.pread(3, size, base))
 print('memory dump: 0x%x bytes at 0x%x' % (size, base))
 EOF
+    # RUN_DUMP=1 also writes out/run/heap.bin: each writable mapping under
+    # 2 GB (the heap of the game) as <start, size> and the bytes
+    # (build/heapread.py reads it)
+    python3 - "$pid" "$run/heap.bin" <<'EOF' || echo "run.sh: no heap dump" >&2
+import os, struct, sys
+pid, out = sys.argv[1:3]
+n = 0
+with open(out, 'wb') as o:
+    for l in open('/proc/%s/maps' % pid):
+        f = l.split()
+        lo, hi = (int(x, 16) for x in f[0].split('-'))
+        if 'w' not in f[1] or hi > 0x80000000:
+            continue
+        try:
+            d = os.pread(3, hi - lo, lo)
+        except OSError:
+            continue
+        o.write(struct.pack('<II', lo, len(d)) + d)
+        n += len(d)
+print('heap dump: 0x%x bytes' % n)
+EOF
     exec 3<&-
   fi
   wineserver -k 2>/dev/null; kill $gpid 2>/dev/null
