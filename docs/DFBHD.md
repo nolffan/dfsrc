@@ -201,6 +201,18 @@ file.
   form is often the answer (`farp.cpp` `FarpBays`, 0x447f20, has the form
   of `FarpBays1` and `FarpBays5`).
 
+* The order of the cases in the source sets the order of the code of a
+  `switch`, not the order of the jump table: retail's order (cases 2, 3,
+  4, 1) is the source order (`dfbhdmed` `med_Undo`, 0x42e640).
+* `if (a == b)` and `if (b == a)` give a different operand order of the
+  `cmp` (`dfbhdmed` `med_FixUndoIndices`, 0x42f1f0).
+* `if (&g && g.f)`, with g a global struct, keeps the test of the
+  address (`mov $g,%eax; test %eax,%eax`): VC6 does not fold it
+  (`dfbhdmed` `med_42fe80`).
+* One local for two calls of `CheckMenuItem` (`f = x ? MF_CHECKED : 0;`)
+  gives retail's register use; an expression in each call does not
+  (`dfbhdmed` `med_CheckMenus`, 0x42a9c0).
+
 * `x -= k` gives `sub $k`; a new local `n = x - k` gives `add $-k`
   (`connect_HandleJoinReply`, 0x5c0a70).
 * A dead use of the ADDRESS of a local (`{ int t = 0; if (t) f(&ret); }`,

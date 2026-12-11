@@ -116,6 +116,14 @@ typedef struct MEDRULER {
 
 /* The state of the editor (g_8498380). The other ranges use its fields
    as single globals (g_84983a0 = hwnd, ...). */
+/* The image of a button (0x41fe30..0x421c74). The size is 0x2c. */
+typedef struct MEDIMAGE {
+    char unknown0[0x20];
+    short w;                    /* +0x20 */
+    short h;                    /* +0x22 */
+    char unknown24[0x2c - 0x24];
+} MEDIMAGE;
+
 typedef struct MED {
     char classname[0x18];       /* +0x00 0x8498380 */
     HINSTANCE hinst;            /* +0x18 0x8498398 */
@@ -125,7 +133,9 @@ typedef struct MED {
     HWND view3d;                /* +0x60 0x84983e0 */
     char unknown64[0x70 - 0x64];
     HMENU menu;                 /* +0x70 0x84983f0 */
-    char unknown74[0x7581a0 - 0x74];
+    char unknown74[0x108 - 0x74];
+    HGDIOBJ f108;               /* +0x108 */
+    char unknown10c[0x7581a0 - 0x10c];
     HWND list;                  /* +0x7581a0 0x8bf0520 */
     char unknown7581a4[0x758670 - 0x7581a4];
     int changed[2];             /* +0x758670 0x8bf09f0 the page was changed */
@@ -144,21 +154,18 @@ typedef struct MED {
     HWND listbox[2];            /* +0x76cba4 0x8c04f24 */
     char tileinfo[2][64];       /* +0x76cbac 0x8c04f2c */
     char tilestrip[2][64];      /* +0x76cc2c 0x8c04fac */
-    char unknown76ccac[0x76cfc4 - 0x76ccac];
+    MEDIMAGE images[18];        /* +0x76ccac 0x8c0502c the images of the buttons */
     int f76cfc4;                /* +0x76cfc4 0x8c05344 */
     int f76cfc8;                /* +0x76cfc8 0x8c05348 */
     int f76cfcc;                /* +0x76cfcc 0x8c0534c */
     char unknown76cfd0[0x76d0d8 - 0x76cfd0];
     HWND f76d0d8;               /* +0x76d0d8 0x8c05458 */
+    int f76d0dc;                /* +0x76d0dc */
+    void *f76d0e0;              /* +0x76d0e0 the preferences */
+    void *f76d0e4;              /* +0x76d0e4 */
+    void *f76d0e8;              /* +0x76d0e8 */
 } MED;
 
-/* The image of a button (0x41fe30..0x421c74). The size is 0x2c. */
-typedef struct MEDIMAGE {
-    char unknown0[0x20];
-    short w;                    /* +0x20 */
-    short h;                    /* +0x22 */
-    char unknown24[0x2c - 0x24];
-} MEDIMAGE;
 
 /* The globals of this file. */
 MENUITEMINFO g_568068;      /* 0x568068 for the texts of the mouse menu */
@@ -268,6 +275,12 @@ int med_42fd00(void *tok);
 int med_4250e0(const char *name);                          // 0x4250e0 loads the tiles
 void med_4301b0(MED *med, const char *name);
 void med_425270(int tiles, const char *name);
+void med_425420(int tiles);                                // 0x425420 frees the tiles
+void med_430f10(MED *med);                                 // 0x430f10 (e08)
+void med_444360(void *prefs, const char *name);            // 0x444360 saves the preferences
+void med_444350(void *p);                                  // 0x444350 frees a string list
+void med_4905f0(void *pff);                                // 0x4905f0 closes a PFF file
+extern void *g_5fe6e0[9];   /* 0x5fe6e0 the open PFF files */
 /* A tile of a tile set (med_425730). */
 typedef struct MEDTILE {
     int x;                      /* +0x00 */
@@ -1737,5 +1750,54 @@ void med_LoadTil(MED *med)
         pg->items[n].x = t->x;
         pg->items[n].y = t->y;
         pg->items[n].fe0 = t->fa;
+    }
+}
+
+// 0x42d110
+void med_Shutdown(MED *med)
+{
+    MEDLIST *pool;
+    void **p;
+
+    if (med->f108)
+        DeleteObject(med->f108);
+    pool = med_444740(&med->undo[0]);
+    while (med_444620(pool))
+        free(med_444740(pool));
+    while (med_444620(&med->undo[0]))
+        free(med_444740(&med->undo[0]));
+    pool = med_444740(&med->undo[1]);
+    while (med_444620(pool))
+        free(med_444740(pool));
+    while (med_444620(&med->undo[1]))
+        free(med_444740(&med->undo[1]));
+    med_425420(med->f76cb78[0]);
+    med_425420(med->f76cb78[1]);
+    med_41fe50(&med->images[0]);
+    med_41fe50(&med->images[1]);
+    med_41fe50(&med->images[2]);
+    med_41fe50(&med->images[3]);
+    med_41fe50(&med->images[4]);
+    med_41fe50(&med->images[5]);
+    med_41fe50(&med->images[8]);
+    med_41fe50(&med->images[9]);
+    med_41fe50(&med->images[6]);
+    med_41fe50(&med->images[7]);
+    med_41fe50(&med->images[12]);
+    med_41fe50(&med->images[13]);
+    med_41fe50(&med->images[14]);
+    med_41fe50(&med->images[15]);
+    med_41fe50(&med->images[16]);
+    med_41fe50(&med->images[17]);
+    med_430f10(med);
+    med_444360(med->f76d0e0, "prefs.med");
+    med_444350(med->f76d0e0);
+    med_444350(med->f76d0e4);
+    med_444350(med->f76d0e8);
+    for (p = g_5fe6e0; p < g_5fe6e0 + 9; p++) {
+        if (*p) {
+            med_4905f0(*p);
+            *p = 0;
+        }
     }
 }

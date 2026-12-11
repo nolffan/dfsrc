@@ -822,3 +822,16 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/` (range e07: `medmain.c`).
+
+* `med_SaveSelection` (0x42e100) writes the selected item `i` to
+  `saved[i]`, but counts only the items that are not tiles (type 0x65).
+  When a tile is selected, `saved` has gaps, and `med_RestoreSelection`
+  (0x42e1a0) selects old values from `saved[0..nsaved-1]`.
+* `med_UndoDelete` (0x42f040) moves the items from `nitems` down to the
+  index one place up. It thus also copies `items[nitems]` to
+  `items[nitems + 1]`. With 8095 or 8096 items this writes past the end
+  of the item array, into the count and the list of the selected items.
