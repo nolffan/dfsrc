@@ -387,6 +387,11 @@ SOURCE=.\pcxsave.c
 SOURCE=.\surface.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\misdef.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
