@@ -83,7 +83,7 @@ int IsItemVisible(char *doc, int i);
 void med_418ef0(char *doc, int i, int sel);
 void med_4196f0(char *doc, int a, int b, int c, int d, int e);
 void BlitMap(void);
-void med_41b7a0(void *list, int i);
+void DrawTile(void *list, int i);
 
 #define SWAP(a, b) { a ^= b; b ^= a; a ^= b; }
 
@@ -225,7 +225,7 @@ void DrawMap(char *doc)
                     || ((1 << layer) & ~g_38a2a64[g_849833c].hidden)) {
                     for (i = 0; i < list[1]; i++) {
                         if (*(unsigned short *)((char *)med_425730(list, i) + 0xa) == layer)
-                            med_41b7a0(list, i);
+                            DrawTile(list, i);
                     }
                 }
             }
@@ -1193,4 +1193,76 @@ int FindColor(char *name)
             return i;
     }
     return 0;
+}
+
+/* A tile of the tile manager (12 bytes) */
+typedef struct MedTile {
+    int x, y;               /* 24.8 fixed point */
+    unsigned char image;    /* 0x8 */
+    unsigned char flags;    /* 0x9: 1 and 2 mirror, 4 turns */
+    unsigned short layer;   /* 0xa */
+} MedTile;
+
+void *med_425760(void *list, int image); // 0x425760 (e05): the image of a tile
+
+/* 0x41b7a0 */
+/* near: retail keeps x and the pixel pointer in stack slots and negates step in the loops */
+void DrawTile(void *list, int i)
+{
+    MedTile *t;
+    int (*pix)[64];
+    int *row;
+    int *p;
+    int step, sx, sy, x, y, u, u2, v, v2, a, b, c;
+    unsigned char fl;
+    char *doc;
+
+    doc = med_425ae0();
+    if (!list)
+        return;
+    t = (MedTile *)med_425730(list, i);
+    if (!t)
+        return;
+    pix = med_425760(list, t->image);
+    if (!pix)
+        return;
+    step = (int)(0.015625f / g_ViewZoom * 8192.0f);
+    pix = *(int (**)[64])pix;
+    sx = (int)((int)(((t->x >> 8) - g_4bd958 - 0x800) * g_ViewZoom) * g_ViewScale + g_CenterX);
+    sy = (int)(g_CenterY - (int)(((t->y >> 8) - g_4bd95c + 0x800) * g_ViewZoom) * g_ViewScale);
+    row = (int *)MED_BMP(med_425ae0())->unk0 + MED_BMP(med_425ae0())->w * sy + sx;
+    v = 0;
+    v2 = 0x80000;
+    for (y = sy; v2 > 0; y++) {
+        p = row;
+        if (y >= 0 && y < MED_BMP(med_425ae0())->h) {
+            u = 0;
+            u2 = 0x80000;
+            for (x = sx; u2 > 0; x++) {
+                if (x >= 0 && x < MED_BMP(med_425ae0())->w) {
+                    fl = t->flags;
+                    a = v;
+                    if (fl & 2)
+                        a = v2;
+                    b = u;
+                    if (fl & 1)
+                        b = u2;
+                    if (fl & 4) {
+                        c = b;
+                        b = a;
+                        a = 0x80000 - c;
+                    }
+                    c = pix[a >> 13][b >> 13];
+                    if (c & 0xff000000)
+                        *p = c & 0xffffff;
+                }
+                p++;
+                u += step;
+                u2 -= step;
+            }
+        }
+        v += step;
+        v2 -= step;
+        row += MED_BMP(med_425ae0())->w;
+    }
 }

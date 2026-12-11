@@ -333,6 +333,11 @@ SOURCE=.\map2d.c
 SOURCE=.\fileio.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\dlgloadout.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e05"
 

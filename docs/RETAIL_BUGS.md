@@ -822,3 +822,16 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+## The mission editor (dfbhdmed.exe)
+
+* `LoadoutDlgProc` (0x416170) always shows 9 rows of the weapon list.
+  When the list has fewer than 9 weapons, `WM_INITDIALOG` reads past
+  the end of the status buffer (`malloc` of 4 bytes for each weapon),
+  and `WM_VSCROLL` sets the position to a negative value (it clamps to
+  0 first and then to `count - 9`), and reads before the buffer.
+* `DrawGrid` (0x417260) calculates the four points of a cross at the
+  centre of the view, but does not draw it.
+* `DrawIconSquare` (0x417ee0) and `DrawIconTriangle` (0x418350)
+  transform 6 points, but do not set all of them (the stack values are
+  used, but not drawn).
