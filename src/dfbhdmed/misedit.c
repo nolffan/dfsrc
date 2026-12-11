@@ -67,6 +67,22 @@ typedef struct MISTERRAIN {
 } MISTERRAIN;
 extern MISTERRAIN g_38a25a0[];                              /* 0x38a25a0 */
 
+/* An object definition (0x358 bytes; g_8c082c0 points to them). */
+typedef struct OBJDEF {
+    char unknown000[0x9c];
+    void *model;                                /* +0x9c */
+    char unknown0a0[0x358 - 0xa0];
+} OBJDEF;
+extern OBJDEF *g_8c082c0;                                   /* 0x8c082c0: the object definitions */
+
+/* A user point of a model. */
+typedef struct USERPOINT {
+    int unknown00[2];
+    int y;                                      /* +0x08 */
+} USERPOINT;
+USERPOINT *FindUserPoint(void *model, char *name);          /* 0x443b70 (gpm.cpp) */
+int med_401d00(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
+
 int med_424f90(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
 int med_4255f0(int a, int b, int c, int d, int e, int f);   /* 0x4255f0 */
 
@@ -203,4 +219,42 @@ int AddItem(MENTRIES *m, MITEM *it, int place)
     }
     m->numitems++;
     return m->numitems - 1;
+}
+
+#define SEL m->items[m->sel[i]]
+
+/* 0x43e3d0: puts the selected items on the ground (their "Ground" user
+ * point on it). */
+void GroundSelected(MENTRIES *m)
+{
+    int i;
+    int y, z, x;
+    void *model;
+    USERPOINT *p;
+
+    SET_MODIFIED();
+    for (i = 0; i < m->numsel; i++) {
+        if (med_401d00(SEL.x, SEL.z, &x, &z, &y)) {
+            model = g_8c082c0[SEL.fd8].model;
+            if (model && (p = FindUserPoint(model, "Ground")) != 0)
+                SEL.y = y - p->y;
+            else
+                SEL.y = y;
+        }
+    }
+}
+
+#undef SEL
+
+/* 0x43e4d0: the next free id of the items (the largest id + 1). */
+int NextItemId(MENTRIES *m)
+{
+    int i, max;
+
+    max = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].id > max)
+            max = m->items[i].id;
+    }
+    return max + 1;
 }
