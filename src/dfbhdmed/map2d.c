@@ -1561,6 +1561,8 @@ void DrawModelGpm(int x, int y, float c1, float s1, float c2, float s2, MedModel
 }
 
 /* 0x41a630 */
+/* near: in mode 1 retail pushes the arguments of the first DrawLine3
+ * between the stores of p1.x and p1.y (6 blocks) */
 void DrawModelGps(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
                   unsigned short *idx, int count, int mode, int first, int color, int scale)
 {
@@ -1633,6 +1635,8 @@ void DrawModelGps(int x, int y, float c1, float s1, float c2, float s2, MedModel
 }
 
 /* 0x41ab40 */
+/* near: as DrawModelGpm: mode 1 swaps esi and edi, and the pushes of
+ * the first DrawLine3 are in another place (12 blocks) */
 void DrawModelGpp(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
                   unsigned short *idx, int count, int mode, int first, int color, int scale)
 {
