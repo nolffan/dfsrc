@@ -591,12 +591,12 @@ void AddItemMoved(MENTRIES *m, MITEM *src, int dx, int dz, int dy, int ground)
     }
 }
 
-int med_43f560(MENTRIES *m, MITEM *it);
+int ItemIsUsed(MENTRIES *m, MITEM *it);
 void med_43f760(MENTRIES *m, MITEM *it);
 
 /* 0x43f170: gives new ids to the items, in the order of their types
  * (3, 1, 6 and 10, 7, 5, then the others; first the items that
- * med_43f560 accepts). Updates the links between the items.
+ * ItemIsUsed accepts). Updates the links between the items.
  * near: in the first passes, ours loads the type to a register and
  * puts the lea of the item before the jne (retail: cmpl $n, mem). */
 void RenumberItems(MENTRIES *m)
@@ -607,24 +607,24 @@ void RenumberItems(MENTRIES *m)
     for (i = 0; i < m->numitems; i++)
         m->items[i].order = 0;
     for (i = 0; i < m->numitems; i++) {
-        if (!m->items[i].order && m->items[i].type == 3 && med_43f560(m, &m->items[i]))
+        if (!m->items[i].order && m->items[i].type == 3 && ItemIsUsed(m, &m->items[i]))
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
-        if (!m->items[i].order && m->items[i].type == 1 && med_43f560(m, &m->items[i]))
+        if (!m->items[i].order && m->items[i].type == 1 && ItemIsUsed(m, &m->items[i]))
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
         if (!m->items[i].order && (m->items[i].type == 6 || m->items[i].type == 10)
-            && med_43f560(m, &m->items[i]))
+            && ItemIsUsed(m, &m->items[i]))
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
-        if (!m->items[i].order && m->items[i].type == 7 && med_43f560(m, &m->items[i]))
+        if (!m->items[i].order && m->items[i].type == 7 && ItemIsUsed(m, &m->items[i]))
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
-        if (!m->items[i].order && m->items[i].type == 5 && med_43f560(m, &m->items[i]))
+        if (!m->items[i].order && m->items[i].type == 5 && ItemIsUsed(m, &m->items[i]))
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
@@ -673,3 +673,82 @@ void RenumberItems(MENTRIES *m)
             m->e[i].rec2[j].data[1] &= 0xfffffff;
     }
 }
+
+#define R1 m->e[i].rec1[j].data
+#define R2 m->e[i].rec2[j].data
+
+/* 0x43f560: gives 1 if a record of an entry of the mission uses the id
+ * of the item.
+ * near: the registers (esi/edi swapped) and the tail merge of the
+ * compares in the second switch. */
+int ItemIsUsed(MENTRIES *m, MITEM *it)
+{
+    int i, j;
+
+    for (i = 0; i < m->count; i++) {
+        for (j = 0; j < m->e[i].num1; j++) {
+            if (R1[1] == 1) {
+                if (R1[2] >= 15 && R1[2] <= 17 && R1[4] == it->id)
+                    return 1;
+            } else if (R1[1] == 2) {
+                switch (R1[2]) {
+                case 1: case 2: case 3: case 4: case 5: case 6: case 7:
+                case 9: case 10: case 11: case 12: case 13: case 14:
+                    if (R1[3] == it->id)
+                        return 1;
+                    break;
+                case 15: case 16: case 17:
+                    if (R1[3] == it->id || R1[4] == it->id)
+                        return 1;
+                    break;
+                }
+            }
+        }
+        for (j = 0; j < m->e[i].num2; j++) {
+            switch (R2[1]) {
+            case 1:
+                if (R2[4] == 0x7d && R2[5] == it->id)
+                    return 1;
+                break;
+            case 19:
+                if (R2[3] == it->id)
+                    return 1;
+                if (R2[4] == 0x7d && R2[5] == it->id)
+                    return 1;
+                break;
+            case 21:
+                if (R2[2] == 0x1f || R2[2] == 0x2c) {
+                    if (R2[3] == it->id || R2[4] == it->id)
+                        return 1;
+                } else if (R2[3] == it->id)
+                    return 1;
+                break;
+            case 3:
+                if ((R2[2] == 0x1f || R2[2] == 0x2c) && R2[4] == it->id)
+                    return 1;
+                break;
+            case 39:
+                if (R2[2] > 0 && R2[2] <= 3 && R2[3] == it->id)
+                    return 1;
+                break;
+            case 20: case 22: case 23: case 24: case 25: case 26:
+            case 33: case 37: case 44: case 45:
+                if (R2[3] == it->id)
+                    return 1;
+                break;
+            case 42: case 43:
+                if (R2[3] == it->id || R2[4] == it->id)
+                    return 1;
+                break;
+            case 46: case 47:
+                if (R2[4] == it->id)
+                    return 1;
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+#undef R1
+#undef R2
