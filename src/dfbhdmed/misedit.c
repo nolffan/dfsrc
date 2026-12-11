@@ -52,9 +52,13 @@ typedef struct MITEM {
     int f108;                                   /* +0x108 */
     char unknown10c[0x128 - 0x10c];
     int f128;                                   /* +0x128: a height */
-    char unknown12c[0x168 - 0x12c];
+    char unknown12c[0x13c - 0x12c];
+    int order;                                  /* +0x13c: the new id (RenumberItems) */
+    char unknown140[0x168 - 0x140];
     int onground;                               /* +0x168: the height follows the ground */
-    char unknown16c[0x17c - 0x16c];
+    char unknown16c[0x170 - 0x16c];
+    int link;                                   /* +0x170: the id of a linked item */
+    char unknown174[0x17c - 0x174];
 } MITEM;
 
 #define MAX_ITEMS 0x1fa0
@@ -557,4 +561,113 @@ int SelectionAboveZero(MENTRIES *m)
         }
     }
     return 1;
+}
+
+/* 0x43f090: adds a copy of the item, moved by dx, dz, dy, to the mission
+ * and selects it. With ground, the height of the ground is taken from
+ * its y. */
+void AddItemMoved(MENTRIES *m, MITEM *src, int dx, int dz, int dy, int ground)
+{
+    MITEM it;
+    int n, j;
+
+    it = *src;
+    it.x += dx;
+    it.z += dz;
+    it.y += dy;
+    it.fdc = 0;
+    if (ground)
+        it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+    n = AddItem(m, &it, 0);
+    if (n < 0)
+        return;
+    for (j = 0; j < m->numsel; j++) {
+        if (m->sel[j] == n)
+            return;
+    }
+    if (n < m->numitems) {
+        m->sel[m->numsel] = n;
+        m->numsel++;
+    }
+}
+
+int med_43f560(MENTRIES *m, MITEM *it);
+void med_43f760(MENTRIES *m, MITEM *it);
+
+/* 0x43f170: gives new ids to the items, in the order of their types
+ * (3, 1, 6 and 10, 7, 5, then the others; first the items that
+ * med_43f560 accepts). Updates the links between the items. */
+void RenumberItems(MENTRIES *m)
+{
+    int i, j, k;
+
+    k = 0;
+    for (i = 0; i < m->numitems; i++)
+        m->items[i].order = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 3 && med_43f560(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 1 && med_43f560(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && (m->items[i].type == 6 || m->items[i].type == 10)
+            && med_43f560(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 7 && med_43f560(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 5 && med_43f560(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 3)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 1)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && (m->items[i].type == 6 || m->items[i].type == 10))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 7)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 5)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        med_43f760(m, &m->items[i]);
+        if (m->items[i].link) {
+            for (j = 0; j < m->numitems; j++) {
+                if (m->items[j].id == m->items[i].link && m->items[j].order)
+                    m->items[i].link = m->items[j].order;
+            }
+        }
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].order) {
+            m->items[i].id = m->items[i].order;
+            m->items[i].order = 0;
+        }
+    }
+    for (i = 0; i < m->count; i++) {
+        for (j = 0; j < m->e[i].num1; j++)
+            m->e[i].rec1[j].data[3] &= 0xfffffff;
+        for (j = 0; j < m->e[i].num2; j++)
+            m->e[i].rec2[j].data[1] &= 0xfffffff;
+    }
 }
