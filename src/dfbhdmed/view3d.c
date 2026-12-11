@@ -9,16 +9,7 @@
 
 // The state of the 3D view (one block; the offsets are those of retail).
 typedef struct VIEW3D {
-    char _pad000[0x34];
-    int f034;                   // 0x34
-    char _pad038[0x6c - 0x38];
-    int f06c;                   // 0x6c: close the view
-    char _pad070[0x84 - 0x70];
-    int f084;                   // 0x84
-    int f088;                   // 0x88
-    int f08c;                   // 0x8c
-    int f090;                   // 0x90
-    char _pad094[0x400 - 0x94];
+    int keys[256];              // 0x000: the keys that are down (VK_*)
     int f400;                   // 0x400
     int f404;                   // 0x404: make the window
     int active;                 // 0x408
@@ -53,7 +44,14 @@ typedef struct VIEW3D {
     int f47c;                   // 0x47c: less detail
     int f480;                   // 0x480
     int f484;                   // 0x484
-    int f488[8];                // 0x488
+    int downX;                  // 0x488: the place of the last button down
+    int downY;                  // 0x48c
+    int mouseX;                 // 0x490: the place of the mouse
+    int mouseY;                 // 0x494
+    int upX;                    // 0x498: the place of the last button up
+    int upY;                    // 0x49c
+    int lbutton;                // 0x4a0: the left button is down
+    int rbutton;                // 0x4a4: the right button is down
     int sel;                    // 0x4a8: the selected area
     struct MODEL *m4ac;         // 0x4ac
     struct MODEL *m4b0;         // 0x4b0: the models of the areas
@@ -148,6 +146,9 @@ void med_44a6c0(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch
     float b, MODEL *m, int lod, int color, int ax, int ay, int az); // 0x44a6c0
 void med_448f50(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
     float b, MODEL *m, int lod, int color, int ax, int ay, int az); // 0x448f50
+void View3DKeys(VIEW3D *v, short mods);                 // 0x44fe60
+void med_444900(char *a, int b);                        // 0x444900
+extern LRESULT (*g_8498224)(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x8498224
 void med_448790(VIEW3D *v);                             // 0x448790
 void med_447ff0(VIEW3D *v);                             // 0x447ff0
 void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod); // 0x44d970
@@ -162,6 +163,9 @@ void View3DKill(VIEW3D *v);                             // 0x44fa80
 int View3DCreate(VIEW3D *v, char *title);               // 0x44fb90
 LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x451340
 
+// near: the start: retail loads area.x with `lea (doc,i,4)` and pushes y, x,
+// doc from eax, ecx, esi; here other registers (doc in edi, not esi).
+// Tried: a pointer to the area, a DOC struct.
 // 0x44eeb0: draw the boxes of the zones that an area is in.
 void View3DDrawZones(VIEW3D *v)
 {
@@ -189,6 +193,9 @@ void View3DDrawZones(VIEW3D *v)
     med_42e100(med_425ae0(), doc, v->sel);
 }
 
+// near: the load of g_8c082c0 is early (edx) here, after the index in
+// retail (eax); two subtractions of the origin are scheduled in another
+// order. Tried: the model and the flag set after the declarations.
 // 0x44eff0: draw an area with its model.
 void View3DDrawArea(VIEW3D *v, int idx)
 {
@@ -265,6 +272,8 @@ void View3DDrawArea(VIEW3D *v, int idx)
         med_446bf0(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff88);
 }
 
+// near: x and y are in esi/edi swapped. Tried: other names, the loads
+// in the other order.
 // 0x44f460: draw the ground around an area (idx -1: around the origin).
 void View3DDrawTerrain(VIEW3D *v, int idx)
 {
@@ -329,6 +338,8 @@ void View3DDrawTerrain(VIEW3D *v, int idx)
     View3DDrawGround(v, px, py, z, yaw, pitch, r, lod);
 }
 
+// near: doc and app are in ebx/edi swapped (retail: doc in ebx).
+// Tried: `v->doc = doc = ...`, other names.
 // 0x44f610: draw the scene of the 3D view.
 void View3DDrawScene(VIEW3D *v)
 {
@@ -401,14 +412,14 @@ void View3DInit(VIEW3D *v, int f420, HINSTANCE hInstance, HWND hParent, int x, i
     v->orgX = 0;
     v->orgY = 0;
     v->orgZ = 0;
-    v->f488[0] = 0;
-    v->f488[1] = 0;
-    v->f488[2] = 0;
-    v->f488[3] = 0;
-    v->f488[4] = 0;
-    v->f488[5] = 0;
-    v->f488[6] = 0;
-    v->f488[7] = 0;
+    v->downX = 0;
+    v->downY = 0;
+    v->mouseX = 0;
+    v->mouseY = 0;
+    v->upX = 0;
+    v->upY = 0;
+    v->lbutton = 0;
+    v->rbutton = 0;
     v->f47c = 0;
     v->f480 = 0;
     v->m4ac = NULL;
@@ -534,6 +545,9 @@ int View3DCreate(VIEW3D *v, char *title)
     return 1;
 }
 
+// near: retail keeps fy and zoom in stack slots (fstps) and does not keep
+// zoom on the FPU stack over the _ftol call; posX/posY use mov/sub/mov.
+// Tried: one product t, the products written in each branch.
 // 0x44fd50: move the camera by a drag of the mouse to (x, y).
 void View3DDrag(VIEW3D *v, int x, int y)
 {
@@ -552,4 +566,175 @@ void View3DDrag(VIEW3D *v, int x, int y)
     v->camZ = v->posZ;
     v->camX = v->posX;
     v->camY = v->posY;
+}
+
+// near: VC6 makes a jump table of bytes for the messages 5..0x10; retail
+// has a chain of compares. The loads for SetDIBitsToDevice are in another
+// order.
+// 0x451340: the window procedure of the 3D view.
+LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    PAINTSTRUCT ps;
+    VIEW3D *v = (VIEW3D *)(med_425ae0() + 0x7581a4);
+    short mods = 0;
+    LRESULT r;
+    int dx, dy;
+    float zoom;
+    char *s;
+    int h;
+
+    if (GetAsyncKeyState(VK_CONTROL))
+        mods = 8;
+    if (GetAsyncKeyState(VK_SHIFT))
+        mods |= 4;
+    r = g_8498224(hWnd, msg, wParam, lParam);
+    if (r)
+        return r;
+    switch (msg) {
+    case WM_PAINT:
+        BeginPaint(v->hWnd, &ps);
+        med_444900(v->f434, 0);
+        ((void (*)(VIEW3D *, int, int, int))View3DDrawScene)(v, 0, 0, 0);
+        s = v->f434;
+        h = *(int *)(s + 0x400c);
+        SetDIBitsToDevice(v->hDC, 0, 0, *(int *)(s + 0x4008), h, 0, 0, 0, h,
+            *(void **)(med_425ae0() + 0x10c), (BITMAPINFO *)(med_425ae0() + 0x110), DIB_RGB_COLORS);
+        EndPaint(v->hWnd, &ps);
+        return 0;
+    case WM_SIZE:
+        return 0;
+    case WM_ACTIVATE:
+        if (!HIWORD(wParam))
+            v->f400 = 1;
+        else
+            v->f400 = 0;
+        return 0;
+    case WM_CLOSE:
+        v->f468 = 0;
+        View3DKill(v);
+        DestroyWindow(hWnd);
+        return 0;
+    case WM_KEYDOWN:
+        if (v->f468)
+            med_42e1a0(med_425ae0(), v->doc);
+        v->keys[wParam] = 1;
+        View3DKeys(v, mods);
+        v->keys[wParam] = 0;
+        if (v->f468)
+            med_42e100(med_425ae0(), v->doc, v->sel);
+        if (v->active)
+            InvalidateRect(v->hWnd, NULL, FALSE);
+        return 0;
+    case WM_KEYUP:
+        return 0;
+    case WM_SYSCOMMAND:
+        switch (wParam) {
+        case SC_SCREENSAVE:
+        case SC_MONITORPOWER:
+            return 0;
+        }
+        break;
+    case WM_MOUSEMOVE:
+        dx = LOWORD(lParam) - v->mouseX;
+        dy = HIWORD(lParam) - v->mouseY;
+        v->mouseX += dx;
+        v->mouseY += dy;
+        if (v->lbutton) {
+            if (v->rbutton)
+                return 0;
+            if (v->lbutton) {
+                if ((mods & 4) && (mods & 8))
+                    ;
+                else if (mods & 4)
+                    ;
+                else if (mods & 8) {
+                    zoom = (float)v->zoom;
+                    v->camZ += (int)(dx * 16777216.0f / zoom);
+                    v->camX += (int)(dy * 16777216.0f / zoom * sin(v->pitch));
+                    v->camY -= (int)(dy * 16777216.0f / zoom * cos(v->pitch));
+                }
+                return 0;
+            }
+        }
+        if (v->rbutton) {
+            if ((mods & 4) && (mods & 8))
+                ;
+            else if (mods & 4) {
+                if (dx < 0)
+                    v->zoom = (int)(v->zoom * 0.9f);
+                else if (dx > 0)
+                    v->zoom = (int)(v->zoom * 1.1f);
+                if (v->zoom < 0x10)
+                    v->zoom = 0x10;
+                else if (v->zoom > 0x10000)
+                    v->zoom = 0x10000;
+            } else if (mods & 8) {
+                v->yaw += dx >> 2;
+                v->pitch -= dy >> 2;
+                if (v->yaw < 0)
+                    v->yaw += 360;
+                else if (v->yaw > 359)
+                    v->yaw -= 360;
+                if (v->pitch < -90)
+                    v->pitch = -90;
+                else if (v->pitch > 90)
+                    v->pitch = 90;
+            }
+        }
+        return 0;
+    case WM_LBUTTONDOWN:
+        if (v->lbutton)
+            return 0;
+        v->lbutton = 1;
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else {
+            v->downX = v->mouseX = LOWORD(lParam);
+            v->downY = v->mouseY = HIWORD(lParam);
+            SetCapture(hWnd);
+            v->f47c = 1;
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (!v->lbutton)
+            return 0;
+        v->lbutton = 0;
+        v->upX = LOWORD(lParam);
+        v->upY = HIWORD(lParam);
+        ReleaseCapture();
+        v->f47c = 0;
+        if ((mods & 4) && (mods & 8))
+            View3DDrag(v, v->upX, v->upY);
+        if (v->active)
+            InvalidateRect(v->hWnd, NULL, FALSE);
+        return 0;
+    case WM_RBUTTONDOWN:
+        if (v->rbutton)
+            return 0;
+        v->rbutton = 1;
+        v->downX = v->mouseX = LOWORD(lParam);
+        v->downY = v->mouseY = HIWORD(lParam);
+        SetCapture(hWnd);
+        v->f47c = 1;
+        return 0;
+    case WM_RBUTTONUP:
+        if (!v->rbutton)
+            return 0;
+        v->rbutton = 0;
+        v->upX = LOWORD(lParam);
+        v->upY = HIWORD(lParam);
+        ReleaseCapture();
+        v->f47c = 0;
+        if (v->active)
+            InvalidateRect(v->hWnd, NULL, FALSE);
+        return 0;
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP:
+        return 0;
+    }
+    return DefWindowProcA(hWnd, msg, wParam, lParam);
 }
