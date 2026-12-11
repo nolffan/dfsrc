@@ -434,6 +434,21 @@ SOURCE=.\medview.c
 # Begin Group "e08"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\medtiler.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\trigtext.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\medmem.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e09"
 
