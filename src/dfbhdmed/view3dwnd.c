@@ -208,15 +208,17 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); 
     p[1] = b * cb + c * sb + ez + fz; \
     p[0] = a * sa - b * sb * ca + c * cb * ca + ey + fy
 
-// near: retail loads camZ before camX for ex (here camX is on the FPU
-// stack first); the stores of the last vertex and the pushes of the
-// first line call are interleaved here. Tried: (float) casts of sin/cos
-// (needed: without them the constants are doubles).
+// near: the code and registers are the same; only the schedule of the
+// last vertex differs: here VC6 moves the two pushes of the first
+// med_4467a0 call up into the computation of the last vertex. The sine
+// and cosine of the yaw in locals give retail's order of loads (camZ,
+// camX after the fsin/fcos). Tried: p2, p1, p0 as the order of the
+// arrays (the same schedule, other slots).
 // 0x44d590: draw the edges of the faces of a model (wire frame).
 void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
     MODEL *m, int lod, int color, int ax, int ay, int az)
 {
-    float sa, ca, cb, sb;
+    float sa, ca, cb, sb, sy, cy;
     float fx, ez, fz, ey, fy, ex;
     float p1[3], p0[3], p2[3];
     float a, b, c;
@@ -232,8 +234,10 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
     fx = x * 1.52587890625e-05f;
     fy = y * 1.52587890625e-05f;
     fz = z * 1.52587890625e-05f;
-    ex = v->camZ * (float)sin(yaw) * -1.52587890625e-05f - v->camX * (float)cos(yaw) * 1.52587890625e-05f;
-    ey = v->camX * (float)sin(yaw) * 1.52587890625e-05f - v->camZ * (float)cos(yaw) * 1.52587890625e-05f;
+    sy = (float)sin(yaw);
+    cy = (float)cos(yaw);
+    ex = v->camZ * sy * -1.52587890625e-05f - v->camX * cy * 1.52587890625e-05f;
+    ey = v->camX * sy * 1.52587890625e-05f - v->camZ * cy * 1.52587890625e-05f;
     ez = v->camY * 1.52587890625e-05f;
     if (!m)
         return;
