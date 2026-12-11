@@ -974,6 +974,12 @@ Source: `src/dfbhdmed/`.
 * `CreateMapButtons` (0x425b00) stores the handles of the buttons
   `WP_DIST` and `TEAM_GREEN` in the same global (0x8498468). The handle
   of `WP_DIST` is lost.
+* `MainWndProc` (0x4266e0, `medview.c`): when the user closes the editor
+  or opens another mission and agrees to save the changed page, the code
+  always calls `SaveMissionAs` (0x41c0d0) with page 0 (`push 0x38a25a0`),
+  not with the current page. The prompt shows the file name of the
+  current page. When page 1 is current, the editor saves page 0 and then
+  marks page 1 as saved; the changes of page 1 are lost.
 
 * `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
   fails. The find handle is not released (a handle leak).
