@@ -56,7 +56,10 @@ int med_4240f0(char *name);             /* 0x4240f0 (e04): the index of a weapon
 /* 0x437ef0 */
 /* near: one store of wp_names_red has its base and index registers exchanged
    (mov %eax,(%ecx,%esi,1) in retail, (%esi,%ecx,1) here); other forms of the
-   index expression and another loop variable give the same code. */
+   index expression and another loop variable give the same code. Also
+   tried (w05): i[...], *(p + i), ((int *)map)[0x13d + i], a byte offset
+   cast, a temporary for atoi, ++i, the compare reversed, a loop from 1
+   (worse). The wp_names_blue loop has the same source and retail's order. */
 int MedParseLine(MEDTOK *tok, int line)
 {
     int i, len;

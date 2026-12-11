@@ -481,34 +481,30 @@ typedef struct MAPDATA {
 
 /* 0x43eb50: the height (16.16) of the map at the place x, z (16.16),
  * between the four heights around it.
- * near: the registers and the order of the loads (retail keeps x0 and x1
- * in the slots of the parameters x and z). */
+ * near: the registers and the order of the loads. This form (no locals
+ * for the indices) keeps x and z in ebx and ebp as retail; locals x0, x1,
+ * r0, r1 load x and z again from the stack. Retail masks tx first and
+ * stores h11 later; a z >> 16 local, fx * fz, and int weights do not
+ * help. */
 int MapHeight(MAPDATA *map, int x, int z)
 {
-    int xi, row;
-    unsigned int x0, x1, r0, r1;
-    unsigned int h00, h10, h01, h11;
-    unsigned int fx, fz;
-    unsigned int w00, w10, w01, w11;
+    int tx, tz;
+    unsigned int h00, h10, h01, h11, fx, fz, fxz, w00, w10, w01;
 
-    xi = x >> 16;
-    row = 0x400 - (z >> 16);
-    x0 = xi & 0x3ff;
-    r0 = (row & 0x3ff) << 10;
-    h00 = map->heights[x0 + r0] << 7;
-    x1 = (xi + 1) & 0x3ff;
-    h10 = map->heights[x1 + r0] << 7;
-    r1 = ((row << 10) - 1) & 0xffc00;
-    h01 = map->heights[x0 + r1] << 7;
-    h11 = map->heights[x1 + r1] << 7;
+    tz = 0x400 - (z >> 16);
+    tx = x >> 16;
+    h00 = map->heights[(tx & 0x3ff) + (tz & 0x3ff) * 1024] << 7;
+    h10 = map->heights[((tx + 1) & 0x3ff) + (tz & 0x3ff) * 1024] << 7;
+    h01 = map->heights[(tx & 0x3ff) + (((tz << 10) - 1) & 0xffc00)] << 7;
+    h11 = map->heights[((tx + 1) & 0x3ff) + (((tz << 10) - 1) & 0xffc00)] << 7;
     fz = z & 0xffff;
     fx = x & 0xffff;
-    w11 = fz * fx >> 16;
-    w00 = w11 - fz - fx + 0x10000;
-    w01 = fz - w11;
-    w10 = fx - w11;
-    return (((h00 & 0xffff) * w00 + (h10 & 0xffff) * w10 + (h01 & 0xffff) * w01 + (h11 & 0xffff) * w11) >> 16)
-           + (h00 >> 16) * w00 + (h10 >> 16) * w10 + (h01 >> 16) * w01 + (h11 >> 16) * w11;
+    fxz = (fx * fz) >> 16;
+    w00 = fxz - fz - fx + 0x10000;
+    w01 = fz - fxz;
+    w10 = fx - fxz;
+    return (((h00 & 0xffff) * w00 + (h10 & 0xffff) * w10 + (h01 & 0xffff) * w01 + (h11 & 0xffff) * fxz) >> 16)
+           + (h00 >> 16) * w00 + (h10 >> 16) * w10 + (h01 >> 16) * w01 + (h11 >> 16) * fxz;
 }
 
 int med_421b90(char *text);                                 /* 0x421b90: adds a line to the message box */
@@ -675,7 +671,9 @@ void RelinkItem(MENTRIES *m, MITEM *it);
  * (3, 1, 6 and 10, 7, 5, then the others; first the items that
  * ItemIsUsed accepts). Updates the links between the items.
  * near: in the first passes, ours loads the type to a register and
- * puts the lea of the item before the jne (retail: cmpl $n, mem). */
+ * puts the lea of the item before the jne (retail: cmpl $n, mem), and
+ * the third pass biases its pointer to the type (retail: to order).
+ * Nested ifs and m->items + i do not change it. */
 void RenumberItems(MENTRIES *m)
 {
     int i, j, k;
@@ -757,7 +755,10 @@ void RenumberItems(MENTRIES *m)
 /* 0x43f560: gives 1 if a record of an entry of the mission uses the id
  * of the item.
  * near: the registers (esi/edi swapped) and the tail merge of the
- * compares in the second switch. */
+ * compares in the second switch: retail biases the record pointer of the
+ * second loop to R2[3] (ours R2[2]) and joins the R2[5] test of case 19
+ * with the R2[4] test of case 42 through ebx. The case sets agree with
+ * the jump tables of retail. */
 int ItemIsUsed(MENTRIES *m, MITEM *it)
 {
     int i, j;
