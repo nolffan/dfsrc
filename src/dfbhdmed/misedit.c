@@ -752,3 +752,12 @@ int ItemIsUsed(MENTRIES *m, MITEM *it)
 
 #undef R1
 #undef R2
+
+BOOL CALLBACK med_43fae0(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);   /* 0x43fae0: the dialog procedure (not written) */
+
+/* 0x4400a0: opens the dialog 0x65 (its procedure is med_43fae0). */
+int OpenDialog65(LPARAM param)
+{
+    return DialogBoxParamA(*(HINSTANCE *)(med_425ae0() + 0x18), MAKEINTRESOURCE(0x65),
+                           *(HWND *)(med_425ae0() + 0x20), med_43fae0, param);
+}
