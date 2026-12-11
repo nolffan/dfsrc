@@ -3029,6 +3029,38 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   int c; struct { unsigned char b, g, r, a; } s; }` gives the dword load
   and `and $0xff` of retail (`CModel::Load`).
 
+* (dfbhdmed, w03) Two `case` bodies with the same call at the end, each
+  with its own block-local `RECT`: VC6 merges the tails after the last
+  reference to the `RECT` (retail's `mov 0x2c(%esp),%ecx` in both, then
+  `sub %ecx,%edx` in the common part). One `RECT` for the two cases
+  gives `sub 0x2c(%esp),%edx` and a longer merge. With `break` to a
+  common `return FALSE` the other case got the tail; with `return FALSE`
+  in each case the tail stayed in the case at the lower address, as
+  retail. The order of the cases in the source did not change the
+  layout (`ItemDlgProc` 0x4050c0, `WM_DRAWITEM`).
+* (dfbhdmed, w03) An address-taken local (`BOOL ok` for
+  `GetDlgItemInt`) at function scope gets a stack slot of its own; in a
+  block it shares a slot with other locals, as retail (the frame of
+  `ItemDlgProc` became 0x2bc).
+* (dfbhdmed, w03) Cases that call different code and then the same
+  `InvalidateRect(...); return TRUE;` were merged by retail into one
+  copy; ours kept a copy in each case until the cases used `break` to
+  one `InvalidateRect` after the switch (with `default: return FALSE;`)
+  (`ItemDlgProc`, the item classes 0xaf0..0xaf3).
+* (dfbhdmed, w03) A value that retail keeps in a stack slot although a
+  register is free can be one local that the source uses for two
+  values: `MissionInfoDlgProc` (0x402000) puts the handle of a status
+  window and later a slider position (`fildl` from the same slot) into
+  one local. A second local for the slider gave the status window a
+  register. In the same function one local holds the entries of three
+  file lists and the handles of three controls: with two locals VC6
+  puts the file entries into the slot of another local (no change came
+  from the order of the declarations or from block scopes).
+* (dfbhdmed, w03) `if (p) i = f(.., *p); else i = f(.., s);` gives the
+  two pushes in the branches but an extra `mov %eax,%edx` for `i`.
+  Retail's form came from the complete statements in each branch
+  (`i = f(..); g(.., i);` two times); VC6 merges the common tail.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

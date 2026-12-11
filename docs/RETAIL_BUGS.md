@@ -836,6 +836,19 @@ Source: `src/dfbhdmed/`.
   `m->items[n].unknown108` and the facing without a test of `n` (the
   result of 0x42f2f0). The other item classes test `n >= 0`. This is a
   bug if 0x42f2f0 can fail (not examined).
+* `MissionInfoDlgProc` (0x402000, `meditems.c`), `IDOK`: one local holds
+  the handle of the "LOADING..." status window and later the position of
+  the map zoom slider. `DestroyWindow` thus gets the slider position, and
+  the status window stays open.
+* `MissionInfoDlgProc`, `IDOK`: when "NVG available" is not checked, the
+  code clears the flags with the mask 0xffafffff, not 0xffefffff. The
+  mask also clears 0x400000 (NVG on at the start). The next statement
+  sets 0x400000 again from its check box, thus there is no effect.
+* `MissionInfoDlgProc`, `WM_INITDIALOG`: the three file lists of 0x444060
+  (`*.trn`, `*.env`, `trntile*.tga`) are not released (a memory leak each
+  time that the dialog opens). When a list is empty and the terrain
+  colour is not 0..3, the colour combo box gets the index of an earlier
+  list (the local is not set).
 
 * `EditWaypointsDlgProc` (0x40e3e0), `WM_INITDIALOG`: after the loop
   that fills the colour combo box, the dialog uses the loop counter

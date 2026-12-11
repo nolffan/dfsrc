@@ -8207,6 +8207,7 @@ dfbhdmed.exe	sub_401c70
 dfbhdmed.exe	sub_401d00
 dfbhdmed.exe	sub_401dd0
 dfbhdmed.exe	sub_401f70
+dfbhdmed.exe	sub_402000
 dfbhdmed.exe	sub_406490
 dfbhdmed.exe	sub_40e110
 dfbhdmed.exe	sub_40e3e0
