@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 /* An item of a page (an object of the mission). The size is 0x17c. */
 typedef struct MEDITEM {
@@ -17,9 +18,15 @@ typedef struct MEDITEM {
     int x;                      /* +0x0c */
     int y;                      /* +0x10 */
     int z;                      /* +0x14 */
-    char unknown18[0xd8 - 0x18];
+    char unknown18[0xcb - 0x18];
+    signed char group1;         /* +0xcb */
+    signed char group2;         /* +0xcc */
+    char unknowncd[0xd8 - 0xcd];
     int model;                  /* +0xd8 the index in the model table */
-    char unknowndc[0x17c - 0xdc];
+    char unknowndc[0x104 - 0xdc];
+    int f104;                   /* +0x104 */
+    int f108;                   /* +0x108 */
+    char unknown10c[0x17c - 0x10c];
 } MEDITEM;
 
 /* A page (a mission). The editor has two (PAGE_1, PAGE_2). The size is
@@ -47,6 +54,49 @@ extern MEDPAGE g_1f506c0;   /* 0x1f506c0 a page for the copies */
 extern MEDPAGE g_38a25a0[2];    /* 0x38a25a0 the two pages */
 extern int g_849833c;       /* 0x849833c the current page */
 
+/* A list of the editor (0x444360..0x444c47: _STRINGLIST). The size is 0x14. */
+typedef struct MEDLIST {
+    void *head;                 /* +0x00 */
+    void *tail;                 /* +0x04 */
+    void *cur;                  /* +0x08 */
+    void *mark;                 /* +0x0c */
+    int count;                  /* +0x10 */
+} MEDLIST;
+
+/* A record of the undo list: the values (type, ...), then the items. */
+typedef struct MEDUNDO {
+    MEDLIST vals;               /* +0x00 */
+    MEDLIST items;              /* +0x14 */
+} MEDUNDO;
+
+/* The state of the editor (g_8498380). The other ranges use its fields
+   as single globals (g_84983a0 = hwnd, ...). */
+typedef struct MED {
+    char classname[0x18];       /* +0x00 0x8498380 */
+    HINSTANCE hinst;            /* +0x18 0x8498398 */
+    int f1c;                    /* +0x1c */
+    HWND hwnd;                  /* +0x20 0x84983a0 */
+    char unknown24[0x70 - 0x24];
+    HMENU menu;                 /* +0x70 0x84983f0 */
+    char unknown74[0x758670 - 0x74];
+    int changed[2];             /* +0x758670 0x8bf09f0 the page was changed */
+    char unknown758678[0x75ce48 - 0x758678];
+    int nundosel;               /* +0x75ce48 the number of items in undosel */
+    int undosel[(0x764ccc - 0x75ce4c) / 4]; /* +0x75ce4c the selection before an undo */
+    int nsaved;                 /* +0x764ccc the number of saved selected items */
+    int saved[(0x76cb50 - 0x764cd0) / 4]; /* +0x764cd0 the saved selection */
+    MEDLIST undo[2];            /* +0x76cb50 0x8c04ed0 the undo lists */
+    int f76cb78[2];             /* +0x76cb78 0x8c04ef8 */
+} MED;
+
+/* The image of a button (0x41fe30..0x421c74). The size is 0x2c. */
+typedef struct MEDIMAGE {
+    char unknown0[0x20];
+    short w;                    /* +0x20 */
+    short h;                    /* +0x22 */
+    char unknown24[0x2c - 0x24];
+} MEDIMAGE;
+
 /* The globals of this file. */
 MENUITEMINFO g_568068;      /* 0x568068 for the texts of the mouse menu */
 MENUITEMINFO g_568298;      /* 0x568298 for the texts of the item menu */
@@ -63,7 +113,7 @@ extern int g_849831c;       /* 0x849831c the view mode (0, 1, 2, 4) */
 extern int g_849832c;       /* 0x849832c */
 extern int g_8498338;       /* 0x8498338 the size of the grid (1/256 m) */
 extern HWND g_8498424;      /* 0x8498424 the window of the grid size */
-extern char g_8498380[];    /* 0x8498380 the class name of the main window */
+extern MED g_8498380;       /* 0x8498380 the state of the editor */
 extern HINSTANCE g_8498398; /* 0x8498398 the instance */
 extern HWND g_84983a0;      /* 0x84983a0 the main window */
 extern int g_8c04ef8[2];    /* 0x8c04ef8 */
@@ -104,7 +154,38 @@ void med_43f090(MEDPAGE *dst, int *item, int dx, int dy, int dz, int e); // 0x43
 void med_43d3d0(MEDPAGE *pg);                              // 0x43d3d0 deletes the selected items
 BOOL CALLBACK med_401f70(HWND, UINT, WPARAM, LPARAM);      // 0x401f70 the STATUSDIALOG procedure
 int med_4439b0(const char *name, int *info);               // 0x4439b0 loads a model
-void med_42df30(char *a, int b, int c, int d, int e, int f); // 0x42df30 (e07)
+void med_444f70(char *name, const char *ext);              // 0x444f70 sets the extension
+void med_420bc0(MEDIMAGE *img);                            // 0x420bc0 clears an image
+int med_420800(MEDIMAGE *img, const char *name);           // 0x420800 loads an image
+void med_41fe50(MEDIMAGE *img);                            // 0x41fe50 frees an image
+void med_4309d0(MEDIMAGE *img, int a, int b, int c, int w, int h); // 0x4309d0 (e08)
+int med_419820(MEDPAGE *pg, int i);                        // 0x419820 the item is visible
+void med_43d280(MEDPAGE *pg, int i);                       // 0x43d280 selects an item
+void med_444600(MEDLIST *l);                               // 0x444600 sl_Init
+int med_444620(MEDLIST *l);                                // 0x444620 sl_Count
+void *med_444630(MEDLIST *l);                              // 0x444630 sl_Head (the data)
+void *med_444650(MEDLIST *l);                              // 0x444650 sl_Tail (the data)
+void med_4446f0(MEDLIST *l, void *data);                   // 0x4446f0 sl_AddTail
+void *med_444740(MEDLIST *l);                              // 0x444740 sl_RemoveHead
+void *med_4447c0(MEDLIST *l);                              // 0x4447c0 sl_RemoveTail
+void *med_444800(MEDLIST *l);                              // 0x444800 sl_First
+void *med_444840(MEDLIST *l);                              // 0x444840 sl_Current
+int *med_425730(int a, int b);                             // 0x425730 the position of a tile
+void med_448c70(void *a);                                  // 0x448c70
+void med_43d240(MEDPAGE *pg);                              // 0x43d240 clears the selection
+extern HWND g_8bf0520;      /* 0x8bf0520 */
+extern int g_8bf0524;       /* 0x8bf0524 */
+void med_42df30(MED *med, int dx, int dy, int dz, int ground, int snap);
+void med_42e200(MED *med);
+void *med_444670(MEDLIST *l);                              // 0x444670 sl_RemoveHead (the data)
+void *med_444860(MEDLIST *l);                              // 0x444860 sl_Next
+void med_42d8b0(MED *med, int a, int b, int c);            // 0x42d8b0 (e07) rotates the selection
+void med_42f8d0(MED *med, int a, int b, int c, int d, int e, int f, int g); // 0x42f8d0 (e07)
+void med_42ee60(MED *med);                                 // 0x42ee60 (e07)
+void med_42f1f0(MED *med, MEDLIST *items);                 // 0x42f1f0 (e07)
+void *med_444890(MEDLIST *l);                              // 0x444890 sl_Prev
+void med_42faa0(MED *med, MEDLIST *vals);                  // 0x42faa0 (e07)
+void med_42f040(MED *med, int a, int b, MEDLIST *items, void *head); // 0x42f040 (e07)                                 // 0x42e200 (e07)
 void med_42b0c0(void);                                     // 0x42b0c0 (e07)
 
 // 0x42a9c0
@@ -159,7 +240,7 @@ void med_42abf0(void)
 
     if (pg->nsel == 0)
         return;
-    if (g_8498380 && g_8c04ef8[g_849833c] && g_8bf0a04) {
+    if (&g_8498380 && g_8c04ef8[g_849833c] && g_8bf0a04) {
         for (i = 0; i < pg->nsel; i++) {
             if (pg->items[pg->sel[i]].type == 0x65 && pg->items[pg->sel[i]].f0 >= 3) {
                 DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x1792), g_84983a0, med_414830, 0);
@@ -188,7 +269,7 @@ void med_42ad10(void)
     if (g_8c09c50)
         return;
     if (g_8c09c40) {
-        med_42df30(g_8498380, g_8c09c44, g_8c09c48, g_8c09c4c, g_8498300 & 0x800000, 0);
+        med_42df30(&g_8498380, g_8c09c44, g_8c09c48, g_8c09c4c, g_8498300 & 0x800000, 0);
         return;
     }
     med_436680(&g_1f506c0);
@@ -528,4 +609,453 @@ void med_SetItemMenuTexts(HMENU menu)
     g_568298.dwTypeData = med_444c60("Menu Text", "EDIT_DELETE");
     g_568298.cch = strlen(g_568298.dwTypeData);
     SetMenuItemInfoA(menu, 0xa2, FALSE, &g_568298);
+}
+
+// 0x42c120
+void med_LoadButtonImage(char *name, int a, int b, int c)
+{
+    MEDIMAGE img;
+    char buf[256];
+    int h = 200;
+
+    strcpy(buf, name);
+    med_444f70(buf, "pcx");
+    med_420bc0(&img);
+    med_420800(&img, buf);
+    if (img.w) {
+        if (img.w >= img.h)
+            h = (int)(img.h * 200.0f / img.w);
+        else
+            h = (int)(200.0f / img.w * img.h);
+    }
+    med_4309d0(&img, a, b, c, 200, h);
+    med_41fe50(&img);
+}
+
+// 0x42d320
+void med_SelectThisGroup(void)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    int a = pg->items[pg->sel[pg->nsel - 1]].group1;
+    int b = pg->items[pg->sel[pg->nsel - 1]].group2;
+    int i;
+
+    if (a == 0 && b == 0)
+        return;
+    for (i = 0; i < pg->nitems; i++) {
+        if (a && med_419820(pg, i) && (pg->items[i].group1 == a || pg->items[i].group2 == a))
+            med_43d280(pg, i);
+        if (b && med_419820(pg, i) && (pg->items[i].group1 == b || pg->items[i].group2 == b))
+            med_43d280(pg, i);
+    }
+}
+
+// 0x42d400
+// near: the order of the two differences (sx + step - x and x - sx) and
+// of the stores at the end of the loop.
+void med_SnapToGrid(MED *med)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    int g = g_8498338 >> 8;
+    int i;
+
+    if (!g)
+        return;
+    if (pg->nsel == 0)
+        return;
+    med->changed[g_849833c] = 1;
+    for (i = 0; i < pg->nsel; i++) {
+        MEDITEM *it = &pg->items[pg->sel[i]];
+        int x = it->x;
+        int sx = ((x / g) & 0xffff0000) * g;
+        int sy = ((it->y / g) & 0xffff0000) * g;
+        int dx, dy;
+
+        if (x - sx < sx + (g << 16) - x)
+            dx = sx - x;
+        else
+            dx = sx + (g << 16) - x;
+        if (it->y - sy < sy + (g << 16) - it->y)
+            dy = sy - it->y;
+        else
+            dy = sy + (g << 16) - it->y;
+        it->x = x + dx;
+        it->y = it->y + dy;
+    }
+}
+
+// 0x42d530
+void med_ClearUndo(MED *med)
+{
+    void *head = med_444630(&med->undo[g_849833c]);
+    MEDUNDO *u;
+    int i;
+    int undo, redo;
+
+    med_444800(&med->undo[g_849833c]);
+    while (med_444840(&med->undo[g_849833c]) != med_444650(&med->undo[g_849833c])) {
+        u = med_4447c0(&med->undo[g_849833c]);
+        if ((int)med_444630(&u->vals) == 1) {
+            for (i = 0; i < med_444620(&u->items); i++)
+                free(med_444740(head));
+        }
+        free(u);
+    }
+    redo = 0;
+    undo = 0;
+    if (med_444620(&med->undo[g_849833c]) == 0) {
+        redo = 1;
+        undo = redo;
+    }
+    if (med_444840(&med->undo[g_849833c]) == med_444650(&med->undo[g_849833c]))
+        redo = 1;
+    if (med_444840(&med->undo[g_849833c]) == med_444630(&med->undo[g_849833c]))
+        undo = 1;
+    EnableMenuItem(med->menu, 0x9c4e, undo);
+    EnableMenuItem(med->menu, 0x9c4f, redo);
+}
+
+// 0x42d6f0
+void med_SaveUndoRotate(MED *med, int a, int b)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    void *head;
+    MEDUNDO *u;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    head = med_444630(&med->undo[g_849833c]);
+    while (med_444840(&med->undo[g_849833c]) != med_444650(&med->undo[g_849833c])) {
+        u = med_4447c0(&med->undo[g_849833c]);
+        if ((int)med_444630(&u->vals) == 1) {
+            for (i = 0; i < med_444620(&u->items); i++)
+                free(med_444740(head));
+        }
+        free(u);
+    }
+    u = malloc(sizeof(MEDUNDO));
+    med_444600(&u->vals);
+    med_4446f0(&u->vals, (void *)3);
+    med_4446f0(&u->vals, (void *)a);
+    med_4446f0(&u->vals, (void *)b);
+    med_4446f0(&u->vals, (void *)med->changed[g_849833c]);
+    med_444600(&u->items);
+    for (i = 0; i < pg->nsel; i++)
+        med_4446f0(&u->items, (void *)(pg->sel[i] + 1));
+    med_4446f0(&med->undo[g_849833c], u);
+    med_42e200(med);
+}
+
+// 0x42dd40
+void med_SaveUndoMove(MED *med, int a, int b, int c, int d, int e)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    void *head;
+    MEDUNDO *u;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    head = med_444630(&med->undo[g_849833c]);
+    while (med_444840(&med->undo[g_849833c]) != med_444650(&med->undo[g_849833c])) {
+        u = med_4447c0(&med->undo[g_849833c]);
+        if ((int)med_444630(&u->vals) == 1) {
+            for (i = 0; i < med_444620(&u->items); i++)
+                free(med_444740(head));
+        }
+        free(u);
+    }
+    u = malloc(sizeof(MEDUNDO));
+    med_444600(&u->vals);
+    med_4446f0(&u->vals, (void *)2);
+    med_4446f0(&u->vals, (void *)a);
+    med_4446f0(&u->vals, (void *)b);
+    med_4446f0(&u->vals, (void *)c);
+    med_4446f0(&u->vals, (void *)d);
+    med_4446f0(&u->vals, (void *)e);
+    med_4446f0(&u->vals, (void *)med->changed[g_849833c]);
+    med_444600(&u->items);
+    for (i = 0; i < pg->nsel; i++)
+        med_4446f0(&u->items, (void *)(pg->sel[i] + 1));
+    med_4446f0(&med->undo[g_849833c], u);
+    med_42e200(med);
+}
+
+// 0x42df30
+void med_42df30(MED *med, int dx, int dy, int dz, int ground, int snap)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    int step;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    step = 1;
+    if (snap)
+        step = 0x10;
+    med->changed[g_849833c] = 1;
+    for (i = 0; i < pg->nsel; i++) {
+        MEDITEM *it = &pg->items[pg->sel[i]];
+        if (ground)
+            it->z += med_424f90(pg, it->x, it->y);
+        it->z += dz;
+        if (it->type == 0x65 && it->f0 >= 3) {
+            int *p;
+            if (dx > 0)
+                it->x += 0xffff;
+            if (dy > 0)
+                it->y += 0xffff;
+            it->x = (it->x + step * dx) & 0xffff0000;
+            it->y = (it->y + step * dy) & 0xffff0000;
+            p = med_425730(med->f76cb78[g_849833c], it->f108);
+            p[0] = it->x;
+            p[1] = it->y;
+        } else {
+            it->x += dx;
+            it->y += dy;
+        }
+        if (ground)
+            it->z -= med_424f90(pg, it->x, it->y);
+    }
+    if (!SendMessageA(g_8bf0520, 0x132f, 0, 0))
+        InvalidateRect(g_84983e0, NULL, TRUE);
+    InvalidateRect(g_84983d8, NULL, FALSE);
+    med_448c70(&g_8bf0524);
+}
+
+// 0x42e100
+void med_SaveSelection(MED *med, MEDPAGE *pg, int keep)
+{
+    int best = -1;
+    int i;
+
+    med->nsaved = 0;
+    if (pg->nsel == 0)
+        return;
+    for (i = 0; i < pg->nsel; i++) {
+        if (pg->items[pg->sel[i]].type != 0x65) {
+            med->saved[i] = pg->sel[i];
+            med->nsaved++;
+        }
+        if (keep == pg->sel[i])
+            best = keep;
+    }
+    if (best < 0)
+        best = pg->sel[pg->nsel - 1];
+    med_43d240(pg);
+    med_43d280(pg, best);
+}
+
+// 0x42e1a0
+void med_RestoreSelection(MED *med, MEDPAGE *pg)
+{
+    int i;
+
+    med_43d240(pg);
+    if (med->nsaved == 0)
+        return;
+    for (i = 0; i < med->nsaved; i++)
+        med_43d280(pg, med->saved[i]);
+    med->nsaved = 0;
+}
+
+// 0x42e200
+// near: case 4: the stack slots of the seven values (a..g) differ.
+void med_Redo(MED *med)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDPAGE *cp;
+    MEDUNDO *u;
+    int k;
+    int i;
+    int a, b, c, d, e, f, g;
+    int undo, redo;
+
+    if (med_444840(&med->undo[g_849833c]) == med_444650(&med->undo[g_849833c]))
+        return;
+    u = med_444860(&med->undo[g_849833c]);
+    med_444800(&u->vals);
+    med_444800(&u->items);
+    cp = &g_38a25a0[g_849833c];
+    med->nundosel = 0;
+    if (cp->nsel) {
+        for (i = 0; i < cp->nsel; i++) {
+            med->undosel[i] = cp->sel[i];
+            med->nundosel++;
+        }
+        med_43d240(cp);
+    }
+    for (k = (int)med_444800(&u->items); k; k = (int)med_444860(&u->items))
+        med_43d280(pg, k - 1);
+    switch ((int)med_444670(&u->vals)) {
+    case 2:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        c = (int)med_444670(&u->vals);
+        d = (int)med_444670(&u->vals);
+        e = (int)med_444670(&u->vals);
+        med_42df30(med, a, b, c, d, e);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 3:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        med_42d8b0(med, a, b, 0);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 4:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        c = (int)med_444670(&u->vals);
+        d = (int)med_444670(&u->vals);
+        e = (int)med_444670(&u->vals);
+        f = (int)med_444670(&u->vals);
+        g = (int)med_444670(&u->vals);
+        for (i = 0; i < pg->nsel * 5; i++)
+            med_444670(&u->vals);
+        med_42f8d0(med, a, b, c, d, e, f, g);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 1:
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_42ee60(med);
+        med_42f1f0(med, &u->items);
+        break;
+    }
+    med_444670(&u->vals);
+    redo = 0;
+    undo = 0;
+    if (med_444620(&med->undo[g_849833c]) == 0) {
+        redo = 1;
+        undo = redo;
+    }
+    if (med_444840(&med->undo[g_849833c]) == med_444650(&med->undo[g_849833c]))
+        redo = 1;
+    if (med_444840(&med->undo[g_849833c]) == med_444630(&med->undo[g_849833c]))
+        undo = 1;
+    EnableMenuItem(med->menu, 0x9c4e, undo);
+    EnableMenuItem(med->menu, 0x9c4f, redo);
+}
+
+// 0x42e640
+void med_Undo(MED *med)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDPAGE *cp;
+    MEDUNDO *u;
+    void *head;
+    int k;
+    int i;
+    int a, b, c, d, e;
+    int undo, redo;
+
+    if (med_444840(&med->undo[g_849833c]) == med_444630(&med->undo[g_849833c]))
+        return;
+    head = med_444630(&med->undo[g_849833c]);
+    u = med_444840(&med->undo[g_849833c]);
+    med_444890(&med->undo[g_849833c]);
+    med_444800(&u->vals);
+    med_444800(&u->items);
+    cp = &g_38a25a0[g_849833c];
+    med->nundosel = 0;
+    if (cp->nsel) {
+        for (i = 0; i < cp->nsel; i++) {
+            med->undosel[i] = cp->sel[i];
+            med->nundosel++;
+        }
+        med_43d240(cp);
+    }
+    for (k = (int)med_444800(&u->items); k; k = (int)med_444860(&u->items))
+        med_43d280(pg, k - 1);
+    switch ((int)med_444670(&u->vals)) {
+    case 2:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        c = (int)med_444670(&u->vals);
+        d = (int)med_444670(&u->vals);
+        e = (int)med_444670(&u->vals);
+        med_42df30(med, -a, -b, -c, d, e);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 3:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        med_42d8b0(med, -a, b, 1);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 4:
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_444670(&u->vals);
+        med_42faa0(med, &u->vals);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    case 1:
+        a = (int)med_444670(&u->vals);
+        b = (int)med_444670(&u->vals);
+        med_42f040(med, a, b, &u->items, head);
+        pg = &g_38a25a0[g_849833c];
+        med_43d240(pg);
+        if (med->nundosel) {
+            for (i = 0; i < med->nundosel; i++)
+                med_43d280(pg, med->undosel[i]);
+            med->nundosel = 0;
+        }
+        break;
+    }
+    med->changed[g_849833c] = (int)med_444670(&u->vals);
+    redo = 0;
+    undo = 0;
+    if (med_444620(&med->undo[g_849833c]) == 0) {
+        redo = 1;
+        undo = redo;
+    }
+    if (med_444840(&med->undo[g_849833c]) == med_444650(&med->undo[g_849833c]))
+        redo = 1;
+    if (med_444840(&med->undo[g_849833c]) == med_444630(&med->undo[g_849833c]))
+        undo = 1;
+    EnableMenuItem(med->menu, 0x9c4e, undo);
+    EnableMenuItem(med->menu, 0x9c4f, redo);
 }
