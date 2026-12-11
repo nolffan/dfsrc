@@ -8,6 +8,7 @@
 #include <string.h>
 #include <d3dx8math.h>
 #include "render1.h"
+#include "matcolor.h"
 
 GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4

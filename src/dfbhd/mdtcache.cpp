@@ -9,6 +9,7 @@
 #include <mmsystem.h>
 #include <d3dx8math.h>
 #include "render1.h"
+#include "matcolor.h"
 
 GTexture *g_GSysGray;                                        // 0xbea740
 GTexture *g_GSysPhong;                                       // 0xbea760

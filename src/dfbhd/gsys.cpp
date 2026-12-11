@@ -9,6 +9,7 @@
 #include <string.h>
 #include <d3dx8math.h>
 #include "render1.h"
+#include "matcolor.h"
 #include "model.h"
 
 extern "C" void SinCos2(int angle, int *sin, int *cos);     // 0x55e6e0 (fixmath.cpp)
