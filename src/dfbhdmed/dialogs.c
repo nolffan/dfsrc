@@ -5,6 +5,10 @@
  * the terrain tiles.
  */
 #include <windows.h>
+
+#ifndef WM_MOUSEWHEEL
+#define WM_MOUSEWHEEL 0x20a
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,8 +23,16 @@ typedef struct MedApp {
     HINSTANCE hInstance;                /* +0x18 */
     int pad1c;
     HWND hwndMap;                       /* +0x20: the 2D map */
-    char pad24[0x758670 - 0x24];
+    char pad24[0x7c - 0x24];
+    int tileSize;                       /* +0x7c: the size of a tile picture */
+    char pad80[0x758670 - 0x80];
     int modified[3];                    /* +0x758670: one for each document */
+    char pad75867c[0x76cb78 - 0x75867c];
+    struct MedTileSet *tileSets[3];     /* +0x76cb78: one for each document */
+    char pad76cb84[0x76ccac - 0x76cb84];
+    struct MedBitmap {
+        int data[11];
+    } tileFrames[2];                    /* +0x76ccac: normal and selected */
 } MedApp;
 
 /* an area trigger of a mission */
@@ -1848,4 +1860,144 @@ void FillItemList(HWND hDlg)
         idx = SendMessageA(GetDlgItem(hDlg, 0x430), LB_ADDSTRING, 0, (LPARAM)g_8c05480);
         SendMessageA(GetDlgItem(hDlg, 0x430), LB_SETITEMDATA, idx, i);
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* The terrain tiles (dialog of 0x414830) */
+
+typedef struct MedTileSet {
+    int count;                          /* the number of tiles */
+} MedTileSet;
+
+typedef struct MedTile {
+    char pad0[8];
+    unsigned char index;                /* +0x8 */
+    char pad9;
+    short layer;                        /* +0xa */
+} MedTile;
+
+#define IDC_TILE_LIST           0x401
+#define IDC_TILE_LAYER          0x409
+
+void med_4309d0(struct MedBitmap *frame, HDC hdc, int x, int y, int w, int h); /* 0x4309d0 */
+void med_4257a0(HDC hdc, MedTileSet *set, int tile, int x, int y); /* 0x4257a0 */
+MedTile *med_425730(MedTileSet *set, int tile); /* 0x425730 */
+int med_430880(MedApp *app);            /* 0x430880 */
+
+/* 0x414830 */
+/* near: the register order of the centre offset, the slots of two locals,
+   one load that VC6 keeps here but retail reads again (the tile index after
+   the test > 7), and the load of wParam at the start of WM_COMMAND. */
+BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    RECT rcList;
+    RECT rcDlg;
+    char line[256];
+    char text[256];
+    MedDoc *doc;
+    DRAWITEMSTRUCT *dis;
+    struct MedBitmap *frame;
+    HDC hdc;
+    int offset;
+    int sel;
+    int top;
+    int item;
+    int i;
+
+    switch (msg) {
+    case WM_INITDIALOG:
+        doc = &DOC;
+        SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETITEMHEIGHT, 0, 0x44);
+        SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_RESETCONTENT, 0, 0);
+        GetClientRect(GetDlgItem(hDlg, IDC_TILE_LIST), &rcList);
+        GetClientRect(hDlg, &rcDlg);
+        offset = (rcDlg.right - rcDlg.left - rcList.right + rcList.left) / 2;
+        MoveWindow(GetDlgItem(hDlg, IDC_TILE_LIST), rcList.left + offset - 3, rcList.top + offset + 35,
+                   rcList.right - rcList.left + 4, rcList.bottom - rcList.top + 3, FALSE);
+        for (i = 0; i < med_425ae0()->tileSets[g_849833c]->count; i++)
+            SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_ADDSTRING, 0, i);
+        SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETCURSEL,
+                     doc->items[doc->selected[doc->numSelected - 1]].tileIndex, 0);
+        if (doc->items[doc->selected[doc->numSelected - 1]].tileIndex > 7) {
+            offset = doc->items[doc->selected[doc->numSelected - 1]].tileIndex;
+            if (offset >= med_425ae0()->tileSets[g_849833c]->count - 7)
+                SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, med_425ae0()->tileSets[g_849833c]->count - 7, 0);
+            else
+                SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, offset, 0);
+        }
+        SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_RESETCONTENT, 0, 0);
+        /* retail bug: only 31 of the 32 layers go into the list */
+        for (i = 0; i < 31; i++) {
+            if (strlen(doc->layers[i].name))
+                sprintf(line, "%2i - %s", i + 1, doc->layers[i].name);
+            else
+                sprintf(line, med_444c60("Dialog Message", "LAYERNAME"), i + 1);
+            SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_ADDSTRING, 0, (LPARAM)line);
+        }
+        SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_SETCURSEL,
+                     doc->items[doc->selected[doc->numSelected - 1]].fe0, 0);
+        ShowWindow(GetDlgItem(hDlg, IDC_TILE_LIST), SW_SHOW);
+        EnableWindow(GetDlgItem(hDlg, IDC_TILE_LIST), TRUE);
+        InvalidateRect(GetDlgItem(hDlg, IDC_TILE_LIST), NULL, FALSE);
+        return TRUE;
+    case WM_DRAWITEM:
+        if (wParam == IDC_TILE_LIST) {
+            dis = (DRAWITEMSTRUCT *)lParam;
+            sel = dis->itemState & ODS_SELECTED;
+            item = dis->itemData;
+            hdc = GetDC(GetDlgItem(hDlg, IDC_TILE_LIST));
+            SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETITEMRECT, item, (LPARAM)&rcList);
+            frame = &med_425ae0()->tileFrames[sel];
+            if (frame)
+                med_4309d0(frame, dis->hDC, rcList.left - 2, rcList.top,
+                           rcList.right - rcList.left + 2, rcList.bottom - rcList.top);
+            sprintf(text, "%s (%.2d) ", "Terrain Tile", item);
+            rcList.left++;
+            rcList.top += 2;
+            DrawTextA(hdc, text, -1, &rcList, DT_SINGLELINE | DT_NOCLIP);
+            rcList.left--;
+            rcList.top -= 2;
+            med_4257a0(hdc, med_425ae0()->tileSets[g_849833c], item,
+                       rcList.left + med_425ae0()->tileSize * 27 / 2, rcList.top + 2);
+            ReleaseDC(GetDlgItem(hDlg, IDC_TILE_LIST), hdc);
+        }
+        /* fall through */
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETCURSEL, 0, 0);
+            doc = &DOC;
+            med_425ae0()->modified[g_849833c] = 1;
+            if (sel != -1 && sel != doc->items[doc->selected[doc->numSelected - 1]].type - 3) {
+                for (i = 0; i < doc->numSelected; i++) {
+                    if (doc->items[doc->selected[i]].kind == 0x65 && doc->items[doc->selected[i]].type >= 3) {
+                        med_425730(med_425ae0()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->index = sel;
+                        doc->items[doc->selected[i]].tileIndex = (unsigned char)sel;
+                        doc->items[doc->selected[i]].type = sel + 3;
+                    }
+                }
+            }
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_GETCURSEL, 0, 0);
+            if (sel != doc->items[doc->selected[doc->numSelected - 1]].fe0) {
+                for (i = 0; i < doc->numSelected; i++) {
+                    med_425730(med_425ae0()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->layer = sel;
+                    doc->items[doc->selected[i]].fe0 = (unsigned short)sel;
+                }
+            }
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_MOUSEWHEEL:
+        i = (short)HIWORD(wParam) / 120;
+        if (i && med_430880(med_425ae0())) {
+            top = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETTOPINDEX, 0, 0);
+            SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, top - i, 0);
+        }
+        return TRUE;
+    }
+    return FALSE;
 }
