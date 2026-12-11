@@ -132,7 +132,7 @@ typedef struct WIND {
 extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     char buf[10];
-    char line[84];
+    char line[100];
     char *doc;
     WIND *w, *p;
     int n;

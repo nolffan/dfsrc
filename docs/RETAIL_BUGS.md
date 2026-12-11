@@ -958,6 +958,20 @@ Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
   127 dialogs writes past the end of the name table (128 names of 32
   bytes; name 0 is "null").
 
+### The window of the 3D view (`view3dwnd.c`)
+
+Source: `src/dfbhdmed/view3dwnd.c`.
+
+* `View3DKeys` (0x44fe60), Control and keypad 4: the code adds 90 to the
+  yaw and then subtracts 360 when the yaw is less than 0. The yaw can then
+  go above 359 and does not wrap. The test must be `yaw > 359`.
+* `View3DKeys` tests each letter key as `keys['A'] || keys['a']`. The
+  table holds virtual-key codes, and the codes of the lower-case letters
+  (0x60..0x6f) are the keys of the numeric keypad (`'a'` is
+  `VK_NUMPAD1`, `'m'` is `VK_SUBTRACT`). Thus keypad keys also start the
+  commands of the letters. (For `'d'`, `VK_NUMPAD4`, an earlier branch of
+  the chain takes the key, and VC6 removed the test.)
+
 ### The second copies of the C library
 
 Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.

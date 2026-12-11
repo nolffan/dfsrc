@@ -169,6 +169,15 @@ void med_44a6c0(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch
 void med_448f50(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
     float b, MODEL *m, int lod, int color, int ax, int ay, int az); // 0x448f50
 void View3DKeys(VIEW3D *v, short mods);                 // 0x44fe60
+void med_42abf0(int f);                                 // 0x42abf0
+void med_42eab0(char *app, int f);                      // 0x42eab0
+void med_42dd40(char *app, int dx, int dy, int dz, int flag, int f); // 0x42dd40: move the selection
+void med_42d6f0(char *app, int angle, int flag);        // 0x42d6f0: rotate the selection
+void med_43d240(char *doc);                             // 0x43d240: clear the selection
+void med_43d280(char *doc, int item);                   // 0x43d280: select an item
+void med_42e200(char *app);                             // 0x42e200
+void med_42e640(char *app);                             // 0x42e640
+extern unsigned int g_8498300;                          // 0x8498300: the options of the editor
 void med_444900(char *a, int b);                        // 0x444900
 extern LRESULT (*g_8498224)(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x8498224
 void med_448790(VIEW3D *v);                             // 0x448790
@@ -240,14 +249,13 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
     }
 }
 
-// near: the start: retail loads area.x with `lea (doc,i,4)` and pushes y, x,
-// doc from eax, ecx, esi; here other registers (doc in edi, not esi).
-// Tried: a pointer to the area, a DOC struct.
 // 0x44eeb0: draw the boxes of the zones that an area is in.
 void View3DDrawZones(VIEW3D *v)
 {
     char *doc = v->doc;
-    int h = med_424f90(doc, DOC_AREA(doc)[v->sel].x, DOC_AREA(doc)[v->sel].y);
+    int x = DOC_AREA(doc)[v->sel].x;
+    int y = DOC_AREA(doc)[v->sel].y;
+    int h = med_424f90(doc, x, y);
     int dx = -v->orgX;
     int dy = -v->orgY;
     int i, j;
@@ -349,8 +357,6 @@ void View3DDrawArea(VIEW3D *v, int idx)
         med_446bf0(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff88);
 }
 
-// near: x and y are in esi/edi swapped. Tried: other names, the loads
-// in the other order.
 // 0x44f460: draw the ground around an area (idx -1: around the origin).
 void View3DDrawTerrain(VIEW3D *v, int idx)
 {
@@ -376,9 +382,9 @@ void View3DDrawTerrain(VIEW3D *v, int idx)
         z -= v->orgZ;
         lod = 0;
     } else {
-        py = 0;
         r = 0x400;
         px = 0;
+        py = 0;
         z = med_424f90(doc, px, py);
         lod = -16;
     }
@@ -415,16 +421,15 @@ void View3DDrawTerrain(VIEW3D *v, int idx)
     View3DDrawGround(v, px, py, z, yaw, pitch, r, lod);
 }
 
-// near: doc and app are in ebx/edi swapped (retail: doc in ebx).
-// Tried: `v->doc = doc = ...`, other names.
 // 0x44f610: draw the scene of the 3D view.
 void View3DDrawScene(VIEW3D *v)
 {
-    char *doc = g_38a25a0[g_849833c];
     char *a;
+    char *doc;
     int i;
 
-    v->doc = doc;
+    v->doc = g_38a25a0[g_849833c];
+    doc = v->doc;
     a = med_425ae0();
     if (APP_NSEL(a)) {
         v->orgX = DOC_AREA(doc)[v->sel].x;
@@ -622,9 +627,8 @@ int View3DCreate(VIEW3D *v, char *title)
     return 1;
 }
 
-// near: retail keeps fy and zoom in stack slots (fstps) and does not keep
-// zoom on the FPU stack over the _ftol call; posX/posY use mov/sub/mov.
-// Tried: one product t, the products written in each branch.
+// `sin(p) * (fy * k / zoom)` (the sine first) gives retail's code: VC6
+// then keeps the product as a common term and fy and zoom in stack slots.
 // 0x44fd50: move the camera by a drag of the mouse to (x, y).
 void View3DDrag(VIEW3D *v, int x, int y)
 {
@@ -634,21 +638,511 @@ void View3DDrag(VIEW3D *v, int x, int y)
 
     v->posZ += (int)(dx * -16777216.0f / zoom);
     if (v->pitch >= 0) {
-        v->posX -= (int)(fy * 16777216.0f / zoom * sin(v->pitch));
-        v->posY += (int)(fy * 16777216.0f / zoom * cos(v->pitch));
+        v->posX -= (int)(sin(v->pitch) * (fy * 16777216.0f / zoom));
+        v->posY += (int)(cos(v->pitch) * (fy * 16777216.0f / zoom));
     } else {
-        v->posX += (int)(fy * 16777216.0f / zoom * sin(v->pitch));
-        v->posY -= (int)(fy * 16777216.0f / zoom * cos(v->pitch));
+        v->posX += (int)(sin(v->pitch) * (fy * 16777216.0f / zoom));
+        v->posY -= (int)(cos(v->pitch) * (fy * 16777216.0f / zoom));
     }
     v->camZ = v->posZ;
     v->camX = v->posX;
     v->camY = v->posY;
 }
 
-// near: VC6 makes a jump table of bytes for the messages 5..0x10; retail
-// has a chain of compares. The loads for SetDIBitsToDevice are in another
-// order.
+// The height of the ground under the selected area, with the height of the
+// area.
+static __inline int SelHeight(VIEW3D *v)
+{
+    AREA *p = &DOC_AREA(v->doc)[v->sel];
+
+    return med_424f90(v->doc, p->x, p->y) + p->z;
+}
+#define SEL_HEIGHT(v) SelHeight(v)
+#define MOVE_FLAG (g_8498300 & 0x800000)
+#define ZERO_CAMERA(v) \
+    (v)->camZ = 0; \
+    (v)->camX = 0; \
+    (v)->camY = 0; \
+    (v)->posZ = 0; \
+    (v)->posX = 0; \
+    (v)->posY = 0
+
+// 0x44fe60: the keys of the 3D view (mods: 4 shift, 8 control).
+void View3DKeys(VIEW3D *v, short mods)
+{
+    float r = v->yaw * 0.017453279f;
+    float s = (float)sin(r);
+    float c = (float)cos(r);
+    int h;
+    char *a;
+    int i;
+
+    if (v->keys[VK_ESCAPE]) {
+        View3DKill(v);
+        SendMessageA(*(HWND *)(med_425ae0() + 0x90), BM_SETSTYLE, 0x1000, 1);
+        return;
+    }
+    if (v->keys[VK_NUMPAD3] || v->keys[VK_ADD] || v->keys[VK_PRIOR]) {
+        v->zoom = (int)(v->zoom * 1.1f);
+        if (v->zoom > 0x10000)
+            v->zoom = 0x10000;
+    }
+    if (v->keys[VK_NUMPAD9] || v->keys[VK_SUBTRACT] || v->keys[VK_NEXT]) {
+        v->zoom = (int)(v->zoom * 0.9f);
+        if (v->zoom < 0x10)
+            v->zoom = 0x10;
+    }
+    if (v->keys[VK_INSERT]) {
+        v->yaw -= 5;
+        if (v->yaw < 0)
+            v->yaw += 360;
+    }
+    if (v->keys[VK_DELETE]) {
+        v->yaw += 5;
+        if (v->yaw > 359)
+            v->yaw -= 360;
+    }
+    if (v->keys[VK_HOME]) {
+        v->pitch -= 5;
+        if (v->pitch < -90)
+            v->pitch = -90;
+    }
+    if (v->keys[VK_END]) {
+        v->pitch += 5;
+        if (v->pitch > 90)
+            v->pitch = 90;
+    }
+    if (v->keys[VK_RETURN]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            med_42abf0(1);
+        else if (mods & 8)
+            ;
+        else
+            med_42abf0(0);
+        med_42eab0(med_425ae0(), 1);
+    } else if (v->keys[VK_UP]) {
+        if ((mods & 4) && (mods & 8)) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0, 0x100, MOVE_FLAG, 1);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else if (mods & 4) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0, 0x10000, MOVE_FLAG, 1);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else if (mods & 8) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0x100, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(c * -256.0f);
+            v->camX += (int)(s * 256.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0x10000, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(c * -65536.0f);
+            v->camX += (int)(s * 65536.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        }
+    } else if (v->keys[VK_DOWN]) {
+        if ((mods & 4) && (mods & 8)) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0, -0x100, MOVE_FLAG, 1);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else if (mods & 4) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, 0, -0x10000, MOVE_FLAG, 1);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else if (mods & 8) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, -0x100, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(c * 256.0f);
+            v->camX += (int)(s * -256.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0, -0x10000, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(c * 65536.0f);
+            v->camX += (int)(s * -65536.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        }
+    } else if (v->keys[VK_LEFT]) {
+        if ((mods & 4) && (mods & 8)) {
+            med_42d6f0(med_425ae0(), -90, MOVE_FLAG);
+            return;
+        } else if (mods & 4) {
+            med_42d6f0(med_425ae0(), -1, MOVE_FLAG);
+            return;
+        } else if (mods & 8) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), -0x100, 0, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(s * 256.0f);
+            v->camX += (int)(c * 256.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), -0x10000, 0, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(s * 65536.0f);
+            v->camX += (int)(c * 65536.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        }
+    } else if (v->keys[VK_RIGHT]) {
+        if ((mods & 4) && (mods & 8)) {
+            med_42d6f0(med_425ae0(), 90, MOVE_FLAG);
+            return;
+        } else if (mods & 4) {
+            med_42d6f0(med_425ae0(), 1, MOVE_FLAG);
+            return;
+        } else if (mods & 8) {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0x100, 0, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(s * -256.0f);
+            v->camX += (int)(c * -256.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        } else {
+            h = SEL_HEIGHT(v);
+            med_42dd40(med_425ae0(), 0x10000, 0, 0, MOVE_FLAG, 1);
+            v->camZ += (int)(s * -65536.0f);
+            v->camX += (int)(c * -65536.0f);
+            v->camY += SEL_HEIGHT(v) - h;
+        }
+    } else if (v->keys[VK_NUMPAD8]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == APP_NSEL(a) - 1)
+                        v->sel = APP_SEL(a)[0];
+                    else
+                        v->sel = APP_SEL(a)[i + 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+        } else
+            v->camY += 0x40000;
+    } else if (v->keys[VK_NUMPAD2]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == 0)
+                        v->sel = APP_SEL(a)[APP_NSEL(a) - 1];
+                    else
+                        v->sel = APP_SEL(a)[i - 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+        } else
+            v->camY -= 0x40000;
+    } else if (v->keys[VK_NUMPAD4]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            v->yaw += 90;
+            if (v->yaw < 0)
+                v->yaw -= 360;
+        } else
+            v->camZ -= 0x40000;
+    } else if (v->keys[VK_NUMPAD6]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            v->yaw -= 90;
+            if (v->yaw < 0)
+                v->yaw += 360;
+        } else
+            v->camZ += 0x40000;
+    } else if (v->keys[0xdb]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4) {
+            if (v->f468) {
+                v->f468 = 0;
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            }
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == 0)
+                        v->sel = APP_SEL(a)[APP_NSEL(a) - 1];
+                    else
+                        v->sel = APP_SEL(a)[i - 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        } else if (mods & 8)
+            ;
+        else {
+            if (v->f468) {
+                v->f468 = 0;
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            }
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == 0)
+                        v->sel = APP_SEL(a)[APP_NSEL(a) - 1];
+                    else
+                        v->sel = APP_SEL(a)[i - 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        }
+    } else if (v->keys[0xdd]) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4) {
+            if (v->f468) {
+                v->f468 = 0;
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            }
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == APP_NSEL(a) - 1)
+                        v->sel = APP_SEL(a)[0];
+                    else
+                        v->sel = APP_SEL(a)[i + 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        } else if (mods & 8)
+            ;
+        else {
+            if (v->f468) {
+                v->f468 = 0;
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            }
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == APP_NSEL(a) - 1)
+                        v->sel = APP_SEL(a)[0];
+                    else
+                        v->sel = APP_SEL(a)[i + 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        }
+    } else if (v->keys['A'] || v->keys['a']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else {
+            if (v->f468)
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            v->f468 = !v->f468;
+            if (v->f468)
+                med_42e1a0(med_425ae0(), v->doc);
+            med_42eab0(med_425ae0(), 1);
+        }
+    } else if (v->keys['C'] || v->keys['c']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else
+            v->f470 = !v->f470;
+    } else if (v->keys['D'] || v->keys['d']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else {
+            View3DKill(v);
+            SendMessageA(*(HWND *)(med_425ae0() + 0x90), BM_SETSTYLE, 0x1000, 1);
+        }
+    } else if (v->keys['E'] || v->keys['e']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else
+            v->zones = !v->zones;
+    } else if (v->keys['G'] || v->keys['g']) {
+        v->terrain = !v->terrain;
+    } else if (v->keys['M'] || v->keys['m']) {
+    } else if (v->keys['N'] || v->keys['n']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == APP_NSEL(a) - 1)
+                        v->sel = APP_SEL(a)[0];
+                    else
+                        v->sel = APP_SEL(a)[i + 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        }
+    } else if (v->keys['P'] || v->keys['p']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            a = med_425ae0();
+            for (i = 0; i < APP_NSEL(a); i++) {
+                if (v->sel == APP_SEL(a)[i]) {
+                    if (i == 0)
+                        v->sel = APP_SEL(a)[APP_NSEL(a) - 1];
+                    else
+                        v->sel = APP_SEL(a)[i - 1];
+                    break;
+                }
+            }
+            med_43d240(v->doc);
+            med_43d280(v->doc, v->sel);
+            ZERO_CAMERA(v);
+            med_42eab0(med_425ae0(), 1);
+        } else
+            v->f480 = !v->f480;
+    } else if (v->keys['R'] || v->keys['r']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            ZERO_CAMERA(v);
+        } else {
+            ZERO_CAMERA(v);
+            v->zoom = 0x400;
+        }
+    } else if (v->keys['S'] || v->keys['s']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            ZERO_CAMERA(v);
+            v->pitch = 0;
+        } else {
+            ZERO_CAMERA(v);
+            v->pitch = 0;
+            v->yaw = 270;
+        }
+    } else if (v->keys['T'] || v->keys['t']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8) {
+            ZERO_CAMERA(v);
+            v->pitch = -90;
+        } else {
+            ZERO_CAMERA(v);
+            v->pitch = -90;
+            v->yaw = 270;
+        }
+    } else if (v->keys['U'] || v->keys['u']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else {
+            if (v->f468) {
+                v->f468 = 0;
+                med_42e100(med_425ae0(), v->doc, v->sel);
+            }
+            med_43d240(v->doc);
+            med_42eab0(med_425ae0(), 1);
+        }
+    } else if (v->keys['V'] || v->keys['v']) {
+    } else if (v->keys['W'] || v->keys['w']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else
+            v->f484 = !v->f484;
+    } else if (v->keys['X'] || v->keys['x']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else
+            v->f474 = !v->f474;
+    } else if (v->keys['Y'] || v->keys['y']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            med_42e200(med_425ae0());
+    } else if (v->keys['Z'] || v->keys['z']) {
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            med_42e640(med_425ae0());
+        else
+            v->zoom = 0x400;
+    }
+}
+
 // 0x451340: the window procedure of the 3D view.
+// The order of the cases is not the order of the code: VC6 keeps the copy
+// of a common tail (an epilogue, the InvalidateRect call) from the case
+// that is last in the source. Thus WM_KEYDOWN comes after WM_LBUTTONUP and
+// WM_PAINT after WM_MOUSEMOVE.
 LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     PAINTSTRUCT ps;
@@ -656,7 +1150,7 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     short mods = 0;
     LRESULT r;
     int dx, dy;
-    float zoom;
+    float zoom, t;
     char *s;
     int h;
 
@@ -668,16 +1162,6 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     if (r)
         return r;
     switch (msg) {
-    case WM_PAINT:
-        BeginPaint(v->hWnd, &ps);
-        med_444900(v->f434, 0);
-        ((void (*)(VIEW3D *, int, int, int))View3DDrawScene)(v, 0, 0, 0);
-        s = v->f434;
-        h = *(int *)(s + 0x400c);
-        SetDIBitsToDevice(v->hDC, 0, 0, *(int *)(s + 0x4008), h, 0, 0, 0, h,
-            *(void **)(med_425ae0() + 0x10c), (BITMAPINFO *)(med_425ae0() + 0x110), DIB_RGB_COLORS);
-        EndPaint(v->hWnd, &ps);
-        return 0;
     case WM_SIZE:
         return 0;
     case WM_ACTIVATE:
@@ -691,6 +1175,56 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         View3DKill(v);
         DestroyWindow(hWnd);
         return 0;
+    case WM_KEYUP:
+        return 0;
+    case WM_SYSCOMMAND:
+        switch (wParam) {
+        case SC_SCREENSAVE:
+        case SC_MONITORPOWER:
+            return 0;
+        }
+        break;
+    case WM_LBUTTONDOWN:
+        if (v->lbutton)
+            return 0;
+        v->lbutton = 1;
+        if ((mods & 4) && (mods & 8))
+            ;
+        else if (mods & 4)
+            ;
+        else if (mods & 8)
+            ;
+        else {
+            v->mouseX = v->downX = LOWORD(lParam);
+            v->mouseY = v->downY = HIWORD(lParam);
+            SetCapture(hWnd);
+            v->f47c = 1;
+        }
+        return 0;
+    case WM_RBUTTONDOWN:
+        if (v->rbutton)
+            return 0;
+        v->rbutton = 1;
+        v->downX = LOWORD(lParam);
+        v->downY = HIWORD(lParam);
+        v->mouseX = v->downX;
+        v->mouseY = v->downY;
+        SetCapture(hWnd);
+        v->f47c = 1;
+        return 0;
+    case WM_LBUTTONUP:
+        if (!v->lbutton)
+            return 0;
+        v->lbutton = 0;
+        v->upX = LOWORD(lParam);
+        v->upY = HIWORD(lParam);
+        ReleaseCapture();
+        v->f47c = 0;
+        if ((mods & 4) && (mods & 8))
+            View3DDrag(v, v->upX, v->upY);
+        if (v->active)
+            InvalidateRect(v->hWnd, NULL, FALSE);
+        return 0;
     case WM_KEYDOWN:
         if (v->f468)
             med_42e1a0(med_425ae0(), v->doc);
@@ -702,38 +1236,36 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (v->active)
             InvalidateRect(v->hWnd, NULL, FALSE);
         return 0;
-    case WM_KEYUP:
-        return 0;
-    case WM_SYSCOMMAND:
-        switch (wParam) {
-        case SC_SCREENSAVE:
-        case SC_MONITORPOWER:
-            return 0;
+    case WM_RBUTTONUP:
+        if (v->rbutton) {
+            v->rbutton = 0;
+            v->upX = LOWORD(lParam);
+            v->upY = HIWORD(lParam);
+            ReleaseCapture();
+            v->f47c = 0;
+            if (v->active)
+                InvalidateRect(v->hWnd, NULL, FALSE);
         }
-        break;
+        return 0;
     case WM_MOUSEMOVE:
         dx = LOWORD(lParam) - v->mouseX;
         dy = HIWORD(lParam) - v->mouseY;
         v->mouseX += dx;
         v->mouseY += dy;
-        if (v->lbutton) {
-            if (v->rbutton)
-                return 0;
-            if (v->lbutton) {
-                if ((mods & 4) && (mods & 8))
-                    ;
-                else if (mods & 4)
-                    ;
-                else if (mods & 8) {
-                    zoom = (float)v->zoom;
-                    v->camZ += (int)(dx * 16777216.0f / zoom);
-                    v->camX += (int)(dy * 16777216.0f / zoom * sin(v->pitch));
-                    v->camY -= (int)(dy * 16777216.0f / zoom * cos(v->pitch));
-                }
-                return 0;
+        if (v->lbutton && v->rbutton)
+            ;
+        else if (v->lbutton) {
+            if ((mods & 4) && (mods & 8))
+                ;
+            else if (mods & 4)
+                ;
+            else if (mods & 8) {
+                zoom = (float)v->zoom;
+                v->camZ += (int)(dx * 16777216.0f / zoom);
+                v->camX += (int)(sin(v->pitch) * (dy * 16777216.0f / zoom));
+                v->camY -= (int)(cos(v->pitch) * (dy * 16777216.0f / zoom));
             }
-        }
-        if (v->rbutton) {
+        } else if (v->rbutton) {
             if ((mods & 4) && (mods & 8))
                 ;
             else if (mods & 4) {
@@ -759,59 +1291,26 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
         }
         return 0;
-    case WM_LBUTTONDOWN:
-        if (v->lbutton)
-            return 0;
-        v->lbutton = 1;
-        if ((mods & 4) && (mods & 8))
-            ;
-        else if (mods & 4)
-            ;
-        else if (mods & 8)
-            ;
-        else {
-            v->downX = v->mouseX = LOWORD(lParam);
-            v->downY = v->mouseY = HIWORD(lParam);
-            SetCapture(hWnd);
-            v->f47c = 1;
-        }
-        return 0;
-    case WM_LBUTTONUP:
-        if (!v->lbutton)
-            return 0;
-        v->lbutton = 0;
-        v->upX = LOWORD(lParam);
-        v->upY = HIWORD(lParam);
-        ReleaseCapture();
-        v->f47c = 0;
-        if ((mods & 4) && (mods & 8))
-            View3DDrag(v, v->upX, v->upY);
-        if (v->active)
-            InvalidateRect(v->hWnd, NULL, FALSE);
-        return 0;
-    case WM_RBUTTONDOWN:
-        if (v->rbutton)
-            return 0;
-        v->rbutton = 1;
-        v->downX = v->mouseX = LOWORD(lParam);
-        v->downY = v->mouseY = HIWORD(lParam);
-        SetCapture(hWnd);
-        v->f47c = 1;
-        return 0;
-    case WM_RBUTTONUP:
-        if (!v->rbutton)
-            return 0;
-        v->rbutton = 0;
-        v->upX = LOWORD(lParam);
-        v->upY = HIWORD(lParam);
-        ReleaseCapture();
-        v->f47c = 0;
-        if (v->active)
-            InvalidateRect(v->hWnd, NULL, FALSE);
+    case WM_PAINT:
+        BeginPaint(v->hWnd, &ps);
+        med_444900(v->f434, 0);
+        ((void (*)(VIEW3D *, int, int, int))View3DDrawScene)(v, 0, 0, 0);
+        s = v->f434;
+        h = *(int *)(s + 0x400c);
+        SetDIBitsToDevice(v->hDC, 0, 0, *(int *)(s + 0x4008), h, 0, 0, 0, h,
+            *(void **)(med_425ae0() + 0x10c), (BITMAPINFO *)(med_425ae0() + 0x110), DIB_RGB_COLORS);
+        EndPaint(v->hWnd, &ps);
         return 0;
     case WM_MBUTTONDOWN:
     case WM_MBUTTONUP:
         return 0;
+    case WM_LBUTTONDBLCLK:
+        // A case that does nothing: with it VC6 splits the switch at
+        // WM_MOUSEMOVE (the middle case), as retail does. VC6 removes a
+        // case with only `break` (it goes to the default); a case with a
+        // dead store stays.
+        mods = mods;
+        break;
     }
     return DefWindowProcA(hWnd, msg, wParam, lParam);
 }

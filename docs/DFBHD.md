@@ -2769,6 +2769,40 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+* `v->doc = table[i]; doc = v->doc;` (store, then copy) gives retail's
+  `imul` and `lea table(%eax),%ebx`; `doc = table[i]; v->doc = doc;`
+  gives `add $table,%edi` and other registers (`View3DDrawScene`,
+  0x44f610).
+* Locals `int x = a.x; int y = a.y;` before a call give retail's `lea`
+  of the element and its order of loads (`View3DDrawZones`, 0x44eeb0).
+* The order of the statements in an `else` branch sets the registers:
+  `r = 0x400; px = 0; py = 0;` (`View3DDrawTerrain`, 0x44f460).
+* In an `else if` chain, the bodies of `if (k['A'] || k['a'])` come
+  after the remaining tests, in the reverse order. VC6 removes a test of
+  a key that an earlier branch of the chain tests, but keeps the `||`
+  layout (`View3DKeys`, 0x44fe60).
+* A small `__inline` function with a pointer to the element
+  (`AREA *p = &areas[v->sel]; return h(v->doc, p->x, p->y) + p->z;`)
+  gives retail's `lea` of the element and the loads through it
+  (`View3DKeys`).
+* A statement written at the end of each branch (not once after the
+  `if`/`else`) gives retail's cross jump: one copy in the last branch,
+  and the other branches jump into it.
+* A `case` with only `break` is the same as the default, and VC6 removes
+  it from the tree of compares. A `case` with a dead store
+  (`mods = mods; break;`) stays, and moves the middle of the binary split
+  (`View3DProc`, 0x451340: the split at 0x200, as retail).
+* When the tails of cases merge, VC6 keeps the copy of the case that is
+  last in the source; the others jump to it. The order of the code does
+  not change. Thus the order of the cases in the source is not the order
+  of the code (`View3DProc`: `WM_KEYDOWN` after `WM_LBUTTONUP`,
+  `WM_PAINT` after `WM_MOUSEMOVE`).
+* `(int)(sin(p) * (dy * k / zoom))` (the sine first) makes VC6 keep
+  `dy * k / zoom` as a common term, keep zoom in a stack slot
+  (`fstps`/`fdivs`), and not fold a `-=` into the constant, as retail.
+  `(int)(dy * k / zoom * sin(p))` folds the sign and keeps zoom on the
+  FPU stack (`View3DProc`, `View3DDrag` 0x44fd50).
+* `a = b = LOWORD(lParam);` stores `b` first.
 
 ## The translation units
 
