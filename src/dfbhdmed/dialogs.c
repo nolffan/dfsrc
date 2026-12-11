@@ -1,5 +1,5 @@
 /*
- * dialogs.c: dialog procedures of the mission editor (0x40f170..0x415345).
+ * dialogs.c: dialog procedures of the mission editor (0x40f170..0x41616c).
  * The area triggers, the groups, the events with their triggers and
  * actions, the layers, the about box, the briefing, the group rotation,
  * the terrain tiles.
@@ -1769,100 +1769,6 @@ int IsOption800000(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* The list of the items (dialog of 0x414f80) */
-
-/* a definition of an item */
-typedef struct MedDef {
-    char name[0x2c];
-    char model[0x358 - 0x2c];           /* +0x2c: the 3DI file */
-} MedDef;                               /* 0x358 */
-
-extern MedDef *g_8c082c0;               /* 0x8c082c0: the definitions */
-extern char g_8c05480[];                /* 0x8c05480: a line of text */
-extern int g_4a7160;                    /* 0x4a7160: the class filter, 0 for all */
-extern int g_4a7164;                    /* 0x4a7164: only the items that 0x43f560 marks */
-extern int g_4a7168;                    /* 0x4a7168: 1 for the SSN first */
-extern int g_4a716c;                    /* 0x4a716c: the first field filter, -1 for none */
-extern int g_4a7170;                    /* 0x4a7170: the value of the first field filter */
-extern int g_4a7174;                    /* 0x4a7174: the second field filter, -1 for none */
-extern int g_4a7178;                    /* 0x4a7178: the value of the second field filter */
-
-int med_43f560(MedDoc *doc, MedItem *item); /* 0x43f560 */
-
-static __inline int *ItemField(MedItem *item, int field)
-{
-    switch (field) {
-    case 1: return &item->fe0;
-    case 10: return &item->f84;
-    case 11: return &item->f8c;
-    case 12: return &item->f88;
-    case 13: return &item->group;
-    case 14: return &item->f24;
-    case 16: return &item->f74;
-    case 17: return &item->f78;
-    case 18: return &item->f7c;
-    case 19: return &item->f48;
-    case 20: return &item->area;
-    case 21: return &item->f174;
-    }
-    return NULL;
-}
-
-/* 0x414f80 */
-void FillItemList(HWND hDlg)
-{
-    char mark[256];
-    MedItem *item;
-    MedDef *def;
-    char *model;
-    int *field;
-    int idx;
-    int i;
-
-    idx = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETCURSEL, 0, 0);
-    g_4a716c = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETITEMDATA, idx, 0);
-    idx = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETCURSEL, 0, 0);
-    g_4a7174 = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETITEMDATA, idx, 0);
-    g_4a7170 = GetDlgItemInt(hDlg, 0x3e8, NULL, TRUE);
-    g_4a7178 = GetDlgItemInt(hDlg, 0x3e9, NULL, TRUE);
-    SendMessageA(GetDlgItem(hDlg, 0x430), LB_RESETCONTENT, 0, 0);
-    for (i = 0; i < DOC.numItems; i++) {
-        item = &DOC.items[i];
-        if (g_4a7160 && item->kind != g_4a7160)
-            continue;
-        if (g_4a716c != -1) {
-            field = ItemField(item, g_4a716c);
-            if (field && *field != g_4a7170)
-                continue;
-        }
-        if (g_4a7174 != -1) {
-            field = ItemField(item, g_4a7174);
-            if (field && *field != g_4a7178)
-                continue;
-        }
-        mark[0] = 0;
-        if (g_4a7164) {
-            if (!med_43f560(&DOC, item))
-                continue;
-            strcpy(mark, "*");
-        } else if (med_43f560(&DOC, item)) {
-            strcpy(mark, "*");
-        }
-        if (g_4a7168 == 1) {
-            def = &g_8c082c0[item->def];
-            model = def->model[0] ? def->model : "no 3DI";
-            sprintf(g_8c05480, "SSN %.3d - %s%s [%s]", item->ssn, def->name, mark, model);
-        } else {
-            def = &g_8c082c0[item->def];
-            model = def->model[0] ? def->model : "no 3DI";
-            sprintf(g_8c05480, "%s%s [%s] - SSN %.3d", def->name, mark, model, item->ssn);
-        }
-        idx = SendMessageA(GetDlgItem(hDlg, 0x430), LB_ADDSTRING, 0, (LPARAM)g_8c05480);
-        SendMessageA(GetDlgItem(hDlg, 0x430), LB_SETITEMDATA, idx, i);
-    }
-}
-
-/* ------------------------------------------------------------------ */
 /* The terrain tiles (dialog of 0x414830) */
 
 typedef struct MedTileSet {
@@ -1997,6 +1903,372 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             top = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETTOPINDEX, 0, 0);
             SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, top - i, 0);
         }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The search of the items (dialog SELECTSSN) */
+
+/* a definition of an item */
+typedef struct MedDef {
+    char name[0x2c];
+    char model[0x358 - 0x2c];           /* +0x2c: the 3DI file */
+} MedDef;                               /* 0x358 */
+
+extern MedDef *g_8c082c0;               /* 0x8c082c0: the definitions */
+extern char g_8c05480[];                /* 0x8c05480: a line of text */
+extern int g_4a7160;                    /* 0x4a7160: the class filter, 0 for all */
+extern int g_4a7164;                    /* 0x4a7164: only the items that 0x43f560 marks */
+extern int g_4a7168;                    /* 0x4a7168: 1 for the SSN first */
+extern int g_4a716c;                    /* 0x4a716c: the first field filter, -1 for none */
+extern int g_4a7170;                    /* 0x4a7170: the value of the first field filter */
+extern int g_4a7174;                    /* 0x4a7174: the second field filter, -1 for none */
+extern int g_4a7178;                    /* 0x4a7178: the value of the second field filter */
+
+int med_43f560(MedDoc *doc, MedItem *item); /* 0x43f560 */
+
+static __inline int *ItemField(MedItem *item, int field)
+{
+    switch (field) {
+    case 1: return &item->fe0;
+    case 10: return &item->f84;
+    case 11: return &item->f8c;
+    case 12: return &item->f88;
+    case 13: return &item->group;
+    case 14: return &item->f24;
+    case 16: return &item->f74;
+    case 17: return &item->f78;
+    case 18: return &item->f7c;
+    case 19: return &item->f48;
+    case 20: return &item->area;
+    case 21: return &item->f174;
+    }
+    return NULL;
+}
+
+/* 0x414f80 */
+void FillItemList(HWND hDlg)
+{
+    char mark[256];
+    MedItem *item;
+    MedDef *def;
+    char *model;
+    int *field;
+    int idx;
+    int i;
+
+    idx = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETCURSEL, 0, 0);
+    g_4a716c = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETITEMDATA, idx, 0);
+    idx = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETCURSEL, 0, 0);
+    g_4a7174 = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETITEMDATA, idx, 0);
+    g_4a7170 = GetDlgItemInt(hDlg, 0x3e8, NULL, TRUE);
+    g_4a7178 = GetDlgItemInt(hDlg, 0x3e9, NULL, TRUE);
+    SendMessageA(GetDlgItem(hDlg, 0x430), LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < DOC.numItems; i++) {
+        item = &DOC.items[i];
+        if (g_4a7160 && item->kind != g_4a7160)
+            continue;
+        if (g_4a716c != -1) {
+            field = ItemField(item, g_4a716c);
+            if (field && *field != g_4a7170)
+                continue;
+        }
+        if (g_4a7174 != -1) {
+            field = ItemField(item, g_4a7174);
+            if (field && *field != g_4a7178)
+                continue;
+        }
+        mark[0] = 0;
+        if (g_4a7164) {
+            if (!med_43f560(&DOC, item))
+                continue;
+            strcpy(mark, "*");
+        } else if (med_43f560(&DOC, item)) {
+            strcpy(mark, "*");
+        }
+        if (g_4a7168 == 1) {
+            def = &g_8c082c0[item->def];
+            model = def->model[0] ? def->model : "no 3DI";
+            sprintf(g_8c05480, "SSN %.3d - %s%s [%s]", item->ssn, def->name, mark, model);
+        } else {
+            def = &g_8c082c0[item->def];
+            model = def->model[0] ? def->model : "no 3DI";
+            sprintf(g_8c05480, "%s%s [%s] - SSN %.3d", def->name, mark, model, item->ssn);
+        }
+        idx = SendMessageA(GetDlgItem(hDlg, 0x430), LB_ADDSTRING, 0, (LPARAM)g_8c05480);
+        SendMessageA(GetDlgItem(hDlg, 0x430), LB_SETITEMDATA, idx, i);
+    }
+}
+
+/* a field that the conditions of the search can test */
+typedef struct MedFieldName {
+    int field;                          /* the value for ItemField, -1 for none */
+    char *name;                         /* the key of the text, NULL at the end */
+} MedFieldName;
+
+extern MedFieldName g_4a7408[];         /* 0x4a7408: the fields of the conditions */
+
+void med_42c120(char *model, HDC hdc, int x, int y); /* 0x42c120: draw the picture of a model */
+
+#define IDC_FIND_SELECT         0x42e
+#define IDC_FIND_PRINT          0x42f
+#define IDC_FIND_LIST           0x430
+#define IDC_FIND_FIND           0x431
+#define IDC_FIND_SORTSSN        0x442
+#define IDC_FIND_SORTTYPE       0x443
+#define IDC_FIND_EVENTS         0x445
+#define IDC_FIND_COND1          0x50a
+#define IDC_FIND_COND2          0x50d
+#define IDC_FIND_FOLIAGE        0xaf0   /* the first of the nine class buttons */
+#define IDC_FIND_ALL            0xaf8   /* the last of the nine class buttons */
+
+/* set the class filter from the class buttons */
+static __inline void GetClassFilter(HWND hDlg)
+{
+    if (IsDlgButtonChecked(hDlg, 0xaf0) == 1)
+        g_4a7160 = 9;
+    else if (IsDlgButtonChecked(hDlg, 0xaf1) == 1)
+        g_4a7160 = 2;
+    else if (IsDlgButtonChecked(hDlg, 0xaf2) == 1)
+        g_4a7160 = 3;
+    else if (IsDlgButtonChecked(hDlg, 0xaf3) == 1)
+        g_4a7160 = 5;
+    else if (IsDlgButtonChecked(hDlg, 0xaf4) == 1)
+        g_4a7160 = 1;
+    else if (IsDlgButtonChecked(hDlg, 0xaf5) == 1)
+        g_4a7160 = 6;
+    else if (IsDlgButtonChecked(hDlg, 0xaf6) == 1)
+        g_4a7160 = 10;
+    else if (IsDlgButtonChecked(hDlg, 0xaf7) == 1)
+        g_4a7160 = 4;
+    else if (IsDlgButtonChecked(hDlg, 0xaf8) == 1)
+        g_4a7160 = 0;
+}
+
+/* 0x415350 */
+BOOL CALLBACK FindItemsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    RECT rc;
+    PAINTSTRUCT ps;
+    char model[256];
+    int sel[256];
+    HWND hCombo;
+    HDC hdc;
+    int n;
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        GetClientRect(hDlg, &rc);
+        rc.left = rc.right - 210;
+        rc.right -= 10;
+        rc.bottom = rc.top + 260;
+        rc.top += 10;
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            GetClassFilter(hDlg);
+            g_4a7164 = IsDlgButtonChecked(hDlg, IDC_FIND_EVENTS) == 1;
+            n = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELCOUNT, 0, 0);
+            SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELITEMS, 256, (LPARAM)sel);
+            for (i = 0; i < n; i++)
+                med_43d280(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
+            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
+            UpdateWindow(med_425ae0()->hwndMap);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_FIND_SELECT:
+            n = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELCOUNT, 0, 0);
+            SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELITEMS, 256, (LPARAM)sel);
+            for (i = 0; i < n; i++)
+                med_43d280(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
+            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
+            UpdateWindow(med_425ae0()->hwndMap);
+            return TRUE;
+        case IDC_FIND_PRINT:
+            GetDlgItem(hDlg, IDC_FIND_LIST);
+            return TRUE;
+        case IDC_FIND_LIST:
+            InvalidateRect(hDlg, &rc, TRUE);
+            return TRUE;
+        case IDC_FIND_SORTSSN:
+            g_4a7168 = 1;
+            FillItemList(hDlg);
+            break;
+        case IDC_FIND_SORTTYPE:
+            g_4a7168 = 2;
+            FillItemList(hDlg);
+            break;
+        case IDC_FIND_EVENTS:
+            g_4a7164 = IsDlgButtonChecked(hDlg, IDC_FIND_EVENTS) == 1;
+            switch (g_4a7160) {
+            case 2:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf1, 0);
+                return TRUE;
+            case 3:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf2, 0);
+                return TRUE;
+            case 5:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf3, 0);
+                return TRUE;
+            case 1:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf4, 0);
+                return TRUE;
+            case 6:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf5, 0);
+                return TRUE;
+            case 10:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf6, 0);
+                return TRUE;
+            case 4:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf7, 0);
+                return TRUE;
+            case 0x65:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf8, 0);
+                return TRUE;
+            default:
+                SendMessageA(hDlg, WM_COMMAND, 0xaf0, 0);
+                return TRUE;
+            }
+        case 0xaf0:
+            g_4a7160 = 9;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf1:
+            g_4a7160 = 2;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf2:
+            g_4a7160 = 3;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf3:
+            g_4a7160 = 5;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf4:
+            g_4a7160 = 1;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf5:
+            g_4a7160 = 6;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf6:
+            g_4a7160 = 10;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf7:
+            g_4a7160 = 4;
+            FillItemList(hDlg);
+            return TRUE;
+        case 0xaf8:
+            g_4a7160 = 0;
+            FillItemList(hDlg);
+            return TRUE;
+        case IDC_FIND_FIND:
+            FillItemList(hDlg);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetDlgItemTextA(hDlg, 0x4b4, med_444c60("Dialog Message", "TYPE"));
+        SetDlgItemTextA(hDlg, 0xaf0, med_444c60("Dialog Message", "FOLIAGE"));
+        SetDlgItemTextA(hDlg, 0xaf1, med_444c60("Dialog Message", "DECORATIONS"));
+        SetDlgItemTextA(hDlg, 0xaf2, med_444c60("Dialog Message", "PEOPLE"));
+        SetDlgItemTextA(hDlg, 0xaf3, med_444c60("Dialog Message", "BUILDINGS"));
+        SetDlgItemTextA(hDlg, 0xaf4, med_444c60("Dialog Message", "VEHICLES"));
+        SetDlgItemTextA(hDlg, 0xaf5, med_444c60("Dialog Message", "OBJECTS"));
+        SetDlgItemTextA(hDlg, 0xaf6, med_444c60("Dialog Message", "POWERUP"));
+        SetDlgItemTextA(hDlg, 0xaf7, med_444c60("Dialog Message", "MARKERS"));
+        SetDlgItemTextA(hDlg, 0xaf8, med_444c60("Dialog Message", "ALLSSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_EVENTS, med_444c60("Dialog Message", "HIDE_NOEVENT_SSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_FIND, med_444c60("Dialog Message", "FIND"));
+        SetDlgItemTextA(hDlg, 0x509, med_444c60("Dialog Message", "CONDITION"));
+        SetDlgItemTextA(hDlg, 0x50c, med_444c60("Dialog Message", "CONDITION"));
+        SetDlgItemTextA(hDlg, 0x50b, med_444c60("Dialog Message", "EQUAL"));
+        SetDlgItemTextA(hDlg, 0x50e, med_444c60("Dialog Message", "EQUAL"));
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "SELECTSSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_SELECT, med_444c60("Dialog Message", "SELECT_MARKERS"));
+        SetDlgItemTextA(hDlg, IDC_FIND_PRINT, med_444c60("Dialog Message", "PRINT_LIST"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        hCombo = GetDlgItem(hDlg, IDC_FIND_COND1);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        for (i = 0; g_4a7408[i].name; i++) {
+            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", g_4a7408[i].name));
+            SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7408[i].field);
+        }
+        med_43eae0(hCombo, g_4a716c);
+        SetDlgItemInt(hDlg, 0x3e8, g_4a7170, TRUE);
+        hCombo = GetDlgItem(hDlg, IDC_FIND_COND2);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        for (i = 0; g_4a7408[i].name; i++) {
+            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", g_4a7408[i].name));
+            SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7408[i].field);
+        }
+        med_43eae0(hCombo, g_4a7174);
+        SetDlgItemInt(hDlg, 0x3e9, g_4a7178, TRUE);
+        switch (g_4a7168) {
+        case 1:
+            CheckRadioButton(hDlg, IDC_FIND_SORTSSN, IDC_FIND_SORTTYPE, IDC_FIND_SORTSSN);
+            break;
+        case 2:
+            CheckRadioButton(hDlg, IDC_FIND_SORTSSN, IDC_FIND_SORTTYPE, IDC_FIND_SORTTYPE);
+            break;
+        }
+        switch (g_4a7160) {
+        case 2:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf1);
+            break;
+        case 3:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf2);
+            break;
+        case 5:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf3);
+            break;
+        case 1:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf4);
+            break;
+        case 6:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf5);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf5, 0);
+            break;
+        case 10:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf6);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf6, 0);
+            break;
+        case 4:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf7);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf7, 0);
+            break;
+        case 0:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf8);
+            SendMessageA(hDlg, WM_COMMAND, 0xaf8, 0);
+            break;
+        default:
+            CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf0);
+            break;
+        }
+        CheckDlgButton(hDlg, IDC_FIND_EVENTS, g_4a7164 != 0);
+        return TRUE;
+    case WM_PAINT:
+        hdc = BeginPaint(hDlg, &ps);
+        GetClientRect(hDlg, &rc);
+        n = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETCURSEL, 0, 0);
+        if (n != -1) {
+            GetClassFilter(hDlg);
+            i = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, n, 0);
+            if (i != -1) {
+                strcpy(model, g_8c082c0[DOC.items[i].def].model);
+                if (model[0])
+                    med_42c120(model, hdc, rc.right - 210, rc.top + 10);
+            }
+        }
+        EndPaint(hDlg, &ps);
         return TRUE;
     }
     return FALSE;
