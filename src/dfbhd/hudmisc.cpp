@@ -535,8 +535,12 @@ void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
     DrawObjMark(obj, a, b, c, d, e, f, color, kind);
 }
 
+#ifndef DFSRC_MODERN  /* hudblock.h */
 int g_NumHudBlips;                                           // 0xbf00a0
+#endif
+#ifndef DFSRC_MODERN  /* hudblock.h */
 OBJECT *g_HudBlips[64];                                      // 0xbf00b0
+#endif
 extern int g_NumHudTargets;                                  // 0xbea81c
 extern char g_HitSectors[2][12];                             // 0xbf6920
 extern "C" void SinCos(int angle, int *sin, int *cos);       // 0x55e750 (fixmath.cpp)
@@ -752,7 +756,9 @@ struct HUDLINE {
 extern int g_Unknown9f36c0;                                  // 0x9f36c0 (gameloop.cpp): 1 small map, 2 full screen
 extern int g_CompassNorth;                                   // 0xbf6ef4 (hud.cpp)
 extern OBJECT *g_GridObj;                                    // 0xbf6ef8
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern OBJECT *g_MapObj;                                     // 0xbf01b0
+#endif
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8
 extern char g_bf0058[];                                      // 0xbf0058 (hud.cpp), the HUD block
@@ -1182,7 +1188,9 @@ HUDPOINT::HUDPOINT(const HUDPOINT &p)
 }
 
 OBJECT *g_GridObj;                                           // 0xbf6ef8
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern OBJECT *g_MapObj;                                     // 0xbf01b0
+#endif
 
 // 0x5092d0: the grid reference of the 50 m square of g_GridObj, from
 // g_MapObj (letters and a number), at x, y of the 3D view.
@@ -1444,7 +1452,9 @@ void DrawSpinMap(int x1, int y1, int x2, int y2, int back)
 extern "C" void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color); // 0x502a60
 extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknownbf6eb0;                                  // 0xbf6eb0 (hud.cpp): the start of the fade
+#ifndef DFSRC_MODERN  /* hudblock.h */
 HUDICON *g_HudIcon;                                          // 0xbf01b4
+#endif
 HUDICON *g_LastHudIcon;                                      // 0xbf6eb4
 int g_IconFade;                                              // 0xbf69b4, frames
 int g_IconAlphaMin;                                          // 0xbf69ac
@@ -1455,7 +1465,9 @@ int g_IconY;                                                 // 0xbf6eac
 extern DWORD g_HudColor;                                     // 0x64b5fc (hud.cpp)
 extern "C" char *MenuText(char *section, char *key);         // 0x4b4e50 (gameloop.cpp)
 RECT g_HealthBar;                                            // 0xbf6aa8: x, y, width, height
+#ifndef DFSRC_MODERN  /* hudblock.h */
 int g_HealthFrac;                                            // 0xbf00ac, 16.16
+#endif
 
 // 0x50a010: the bar of the health of the player (a frame and a bar in
 // it), "Hud_Malfunction" under it and the health as a number above it.
@@ -1550,16 +1562,24 @@ extern int g_ReportColor2;                                   // 0x9f3674 (client
 struct KEYCMD;
 extern "C" KEYCMD g_KeyCmdDefs[768];                         // 0x627bf0 (pilot.cpp)
 extern "C" void KeyCmdName(KEYCMD *cmd, char *out);          // 0x45c2b0 (keynames.cpp)
+#ifndef DFSRC_MODERN  /* hudblock.h */
 int g_ShowHelpKey;                                           // 0xbf006c
+#endif
 HUDTEX g_HelpKeyTex;                                         // 0xbf6ba8
 int g_HelpKeyTexX;                                           // 0xbf6cc4
 int g_HelpKeyTexY;                                           // 0xbf6cc8
 int g_HelpKeyX;                                              // 0xbf6ccc
 int g_HelpKeyY;                                              // 0xbf6cd0
 
+#ifndef DFSRC_MODERN  /* hudblock.h */
 int g_HudRounds;                                             // 0xbf008c, -1: none
+#endif
+#ifndef DFSRC_MODERN  /* hudblock.h */
 int g_HudClips;                                              // 0xbf0090, -1: none
+#endif
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern unsigned char g_HudRoundsPer;                         // 0xbf01cb, rounds to one picture
+#endif
 int g_HudBaseX;                                              // 0xbf6aa0
 int g_HudBaseY;                                              // 0xbf6aa4
 int g_LastAmmoIcon;                                          // 0xbf6e98
@@ -1651,7 +1671,9 @@ void DrawHelpKey(void)
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
 #define g_Unknown96d0d4 (*(int *)((char *)&g_PlayerState + 0xe44)) // 0x96d0d4, the last field of g_PlayerState
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern char g_HudTeam;                                       // 0xbf01ca
+#endif
 int g_TeamTextX;                                             // 0xbf6b18
 int g_TeamTextY;                                             // 0xbf6b1c
 
@@ -1717,7 +1739,9 @@ int g_StanceX;                                               // 0xbf6cb4
 int g_StanceY;                                               // 0xbf6cb8
 int g_StanceDX[5];                                           // 0xbf6cd4
 int g_StanceDY[5];                                           // 0xbf6ce8
+#ifndef DFSRC_MODERN  /* hudblock.h */
 char g_Stance;                                               // 0xbf00a8
+#endif
 char g_StancePrev;                                           // 0xbf6e94
 char g_StanceLast;                                           // 0xbf6e95
 

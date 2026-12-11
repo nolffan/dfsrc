@@ -10,7 +10,7 @@ remove the behaviour; record the decision here.
 * Clears and copies of blocks of separate globals. These functions clear
   or copy one block that starts at the first global of a group:
   * `InitClient` 0x4258d0: 0x71f4b8, 0xa7d94 bytes.
-  * `InitHud` 0x500bd0: 0xbf0058, 0x22c bytes.
+  * `InitHud` 0x500bd0: 0xbf0058, 0x22c bytes (done: see "Decisions").
   * `WinMain` 0x569e60: 0xf654e0, 0xbc bytes, and 0xf655a0, 0x28 bytes.
   * `MakeGameStats` 0x4a3960: 0x9f72e0, 0x2bb8 bytes.
   * `InitGSys` 0x4f90c0: 0xb7fe60, 0x8b8 bytes.
@@ -42,3 +42,10 @@ remove the behaviour; record the decision here.
   Multiplayer grey. The modern build sets `g_HaveCD` to 1, and
   `g_GameDir` to `.`: the game reads the files of the disc (the movies)
   from `dfbhd\` in its own directory. `build/variant.sh` puts them there.
+* The block of the HUD globals, 0xbf0058..0xbf0284 (`hudblock.h`).
+  `InitHud` and `Unknown501fc0` clear 0x22c bytes from `g_bf0058`, and
+  `Hook467970` fills fields of the block by their offsets. In our link
+  `g_bf0058` has 0x14 bytes: the clear set `g_MapObj` to 0 and wrote
+  over the table of the HUD hits, and `UpdateHudHits` failed in the first
+  frame of a mission. The modern build gives `g_bf0058` the 0x22c bytes,
+  and each name of the block is a field at its retail offset.
