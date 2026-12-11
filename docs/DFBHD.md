@@ -2794,6 +2794,22 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   into misedit.c: the two files are one original file. A `static
   __inline` copy in misedit.c gives the same code (0x43fae0).
 
+* A `break` out of an inner `switch` of a dialog procedure goes to one
+  block after the `switch`. VC6 puts that block directly after the
+  first case body (in code order) that ends with `break`, and the other
+  `break` cases and the default jump to it (`dialogs.c`
+  `FindItemsDlgProc`, 0x415350: the `return FALSE` after the case 0x442).
+  A conditional jump over the end of a case to `return TRUE` can thus go
+  to the return block of another case. Retail's form of such jumps came
+  from `break` and one `return TRUE` after the `switch`, with
+  `default: return FALSE;` in it, but then the default of the outer
+  `switch (msg)` got a return block of its own (`GroupRotateDlgProc`,
+  0x4142e0; `AreaTriggersDlgProc`, 0x40f170; not solved).
+* `rc.right - rcList.right - rc.left + rcList.left` gives retail's
+  register order of the four loads; `rc.right - rc.left - rcList.right +
+  rcList.left` and `rc.right - rc.left - (rcList.right - rcList.left)` do
+  not (`TerrainTileDlgProc`, 0x414830).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

@@ -37,7 +37,10 @@ extern MedWeapon g_8c058a0[]; // 0x8c058a0: the weapon definitions
 
 /* 0x416170 */
 /* near: retail puts the default return of the WM_COMMAND switch before
-   the bodies of 0x44b and 0x44e (the compare chain of 0x3f7..0x44e) */
+   the bodies of 0x44b and 0x44e (the compare chain of 0x3f7..0x44e); here
+   the test of 0x44e is inverted and its body comes first. Tried: an explicit
+   `default: return FALSE;` (at the end and before 0x44b), 0x44e before
+   0x44b, 0x3f7 after the rows, the full code in each row case. */
 BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     char *m = g_38a25a0[g_849833c].data;
