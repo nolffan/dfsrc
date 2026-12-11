@@ -382,6 +382,11 @@ SOURCE=.\filelist.c
 SOURCE=.\pcxsave.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\surface.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
