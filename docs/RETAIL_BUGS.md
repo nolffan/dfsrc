@@ -822,3 +822,10 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/`.
+
+* `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
+  fails. The find handle is not released (a handle leak).

@@ -372,6 +372,21 @@ SOURCE=.\strutil.c
 SOURCE=.\toolbar.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
+# Begin Source File
+
+SOURCE=.\vshader.cpp
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\objdefs.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\mapview.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e06"
 

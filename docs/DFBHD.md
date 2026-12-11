@@ -2535,6 +2535,22 @@ file.
   that it cannot fold (`particle & 1`) gives the pushes of the two calls
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
+- `tolower(*s) == tolower(*pat)` puts the calls in the wrong order. A
+  temporary for the first call gives the retail order (`StrMatch`
+  0x421d30 in dfbhdmed.exe).
+- Explicit `case` labels for each message of a range (0x200..0x209)
+  change the root of the compare tree of a `switch` (`ToolbarProc`
+  0x421ff0 in dfbhdmed.exe). The place of `default` in the source does
+  not change the order of the case bodies.
+- A test written as `msg > 0x1ff && msg <= 0x209` gives `jbe`, as retail
+  has it. `msg >= WM_MOUSEFIRST` does not (`PageProc` 0x41fc10 in
+  dfbhdmed.exe).
+- VC6 converts an `unsigned int` to `float` with `fild` of a 64-bit
+  value that has a high half of 0 (`GetTerrainHeight` 0x421130 in
+  dfbhdmed.exe).
+- Fields of an array of large structures (`g_missions[cur].field`) give
+  retail's `imul` of the index. A `char *` to the structure that is
+  computed one time does not (`GetMapCursor` 0x421300 in dfbhdmed.exe).
 
 ## The translation units
 
