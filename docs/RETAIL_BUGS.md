@@ -827,7 +827,7 @@ Source: `src/TrnGen/`.
 
 Source: `src/dfbhdmed/`.
 
-* `View3DDrag` (0x44fd50, `view3d.c`) and the drag with the CTRL key in
+* `View3DDrag` (0x44fd50, `view3dwnd.c`) and the drag with the CTRL key in
   `View3DProc` (0x451340) give the pitch of the camera in degrees to
   `sin` and `cos`, which take radians. The other functions of the 3D view
   first multiply the angles by pi/180.

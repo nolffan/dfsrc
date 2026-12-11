@@ -357,7 +357,7 @@ SOURCE=..\dfbhd\gateapi.c
 # PROP Default_Filter ""
 # Begin Source File
 
-SOURCE=.\view3d.c
+SOURCE=.\view3dwnd.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File

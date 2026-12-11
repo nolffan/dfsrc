@@ -1,4 +1,4 @@
-// view3d.c -- the 3D view of the mission editor: the window "view3D",
+// view3dwnd.c -- the 3D view of the mission editor: the window "view3D",
 // its camera, the drawing of the map items in 3D, and its window
 // procedure.
 // Reconstructed for dfsrc from dfbhdmed.exe (0x44be60..0x451340, part of
