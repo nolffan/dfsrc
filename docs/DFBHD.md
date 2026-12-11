@@ -2743,6 +2743,33 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * The string literals are `/Gf` COMDATs that the linker pools across
   objects. Their order does not show the file boundaries.
 
+* The mission editor (`dfbhdmed.exe`): its own C files have no frame
+  pointers and no automatic inlining (`# SUBTRACT CPP /Oy- /Ob2`:
+  `map2d.c`, `dlgloadout.c`), but `fileio.c` needs `/Ob2`: `InitOfn`
+  (0x41bda0) and `OpenFileDlg` (0x41be60) are inlined into
+  `OpenMission` (0x41bee0) and also have their own copies.
+* `#define _COMDLG32_` before `<windows.h>` makes `GetOpenFileNameA`
+  a plain call to the import thunk (`call 0x4523d0`), not `call *[IAT]`
+  (`fileio.c`).
+* A float local that gets `(float)sin(r)` stays on the FPU stack, a
+  double local does not change the order of the operands: retail's
+  `fld %st(3); fmuls mem` (the register operand first) came only with
+  `float s` (`map2d.c` `DrawIconCross`, 0x417da0).
+* `y + (s * px + c * py)` and `s * px + c * py + y` give other orders
+  of the two products (`DrawIconCross`).
+* Four corner vectors as `MedVec q[4]` give the stack slots in index
+  order; four `float a[3], b[3], c[3], d[3]` do not, in any order or
+  with any names (`map2d.c` `DrawZones`, 0x419e40).
+* `doc->items[i].field` written each time gives the address
+  computation again at each access (`lea (%edi,%ecx,4)` and then
+  `field(%eax)`); a local pointer to the item folds the field offset
+  into the `lea` (`map2d.c` `IsItemVisible`, 0x419820).
+* A `float` result of `atan` that gets `+= 3.14159f` uses `fadds`; a
+  `double` result uses `faddl` (`DrawPathArrow`, 0x419a90).
+* `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
+  gives one call with the two pushes of the colour in the branches
+  (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

@@ -1,16 +1,95 @@
 /*
- * fileio.c: the file dialogs of the editor (the mission, the export, the
- * text files) and the event reports. dfbhdmed.exe 0x41c0d0..0x41d0b3.
- *
- * The file starts in the range before (0x41bee0 and before it use the same
- * OPENFILENAME and the "File I/O" strings). This file holds the functions
- * from 0x41c0d0 only.
+ * fileio.c: the file dialogs of the mission editor (the "File I/O"
+ * texts): the mission, the export, the text files, and the event reports.
+ * dfbhdmed.exe 0x41bda0..0x41d0b3 (written by ranges e04 and e05 of write
+ * wave 1, then joined).
  */
+#define _COMDLG32_
 #include <windows.h>
 #include <commdlg.h>
 #include <stdio.h>
 #include <string.h>
-#include "e05med.h"
+
+char *med_444c60(char *section, char *key); // 0x444c60 (e11): a text of the text file
+char *med_425ae0(void); // 0x425ae0 (e06): the application data
+void med_43b210(char *mission, char *file); // 0x43b210 (e07)
+void med_444570(int a, char *name); // 0x444570 (e11)
+void med_430a80(char *doc); // 0x430a80 (e07)
+void med_444f70(char *path, const char *ext); // 0x444f70: SetExtension
+
+extern int g_849833c; // 0x849833c: the current mission
+extern char g_4bdf60[]; // 0x4bdf60: the filter of the open dialog
+
+OPENFILENAMEA g_Ofn;    // 0x8c09aa0
+char g_FileName[256];   // 0x8c098a0
+char g_FileTitle[256];  // 0x8c099a0
+char g_CurDir[MAX_PATH]; // 0x8c09b00
+
+/* 0x41bda0 */
+void InitOfn(HWND hwnd)
+{
+    GetCurrentDirectoryA(MAX_PATH, g_CurDir);
+    g_Ofn.lStructSize = sizeof(OPENFILENAMEA);
+    g_Ofn.hwndOwner = hwnd;
+    g_Ofn.hInstance = 0;
+    g_Ofn.lpstrFilter = 0;
+    g_Ofn.lpstrCustomFilter = 0;
+    g_Ofn.nMaxCustFilter = 0;
+    g_Ofn.nFilterIndex = 0;
+    g_Ofn.lpstrFile = 0;
+    g_Ofn.nMaxFile = 256;
+    g_Ofn.lpstrFileTitle = 0;
+    g_Ofn.nMaxFileTitle = 512;
+    g_Ofn.lpstrInitialDir = g_CurDir;
+    g_Ofn.lpstrTitle = 0;
+    g_Ofn.Flags = 0;
+    g_Ofn.nFileOffset = 0;
+    g_Ofn.nFileExtension = 0;
+    g_Ofn.lpstrDefExt = med_444c60("File I/O", "DEF_EXT");
+    g_Ofn.lCustData = 0;
+    g_Ofn.lpfnHook = 0;
+    g_Ofn.lpTemplateName = 0;
+}
+
+/* 0x41be60 */
+BOOL OpenFileDlg(HWND hwnd, char *file, char *title)
+{
+    g_Ofn.hwndOwner = hwnd;
+    g_Ofn.lpstrFile = file;
+    g_Ofn.lpstrFileTitle = title;
+    g_Ofn.Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_CREATEPROMPT;
+    return GetOpenFileNameA(&g_Ofn);
+}
+
+/* 0x41bea0 */
+BOOL SaveFileDlg(HWND hwnd, char *file, char *title)
+{
+    g_Ofn.hwndOwner = hwnd;
+    g_Ofn.lpstrFile = file;
+    g_Ofn.lpstrFileTitle = title;
+    g_Ofn.Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
+    return GetSaveFileNameA(&g_Ofn);
+}
+
+/* 0x41bee0 */
+void OpenMission(HWND hwnd, char *mission)
+{
+    sprintf(g_4bdf60, "%s%c%s%c%c", med_444c60("File I/O", "DF_IN_FILTER_DES"), 0,
+            med_444c60("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
+    InitOfn(hwnd);
+    g_Ofn.lpstrFilter = g_4bdf60;
+    g_FileName[0] = 0;
+    g_FileTitle[0] = 0;
+    if (OpenFileDlg(hwnd, g_FileName, g_FileTitle)) {
+        *(int *)(med_425ae0() + 0x758670 + g_849833c * 4) = 0;
+        med_43b210(mission, g_FileName);
+        strcpy(mission + 0xa0, g_FileName);
+        strcpy(med_425ae0() + 0x76cbac + g_849833c * 64, mission + 0xa0);
+        med_444570(*(int *)(med_425ae0() + 0x76d0e0), mission + 0xa0);
+        med_430a80(med_425ae0());
+        InvalidateRect(hwnd, NULL, TRUE);
+    }
+}
 
 /* the mission, as these functions use it */
 typedef struct MEDTRIGREF {
@@ -40,19 +119,12 @@ typedef struct MEDMISSION {
 
 int med_43bb10(MEDMISSION *mission, char *path);        // 0x43bb10
 void med_436aa0(MEDMISSION *mission, char *path, int a); // 0x436aa0
-void med_444570(int a, char *name);                     // 0x444570 (textbin.c?)
 void med_43e6d0(void *a, char *path);                   // 0x43e6d0
 void med_43e7a0(void *a, char *path);                   // 0x43e7a0
 void med_43e880(void *a, char *path);                   // 0x43e880
 char *med_4331e0(MEDTRIGREF *trigger, int last);        // 0x4331e0
 char *med_4343b0(MEDTRIGREF *action);                   // 0x4343b0
 
-extern int g_849833c;                                   // 0x849833c
-
-OPENFILENAME g_ofn;                     // 0x8c09aa0
-char g_ofnFile[256];                    // 0x8c098a0
-char g_ofnTitle[256];                   // 0x8c099a0
-char g_ofnDir[260];                     // 0x8c09b00
 
 static char s_saveFilter[256];          // 0x4bdd60
 static char s_exportFilter[256];        // 0x4bda60
@@ -64,34 +136,10 @@ static char s_eventListFilter[256];     // 0x4bd960
 
 #define DOC ((char *)med_425ae0())
 
-static __inline void InitOfn(HWND hwnd)
-{
-	GetCurrentDirectory(260, g_ofnDir);
-	g_ofn.lStructSize = sizeof(OPENFILENAME);
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.hInstance = NULL;
-	g_ofn.lpstrFilter = NULL;
-	g_ofn.lpstrCustomFilter = NULL;
-	g_ofn.nMaxCustFilter = 0;
-	g_ofn.nFilterIndex = 0;
-	g_ofn.lpstrFile = NULL;
-	g_ofn.nMaxFile = 256;
-	g_ofn.lpstrFileTitle = NULL;
-	g_ofn.nMaxFileTitle = 512;
-	g_ofn.lpstrInitialDir = g_ofnDir;
-	g_ofn.lpstrTitle = NULL;
-	g_ofn.Flags = 0;
-	g_ofn.nFileOffset = 0;
-	g_ofn.nFileExtension = 0;
-	g_ofn.lpstrDefExt = med_444c60("File I/O", "DEF_EXT");
-	g_ofn.lCustData = 0;
-	g_ofn.lpfnHook = NULL;
-	g_ofn.lpTemplateName = NULL;
-}
 
 // 0x41c0d0
 // near: VC6 copies the loop head (the OPENFILENAME stores and the call) to
-// the end of the loop; retail keeps "jmp" to the head and keeps g_ofnTitle
+// the end of the loop; retail keeps "jmp" to the head and keeps g_FileTitle
 // in edi. Tried: for (;;), do-while, goto, a local pointer, cl 8168.
 int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 {
@@ -104,16 +152,16 @@ int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 		med_444c60("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	name = mission->name;
-	g_ofn.lpstrFilter = s_saveFilter;
-	strcpy(g_ofnFile, name);
-	g_ofnTitle[0] = 0;
+	g_Ofn.lpstrFilter = s_saveFilter;
+	strcpy(g_FileName, name);
+	g_FileTitle[0] = 0;
 	for (;;) {
-		title = g_ofnTitle;
-		g_ofn.hwndOwner = hwnd;
-		g_ofn.lpstrFile = g_ofnFile;
-		g_ofn.lpstrFileTitle = title;
-		g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-		if (!GetSaveFileName(&g_ofn))
+		title = g_FileTitle;
+		g_Ofn.hwndOwner = hwnd;
+		g_Ofn.lpstrFile = g_FileName;
+		g_Ofn.lpstrFileTitle = title;
+		g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+		if (!GetSaveFileName(&g_Ofn))
 			return 0;
 		ext = 0;
 		if (!strchr(title, '.'))
@@ -124,9 +172,9 @@ int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 			med_444c60("Dialog Message", "ERROR"), MB_OK);
 	}
 	*(int *)(DOC + 0x758670 + g_849833c * 4) = 0;
-	if (!med_43bb10(mission, g_ofnFile))
+	if (!med_43bb10(mission, g_FileName))
 		return 0;
-	strcpy(name, g_ofnFile);
+	strcpy(name, g_FileName);
 	strcpy(DOC + 0x76cbac + g_849833c * 64, name);
 	med_444570(*(int *)(DOC + 0x76d0e0), name);
 	return 1;
@@ -143,27 +191,27 @@ int ExportMission(HWND hwnd, MEDMISSION *mission)
 		med_444c60("File I/O", "DF_OUT_FILTER_DES"), 0,
 		med_444c60("File I/O", "DF_OUT_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_exportFilter;
-	g_ofnTitle[0] = 0;
-	strcpy(g_ofnFile, mission->name);
-	med_444f70(g_ofnFile, "bms");
+	g_Ofn.lpstrFilter = s_exportFilter;
+	g_FileTitle[0] = 0;
+	strcpy(g_FileName, mission->name);
+	med_444f70(g_FileName, "bms");
 	do {
-		g_ofn.hwndOwner = hwnd;
-		g_ofn.lpstrFile = g_ofnFile;
-		g_ofn.lpstrFileTitle = g_ofnTitle;
-		g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-		if (!GetSaveFileName(&g_ofn))
+		g_Ofn.hwndOwner = hwnd;
+		g_Ofn.lpstrFile = g_FileName;
+		g_Ofn.lpstrFileTitle = g_FileTitle;
+		g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+		if (!GetSaveFileName(&g_Ofn))
 			return 0;
 		ext = 0;
-		if (!strchr(g_ofnTitle, '.'))
+		if (!strchr(g_FileTitle, '.'))
 			ext = 4;
-		len = strlen(g_ofnTitle) + ext;
+		len = strlen(g_FileTitle) + ext;
 		if (len >= 32)
 			MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
 				med_444c60("Dialog Message", "ERROR"), MB_OK);
 	} while (len >= 32);
-	strcpy(DOC + 0x76cbac + g_849833c * 64, g_ofnFile);
-	med_436aa0(mission, g_ofnFile, 0);
+	strcpy(DOC + 0x76cbac + g_849833c * 64, g_FileName);
+	med_436aa0(mission, g_FileName, 0);
 	return 1;
 }
 
@@ -174,15 +222,15 @@ int SaveTextFile1(HWND hwnd, void *data)
 		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
 		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_textFilter1;
-	g_ofnFile[0] = 0;
-	g_ofnTitle[0] = 0;
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.lpstrFile = g_ofnFile;
-	g_ofn.lpstrFileTitle = g_ofnTitle;
-	g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-	if (GetSaveFileName(&g_ofn)) {
-		med_43e6d0(data, g_ofnFile);
+	g_Ofn.lpstrFilter = s_textFilter1;
+	g_FileName[0] = 0;
+	g_FileTitle[0] = 0;
+	g_Ofn.hwndOwner = hwnd;
+	g_Ofn.lpstrFile = g_FileName;
+	g_Ofn.lpstrFileTitle = g_FileTitle;
+	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+	if (GetSaveFileName(&g_Ofn)) {
+		med_43e6d0(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -195,15 +243,15 @@ int SaveTextFile2(HWND hwnd, void *data)
 		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
 		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_textFilter2;
-	g_ofnFile[0] = 0;
-	g_ofnTitle[0] = 0;
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.lpstrFile = g_ofnFile;
-	g_ofn.lpstrFileTitle = g_ofnTitle;
-	g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-	if (GetSaveFileName(&g_ofn)) {
-		med_43e7a0(data, g_ofnFile);
+	g_Ofn.lpstrFilter = s_textFilter2;
+	g_FileName[0] = 0;
+	g_FileTitle[0] = 0;
+	g_Ofn.hwndOwner = hwnd;
+	g_Ofn.lpstrFile = g_FileName;
+	g_Ofn.lpstrFileTitle = g_FileTitle;
+	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+	if (GetSaveFileName(&g_Ofn)) {
+		med_43e7a0(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -216,15 +264,15 @@ int SaveTextFile3(HWND hwnd, void *data)
 		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
 		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_textFilter3;
-	g_ofnFile[0] = 0;
-	g_ofnTitle[0] = 0;
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.lpstrFile = g_ofnFile;
-	g_ofn.lpstrFileTitle = g_ofnTitle;
-	g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-	if (GetSaveFileName(&g_ofn)) {
-		med_43e880(data, g_ofnFile);
+	g_Ofn.lpstrFilter = s_textFilter3;
+	g_FileName[0] = 0;
+	g_FileTitle[0] = 0;
+	g_Ofn.hwndOwner = hwnd;
+	g_Ofn.lpstrFile = g_FileName;
+	g_Ofn.lpstrFileTitle = g_FileTitle;
+	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+	if (GetSaveFileName(&g_Ofn)) {
+		med_43e880(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -328,16 +376,16 @@ int SaveEventFile(HWND hwnd, MEDMISSION *mission, int index)
 		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
 		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_eventFilter;
-	g_ofnFile[0] = 0;
-	g_ofnTitle[0] = 0;
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.lpstrFile = g_ofnFile;
-	g_ofn.lpstrFileTitle = g_ofnTitle;
-	g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-	if (GetSaveFileName(&g_ofn)) {
-		med_43e880(mission, g_ofnFile);
-		WriteEvent(mission, g_ofnFile, index);
+	g_Ofn.lpstrFilter = s_eventFilter;
+	g_FileName[0] = 0;
+	g_FileTitle[0] = 0;
+	g_Ofn.hwndOwner = hwnd;
+	g_Ofn.lpstrFile = g_FileName;
+	g_Ofn.lpstrFileTitle = g_FileTitle;
+	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+	if (GetSaveFileName(&g_Ofn)) {
+		med_43e880(mission, g_FileName);
+		WriteEvent(mission, g_FileName, index);
 		return 1;
 	}
 	return 0;
@@ -350,15 +398,15 @@ int SaveEventListFile(HWND hwnd, MEDMISSION *mission)
 		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
 		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
-	g_ofn.lpstrFilter = s_eventListFilter;
-	g_ofnFile[0] = 0;
-	g_ofnTitle[0] = 0;
-	g_ofn.hwndOwner = hwnd;
-	g_ofn.lpstrFile = g_ofnFile;
-	g_ofn.lpstrFileTitle = g_ofnTitle;
-	g_ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-	if (GetSaveFileName(&g_ofn)) {
-		WriteEventList(mission, g_ofnFile);
+	g_Ofn.lpstrFilter = s_eventListFilter;
+	g_FileName[0] = 0;
+	g_FileTitle[0] = 0;
+	g_Ofn.hwndOwner = hwnd;
+	g_Ofn.lpstrFile = g_FileName;
+	g_Ofn.lpstrFileTitle = g_FileTitle;
+	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+	if (GetSaveFileName(&g_Ofn)) {
+		WriteEventList(mission, g_FileName);
 		return 1;
 	}
 	return 0;
