@@ -1780,6 +1780,37 @@ int _PtlEffectDef::Save(void *file)
     return 1;
 }
 
+// 0x551690: a copy of the effect definition with the name n, in the same
+// manager: the names of its particle definitions, and the definitions
+// themselves when they are resolved.
+_ParticleDef *_PtlEffectDef::Clone(char *n)
+{
+    _PtlEffectDef *d = new _PtlEffectDef(n, (_ParticleManager *)unknown04);
+    _ParticleDef *def;
+    int i;
+
+    if (!unknown14c) {
+        for (i = 0; i < numdefs; i++) {
+            strcpy(d->defnames[d->numdefs], defnames[i]);
+            d->numdefs++;
+            d->pdefs.RemoveAll();
+            d->unknown14c = 0;
+        }
+    } else {
+        for (def = (_ParticleDef *)pdefs.GetFirst(1); def; def = (_ParticleDef *)pdefs.GetNext()) {
+            strcpy(d->defnames[d->numdefs], def->Name());
+            d->numdefs++;
+            if (d->unknown14c) {
+                d->pdefs.AddTail(def);
+                d->numdefs = d->pdefs.Count();
+            }
+        }
+    }
+    d->SetClass(GetClass());
+    ((_ParticleManager *)unknown04)->defs.AddTail(d);
+    return d;
+}
+
 // Four values (a rectangle, -1: none).
 struct PTL4 {
     int a, b, c, d;

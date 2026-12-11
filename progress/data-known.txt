@@ -75,8 +75,6 @@ dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	lehcpzE
 dfbhd.exe	retail	mcia0HC
-dfbhd.exe	retail	no menu
-dfbhd.exe	retail	no menu
 dfbhd.exe	retail	novaworld.net
 dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	vidtest.txt
@@ -85,59 +83,4 @@ dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	ours	hcmcP=C
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	Post Menu

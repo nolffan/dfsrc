@@ -690,7 +690,7 @@ void newgame_Start(BUTTONPRIM *b, int state)
         if (!g_Multiplayer)
             ApplyServerOptions();
         screen_Close(g_Menus.rec[g_Menus.top].next);
-        SetGameMenu("Game Loop");
+        SetGameMenu(g_GameLoopRec.name);
         g_Menus.unknown = 1;
     }
 }

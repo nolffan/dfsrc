@@ -266,7 +266,7 @@ int menus_PostPump(void)
             return 1;
         case 4:
             g_aa7a4c = 0;
-            SetGameMenu("Game Loop");
+            SetGameMenu(g_GameLoopRec.name);
             g_Menus.unknown = 1;
             return 1;
         case 8:
@@ -1373,4 +1373,14 @@ extern "C" void Nothing(void);                               // (folded.cpp)
 MENUREC g_PreMenuRec = {                                     // 0x648b30
     "PreMenu", (int)Unknown4e7f80, (int)menus_PostPump, 0,
     Nothing, (int)Nothing, ""
+};
+
+// 0x648a78: the record of the menu "Post Menu", which the end of a game
+// goes to (gameloop.cpp gives its name to SetGameMenu: the address of the
+// record). Its two last functions are netsock_Nop, an empty function.
+void Unknown4e7dd0(void);                                    // 0x4e7dd0 (mnustats.cpp)
+extern "C" void netsock_Nop(void *msg);                      // 0x5beac0 (netsock.cpp)
+MENUREC g_PostMenuRec = {                                    // 0x648a78
+    "Post Menu", (int)Unknown4e7dd0, (int)menus_PostStart, 0,
+    (void (*)(void))netsock_Nop, (int)netsock_Nop, "no menu"
 };

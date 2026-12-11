@@ -607,7 +607,7 @@ void loadgame_play(BUTTONPRIM *b, int state)
             Unknown4b8fb0();
             if (g_Multiplayer == 0)
                 ApplyServerOptions();
-            SetGameMenu("Game Loop");
+            SetGameMenu(g_GameLoopRec.name);
             g_Menus.unknown = 1;
         }
     }
