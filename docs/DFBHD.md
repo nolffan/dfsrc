@@ -2769,6 +2769,31 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+* `(float)x` that many expressions use is a common term: VC6 keeps it in
+  a stack slot. A named local gives another schedule (`DrawIconCircle`
+  0x418810).
+* Calls that go to the end of the function through an `if`/`else if`
+  chain get retail's tail merges (cross jumps). A call with `return;`
+  after it does not get them (`DrawItem` 0x418ef0).
+* `if (lod) { call; return; } other;` gives the branch direction of
+  retail (`DrawItem`).
+* VC6 uses the slots of dead parameters for locals and temporaries.
+  `pitch = 90 - pitch;` puts the result in the slot of `pitch`
+  (`Map2DDrawModel` 0x41b060, `DrawModelParts` 0x41b9e0).
+* Three float values of a vertex as a struct (`MedVec q1`) in place of
+  three scalars give the larger frame of retail and its slots
+  (`DrawModelGpm` 0x41a110, `DrawModelParts`). The order of the members
+  sets the order of the slots.
+* For an array of 0x30-byte vertices, a pointer `w = &v[idx]` gives
+  retail's `add %edi,%eax`.
+* `scale / 256.0f` becomes a multiply by 1/256 that VC6 keeps in a
+  temporary outside the loop.
+* In `DrawMapPicture` (0x420d00), a byte pointer to the row with the
+  offset `* 0x1000` and `*(unsigned int *)(row + k * 4)` reads give code
+  near to retail. An `unsigned int *` row gives other registers and
+  more differences.
+* The order of the `case` labels sets which duplicate case body stays:
+  `DrawItem` needs `case 1` first and `case 3` in the middle.
 
 ## The translation units
 

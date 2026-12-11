@@ -1020,12 +1020,23 @@ MedColor g_Colors[23] = {
 void med_43d690(char *doc); // 0x43d690 (e07)
 void med_43d870(char *doc); // 0x43d870 (e07)
 
-/* A model of an item definition, as much as this file uses */
-typedef struct MedModelVert {
+/* The vertices of the three kinds of models */
+typedef struct MedVert2C {
     float x, y, z;
     char pad[0x2c - 0xc];
-} MedModelVert;
+} MedVert2C;
 
+typedef struct MedVert30 {
+    float x, y, z;
+    char pad[0x30 - 0xc];
+} MedVert30;
+
+typedef struct MedVert3C {
+    float x, y, z;
+    char pad[0x3c - 0xc];
+} MedVert3C;
+
+/* A model of an item definition, as much as this file uses */
 /* A primitive of a model: a list of triangles or a strip */
 typedef struct MedPrim {
     char pad0[8];
@@ -1079,9 +1090,9 @@ typedef struct MedModel {
     char pad20[0x64 - 0x20];
     int radius;             /* 0x64: 24.8 fixed point */
     char pad68[0x84 - 0x68];
-    void *parts;            /* 0x84 */
+    struct MedShape *parts; /* 0x84 */
     char pad88[0x8c - 0x88];
-    MedModelVert *verts;    /* 0x8c */
+    void *verts;            /* 0x8c: MedVert2C, MedVert30 or MedVert3C */
     MedLod *lod[3];         /* 0x90 */
 } MedModel;
 
@@ -1111,8 +1122,9 @@ static __inline int GetColor(int i)
     return c;
 }
 
-void DrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale);
-void DrawModelParts(int x, int y, int angle, int pitch, MedModel *m, void *parts, int color, int flags);
+void Map2DDrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale);
+struct MedShape;
+void DrawModelParts(int x, int y, int angle, int pitch, MedModel *m, struct MedShape *sh, int color, int scale);
 
 /* 0x418ef0 */
 void DrawItem(char *doc, int i, int sel)
@@ -1243,7 +1255,7 @@ void DrawItem(char *doc, int i, int sel)
         return;
     }
     if (lod) {
-        DrawModel(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].pitch, model, lod, color,
+        Map2DDrawModel(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].pitch, model, lod, color,
                   g_8c082c0[k].unk144);
         return;
     }
@@ -1479,6 +1491,219 @@ int FindColor(char *name)
     return 0;
 }
 
+/* 0x41a110 */
+/* near: mode 1 swaps esi and edi (idx and the vertices), and retail pushes
+ * the arguments of the first DrawLine3 between the stores of p1.x and p1.y.
+ * A pointer for the strip (t = idx) is worse */
+void DrawModelGpm(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale)
+{
+    MedVec p1, q1, p0, p2, q2;
+    float a0, b0, d0;
+    MedVert2C *v;
+    int i;
+
+    if (!scale)
+        scale = 0x10000;
+    if (mode == 0) {
+        v = (MedVert2C *)m->verts + first;
+        for (i = 0; i < count; i += 3) {
+            a0 = v[idx[i]].z;
+            b0 = -v[idx[i]].y;
+            d0 = -v[idx[i]].x;
+            q1.x = v[idx[i + 1]].z;
+            q1.y = -v[idx[i + 1]].y;
+            q1.z = -v[idx[i + 1]].x;
+            q2.x = v[idx[i + 2]].z;
+            q2.y = -v[idx[i + 2]].y;
+            q2.z = -v[idx[i + 2]].x;
+            p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+            p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+            p1.x = (-(q1.x * s1 * s2) - q1.y * s1 * c2 - q1.z * c1) * (scale / 256.0f) + x;
+            p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+            p2.x = (-(q2.x * s1 * s2) - q2.y * s1 * c2 - q2.z * c1) * (scale / 256.0f) + x;
+            p2.y = ((q2.x * s2 + q2.y * c2) * c1 - q2.z * s1) * (scale / 256.0f) + y;
+            if (p0.x != p1.x || p0.y != p1.y)
+                DrawLine3(&p0.x, &p1.x, color);
+            if (p1.x != p2.x || p1.y != p2.y)
+                DrawLine3(&p1.x, &p2.x, color);
+            if (p2.x != p0.x || p2.y != p0.y)
+                DrawLine3(&p2.x, &p0.x, color);
+        }
+    } else if (mode == 1) {
+        v = (MedVert2C *)m->verts + first;
+        a0 = v[idx[0]].z;
+        b0 = -v[idx[0]].y;
+        d0 = -v[idx[0]].x;
+        q1.x = v[idx[1]].z;
+        q1.y = -v[idx[1]].y;
+        q1.z = -v[idx[1]].x;
+        p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+        p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+        p1.x = ((q1.y * c2 - q1.x * s2) * s1 - q1.z * c1) * (scale / 256.0f) + x;
+        p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+        DrawLine3(&p0.x, &p1.x, color);
+        for (i = 2; i < count; i++) {
+            if (idx[2] != idx[1] && idx[1] != idx[0] && idx[0] != idx[2]) {
+                a0 = v[idx[2]].z;
+                b0 = -v[idx[2]].y;
+                d0 = -v[idx[2]].x;
+                p2.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+                p2.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+                DrawLine3(&p2.x, &p1.x, color);
+                DrawLine3(&p2.x, &p0.x, color);
+                p0 = p1;
+                p1 = p2;
+            }
+            idx++;
+        }
+    }
+}
+
+/* 0x41a630 */
+void DrawModelGps(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale)
+{
+    MedVec p1, q1, p0, p2, q2;
+    float a0, b0, d0;
+    MedVert30 *v, *w;
+    int i;
+
+    if (!scale)
+        scale = 0x10000;
+    if (mode == 0) {
+        v = (MedVert30 *)m->verts + first;
+        for (i = 0; i < count; i += 3) {
+            w = &v[idx[i]];
+            a0 = w->z;
+            b0 = -w->y;
+            d0 = -w->x;
+            w = &v[idx[i + 1]];
+            q1.x = w->z;
+            q1.y = -w->y;
+            q1.z = -w->x;
+            w = &v[idx[i + 2]];
+            q2.x = w->z;
+            q2.y = -w->y;
+            q2.z = -w->x;
+            p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+            p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+            p1.x = (-(q1.x * s1 * s2) - q1.y * s1 * c2 - q1.z * c1) * (scale / 256.0f) + x;
+            p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+            p2.x = (-(q2.x * s1 * s2) - q2.y * s1 * c2 - q2.z * c1) * (scale / 256.0f) + x;
+            p2.y = ((q2.x * s2 + q2.y * c2) * c1 - q2.z * s1) * (scale / 256.0f) + y;
+            if (p0.x != p1.x || p0.y != p1.y)
+                DrawLine3(&p0.x, &p1.x, color);
+            if (p1.x != p2.x || p1.y != p2.y)
+                DrawLine3(&p1.x, &p2.x, color);
+            if (p2.x != p0.x || p2.y != p0.y)
+                DrawLine3(&p2.x, &p0.x, color);
+        }
+    } else if (mode == 1) {
+        v = (MedVert30 *)m->verts + first;
+        w = &v[idx[0]];
+        a0 = w->z;
+        b0 = -w->y;
+        d0 = -w->x;
+        w = &v[idx[1]];
+        q1.x = w->z;
+        q1.y = -w->y;
+        q1.z = -w->x;
+        p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+        p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+        p1.x = ((q1.y * c2 - q1.x * s2) * s1 - q1.z * c1) * (scale / 256.0f) + x;
+        p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+        DrawLine3(&p0.x, &p1.x, color);
+        for (i = 2; i < count; i++) {
+            if (idx[2] != idx[1] && idx[1] != idx[0] && idx[0] != idx[2]) {
+                w = &v[idx[2]];
+                a0 = w->z;
+                b0 = -w->y;
+                d0 = -w->x;
+                p2.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+                p2.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+                DrawLine3(&p2.x, &p1.x, color);
+                DrawLine3(&p2.x, &p0.x, color);
+                p0 = p1;
+                p1 = p2;
+            }
+            idx++;
+        }
+    }
+}
+
+/* 0x41ab40 */
+void DrawModelGpp(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale)
+{
+    MedVec p1, q1, p0, p2, q2;
+    float a0, b0, d0;
+    MedVert3C *v, *w;
+    int i;
+
+    if (!scale)
+        scale = 0x10000;
+    if (mode == 0) {
+        v = (MedVert3C *)m->verts + first;
+        for (i = 0; i < count; i += 3) {
+            w = &v[idx[i]];
+            a0 = w->y;
+            b0 = -w->z;
+            d0 = -w->x;
+            w = &v[idx[i + 1]];
+            q1.x = w->y;
+            q1.y = -w->z;
+            q1.z = -w->x;
+            w = &v[idx[i + 2]];
+            q2.x = w->y;
+            q2.y = -w->z;
+            q2.z = -w->x;
+            p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+            p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+            p1.x = (-(q1.x * s1 * s2) - q1.y * s1 * c2 - q1.z * c1) * (scale / 256.0f) + x;
+            p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+            p2.x = (-(q2.x * s1 * s2) - q2.y * s1 * c2 - q2.z * c1) * (scale / 256.0f) + x;
+            p2.y = ((q2.x * s2 + q2.y * c2) * c1 - q2.z * s1) * (scale / 256.0f) + y;
+            if (p0.x != p1.x || p0.y != p1.y)
+                DrawLine3(&p0.x, &p1.x, color);
+            if (p1.x != p2.x || p1.y != p2.y)
+                DrawLine3(&p1.x, &p2.x, color);
+            if (p2.x != p0.x || p2.y != p0.y)
+                DrawLine3(&p2.x, &p0.x, color);
+        }
+    } else if (mode == 1) {
+        v = (MedVert3C *)m->verts + first;
+        w = &v[idx[0]];
+        a0 = w->y;
+        b0 = -w->z;
+        d0 = -w->x;
+        w = &v[idx[1]];
+        q1.x = w->y;
+        q1.y = -w->z;
+        q1.z = -w->x;
+        p0.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+        p0.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+        p1.x = ((q1.y * c2 - q1.x * s2) * s1 - q1.z * c1) * (scale / 256.0f) + x;
+        p1.y = ((q1.x * s2 + q1.y * c2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+        DrawLine3(&p0.x, &p1.x, color);
+        for (i = 2; i < count; i++) {
+            if (idx[2] != idx[1] && idx[1] != idx[0] && idx[0] != idx[2]) {
+                w = &v[idx[2]];
+                a0 = w->y;
+                b0 = -w->z;
+                d0 = -w->x;
+                p2.x = (-(a0 * s1 * s2) - b0 * s1 * c2 - d0 * c1) * (scale / 256.0f) + x;
+                p2.y = ((a0 * s2 + b0 * c2) * c1 - d0 * s1) * (scale / 256.0f) + y;
+                DrawLine3(&p2.x, &p1.x, color);
+                DrawLine3(&p2.x, &p0.x, color);
+                p0 = p1;
+                p1 = p2;
+            }
+            idx++;
+        }
+    }
+}
+
 void DrawModelGpm(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
                   unsigned short *idx, int count, int mode, int first, int color, int scale);
 void DrawModelGps(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
@@ -1488,7 +1713,8 @@ void DrawModelGpp(int x, int y, float c1, float s1, float c2, float s2, MedModel
 void DrawModelLists(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale);
 
 /* 0x41b060 */
-void DrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale)
+/* near: retail does the fcos of angle before the test of lod->parts */
+void Map2DDrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale)
 {
     float c2, s1, c1, s2;
     double r;
@@ -1564,6 +1790,8 @@ void DrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int
 }
 
 /* 0x41b420 */
+/* near: retail keeps lists in esi and reads *lists again (ours keeps *lists
+ * in a register), thus other registers and ebx saved late */
 void DrawModelLists(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale)
 {
     float s1, c1, c2, s2;
@@ -1707,5 +1935,90 @@ void DrawTile(void *list, int i)
         v += step;
         v2 -= step;
         row += MED_BMP(med_425ae0())->w;
+    }
+}
+
+/* A vertex of a part (8 bytes, 8.8 fixed point) */
+typedef struct MedPartVert {
+    short x, y, z, pad;
+} MedPartVert;
+
+/* A face of a part (0x2c bytes) */
+typedef struct MedPartFace {
+    short idx[3];
+    char pad6[0x2c - 6];
+} MedPartFace;
+
+/* A part (0x80 bytes) */
+typedef struct MedShapePart {
+    char pad0[8];
+    MedPartVert *verts;     /* 0x8 */
+    int nfaces;             /* 0xc */
+    MedPartFace *faces;     /* 0x10 */
+    char pad14[0x80 - 0x14];
+} MedShapePart;
+
+/* The parts of a model (model+0x84) */
+typedef struct MedShape {
+    char pad0[0x48];
+    int nparts;             /* 0x48 */
+    MedShapePart *parts;    /* 0x4c */
+} MedShape;
+
+/* 0x41b9e0 */
+/* near: retail loads c1 and s1 before q0.z and q1.z (the order of the
+ * operands of the two products does not change it), and the fcos before
+ * the shl of nparts */
+void DrawModelParts(int x, int y, int angle, int pitch, MedModel *m, MedShape *sh, int color, int scale)
+{
+    float s2, c2;
+    MedVec p1, p0, p2, q0, q1;
+    float c1, s1;
+    MedVec q2;
+    double r;
+    MedShapePart *e;
+    MedPartFace *f;
+    int k;
+
+    if (!sh) {
+        DrawIconCross(x, y, angle, 10.0f, 0xff0000);
+        return;
+    }
+    if (!scale)
+        scale = 0x10000;
+    r = -angle * (3.14159 / 180.0);
+    c1 = (float)cos(r);
+    s1 = (float)sin(r);
+    r = (90 - pitch) * (3.14159 / 180.0);
+    c2 = (float)cos(r);
+    s2 = (float)sin(r);
+    for (e = sh->parts; e < sh->parts + sh->nparts; e++) {
+        f = e->faces;
+        for (k = 0; k < e->nfaces; k++) {
+            if (f->idx[0] != f->idx[1] && f->idx[1] != f->idx[2] && f->idx[2] != f->idx[0]) {
+                q0.x = e->verts[f->idx[0]].x / 256.0f;
+                q0.z = e->verts[f->idx[0]].y / 256.0f;
+                q0.y = e->verts[f->idx[0]].z / -256.0f;
+                p0.x = (-(q0.x * s2 * s1) - q0.y * c2 * s1 - q0.z * c1) * (scale / 256.0f) + x;
+                p0.y = ((q0.y * c2 + q0.x * s2) * c1 - q0.z * s1) * (scale / 256.0f) + y;
+                q1.x = e->verts[f->idx[1]].x / 256.0f;
+                q1.z = e->verts[f->idx[1]].y / 256.0f;
+                q1.y = e->verts[f->idx[1]].z / -256.0f;
+                p1.x = (-(q1.x * s2 * s1) - q1.y * c2 * s1 - q1.z * c1) * (scale / 256.0f) + x;
+                p1.y = ((q1.y * c2 + q1.x * s2) * c1 - q1.z * s1) * (scale / 256.0f) + y;
+                q2.x = e->verts[f->idx[2]].x / 256.0f;
+                q2.z = e->verts[f->idx[2]].y / 256.0f;
+                q2.y = e->verts[f->idx[2]].z / -256.0f;
+                p2.x = (-(q2.x * s2 * s1) - q2.y * c2 * s1 - q2.z * c1) * (scale / 256.0f) + x;
+                p2.y = ((q2.y * c2 + q2.x * s2) * c1 - q2.z * s1) * (scale / 256.0f) + y;
+                if (p0.x != p1.x || p0.y != p1.y)
+                    DrawLine3(&p0.x, &p1.x, color);
+                if (p1.x != p2.x || p1.y != p2.y)
+                    DrawLine3(&p1.x, &p2.x, color);
+                if (p2.x != p0.x || p2.y != p0.y)
+                    DrawLine3(&p2.x, &p0.x, color);
+            }
+            f++;
+        }
     }
 }
