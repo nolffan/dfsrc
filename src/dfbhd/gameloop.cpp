@@ -3201,7 +3201,11 @@ void StartMission(int restart)
     char script[0x80];
     char mus[0x100];
     char line[0x100];
-    char hdr[0x68];
+#ifdef DFSRC_MODERN
+    char hdr[0x268];    /* a MAPHEADER (docs/RETAIL_BUGS.md) */
+#else
+    char hdr[0x68];     /* retail: too small for ReadMapHeader */
+#endif
     char buf[0x100];
     char load[0x428];
 
