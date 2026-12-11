@@ -8419,8 +8419,10 @@ dfbhdmed.exe	sub_43de90
 dfbhdmed.exe	sub_43df50
 dfbhdmed.exe	sub_43e030
 dfbhdmed.exe	sub_43e0f0
+dfbhdmed.exe	sub_43e260
 dfbhdmed.exe	sub_43e3d0
 dfbhdmed.exe	sub_43e4d0
+dfbhdmed.exe	sub_43e510
 dfbhdmed.exe	sub_43e6d0
 dfbhdmed.exe	sub_43e7a0
 dfbhdmed.exe	sub_43e880
@@ -8432,6 +8434,8 @@ dfbhdmed.exe	sub_43ede0
 dfbhdmed.exe	sub_43ee50
 dfbhdmed.exe	sub_43eeb0
 dfbhdmed.exe	sub_43f090
+dfbhdmed.exe	sub_43f760
+dfbhdmed.exe	sub_43fae0
 dfbhdmed.exe	sub_4400a0
 dfbhdmed.exe	sub_4400e0
 dfbhdmed.exe	sub_440140

@@ -881,6 +881,13 @@ Source: `src/dfbhdmed/`.
   same buffer, and then tests only the first byte of the buffer. The
   message "No Items assigned to Blink Groups" is written to the buffer
   but never shown.
+* `ObjectSwitcherDlgProc` (0x43fae0, misedit.c, the dialog "Mis Object
+  Switcher"): the loops over the items stop at `numitems - 1`. The last
+  item is not in the list "Objects" and is never replaced.
+* `ObjectSwitcherDlgProc`: to find the selected items, the code tests
+  `sel[i] != 0`, with `i` the index of the item. `sel` is the list of the
+  indices of the selected items, thus the test does not tell if item `i`
+  is selected. The flag of the item (`flags & 2`) is the correct test.
 
 * `View3DDrag` (0x44fd50, `view3dwnd.c`) and the drag with the CTRL key in
   `View3DProc` (0x451340) give the pitch of the camera in degrees to
