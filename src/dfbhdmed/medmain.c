@@ -134,7 +134,10 @@ typedef struct MED {
     HWND view3d;                /* +0x60 0x84983e0 */
     char unknown64[0x70 - 0x64];
     HMENU menu;                 /* +0x70 0x84983f0 */
-    char unknown74[0x108 - 0x74];
+    char unknown74[0x7c - 0x74];
+    int unit;                   /* +0x7c 0x84983fc the width unit of the floater */
+    int unith;                  /* +0x80 0x8498400 the height unit of the floater */
+    char unknown84[0x108 - 0x84];
     HGDIOBJ f108;               /* +0x108 */
     char unknown10c[0x7581a0 - 0x10c];
     HWND list;                  /* +0x7581a0 0x8bf0520 */
@@ -151,7 +154,15 @@ typedef struct MED {
     int saved[(0x76cb50 - 0x764cd0) / 4]; /* +0x764cd0 the saved selection */
     MEDLIST undo[2];            /* +0x76cb50 0x8c04ed0 the undo lists */
     int f76cb78[2];             /* +0x76cb78 0x8c04ef8 the tiles of the pages */
-    char unknown76cb80[0x76cba4 - 0x76cb80];
+    HWND bccw;                  /* +0x76cb80 0x8c04f00 the buttons of the floater */
+    HWND bcw;                   /* +0x76cb84 0x8c04f04 */
+    HWND bfh;                   /* +0x76cb88 0x8c04f08 */
+    HWND bfv;                   /* +0x76cb8c 0x8c04f0c */
+    HWND brst;                  /* +0x76cb90 0x8c04f10 */
+    HWND bfloater;              /* +0x76cb94 0x8c04f14 */
+    HWND bload;                 /* +0x76cb98 0x8c04f18 */
+    HWND bsave;                 /* +0x76cb9c 0x8c04f1c */
+    HWND bclr;                  /* +0x76cba0 0x8c04f20 */
     HWND listbox[2];            /* +0x76cba4 0x8c04f24 */
     char tileinfo[2][64];       /* +0x76cbac 0x8c04f2c */
     char tilestrip[2][64];      /* +0x76cc2c 0x8c04fac */
@@ -1914,4 +1925,139 @@ void med_RotateGroup(MED *med, int angle, int ground, int neg)
         InvalidateRect(g_84983e0, NULL, TRUE);
     InvalidateRect(g_84983d8, NULL, FALSE);
     med_448c70(&g_8bf0524);
+}
+
+/* Makes the buttons and lists of the floater and the tab control. For each
+   button with an image "up", the button is an owner-draw button. */
+// 0x42c220 (the list splits it at 0x42c8dc, 0x42c94a, 0x42c987 and 0x42c9b6)
+HWND __stdcall med_CreateFloater(RECT rc)
+{
+    INITCOMMONCONTROLSEX icc;
+    TCITEM tci;
+    HWND tab;
+    int w = g_8498380.unit;
+    int h = g_8498380.unith;
+    int x = w + 6;
+    int y = h * 27 + (h >> 1) + 0x15;
+    int bh;
+    int style;
+    int x2, x3;
+
+    med_420bc0(&g_8498380.images[0]);
+    med_420bc0(&g_8498380.images[1]);
+    if (!med_420800(&g_8498380.images[0], "back_up.pcx")) {
+        if (med_420800(&g_8498380.images[1], "back_dn.pcx"))
+            med_420800(&g_8498380.images[1], "back_up.pcx");
+    }
+
+    med_420bc0(&g_8498380.images[2]);
+    med_420bc0(&g_8498380.images[3]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[2], "ccw_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[3], "ccw_dn.pcx"))
+            med_420800(&g_8498380.images[3], "ccw_up.pcx");
+    }
+    bh = h * 7 / 4 - h / 2;
+    g_8498380.bccw = CreateWindowExA(0, "button", "CCW", style | 0x4c000000, x, y, w * 4, bh,
+        g_84983a0, (HMENU)0x8000, g_8498398, NULL);
+
+    med_420bc0(&g_8498380.images[4]);
+    med_420bc0(&g_8498380.images[5]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[4], "cw_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[5], "cw_dn.pcx"))
+            med_420800(&g_8498380.images[5], "cw_up.pcx");
+    }
+    g_8498380.bcw = CreateWindowExA(0, "button", "CW", style | 0x4c000000, w * 9 / 2 + x - 1, y, w * 4, bh,
+        g_84983a0, (HMENU)0x8001, g_8498398, NULL);
+
+    med_420bc0(&g_8498380.images[8]);
+    med_420bc0(&g_8498380.images[9]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[8], "fh_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[9], "fh_dn.pcx"))
+            med_420800(&g_8498380.images[9], "fh_up.pcx");
+    }
+    x2 = w * 9 + x - 1;
+    g_8498380.bfh = CreateWindowExA(0, "button", "FH", style | 0x4c000000, x2, y, w * 4, bh,
+        g_84983a0, (HMENU)0x8002, g_8498398, NULL);
+
+    med_420bc0(&g_8498380.images[6]);
+    med_420bc0(&g_8498380.images[7]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[6], "fv_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[7], "fv_dn.pcx"))
+            med_420800(&g_8498380.images[7], "fv_up.pcx");
+    }
+    g_8498380.bfv = CreateWindowExA(0, "button", "FV", style | 0x4c000000, w * 27 / 2 + x - 2, y, w * 4, bh,
+        g_84983a0, (HMENU)0x8003, g_8498398, NULL);
+
+    med_420bc0(&g_8498380.images[10]);
+    med_420bc0(&g_8498380.images[11]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[10], "rst_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[11], "rst_dn.pcx"))
+            med_420800(&g_8498380.images[11], "rst_up.pcx");
+    }
+    x3 = w * 18 + x - 2;
+    g_8498380.brst = CreateWindowExA(0, "button", "RST", style | 0x4c000000, x3, y, w * 4, bh,
+        g_84983a0, (HMENU)0x8004, g_8498398, NULL);
+
+    med_420bc0(&g_8498380.images[12]);
+    med_420bc0(&g_8498380.images[13]);
+    style = 0;
+    if (!med_420800(&g_8498380.images[12], "sldop_up.pcx")) {
+        style = BS_OWNERDRAW;
+        if (med_420800(&g_8498380.images[13], "sldop_dn.pcx"))
+            med_420800(&g_8498380.images[13], "sldop_up.pcx");
+    }
+    g_8498380.bfloater = CreateWindowExA(0, "button", "Floater", style | 0x4c000000, w * 15 + x - 2,
+        y - h * 6 / 2 + 1, w * 9, bh, g_84983a0, (HMENU)0x8005, g_8498398, NULL);
+
+    g_8498380.bsave = CreateWindowExA(0, "button", med_444c60("Med Selection", "SAVE"), 0x4c000000,
+        x, y - h * 3 / 2, w * 9 - 5, bh, g_84983a0, (HMENU)0x8007, g_8498398, NULL);
+    g_8498380.bload = CreateWindowExA(0, "button", med_444c60("Med Selection", "LOAD"), 0x4c000000,
+        x2, y - h * 3 / 2, w * 9 - 5, bh, g_84983a0, (HMENU)0x8008, g_8498398, NULL);
+    g_8498380.bclr = CreateWindowExA(0, "button", med_444c60("Med Selection", "CLR"), 0x4c000000,
+        x3, y - h * 3 / 2, w * 4, bh, g_84983a0, (HMENU)0x8009, g_8498398, NULL);
+
+    g_8498380.listbox[0] = CreateWindowExA(0, "listbox", "", 0x44200011, x - 1, h * 3 / 2 + y, w * 24, 1000,
+        g_84983a0, (HMENU)0x800c, g_8498398, NULL);
+    SendMessageA(g_8498380.listbox[0], LB_SETITEMHEIGHT, 0, 0x44);
+    g_8498380.listbox[1] = CreateWindowExA(0, "listbox", "", 0x44200011, x - 1, h * 3 / 2 + y, w * 24, 1000,
+        g_84983a0, (HMENU)0x800d, g_8498398, NULL);
+    SendMessageA(g_8498380.listbox[1], LB_SETITEMHEIGHT, 0, 0x44);
+
+    icc.dwICC = ICC_BAR_CLASSES | ICC_TAB_CLASSES;
+    icc.dwSize = sizeof(icc);
+    InitCommonControlsEx(&icc);
+    tab = CreateWindowExA(0, "SysTabControl32", "", 0x50000000, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
+        g_84983a0, NULL, g_8498398, NULL);
+    if (!tab)
+        return tab;
+    MoveWindow(tab, rc.left, rc.top, rc.right, rc.bottom, TRUE);
+    SendMessageA(tab, 0x1331, 0, 1);
+    tci.mask = TCIF_TEXT;
+    tci.iImage = -1;
+    tci.pszText = med_444c60("Med Selection", "INFO");
+    if (SendMessageA(tab, TCM_INSERTITEM, 0, (LPARAM)&tci) == -1) {
+        DestroyWindow(tab);
+        return NULL;
+    }
+    tci.pszText = med_444c60("Med Selection", "THUMBNAIL");
+    if (SendMessageA(tab, TCM_INSERTITEM, 1, (LPARAM)&tci) == -1) {
+        DestroyWindow(tab);
+        return NULL;
+    }
+    tci.pszText = "Tiler";
+    if (SendMessageA(tab, TCM_INSERTITEM, 2, (LPARAM)&tci) == -1) {
+        DestroyWindow(tab);
+        return NULL;
+    }
+    return tab;
 }
