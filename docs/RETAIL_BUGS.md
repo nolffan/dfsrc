@@ -958,6 +958,21 @@ Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
   127 dialogs writes past the end of the name table (128 names of 32
   bytes; name 0 is "null").
 
+* `DrawGpmModel` (0x448f50), `DrawGpmModel2` (0x449b50) and
+  `View3DDrawModel` (0x44be60) do not read the indices of the second list
+  of records from its first record: they go on from the end of the first
+  list. The lines are correct only when the second list follows the first
+  in memory. `DrawGpmModel3` (0x44ca50) reads the indices of each record
+  from the record.
+* `DrawGpmModel2` (0x449b50) replaces `obj` with the first object of the
+  model and then uses it without a test for NULL.
+* `DrawGpmModel` (0x448f50) calls the height of the ground (0x424f90) and
+  does not use the result.
+* `DrawSelAxes` (0x447ff0) puts the arrow heads at offsets that come from
+  the position of the item (`(x + 0x10000) / 256`, `(y - 0x10000) / 256`),
+  not at fixed offsets. Far from the origin of the view, the arrow heads
+  are not at the ends of the axes (probably the intent was 0x10000 / 256).
+
 ### The second copies of the C library
 
 Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.

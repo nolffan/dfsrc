@@ -2663,6 +2663,32 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   ebp,esp; and $-8,esp`). Retail's copy of the `CWaveTables`
   constructor in the editor (0x451a00) has no alignment: write `sin(a)`
   two times, VC6 then keeps the value in an 8-byte temporary slot.
+* (dfbhdmed, w07) The 3D view functions of `view3d.c` compute `sin(yaw)`
+  and `cos(yaw)` two times: first into locals `s` and `c` for the
+  origin of the camera (`ax`, `az`), then again as `sinyaw = sin(yaw)`
+  just before `sin(pitch)`. VC6 joins the two (a common subexpression):
+  retail then has `fsin; fld %st(0)` (one copy stays on the x87 stack)
+  and a copy of the cosine through an integer register (`mov m,%eax;
+  mov %eax,m2`) at the late assignment (`DrawSelAxes` 0x447ff0,
+  `DrawItemCylinder` 0x446bf0).
+* (dfbhdmed, w07) The centre of the view as `int cx = v->width >> 1`
+  and the scale as the expression `zoom * (1.0f / 65536.0f)` in each use
+  give retail's `fildl` of the int and of the zoom at the first use
+  (`fiaddl` when the value is used one time). Float locals `cx`, `scale`
+  computed at the start do not.
+* (dfbhdmed, w07) A vertex transform written as `p.z = f(vb[idx[k]].x,
+  ...)` in three statements computes the address of the vertex three
+  times (the float stores can alias `idx`); retail has one computation:
+  use a local pointer `q = &vb[idx[k]]` (`DrawGpmModel` 0x448f50).
+* (dfbhdmed, w07) VC6 changes the operand order of `a * b * c` (two
+  globals and one memory operand) by the context. In one function
+  retail has other orders for the same expression of each point; no
+  source order gives all of them (`DrawGpmModel` 0x448f50).
+* (dfbhdmed, w07) For a long function of x87 code with many common
+  subexpressions, a small symbolic x87 tracer (follow `fld`/`fst`/
+  `fmul`... on names of the stack slots) gives the expressions of the
+  arguments of each call; it gave the 12 edges of `DrawModelMarks`
+  (0x44aaa0) in their order.
 * (dfbhdmed, e12) In inline assembler, `pusha` and `popa` give the
   16-bit forms (`66 60`); retail's `60`/`61` are `pushad`/`popad`.
 * (dfbhdmed, e12) `x * sin(a) * 1.5e-05f` multiplies by a double constant
