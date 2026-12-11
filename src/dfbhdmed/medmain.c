@@ -320,6 +320,38 @@ int med_444450(void *prefs, const char *name);             // 0x444450 loads the
 void med_430a80(MED *med);                                 // 0x430a80 (e08) uses the preferences
 void *med_444cb0(void);                                    // 0x444cb0
 void med_443ee0(void);                                     // 0x443ee0
+void med_436680(MEDPAGE *pg);                              // 0x436680 clears a page
+extern float g_8498304;     /* 0x8498304 */
+extern float g_8498308;     /* 0x8498308 */
+extern float g_849830c;     /* 0x849830c */
+extern int g_8498310;       /* 0x8498310 */
+extern int g_8498314;       /* 0x8498314 */
+extern int g_8498318;       /* 0x8498318 */
+extern MEDIMAGE g_849834c;  /* 0x849834c */
+extern char g_568094[];     /* 0x568094 the title of the main window */
+extern HWND g_5fe73c;       /* 0x5fe73c the main window (for the PFF code) */
+extern int g_84983d4;       /* 0x84983d4 */
+extern HWND g_84983e4;      /* 0x84983e4 */
+extern HMENU g_84983f8;     /* 0x84983f8 the item menu */
+extern char g_8c05454[];    /* 0x8c05454 */
+extern HBITMAP g_8498488;   /* 0x8498488 the DIB of the map */
+extern void *g_849848c;     /* 0x849848c the bits of the DIB */
+extern BITMAPINFO g_8498490;/* 0x8498490 */
+extern char g_8bec4fc[];    /* 0x8bec4fc */
+extern char g_84988b8[];    /* 0x84988b8 */
+LRESULT CALLBACK med_4266e0(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp); // 0x4266e0 the window procedure
+HWND med_41f890(int x, int y, int w, int h);              // 0x41f890 makes the map window
+HWND med_41f700(int x, int y, int w, int h);              // 0x41f700
+HWND med_41f7d0(int x, int y, int w, int h);              // 0x41f7d0 makes the 3D view
+HWND __stdcall med_CreateFloater(RECT rc);
+void med_421e70(void *a);                                  // 0x421e70
+void med_44f7d0(void *a, void *b, HINSTANCE hinst, HWND parent, int x, int y, int w, int h); // 0x44f7d0
+void med_443910(int a);                                    // 0x443910
+int med_423900(const char *name, int key);                 // 0x423900 loads items.def
+void med_423b00(void *text);                               // 0x423b00
+void med_444940(void *a, void *b);                         // 0x444940
+void med_444a10(void *a);                                  // 0x444a10
+void med_423b90(int key);                                  // 0x423b90
 int med_43eb50(MEDPAGE *pg, int x, int y);                 // 0x43eb50 the height of the ground
 void med_425070(void *tile);                               // 0x425070 turns a tile
 void med_424fe0(void *tile);                               // 0x424fe0 turns a tile
@@ -2234,4 +2266,153 @@ void med_Init(MED *med, HINSTANCE hinst, HINSTANCE prev, char *cmdline, int show
     if (!SendMessageA(med->list, 0x132f, 0, 0))
         InvalidateRect(med->view3d, NULL, TRUE);
     InvalidateRect(med->hwnd, NULL, TRUE);
+}
+
+/* The surface of the map for med_444940. */
+typedef struct MEDSURF {
+    int w;
+    int h;
+    int pitch;
+    void *bits;
+    void *f10;
+} MEDSURF;
+
+// 0x42a290 (the list splits it at 0x42a840)
+// near: the same code; the registers and the order of some loads differ
+// (retail stores 0 in fname with an immediate value).
+void med_CreateMainWindow(HINSTANCE hinst, char *cmdline)
+{
+    WNDCLASSEX wc;
+    MEDSURF surf;
+    RECT r;
+    RECT rc2;
+    RECT rc;
+    char fname[1] = "";
+    HDC hdc;
+    int w, h;
+
+    med_436680(&g_38a25a0[0]);
+    g_849833c = 1;
+    med_436680(&g_38a25a0[1]);
+    g_849833c = 0;
+    g_8498318 = 0;
+    g_8498314 = 0;
+    g_8498310 = 0;
+    g_8498300 = 0;
+    g_8498304 = -2.0f;
+    g_8498308 = 0.5f;
+    g_849830c = 0.001f;
+    g_849831c = 0;
+    g_8498320 = 0;
+    g_8498328 = 0;
+    g_8498330 = 1;
+    g_8498334 = 1;
+    g_8498338 = 0x20;
+    med_420bc0(&g_849834c);
+    strcpy(g_8498380.classname, "MissEd");
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = med_4266e0;
+    wc.cbClsExtra = 0;
+    wc.cbWndExtra = 0;
+    wc.hInstance = g_8498398;
+    wc.hIcon = LoadIconA(hinst, MAKEINTRESOURCE(0x1779));
+    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
+    wc.hbrBackground = GetStockObject(LTGRAY_BRUSH);
+    wc.lpszMenuName = NULL;
+    wc.lpszClassName = g_8498380.classname;
+    wc.hIconSm = LoadIconA(hinst, MAKEINTRESOURCE(0x1779));
+    RegisterClassExA(&wc);
+    g_84983f0 = LoadMenuA(hinst, "MenuMainWindow");
+    med_SetMainMenuTexts(g_84983f0);
+    DeleteMenu(g_84983f0, 0x9c45, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, GetMenuItemCount(g_84983f0) - 1, MF_BYPOSITION);
+    DeleteMenu(g_84983f0, 0xe8, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c53, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c4d, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c52, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c54, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c50, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c51, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x7b, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c45, MF_BYCOMMAND);
+    DeleteMenu(g_84983f0, 0x9c4b, MF_BYCOMMAND);
+    g_84983a0 = CreateWindowExA(0, g_8498380.classname, "Mission Editor", 0x11cf0000, CW_USEDEFAULT,
+        CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, NULL, g_84983f0, hinst, NULL);
+    if (fname) {
+        if (fname[0])
+            sprintf(g_568094, med_444c60("Dialog Message", "DFMED_TITLE_PLUS_FNAME"),
+                med_444c60("Dialog Message", "CONSUMER"), "2.06b", fname);
+        else
+            sprintf(g_568094, med_444c60("Dialog Message", "DFMED_TITLE"),
+                med_444c60("Dialog Message", "CONSUMER"), "2.06b");
+    }
+    SendMessageA(g_84983a0, WM_SETTEXT, 0, (LPARAM)g_568094);
+    g_5fe73c = g_84983a0;
+    g_84983d4 = 1;
+    ShowWindow(g_84983a0, SW_MAXIMIZE);
+    GetClientRect(g_84983a0, &rc);
+    g_84983d8 = med_41f890(g_8498380.unit * 27, g_8498380.unith * 3 - 15, rc.right - g_8498380.unit,
+        rc.bottom - g_8498380.unith / 2 - 15);
+    g_84983e4 = med_41f700(g_8498380.unit * 27, g_8498380.unith / 2, g_8498380.unit * 60,
+        g_8498380.unith / 8 + g_8498380.unith * 2);
+    r.left = g_8498380.unit;
+    r.top = g_8498380.unith * 24;
+    r.right = g_8498380.unit * 26 - 6;
+    r.bottom = rc.bottom - g_8498380.unith / 2 - 1;
+    g_8bf0520 = med_CreateFloater(r);
+    med_421e70(g_8c05454);
+    GetWindowRect(g_8498380.listbox[0], &rc2);
+    MoveWindow(g_8498380.listbox[0], rc2.left, rc2.top - g_8498380.unith * 5 / 2 - 1, rc2.right - rc2.left - 1,
+        g_8498380.unith * 5 / 2 - rc2.top + r.bottom, FALSE);
+    GetWindowRect(g_8498380.listbox[1], &rc2);
+    MoveWindow(g_8498380.listbox[1], rc2.left, rc2.top - g_8498380.unith * 5 / 2 - 1, rc2.right - rc2.left - 1,
+        g_8498380.unith * 5 / 2 - rc2.top + r.bottom, FALSE);
+    g_84983e0 = med_41f7d0(r.left + 2, r.top + 25, r.right + 5, r.bottom + 4);
+    SetForegroundWindow(g_84983e0);
+    SetFocus(g_84983a0);
+    SetTimer(g_84983a0, 1, 600000, NULL);
+    g_84983f4 = LoadMenuA(hinst, "MouseMenu");
+    g_84983f4 = GetSubMenu(g_84983f4, 0);
+    med_SetMouseMenuTexts(g_84983f4);
+    g_84983f8 = LoadMenuA(hinst, "MouseMenuItem");
+    g_84983f8 = GetSubMenu(g_84983f8, 0);
+    med_SetItemMenuTexts(g_84983f8);
+    DeleteMenu(g_84983f8, 0x7d, MF_BYCOMMAND);
+    DeleteMenu(g_84983f8, 0x9c53, MF_BYCOMMAND);
+    med_CheckMenus();
+    med_44f7d0(&g_8bf0524, g_8498220, g_8498398, g_84983a0, g_8498380.unit * 27 - 4, g_8498380.unith * 3,
+        rc.right - g_8498380.unit * 28 + 1, rc.bottom - g_8498380.unith * 3 - g_8498380.unith / 2);
+    GetClientRect(g_84983d8, &rc);
+    w = (rc.right - rc.left + 16) & 0xfffff0;
+    h = rc.bottom - rc.top;
+    g_8498490.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    g_8498490.bmiHeader.biWidth = w;
+    g_8498490.bmiHeader.biHeight = -h;
+    g_8498490.bmiHeader.biPlanes = 1;
+    g_8498490.bmiHeader.biBitCount = 32;
+    g_8498490.bmiHeader.biCompression = BI_RGB;
+    g_8498490.bmiHeader.biSizeImage = 0;
+    g_8498490.bmiHeader.biXPelsPerMeter = 1000;
+    g_8498490.bmiHeader.biYPelsPerMeter = 1000;
+    g_8498490.bmiHeader.biClrUsed = 0;
+    g_8498490.bmiHeader.biClrImportant = 0;
+    hdc = GetDC(g_84983a0);
+    g_8498488 = CreateDIBSection(hdc, &g_8498490, DIB_RGB_COLORS, &g_849848c, NULL, 0);
+    ReleaseDC(g_84983a0, hdc);
+    if (!g_8498488)
+        MessageBoxA(g_84983a0, med_444c60("Dialog Message", "CANT_CREATE_DIB"), NULL, 0);
+    med_443910(0);
+    if (!med_423900("items.def", 0x2a5a8ead))
+        MessageBoxA(g_84983a0, med_444c60("Dialog Message", "CANT_LOAD_ITEMS_DEF"), NULL, 0);
+    else
+        med_423b00(g_8beb8c8);
+    surf.w = w;
+    surf.h = h;
+    surf.pitch = w * 4;
+    surf.bits = g_849848c;
+    surf.f10 = g_84988b8;
+    med_444940(g_8bec4fc, &surf);
+    med_444a10(g_8bec4fc);
+    med_423b90(0x2a5a8ead);
 }
