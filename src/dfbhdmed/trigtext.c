@@ -9,10 +9,10 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include "medmap.h"
 
 typedef void (*FillFn)(HWND combo);
 
-char *med_444c60(char *section, char *key);     /* 0x444c60 (textbin.c): a text */
 
 /* the functions that fill the combo boxes (trigdlg.c) */
 void med_435120(HWND combo);    /* 0x435120: the areas */
@@ -1187,30 +1187,6 @@ typedef struct MedCond {
     int x14;                    /* 0x14 */
 } MedCond;
 
-/* A dialog of the mission (0x20 bytes). */
-typedef struct MedDlg {
-    int x0;
-    char name[28];
-} MedDlg;
-
-/* The main object of the editor (only the fields of this file). */
-typedef struct MedWnd {
-    char pad0[0x76d0e4];
-    MedDlg *dlgs[1];            /* 0x76d0e4: by g_849833c */
-} MedWnd;
-
-/* A map (0x1951ec8 bytes; only the fields of this file). */
-typedef struct MedMap {
-    char pad0[0x1951e98];
-    unsigned char winGoals;     /* 0x1951e98: the critical sub goals to win */
-    unsigned char loseGoals;    /* 0x1951e99: the critical sub goals to lose */
-    char pad1951e9a[0x1951ec8 - 0x1951e9a];
-} MedMap;
-
-extern MedMap g_38a25a0[];      /* 0x38a25a0: the maps */
-
-MedWnd *med_425ae0(void);       /* 0x425ae0 (e07): the editor */
-extern int g_849833c;           /* 0x849833c: the current map */
 char g_568428[300];             /* 0x568428: the text of a condition or an action */
 
 /* 0x4331e0: the text of a condition (in g_568428). */
@@ -1561,7 +1537,7 @@ char *med_4331e0(MedCond *c, int nologic)
 char g_5682fc[300];             /* 0x5682fc: the text of the change of a property */
 
 /* The index of the value id in a list of names (0 if it is not there). */
-static int FindName(MedName *tab, int id)
+static __inline int FindName(MedName *tab, int id)
 {
     int i, n;
 
@@ -1932,4 +1908,582 @@ char *med_4343b0(MedAction *a)
         break;
     }
     return g_568554;
+}
+
+void med_43eae0(HWND combo, int value);    /* 0x43eae0: select the item of the value */
+
+/* 0x434e90: fill the combo boxes of the parameters of an action. */
+void med_434e90(HWND dlg, MedAction *a, FillFn *fill)
+{
+    HWND h0, h1, h2, h3;
+
+    h0 = GetDlgItem(dlg, g_4ab4a0[4]);
+    h1 = GetDlgItem(dlg, g_4ab4a0[5]);
+    h2 = GetDlgItem(dlg, g_4ab4a0[6]);
+    h3 = GetDlgItem(dlg, g_4ab4a0[7]);
+    SendMessageA(h0, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h1, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h2, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h3, CB_RESETCONTENT, 0, 0);
+    if (!fill[0]) {
+        EnableWindow(h0, FALSE);
+    } else {
+        EnableWindow(h0, TRUE);
+        fill[0](h0);
+        med_43eae0(h0, a->xc);
+    }
+    if (!fill[1]) {
+        EnableWindow(h1, FALSE);
+    } else {
+        EnableWindow(h1, TRUE);
+        fill[1](h1);
+        med_43eae0(h1, a->x10);
+    }
+    if (!fill[2]) {
+        EnableWindow(h2, FALSE);
+    } else {
+        EnableWindow(h2, TRUE);
+        fill[2](h2);
+        med_43eae0(h2, a->x14);
+    }
+    if (!fill[3]) {
+        EnableWindow(h3, FALSE);
+    } else {
+        EnableWindow(h3, TRUE);
+        fill[3](h3);
+        med_43eae0(h3, a->x18);
+    }
+}
+
+/* 0x434fd0: fill the combo boxes of the parameters of a condition. */
+/* near: retail reads c again from the stack for each block (ebx keeps h3);
+   the same source as 0x434e90 (identical) gives other registers. */
+void med_434fd0(HWND dlg, MedAction *c, FillFn *fill)
+{
+    HWND h0, h1, h2, h3;
+
+    h0 = GetDlgItem(dlg, g_4ab480[4]);
+    h1 = GetDlgItem(dlg, g_4ab480[5]);
+    h2 = GetDlgItem(dlg, g_4ab480[6]);
+    h3 = GetDlgItem(dlg, g_4ab480[7]);
+    SendMessageA(h0, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h1, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h2, CB_RESETCONTENT, 0, 0);
+    SendMessageA(h3, CB_RESETCONTENT, 0, 0);
+    if (!fill[0]) {
+        EnableWindow(h0, FALSE);
+    } else {
+        EnableWindow(h0, TRUE);
+        fill[0](h0);
+        med_43eae0(h0, c->xc);
+    }
+    if (!fill[1]) {
+        EnableWindow(h1, FALSE);
+    } else {
+        EnableWindow(h1, TRUE);
+        fill[1](h1);
+        med_43eae0(h1, c->x10);
+    }
+    if (!fill[2]) {
+        EnableWindow(h2, FALSE);
+    } else {
+        EnableWindow(h2, TRUE);
+        fill[2](h2);
+        med_43eae0(h2, c->x14);
+    }
+    if (!fill[3]) {
+        EnableWindow(h3, FALSE);
+    } else {
+        EnableWindow(h3, TRUE);
+        fill[3](h3);
+        med_43eae0(h3, c->x18);
+    }
+}
+
+void med_43d870(MedMap *m);                             /* 0x43d870: update the areas of the map */
+char **med_48f290(void *texts, char *section, char *key);  /* 0x48f290 (C library copy): find a text */
+
+/* 0x435120: the areas that have an area object. */
+void med_435120(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+    MedObj *o;
+
+    med_43d870(&g_38a25a0[g_849833c]);
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        o = &g_38a25a0[g_849833c].objs[i];
+        if (o->x0 == 0x177d && o->area > 0 && o->area < 100) {
+            sprintf(buf, "%2i ", o->area);
+            if (SendMessageA(combo, CB_FINDSTRING, 0, (LPARAM)buf) == -1) {
+                sprintf(buf, "%2i - %s", o->area, g_38a25a0[g_849833c].areas[o->area].name);
+                idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+                SendMessageA(combo, CB_SETITEMDATA, idx, o->area);
+            }
+        }
+    }
+}
+
+/* 0x435270: off and on. */
+void med_435270(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i <= 1; i++) {
+        sprintf(buf, "%i", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4352d0: the mission variables. */
+void med_4352d0(HWND combo)
+{
+    char buf[80];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 256; i++) {
+        sprintf(buf, "%i", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435330: the events. */
+void med_435330(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 256; i++) {
+        sprintf(buf, "(%i) %s", i, g_38a25a0[g_849833c].events[i].name);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4353b0: the groups. */
+void med_4353b0(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 1; i < 64; i++) {
+        sprintf(buf, "%2i - %s", i, g_38a25a0[g_849833c].groups[i].name);
+        idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+    idx = SendMessageA(combo, CB_INSERTSTRING, 0, (LPARAM)med_444c60("Triggers", "NULL"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+}
+
+/* 0x435460: the values. */
+void med_435460(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = -10000; i <= 10000; i++) {
+        sprintf(buf, "%5d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4354c0: the persons. */
+void med_4354c0(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    sprintf(buf, "%4i - %s", 0, med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        if (_stricmp(g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name, "NULL")
+            && g_38a25a0[g_849833c].objs[i].kind == 3) {
+            sprintf(buf, "%4i - %s", g_38a25a0[g_849833c].objs[i].id,
+                    g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name);
+            idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+            SendMessageA(combo, CB_SETITEMDATA, idx, g_38a25a0[g_849833c].objs[i].id);
+        }
+    }
+}
+
+/* 0x435620: the objects. */
+void med_435620(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    sprintf(buf, "%4i - %s", 0, med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        if (_stricmp(g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name, "NULL")) {
+            sprintf(buf, "%4i - %s", g_38a25a0[g_849833c].objs[i].id,
+                    g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name);
+            idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+            SendMessageA(combo, CB_SETITEMDATA, idx, g_38a25a0[g_849833c].objs[i].id);
+        }
+    }
+}
+
+/* 0x435780: the objects and the player. */
+void med_435780(HWND combo)
+{
+    char buf[128];
+    int idx;
+
+    med_435620(combo);
+    sprintf(buf, "%s", med_444c60("Triggers", "PLAYER"));
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+    SendMessageA(combo, CB_SETITEMDATA, idx, 10000);
+}
+
+/* 0x4357f0: add the vehicles. */
+void med_4357f0(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        if (_stricmp(g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name, "NULL")
+            && g_38a25a0[g_849833c].objs[i].kind == 4
+            && g_38a25a0[g_849833c].objs[i].x0 != 0x1775
+            && g_38a25a0[g_849833c].objs[i].x0 != 0x177d) {
+            sprintf(buf, "%4i - %s", g_38a25a0[g_849833c].objs[i].id,
+                    g_8c082c0[g_38a25a0[g_849833c].objs[i].def].name);
+            idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+            SendMessageA(combo, CB_SETITEMDATA, idx, g_38a25a0[g_849833c].objs[i].id);
+        }
+    }
+}
+
+/* 0x435920: the objects, the player and the vehicles. */
+void med_435920(HWND combo)
+{
+    char buf[128];
+    int idx;
+
+    med_435620(combo);
+    sprintf(buf, "%s", med_444c60("Triggers", "PLAYER"));
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+    SendMessageA(combo, CB_SETITEMDATA, idx, 10000);
+    med_4357f0(combo);
+}
+
+/* 0x435990: the angles. */
+void med_435990(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i >= -359; i--) {
+        sprintf(buf, "%d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4359f0: the numbers 0..999. */
+void med_4359f0(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i <= 999; i++) {
+        sprintf(buf, "%d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435a50: the numbers of units. */
+void med_435a50(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i <= 128; i++) {
+        sprintf(buf, "%d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435ab0: the numbers of hits. */
+void med_435ab0(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i <= 5000; i++) {
+        sprintf(buf, "%d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435b10: the percents. Retail bug: it sets the data of the item that
+   CB_RESETCONTENT returns (0) before there is an item. */
+void med_435b10(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    idx = SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 0; i <= 100; i++) {
+        sprintf(buf, "%d", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435b80: the win conditions. */
+void med_435b80(HWND combo)
+{
+    char key[32];
+    char buf[128];
+    char **t;
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 1; i <= 8; i++) {
+        sprintf(key, "STRWINCOND%.3d", g_38a25a0[g_849833c].winConds[i - 1]);
+        if (g_38a25a0[g_849833c].winConds[i - 1] != -1) {
+            t = med_48f290(med_425ae0()->texts[g_849833c], "WinConditions", key);
+            if (t && *t)
+                sprintf(buf, "%d - %s", i, *t);
+            else
+                sprintf(buf, "%d - %s", i, "[undefined]");
+        } else {
+            sprintf(buf, "%d - %s", i, med_444c60("Triggers", "NULL"));
+        }
+        idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435ca0: the lose conditions. */
+void med_435ca0(HWND combo)
+{
+    char key[32];
+    char buf[128];
+    char **t;
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 1; i <= 8; i++) {
+        sprintf(key, "STRLOSECOND%.3d", g_38a25a0[g_849833c].loseConds[i - 1]);
+        if (g_38a25a0[g_849833c].loseConds[i - 1] != -1) {
+            t = med_48f290(med_425ae0()->texts[g_849833c], "LoseConditions", key);
+            if (t && *t)
+                sprintf(buf, "%d - %s", i, *t);
+            else
+                sprintf(buf, "%d - %s", i, "[undefined]");
+        } else {
+            sprintf(buf, "%d - %s", i, med_444c60("Triggers", "NULL"));
+        }
+        idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x435dc0: the persons (the teammates). */
+void med_435dc0(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+    MedObj *o;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "000_NULL"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        o = &g_38a25a0[g_849833c].objs[i];
+        if (_stricmp(g_8c082c0[o->def].name, "NULL") && o->kind == 3) {
+            sprintf(buf, "%.3i - %s", o->id, g_8c082c0[o->def].name);
+            idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
+            SendMessageA(combo, CB_SETITEMDATA, idx, o->id);
+        }
+    }
+}
+
+/* 0x435f00: the teams. */
+void med_435f00(HWND combo)
+{
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; g_4ab4c0[i].name; i++) {
+        idx = SendMessageA(combo, CB_ADDSTRING, g_4ab4c0[i].id, (LPARAM)med_444c60("Teams", g_4ab4c0[i].name));
+        SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab4c0[i].id);
+    }
+}
+
+/* 0x435f60: the teleport targets. */
+void med_435f60(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+    MedObj *o;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
+        o = &g_38a25a0[g_849833c].objs[i];
+        if (o->x0 == 0x17c8 && o->area > 0 && o->area < 100) {
+            sprintf(buf, "%2i ", o->area);
+            if (SendMessageA(combo, CB_FINDSTRING, 0, (LPARAM)buf) == -1) {
+                sprintf(buf, med_444c60("Triggers", "TARGET_SSN"), o->area, o->id);
+                idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+                SendMessageA(combo, CB_SETITEMDATA, idx, o->area);
+            }
+        }
+    }
+}
+
+/* 0x436080: the waypoint lists. */
+void med_436080(HWND combo)
+{
+    char buf[128];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, 0);
+    for (i = 1; i < 128; i++) {
+        sprintf(buf, "%2i - %s", i, g_38a25a0[g_849833c].wplists[i].name);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x436130: the waypoints. */
+void med_436130(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, -1);
+    for (i = 0; i < 32; i++) {
+        sprintf(buf, "%i", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4361b0: the waypoints and the nearest. */
+void med_4361b0(HWND combo)
+{
+    char buf[12];
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NEAREST"));
+    SendMessageA(combo, CB_SETITEMDATA, idx, -1);
+    for (i = 0; i < 32; i++) {
+        sprintf(buf, "%i", i);
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x436230: the AI states. */
+void med_436230(HWND combo)
+{
+    int i, idx;
+
+    i = 0;
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (; g_4ab5d8[i].name; i++) {
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab5d8[i].name));
+        SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab5d8[i].id);
+    }
+}
+
+/* 0x436290: the skills. */
+void med_436290(HWND combo)
+{
+    int i, idx;
+
+    i = 0;
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (; g_4ab5a8[i].name; i++) {
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab5a8[i].name));
+        SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab5a8[i].id);
+    }
+}
+
+/* 0x4362f0: the play types of an animation. */
+void med_4362f0(HWND combo)
+{
+    int i, idx;
+
+    i = 0;
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (; g_4ab608[i].name; i++) {
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab608[i].name));
+        SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab608[i].id);
+    }
+}
+
+/* 0x436350: the wave lists. */
+void med_436350(HWND combo)
+{
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 128; i++) {
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1,
+                           (LPARAM)med_425ae0()->dlgs[g_849833c][i].name);
+        SendMessageA(combo, CB_SETITEMDATA, idx, i);
+    }
+}
+
+/* 0x4363b0: the times of an animation (16.16 seconds). */
+void med_4363b0(HWND combo)
+{
+    char buf[256];
+    int s, f, t, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (s = 0; s < 5; s++) {
+        for (f = 0; f < 256; f++) {
+            t = (s << 16) + (f << 8);
+            sprintf(buf, "%2.4f seconds", (double)((float)t * (1.0f / 65536.0f)));
+            idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
+            SendMessageA(combo, CB_SETITEMDATA, idx, t);
+        }
+    }
+}
+
+/* 0x436450: the HUD items. */
+void med_436450(HWND combo)
+{
+    int i, idx;
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    for (i = 0; g_4ab520[i].name; i++) {
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Hud", g_4ab520[i].name));
+        SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab520[i].id);
+    }
 }

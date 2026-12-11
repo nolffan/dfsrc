@@ -96,7 +96,7 @@ SOURCE=..\dfbhd\snddone.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sndtrig.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -131,7 +131,7 @@ SOURCE=..\dfbhd\input.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sysmgr.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -156,7 +156,7 @@ SOURCE=..\dfbhd\reverb.c
 # Begin Source File
 
 SOURCE=..\dfbhd\pff.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -171,7 +171,7 @@ SOURCE=..\dfbhd\dsound.c
 # Begin Source File
 
 SOURCE=..\dfbhd\memmap.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -342,12 +342,12 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Source File
 
 SOURCE=.\medtiler.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
 SOURCE=.\trigtext.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # End Group
 # Begin Group "e09"

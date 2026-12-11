@@ -12,29 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <process.h>
-
-/* The options that the editor keeps (the preferences). */
-typedef struct MedOpts {
-    int x0;                     /* 0x0 */
-    int x4;                     /* 0x4 */
-    int v[20];                  /* 0x8: the values of the options of the view */
-    char recent[10][256];       /* 0x58: the recent files */
-} MedOpts;
-
-/* The main object of the editor (one global, g_8498380). */
-typedef struct MedWnd {
-    char pad0[0x20];
-    HWND hwnd;                  /* 0x20 */
-    char pad24[0x70 - 0x24];
-    HMENU hmenu;                /* 0x70 */
-    char pad74[0x758684 - 0x74];
-    int x758684;                /* 0x758684 */
-    char pad758688[0x76cb78 - 0x758688];
-    int x76cb78[13];            /* 0x76cb78: by g_849833c */
-    char x76cbac[7][64];        /* 0x76cbac: the tile file names, by g_849833c */
-    char pad76cd6c[0x76d0e0 - 0x76cd6c];
-    MedOpts *opts;              /* 0x76d0e0 */
-} MedWnd;
+#include "medmap.h"
 
 /* An image of 32-bit pixels. */
 typedef struct MedImage {
@@ -45,26 +23,7 @@ typedef struct MedImage {
     void *bits;                 /* 0x28 */
 } MedImage;
 
-/* An object of the map (0x17c bytes). */
-typedef struct MedObj {
-    int x0;                     /* 0x0 */
-    int x4;                     /* 0x4 */
-    int type;                   /* 0x8 */
-    char pad[0x17c - 0xc];
-} MedObj;
-
-/* A map (0x1951ec8 bytes). */
-typedef struct MedMap {
-    char pad0[0x15c1380];
-    MedObj objs[1];             /* 0x15c1380 */
-    char pad15c14fc[0x18b0500 - 0x15c14fc];
-    int numSel;                 /* 0x18b0500 */
-    int sel[1];                 /* 0x18b0504 */
-    char pad18b0508[0x1951ec8 - 0x18b0508];
-} MedMap;
-
 /* the calls of other ranges and of the shared files */
-char *med_444c60(char *section, char *key);             /* 0x444c60 (textbin.c): a text */
 void med_444f70(char *name, char *ext);                 /* 0x444f70: set the extension */
 void med_41bda0(HWND hwnd);                             /* 0x41bda0 (e02): set up the file dialog */
 int med_41bea0(HWND hwnd, char *path, char *title);     /* 0x41bea0 (e02): the open file dialog */
@@ -79,17 +38,14 @@ void med_42d110(MedWnd *w);                             /* 0x42d110: the end of 
 int file_Exists(char *name);                            /* 0x48fa60 */
 
 extern char g_567f60[];                 /* 0x567f60: the filter of the file dialog */
-extern int g_849833c;                   /* 0x849833c: the current map */
 extern OPENFILENAMEA g_8c09aa0;         /* 0x8c09aa0 */
 extern char g_8c098a0[256];             /* 0x8c098a0: a path */
 extern char g_8c099a0[];                /* 0x8c099a0: a file title */
 extern HWND g_8bf0520;                  /* 0x8bf0520: the tab control */
-extern MedMap g_38a25a0[];              /* 0x38a25a0: the maps */
 extern unsigned int g_8498300;          /* 0x8498300: the flags of the view */
 extern int g_8498330;                   /* 0x8498330 */
 extern int g_8498334;                   /* 0x8498334 */
 extern int g_8498338;                   /* 0x8498338 */
-extern MedWnd g_8498380;                /* 0x8498380: the editor */
 extern int g_8bf09f8;                   /* 0x8bf09f8: start the game at the end */
 extern int g_8bf09fc;                   /* 0x8bf09fc */
 
@@ -149,10 +105,10 @@ void med_4308b0(MedWnd *w)
         for (i = 0; i < m->numSel; i++) {
             o = &m->objs[m->sel[i]];
             if (w->x76cb78[g_849833c] && w->x758684) {
-                if (o->type == 0x65 && o->x0 >= 3)
+                if (o->kind == 0x65 && o->x0 >= 3)
                     continue;
             } else {
-                if (o->type != 0x65 || o->x0 < 3)
+                if (o->kind != 0x65 || o->x0 < 3)
                     continue;
             }
             med_43d350(m, m->sel[i--]);
