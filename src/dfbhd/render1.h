@@ -529,6 +529,25 @@ float SetFloat64b4f0(float v);                               // 0x4fbca0
 void SetWorldMatrix(D3DMATRIX *m);                           // 0x4fc0e0
 void SetGameFog(float start, float end, int mode);           // 0x4fc100
 D3DCOLORVALUE FlickerColorAt(struct FLICKER *f, unsigned time); // 0x4fc170
+
+// The colours and the alphas that the stages of a material name by index
+// (SetStageLight, mdtcache.cpp). In retail each entry is a global of its
+// own, but they are adjacent and SetStageLight reads them as one table.
+// Thus they are one array here, and the old names are its entries.
+// Colours: 0 black, 1 white (InitGSys), 2 and 3 the colours of the
+// material, 4 the colour of the material now. Alphas: 0 and 1 (InitGSys),
+// 2 the alpha of the material, 3 the alpha of the material now.
+extern D3DCOLORVALUE g_MatColorTab[5];                       // 0xb807c0 (gsys.cpp)
+extern float g_MatAlphaTab[4];                               // 0xb79ffc (gsys.cpp)
+#define g_GSysColor0 (*(struct GSYSCOLOR *)&g_MatColorTab[0])   // 0xb807c0
+#define g_GSysColor1 (*(struct GSYSCOLOR *)&g_MatColorTab[1])   // 0xb807d0
+#define g_Unknownb807e0 (g_MatColorTab[2])                      // 0xb807e0
+#define g_Unknownb807f0 (g_MatColorTab[3])                      // 0xb807f0
+#define g_Unknownb80800 (g_MatColorTab[4])                      // 0xb80800
+#define g_Unknownb79ffc (*(int *)&g_MatAlphaTab[0])             // 0xb79ffc
+#define g_Unknownb7a000 (g_MatAlphaTab[1])                      // 0xb7a000
+#define g_Unknownb7a004 (g_MatAlphaTab[2])                      // 0xb7a004
+#define g_Unknownb7a008 (g_MatAlphaTab[3])                      // 0xb7a008
 D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
 int PackColor(float r, float g, float b);                    // 0x4fc310
 float CtrlValue(struct CTRLSPEC *c, int time);               // 0x4fc350

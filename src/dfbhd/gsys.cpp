@@ -143,12 +143,8 @@ extern int g_Unknownb7fefc;                                  // 0xb7fefc (mdtcac
 // and g_ShaderBones (mdtcache.cpp), thus it is one structure there.
 extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
 GSTATE g_GStateDefault;                                      // 0xbea7a8
-GSYSCOLOR g_GSysColor0;                                      // 0xb807c0
-GSYSCOLOR g_GSysColor1;                                      // 0xb807d0
-int g_Unknownb79ffc;                                         // 0xb79ffc
-float g_Unknownb7a000;                                       // 0xb7a000
-float g_Unknownb7a004;                                       // 0xb7a004, the alpha of the material
-float g_Unknownb7a008;                                       // 0xb7a008, the alpha of the material now
+D3DCOLORVALUE g_MatColorTab[5];                              // 0xb807c0 (render1.h)
+float g_MatAlphaTab[4];                                      // 0xb79ffc (render1.h)
 
 // 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the
 // device, the first state, the matrices of the stages. near: retail
