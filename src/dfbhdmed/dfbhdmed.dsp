@@ -377,6 +377,11 @@ SOURCE=.\effects.c
 SOURCE=.\filelist.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\pcxsave.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
