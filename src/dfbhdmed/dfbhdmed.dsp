@@ -349,6 +349,11 @@ SOURCE=.\medtiler.c
 SOURCE=.\trigtext.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
+# Begin Source File
+
+SOURCE=.\medmem.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e09"
 
