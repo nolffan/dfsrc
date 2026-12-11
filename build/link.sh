@@ -47,7 +47,10 @@ LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlw
 # (not /OPT:NOREF: it would keep also the copies of functions that two
 # files define under two names, which the scorer cannot place; the
 # /INCLUDE:s of build/mkincludes.py keep the others)
-FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
+# the sound mixer (src/dfbhd/mixer.asm) changes its own code: its sections
+# _text is writable, as in the retail image
+FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /SECTION:_text,ERW"
+FLAGS="$FLAGS /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
 
 # the functions that nothing calls yet stay in the image (build/mkincludes.py)
 python3 build/mkincludes.py "$OBJ" src/dfbhd "$OUT/includes.rsp"

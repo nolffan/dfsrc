@@ -4671,10 +4671,39 @@ They are the sound mixer of the C library:
   (ours) and `sndbank.cpp` (ours) call it.
 * 0x60c380..0x60d9d2: the DirectSound glue (`dsound.c` and `window.c`
   call it; it calls 0x56e490, 0x56de50, 0x56df40).
-* `_TEXT`: one 12-byte thunk (`pusha`, `call 0x562550`, `popa`, `ret`),
-  a callback that keeps all the registers.
+* `_TEXT`: one 12-byte thunk (`pusha`, `push eax`, `call 0x562550`,
+  `add esp, 4`, `popa`, `ret`), a callback that keeps all the registers.
 
 The boundaries between the three objects are not known.
+
+### The source: `src/dfbhd/mixer.asm`
+
+`src/dfbhd/mixer.asm` is the source of the two sections. It is one MASM
+source (the three objects are not known, see above). `dfbhd.dsp` assembles
+it with `ml.exe` 6.15 (`msvc-6.00-9044`; we do not have 6.14) and
+`/coff`. Its object is identical to the retail bytes: all 0x2a1a0 bytes of
+`_text` and the 12 bytes of `_TEXT`, with each relocation resolved to its
+retail address.
+
+* We made the source from the retail bytes. A recursive descent from the
+  entry points that the C code calls (and from 9 more entry points that
+  nothing in the descent reaches) finds the code: 10175 bytes. Every
+  instruction is a MASM instruction; no instruction is in bytes.
+* The other bytes are data (`db`), strings and five tables of pointers
+  (`dd label`). An `align 16` or `align 4` gives each fill sequence of
+  MASM (`8d a4 24 00 00 00 00`, `8b ff`, `90`, ...).
+* A label is `L<address>`. A label that the C code uses has the C
+  name: `_mix_*`, `_dsnd_*`, `_g_DsRate`, `_g_DsBlockAlign`, `_g_DsMode`,
+  `_g_DsChannels`, `_g_Ticks60a924`, `_g_Unknown60a928`,
+  `_SoundDoneThunk`.
+* The mixer writes into its own code (for example `mix_Fill` writes the
+  opcodes at 0x60d3cb). Thus `build/link.sh` links with
+  `/SECTION:_text,ERW`, as in the retail image (0xe0000020).
+* Differences from the retail image: `ml.exe` 6.15 puts a `_TEXT`
+  segment into `.text` in a COFF object. Thus the thunk is in `.text`
+  and not in a section of its own. Its bytes are the same.
+* Some bytes in the tables can be code that no entry point reaches. They
+  are `db` lines.
 
 ## The enumeration
 
