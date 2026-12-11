@@ -994,7 +994,7 @@ int g_Unknownb7fe60[0x22e];                                  // 0xb7fe60, up to 
 // The matrices of the shadow projection (from the direction of the light).
 extern D3DXMATRIX g_Unknownbea768;                           // 0xbea768, the view
 D3DXMATRIX g_b808c8;                                         // 0xb808c8, its inverse
-extern float g_Unknownbea7a0;                                // 0xbea7a0
+#define g_Unknownbea7a0 (g_Unknownbea768._43)                // 0xbea7a0, _43 of the view
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
 extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection
 extern D3DMATRIX g_Unknownbe8a70[4];                         // 0xbe8a70 (mdtcache.cpp)

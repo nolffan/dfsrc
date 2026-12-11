@@ -40,7 +40,10 @@ D3DMATRIX g_Unknownbe8a70[4];
 int g_AnimRegs[16];                                          // 0xbe8b70
 D3DXMATRIX g_Unknownbea700;                                  // 0xbea700 (texcache.cpp), view * projection
 D3DXMATRIX g_Unknownbea768;                                  // 0xbea768 (texcache.cpp), the view
-float g_Unknownbea7a0;                                       // 0xbea7a0 (texcache.cpp)
+// 0xbea7a0 is _43 of g_Unknownbea768 (the view): Unknown4fb880 sets it
+// to the size of the box of the shadows after it sets the view. As a
+// float of its own, the views of the shadows had no z offset.
+#define g_Unknownbea7a0 (g_Unknownbea768._43)                // 0xbea7a0
 
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
