@@ -12,6 +12,7 @@
 #   out/run/wine.log      Wine's output (WINEDEBUG=+seh: the exceptions)
 #   out/run/shot-N.png    a picture of the screen every 10 seconds (after each,
 #                         Enter is pressed to accept a dialog; KEYS=0: not)
+#   out/run/mem.bin       RUN_DUMP=1: the loaded image at the end of the run
 #   out/run/result.txt    how the run ended (exit code, or still running)
 # The game writes its settings and saves in out/run/game (they stay there).
 set -uo pipefail
@@ -59,6 +60,27 @@ while [ $t -lt "$secs" ] && kill -0 $gpid 2>/dev/null; do
 done
 if kill -0 $gpid 2>/dev/null; then
   echo "still running after ${secs}s" > "$run/result.txt"
+  # RUN_DUMP=1: the loaded image (headers, code, data and bss) of the
+  # running game in out/run/mem.bin, to compare the state of our build with
+  # retail's (build/memdiff.py)
+  if [ "${RUN_DUMP:-0}" = 1 ]; then
+    pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
+            grep -q 'dfbhd.exe' /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
+    # Only an ancestor of the game may open its memory (Yama ptrace_scope
+    # 1): this shell opens it, and python reads the inherited descriptor.
+    exec 3< "/proc/$pid/mem" &&
+    python3 - "$run/game/dfbhd.exe" "$run/mem.bin" <<'EOF' || echo "run.sh: no memory dump" >&2
+import os, struct, sys
+exe, out = sys.argv[1:3]
+d = open(exe, 'rb').read(0x400)
+pe = struct.unpack_from('<I', d, 0x3c)[0]
+base, size = struct.unpack_from('<I', d, pe + 0x34)[0], struct.unpack_from('<I', d, pe + 0x50)[0]
+with open(out, 'wb') as o:
+    o.write(os.pread(3, size, base))
+print('memory dump: 0x%x bytes at 0x%x' % (size, base))
+EOF
+    exec 3<&-
+  fi
   wineserver -k 2>/dev/null; kill $gpid 2>/dev/null
 else
   wait $gpid; echo "exited with code $? after about ${t}s" > "$run/result.txt"

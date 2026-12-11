@@ -62,6 +62,35 @@ objects that exist, because an incomplete game does not link.
 function is searched for in the retail image. When all objects exist, the
 project becomes the "Win32 Application" that links `dfbhd.exe`.
 
+## Run the game and compare it with retail
+
+`make link` links our `dfbhd.exe` (`build/link.sh`). Stubs replace the
+functions and globals that are not written. `make run` runs it under
+Wine on a virtual display, and `make run EXE=retail` runs the retail
+executable in the same environment (`build/run.sh`). Each run keeps a
+screenshot every 10 seconds in `out/run/`.
+
+Identical functions do not prove that the game runs. The score masks
+the relocations, and thus does not see an error in the size or the
+layout of a global. To find such errors:
+
+1. `build/memdiff.py --static` compares the initial values of the
+   globals in the two files. Each global of our map gets its retail
+   address from the data references (`out/progress/datarefs.csv`) or
+   from the `// 0xADDR` comment of its definition. A retail value that
+   our file does not have is a missing initialiser.
+2. `RUN_DUMP=1` (`build/run.sh`) writes the loaded image of the running
+   game to `out/run/mem.bin`. `build/memdiff.py <retail mem.bin> <our
+   mem.bin>` then compares the values of the globals while the game
+   runs. A value that is different in ours can show a write past the
+   end of a global that is too small.
+
+The first fix found this way: `g_MnuGhwState` (`menures.c`) had 0x20
+ints, but the copy of the GHWCAPS writes 0x21 ints. The last int went
+into `g_MnuScaleY`, the next common in our link, and each image of the
+menus had a height of 0: the screen stayed black. With 0x21 ints the
+main menu is the same as retail's, pixel for pixel.
+
 ## Facts of VC6 that decide the layout
 
 These were proven on this project's binaries. Use them when you write a

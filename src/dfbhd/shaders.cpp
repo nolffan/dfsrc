@@ -29,7 +29,7 @@ extern int g_9f2128;                                         // 0x9f2128
 #define OBJFLAGS100(obj) (*(int *)((char *)(obj) + 0x100))
 
 GVertexBuffer g_ShaderVB;                                    // 0xe07278
-int g_ShaderVersion;                                         // 0x64f714
+int g_ShaderVersion = 1;                                     // 0x64f714
 GTarget *g_ShaderTarget[3];                                  // 0xe04980
 int g_TargetWidth;                                           // 0xe0498c
 int g_TargetHeight;                                          // 0xe04990

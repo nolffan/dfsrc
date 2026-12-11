@@ -404,7 +404,7 @@ int g_PartsPitch;                                            // 0x961648
 int g_Unknown96164c;                                         // 0x96164c
 VECTOR g_PartsPos;                                           // 0x961650, the place of the ladder that a soldier touches
 int g_HitPlane[4];                                           // 0x96165c
-int g_HitObject;                                             // 0x63c064 (.data)
+int g_HitObject = -1;                                        // 0x63c064 (.data)
 
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc

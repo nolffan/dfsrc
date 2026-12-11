@@ -144,7 +144,7 @@ unsigned int g_NwCrcTable[256] = {                           // 0x63c618
 };
 
 char g_NwServer[0x40] = "novaworld.net";                     // 0x63c090
-int g_NwPort;                                                // 0x63c0d0
+int g_NwPort = 7597;                                         // 0x63c0d0
 char g_NwKey[0x20] = "bhd:cus6spike";                        // 0x63c0d4
 
 int g_NwTimeout = 2000;                                      // 0x63c0f4
