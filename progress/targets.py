@@ -124,13 +124,7 @@ TARGETS = [
          # with the game (GLib2, the C library, the fixed-point math) and
          # its own files. The unplaced count is then also the functions of
          # the shared files that the editor does not link.
-         partial_objs=["src/built/Release/dfbhdmed/%s.obj" % n for n in (
-             "animmap audiowav button config cursor dsound elements extcall "
-             "fastmem file font gateapi image input joystick keyboard memmap "
-             "memmgr menures pcx pff reverb rgb screen scrollbar sndbank "
-             "snddebug snddone sndtrig sprite string sysmgr text textmgr "
-             "token wnd gdevice gfont gimage glib gobject gpermute gsnap "
-             "gsysinfo gtarget gtexture gversion fixmath").split()],
+         partial_objs=["src/built/Release/dfbhdmed/*.obj"],
          # provisional: libcmt.lib from ftol.obj (0x490a30)
          app=[(0x00401000, 0x00490a30)],
          middleware=[(0x004523dc, 0x00481ce3 + D3DX_SIZE_INFLATE_FAST)],

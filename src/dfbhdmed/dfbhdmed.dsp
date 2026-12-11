@@ -308,6 +308,62 @@ SOURCE=..\dfbhd\gobject.cpp
 SOURCE=..\dfbhd\gateapi.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
+# Begin Group "e01"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e02"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e03"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e04"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e05"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e06"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e07"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e08"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e09"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e10"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e11"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e12"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e13"
+
+# PROP Default_Filter ""
+# End Group
+# Begin Group "e14"
+
+# PROP Default_Filter ""
+# End Group
 # End Group
 # End Target
 # End Project

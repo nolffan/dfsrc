@@ -28,14 +28,18 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh <file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/]<file.cpp|file.c> [tag]}
+# the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
+# file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
+proj=dfbhd; image=dfbhd.exe
+case "$f" in *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe ;; esac
 f=${f##*/}
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
 out=out/try/$tag
 mkdir -p "$out"
-rule=$(grep -F ",src/dfbhd,.\\$f," .build/dfbhd.mk 2>/dev/null | head -1)
-[ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/dfbhd.mk (run a build once, or check the name)" >&2; exit 2; }
+rule=$(grep -F ",src/$proj,.\\$f," .build/$proj.mk 2>/dev/null | head -1)
+[ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/$proj.mk (add it to src/$proj/$proj.dsp and run a build once, or check the name)" >&2; exit 2; }
 # the flags: the 6th argument of the compile call, without the shared .pch
 # and with our own output
 flags=$(python3 -c '
@@ -50,17 +54,17 @@ rm -f "$out/$base.obj"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "
 cd /repo && source build/env.sh >/dev/null
-cd /repo/src/dfbhd && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" $f 2>&1 \
+cd /repo/src/$proj && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" $f 2>&1 \
   | tr -d '\r' | grep -vx '$f' | grep -v 'warning C4' || true"
 [ -f "$out/$base.obj" ] || { echo "try.sh: $f did not compile" >&2; exit 1; }
-python3 -I ext/tools/exematch.py out/reference/dfbhd.exe "$out/$base.obj" > "$out/$base.match" 2>&1 || true
+python3 -I ext/tools/exematch.py out/reference/$image "$out/$base.obj" > "$out/$base.match" 2>&1 || true
 grep -E '^ *MATCH' "$out/$base.match" | wc -l | xargs echo "identical:"
 grep -E '^ *(----|MISS|NOMATCH)' "$out/$base.match" | sed 's/^ *//' > "$out/$base.miss" || true
 # one fndiff line for each function that does not match and has an address
-python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
-import re, subprocess, sys
+TRY_PROJ=$proj TRY_IMAGE=$image python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
+import os, re, subprocess, sys
 src, obj, miss = sys.argv[1:]
-lines = open('src/dfbhd/' + src, encoding='latin-1').read().split('\n')  # not splitlines(): string literals hold 0x1c-0x1e
+lines = open('src/' + os.environ['TRY_PROJ'] + '/' + src, encoding='latin-1').read().split('\n')  # not splitlines(): string literals hold 0x1c-0x1e
 names = {}
 shorts = {}
 # the scorer's sizes (the function table with its corrections), when there is a run
@@ -68,7 +72,7 @@ size = {}
 try:
     import csv
     for r in csv.DictReader(open('out/progress/functions.csv')):
-        if r['target'] == 'dfbhd.exe' and r['function'].startswith('sub_'):
+        if r['target'] == os.environ['TRY_IMAGE'] and r['function'].startswith('sub_'):
             size['0x' + r['function'][4:]] = r['size']
 except OSError:
     pass
@@ -214,7 +218,7 @@ for l in open(miss):
         print(f'  not identical  {sym}  (no "// 0xADDR" comment found)'); continue
     end = ['--end=+' + size[addr]] if addr in size else []
     r = subprocess.run(['python3', '-I', 'ext/tools/fndiff.py', addr, obj, sym,
-                        '--image=out/reference/dfbhd.exe'] + end, capture_output=True, text=True)
+                        '--image=out/reference/' + os.environ['TRY_IMAGE']] + end, capture_output=True, text=True)
     first = next((x.strip() for x in r.stdout.splitlines() if x.strip()), r.stderr.strip()[:100])
     print(f'  not identical  {addr} {short}: {first[:110]}')
 EOF
