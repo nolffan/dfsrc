@@ -2803,6 +2803,12 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   `(int)(dy * k / zoom * sin(p))` folds the sign and keeps zoom on the
   FPU stack (`View3DProc`, `View3DDrag` 0x44fd50).
 * `a = b = LOWORD(lParam);` stores `b` first.
+* `s = (float)sin(yaw); c = (float)cos(yaw);` in locals, before the
+  expressions that use them, gives `fsin`, `fcos` and then the loads of
+  the integer operands. With the calls inside the expressions, VC6 puts
+  each load next to its first use (`View3DDrawModel2`, 0x44d590).
+* VC6 does not keep a local that is used once: it moves the expression
+  to the use, also into a branch (`View3DDrawGround`, 0x44d970).
 
 ## The translation units
 
