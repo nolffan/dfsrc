@@ -429,7 +429,7 @@ void med_ShowGridSize(void)
 
 // 0x42abf0
 // near: esi and edi are exchanged (the count and the index); names and the
-// form of the count did not change it.
+// form of the count (also the count in a local) did not change it.
 void med_42abf0(void)
 {
     MEDPAGE *pg = &g_38a25a0[g_849833c];
@@ -532,7 +532,9 @@ void med_Copy(void)
 
 // 0x42b040
 // near: retail stores g_8bf09f0[page] before the six zero stores, ours after
-// them (in each place of the statement in the source).
+// them (in each place of the statement in the source; also with the six
+// stores as one chained assignment in each order, as an array, and with
+// g_8498380.changed[page] for the flag).
 void med_Paste(void)
 {
     if (g_5fe7e0.nsel == 0)
@@ -849,7 +851,8 @@ void med_SelectThisGroup(void)
 
 // 0x42d400
 // near: the order of the two differences (sx + step - x and x - sx) and
-// of the stores at the end of the loop.
+// of the stores at the end of the loop. Tried: x += dx, the two
+// differences in locals, the compare reversed, dx set before the if.
 void med_SnapToGrid(MED *med)
 {
     MEDPAGE *pg = &g_38a25a0[g_849833c];
@@ -1267,7 +1270,6 @@ void med_Update3DView(MED *med, int force)
 }
 
 // 0x42eaf0
-// near: retail loads g_8c09888 before g_8c09884 on the path that keeps them.
 void med_StartMove(void)
 {
     MEDPAGE *pg = &g_38a25a0[g_849833c];
@@ -1287,8 +1289,7 @@ void med_StartMove(void)
     y = it->y;
     x = it->x;
     if (g_8498334) {
-        g_8c09884 = 0;
-        g_8c09888 = 0;
+        g_8c09888 = g_8c09884 = 0;
     }
     g_8c0984c = x - (int)((g_8c09884 << 8) / g_8c09c10);
     g_8c09850 = (int)((g_8c09888 << 8) / g_8c09c10) + y;
@@ -1551,7 +1552,6 @@ void med_SaveUndoTransform(MED *med, int a, int b, int c, int d, int e, int f, i
 }
 
 // 0x42f8d0
-// near: the place of "push x" before the load of g_849833c for med_4256e0.
 void med_SetSelected(MED *med, int x, int y, int z, int f18, int f1c, int flags, int ground)
 {
     MEDPAGE *pg = &g_38a25a0[g_849833c];
@@ -1576,8 +1576,8 @@ void med_SetSelected(MED *med, int x, int y, int z, int f18, int f1c, int flags,
         if (ground && (flags & 8))
             it->z -= med_424f90(pg, it->x, it->y);
         if (it->type == 0x65 && it->f0 >= 3) {
-            it->x &= 0xffff0000;
             it->y &= 0xffff0000;
+            it->x &= 0xffff0000;
             med_4256e0(med->f76cb78[g_849833c], it->f108, it->x, it->y,
                 (unsigned char)it->f104, (unsigned short)it->fe0);
         }
@@ -2279,7 +2279,9 @@ typedef struct MEDSURF {
 
 // 0x42a290 (the list splits it at 0x42a840)
 // near: the same code; the registers and the order of some loads differ
-// (retail stores 0 in fname with an immediate value).
+// (retail stores 0 in fname with an immediate value, `movb $0`, and keeps 0
+// in esi; fname[0] = 0 as a statement, {0}, {'\0'} and fname[2] give other
+// code).
 void med_CreateMainWindow(HINSTANCE hinst, char *cmdline)
 {
     WNDCLASSEX wc;

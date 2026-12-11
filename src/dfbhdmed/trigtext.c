@@ -178,7 +178,9 @@ MedList g_4ab808[] = {   /* 0x4ab808: the sub types of each type */
 };
 
 /* 0x4312a0: the parameters of a condition. */
-/* near: cases 6 and 7 of the type use other registers for n and sub. */
+/* near: cases 6 and 7 of the type use other registers for n and sub
+   (retail: n in edx in case 6, n before sub in case 7). Tried: case 6
+   after case 7 (case 7 then matches, case 6 does not), return in case 6. */
 void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
 {
     label[0] = label[1] = label[2] = label[3] = med_444c60("Triggers", "NULL");
@@ -1198,8 +1200,6 @@ typedef struct MedCond {
 char g_568428[300];             /* 0x568428: the text of a condition or an action */
 
 /* 0x4331e0: the text of a condition (in g_568428). */
-/* near: the waypoint cases (the order of the loads of the three values and
-   the test of the flag) and the branch of the "OR" text. */
 char *med_4331e0(MedCond *c, int nologic)
 {
     if (c->type == 0) {
@@ -1252,9 +1252,10 @@ char *med_4331e0(MedCond *c, int nologic)
                 sprintf(g_568428, med_444c60("Triggers", "GROUP_ALIVE"), c->xc);
             break;
         case 7:
-            /* near: retail loads the three values before the test of the flag */
-            sprintf(g_568428, (c->flags & 1) ? med_444c60("Triggers", "GROUP_NOT_AT_WAYPOINT") : med_444c60("Triggers", "GROUP_AT_WAYPOINT"),
-                    c->xc, c->x10, c->x14);
+            if (c->flags & 1)
+                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+            else
+                sprintf(g_568428, med_444c60("Triggers", "GROUP_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             break;
         case 9:
             if (c->flags & 1)
@@ -1335,9 +1336,10 @@ char *med_4331e0(MedCond *c, int nologic)
                 sprintf(g_568428, med_444c60("Triggers", "SINGLE_ALIVE"), c->xc);
             break;
         case 7:
-            /* near: retail loads the three values before the test of the flag */
-            sprintf(g_568428, (c->flags & 1) ? med_444c60("Triggers", "SINGLE_NOT_AT_WAYPOINT") : med_444c60("Triggers", "SINGLE_AT_WAYPOINT"),
-                    c->xc, c->x10, c->x14);
+            if (c->flags & 1)
+                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+            else
+                sprintf(g_568428, med_444c60("Triggers", "SINGLE_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             break;
         case 9:
             if (c->flags & 1)
@@ -1537,7 +1539,12 @@ char *med_4331e0(MedCond *c, int nologic)
         int flags = c->flags;
         char *p = g_568428 + strlen(g_568428);
 
-        sprintf(p, med_444c60("Trigger Logic", (flags & 2) ? "OR" : (flags & 4) ? "XOR" : "AND"));
+        if (flags & 2)
+            sprintf(p, med_444c60("Trigger Logic", "OR"));
+        else if (flags & 4)
+            sprintf(p, med_444c60("Trigger Logic", "XOR"));
+        else
+            sprintf(p, med_444c60("Trigger Logic", "AND"));
     }
     return g_568428;
 }

@@ -2770,6 +2770,26 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
 
+* (dfbhdmed, w06) `f(text(c ? "A" : "B"), x, y, z)` and `if (c)
+  f(text("A"), x, y, z); else f(text("B"), x, y, z);` give other code. In
+  the second form VC6 merges the two calls and loads the arguments that
+  are the same before the test (`med_4331e0`: three values, then `test`,
+  then `push` of one of the two keys). The first form gives two `mov $s`.
+* (dfbhdmed, w06) The order of the declarations of the locals does not
+  change the stack slots (9 locals in all orders, `med_436aa0`). VC6 shares
+  one slot between locals whose lives do not overlap: reuse of the same
+  variable (`j` as the counter of four later loops) gave retail's slots.
+* (dfbhdmed, w06) `n = 0; for (i = 0; ...)` zeroes n first; `for (i = 0,
+  n = 0; ...)` zeroes i first.
+* (dfbhdmed, w06) A loop that tests a field many times (`it->cls == 2 ||
+  it->cls == 9 || ...`) points its induction register at that field and
+  reaches the item with a negative offset; one local `cls = it->cls`
+  points it at the item.
+* (dfbhdmed, w06) `b = a = 0;` with two globals gave retail's load order
+  of the two globals on the other path (`med_StartMove`); two statements
+  in either order did not. Two `&=` statements on two fields: the source
+  order is the reverse of the order of the loads (`med_SetSelected`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
