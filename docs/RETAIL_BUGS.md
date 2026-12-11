@@ -827,7 +827,7 @@ Source: `src/TrnGen/`.
 
 Source: `src/dfbhdmed/`.
 
-* `PlaceItems` (0x401430, `mission.c`): `sprintf(buf, "%s%02i", buf, n)`
+* `PlaceItems` (0x401430, `meditems.c`): `sprintf(buf, "%s%02i", buf, n)`
   gives the destination also as the source of `%s`. The C library does
   not permit overlapping arguments (the result is undefined).
 * `PlaceItems` (0x401430): for an AI item (class 0x65) the code writes

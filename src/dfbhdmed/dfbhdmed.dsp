@@ -313,7 +313,7 @@ SOURCE=..\dfbhd\gateapi.c
 # PROP Default_Filter ""
 # Begin Source File
 
-SOURCE=.\mission.c
+SOURCE=.\meditems.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # End Group

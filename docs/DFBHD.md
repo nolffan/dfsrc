@@ -2539,22 +2539,22 @@ file.
 - The mission editor (`dfbhdmed.exe`): its own files compile without
   `/Oy-` and with `/Ob1` (`# SUBTRACT CPP /Oy- /Ob2` in the `.dsp`):
   no frame pointers, and a function that is not marked `__inline` is not
-  inlined (`mission.c`: `ScreenToWorld` 0x401d00 is not inlined into
+  inlined (`meditems.c`: `ScreenToWorld` 0x401d00 is not inlined into
   `PlaceItems` 0x401430). A `static` helper that retail inlines must be
   `static __inline`. An external `__inline` function of a C file is not
   emitted at all.
 - `if (v > 0) return (v + g / 2) / g; r = g / 2; return (v - r) / g;`
   gives retail's else branch (the half in edx, the result in a new
   register, v kept); the forms with `?:` or `v - g / 2` change v in its
-  register (`mission.c` `SnapToGrid` 0x401c70).
+  register (`meditems.c` `SnapToGrid` 0x401c70).
 - `__int64 dx = (int)(...) - x;` gives the `cltd` into a register pair
   directly after the subtraction; `(__int64)dx * dx` of an `int` local
-  does not (`mission.c` `FindItemAt` 0x4012b0).
+  does not (`meditems.c` `FindItemAt` 0x4012b0).
 - A test of one value against two constants that retail compiles to
   `sub $X; je; sub $Y; je` is a `switch` (`case X: case Y:`); `if (v ==
   X || v == Y)` gives `cmp`. Retail emits the `default:` body first,
   directly after the tests: write `default:` as the first case
-  (`mission.c` `ShowItemControls` 0x406490).
+  (`meditems.c` `ShowItemControls` 0x406490).
 - VC6 itself merges the identical tails of the case bodies of a `switch`
   (a `jmp` into the middle of another case). Write each case with its
   full list of statements: `ShowItemControls` (0x406490, 11758 bytes,

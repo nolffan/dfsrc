@@ -1,5 +1,5 @@
 /*
- * mission.c: the item selection on the 2D map, the grid, the coordinate
+ * meditems.c: the item selection on the 2D map, the grid, the coordinate
  * conversion, and the dialogs of the mission (centre, status, general
  * information, items).
  *
