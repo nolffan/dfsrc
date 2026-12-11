@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 /* the texts (textbin.c) */
 char *med_444c60(const char *section, const char *key); /* 0x444c60 */
@@ -1537,4 +1538,199 @@ BOOL CALLBACK AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         return TRUE;
     }
     return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The briefing (dialog EDITBRIEFING) */
+
+/* 0x4140d0 */
+BOOL CALLBACK BriefingDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            GetDlgItemTextA(hDlg, 0x3e9, DOC.briefing, 0x100);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "BRIEFING"));
+        SetDlgItemTextA(hDlg, 0x4cd, med_444c60("Dialog Message", "BRIEFING"));
+        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetDlgItemTextA(hDlg, 0x3e9, DOC.briefing);
+        SendDlgItemMessageA(hDlg, 0x3e9, EM_LIMITTEXT, 0xff, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The rotation of the selected items (dialog GROUPROTATE) */
+
+void med_42d6f0(MedApp *app, int angle, int flag); /* 0x42d6f0: rotate the selection */
+extern unsigned int g_8498300;          /* 0x8498300: the options of the editor */
+
+/* 0x414210 */
+void RotateSelection(int *saved, MedDoc *doc, int cx, int cz, int angle)
+{
+    double a, c, s;
+    int i;
+
+    a = -(angle * 0.017453);
+    c = cos(a);
+    s = sin(a);
+    for (i = 0; i < doc->numSelected; i++) {
+        doc->items[doc->selected[i]].x = (int)(saved[i * 3] * c - saved[i * 3 + 1] * s) + cx;
+        doc->items[doc->selected[i]].z = (int)(saved[i * 3] * s + saved[i * 3 + 1] * c) + cz;
+        doc->items[doc->selected[i]].angle = (saved[i * 3 + 2] + angle) % 360;
+    }
+}
+
+int g_4bd8d0;                           /* 0x4bd8d0: the centre x of the selection */
+int g_4bd92c;                           /* 0x4bd92c: the centre z of the selection */
+int g_4bd930;                           /* 0x4bd930: the angle of the dialog */
+MedDoc *g_4bd93c;                       /* 0x4bd93c: the document of the dialog */
+int *g_4bd948;                          /* 0x4bd948: x, z and angle of each selected item */
+
+/* 0x4142e0 */
+/* near: at the end of the free of g_4bd948, retail stores the NULL before
+   the pop of esi, here after it. */
+BOOL CALLBACK GroupRotateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    unsigned int flag;
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case 3:
+            g_4bd930 = (unsigned int)GetDlgItemInt(hDlg, 0x3e9, NULL, TRUE) % 360;
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
+            med_417100(&DOC);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, 0);
+            if (g_4bd948) {
+                free(g_4bd948);
+                g_4bd948 = NULL;
+            }
+            return TRUE;
+        case IDOK:
+            flag = g_8498300 & 0x800000;
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, 0);
+            med_42d6f0(med_425ae0(), g_4bd930, flag);
+            EndDialog(hDlg, 1);
+            if (g_4bd948) {
+                free(g_4bd948);
+                g_4bd948 = NULL;
+            }
+            return TRUE;
+        case 0x3f5:
+            g_4bd930 = (g_4bd930 - 1) % 360;
+            SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
+            med_417100(&DOC);
+            return TRUE;
+        case 0x4d3:
+            g_4bd930 = (g_4bd930 - 30) % 360;
+            SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
+            med_417100(&DOC);
+            return TRUE;
+        case 0x407:
+            g_4bd930 = (g_4bd930 + 30) % 360;
+            SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
+            med_417100(&DOC);
+            return TRUE;
+        case 0x404:
+            g_4bd930 = (g_4bd930 + 1) % 360;
+            SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
+            RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
+            med_417100(&DOC);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Menu Text", "GROUP_ROTATE"));
+        SetDlgItemTextA(hDlg, 0x4d4, med_444c60("Dialog Message", "ROTATION_AMOUNT"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, 3, med_444c60("Dialog Message", "APPLY"));
+        g_4bd93c = &DOC;
+        g_4bd948 = malloc(g_4bd93c->numSelected * 12);
+        if (!g_4bd948) {
+            MessageBoxA(med_425ae0()->hwndMap, med_444c60("Dialog Message", "NOT_ENOUGH_MEMORY"), NULL, 0);
+            return FALSE;
+        }
+        g_4bd92c = 0;
+        g_4bd8d0 = 0;
+        for (i = 0; i < g_4bd93c->numSelected; i++) {
+            g_4bd8d0 += g_4bd93c->items[g_4bd93c->selected[i]].x;
+            g_4bd92c += g_4bd93c->items[g_4bd93c->selected[i]].z;
+        }
+        g_4bd8d0 /= g_4bd93c->numSelected;
+        g_4bd92c /= g_4bd93c->numSelected;
+        for (i = 0; i < g_4bd93c->numSelected; i++) {
+            g_4bd948[i * 3] = g_4bd93c->items[g_4bd93c->selected[i]].x - g_4bd8d0;
+            g_4bd948[i * 3 + 1] = g_4bd93c->items[g_4bd93c->selected[i]].z - g_4bd92c;
+            g_4bd948[i * 3 + 2] = g_4bd93c->items[g_4bd93c->selected[i]].angle;
+        }
+        g_4bd930 = 0;
+        SetDlgItemInt(hDlg, 0x3e9, 0, TRUE);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The selection of a blink group (dialog SELECTBLINKGROUP) */
+
+MedDoc *g_4bd8d8;                       /* 0x4bd8d8: the document of the dialog */
+
+/* 0x414710 */
+BOOL CALLBACK SelectBlinkGroupDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    int group;
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            group = GetDlgItemInt(hDlg, 0x4df, NULL, FALSE);
+            if (group) {
+                for (i = 0; i < g_4bd8d8->numItems; i++) {
+                    if (med_419820(g_4bd8d8, i) &&
+                        (g_4bd8d8->items[i].blink[0] == group || g_4bd8d8->items[i].blink[1] == group))
+                        med_43d280(g_4bd8d8, i);
+                }
+            }
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        g_4bd8d8 = &DOC;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* 0x414820 */
+int IsOption800000(void)
+{
+    return (g_8498300 >> 23) & 1;
 }
