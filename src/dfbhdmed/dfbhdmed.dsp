@@ -352,6 +352,11 @@ SOURCE=..\dfbhd\gateapi.c
 SOURCE=.\gpm.cpp
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\list.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
