@@ -6,6 +6,7 @@
 // strings name "ClientGameOverStats").
 
 #include <stdio.h>
+#include "dfsrc_blocks.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -272,7 +273,11 @@ void InitClient(void)
 
     g_ClientFiles.Reset();
     BuildIndex(&g_7c72a4, &g_7c72a8, g_ClientTable);
+#ifdef DFSRC_MODERN
+    DfsrcClearBlock(0x71f4b8);  /* a block in retail (dfsrc_blocks.h) */
+#else
     memset(g_ClientBlock, 0, CLIENTBLOCK_SIZE);
+#endif
     g_ClientTime0 = t;
     g_ClientTime1 = t;
     g_ClientTime2 = t;

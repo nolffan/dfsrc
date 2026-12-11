@@ -8,6 +8,7 @@
 // object of the link. Only some functions are written.
 
 #include <windows.h>
+#include "dfsrc_blocks.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -143,7 +144,11 @@ void ClearItems(void)
     memset(g_Paths, 0, sizeof(g_Paths));
     // 0x1000 bytes: more than the block, it also clears g_Groups but its
     // last 0x20 bytes (the size of g_Groups, or one structure).
+#ifdef DFSRC_MODERN
+    DfsrcClearBlock(0x714410);  /* a block in retail (dfsrc_blocks.h) */
+#else
     memset(g_Unknown714410, 0, 0x1000);
+#endif
     memset(g_ObjInfos, 0, sizeof(g_ObjInfos));
     memset(g_Doors, 0, 0xe1000);
     g_NumObjects = 0;

@@ -10,6 +10,7 @@
 // use them inline GameText and MenuText. The name of the file is ours.
 
 #include <math.h>
+#include "dfsrc_blocks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -3241,7 +3242,11 @@ void StartMission(int restart)
     SeedRandomC(0x5adeada5);
     ResetViewClip(&g_Viewport);
     if (full) {
+#ifdef DFSRC_MODERN
+        DfsrcClearBlock(0x9f52a0);  /* a block in retail (dfsrc_blocks.h) */
+#else
         memset(&g_9f52a0, 0, 0x18);
+#endif
         g_MissionFile[0] = 0;
     }
     if (g_JoyOn)

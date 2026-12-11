@@ -35,10 +35,12 @@ int g_Unknown9f209c;                                         // 0x9f209c (gamelo
 int g_Unknown9f20a0;                                         // 0x9f20a0
 int g_Unknown9f20b4;                                         // 0x9f20b4 (polytrnmp.cpp, tiles.cpp)
 int g_Unknown9f20b8;                                         // 0x9f20b8, a detail setting (hull.cpp, render.cpp)
+int g_Unknown9f20bc;                                         // 0x9f20bc, a detail setting (gameloop.cpp, ocean.cpp)
 int g_Detail;                                                // 0x9f20c0 (render.cpp)
 int g_ShadowDetail;                                          // 0x9f20c4 (bms.cpp, shadow.cpp, tiles.cpp)
 int g_Unknown9f20c8;                                         // 0x9f20c8, the detail of the particles (cinema.cpp)
 int g_TerrainHigh;                                           // 0x9f20d0 (tiles.cpp)
+int g_9f20d4;                                                // 0x9f20d4 (render.cpp)
 int g_9f20dc;                                                // 0x9f20dc (mnumain.cpp)
 int g_9f20e0;                                                // 0x9f20e0
 int g_JoyOn;                                                 // 0x9f20f0 (pilot.h)
