@@ -204,3 +204,31 @@ int SavePageTiles(void *mgr)
 {
     return SaveTileFile(mgr, MED_TILEFILE(med_425ae0(), g_849833c));
 }
+
+/*
+ * The wrappers of the map functions of mapview.c (e05). They follow
+ * SavePageTiles and come before maptile.c (0x424fd0), so they are written
+ * here. Other files call them: med_424f80, med_424f90 (the height of the
+ * ground), med_424fb0.
+ */
+void med_420d00(void *map);                     // 0x420d00 (mapview.c, not written)
+int GetTerrainHeight(void *map, int x, int y);  // 0x421130 (mapview.c)
+int GetMapCursor(void *a, void *b);             // 0x421300 (mapview.c)
+
+/* 0x424f80 */
+void MapPicture(void *map)
+{
+    med_420d00(map);
+}
+
+/* 0x424f90 */
+int GroundHeight(void *map, int x, int y)
+{
+    return GetTerrainHeight(map, x, y);
+}
+
+/* 0x424fb0 */
+int MapCursor(void *a, void *b)
+{
+    return GetMapCursor(a, b);
+}

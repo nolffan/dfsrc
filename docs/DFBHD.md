@@ -3135,6 +3135,19 @@ linkage has no unwind state for its own `new` expressions either
 * (N6) A local array is not put in the home slot of a dead parameter; a
   scalar can be. Two out-parameters of `SinCos` as an array `c[2]` let
   VC6 give the home slots to the other two (`ScFx2Tgt` 0x4968a0).
+* (E13) `if (c) r = f(g(x), y); else r = f(x, y);` gives one call of
+  `f`: VC6 pushes `y` and `x`, then calls `g` with the pushed `x` and
+  pushes its result. The form `f(c ? g(x) : x, y)` gives two copies of
+  the pushes (`file_ExistsEx` 0x48fd40 of dfbhdmed.exe).
+* (E13) In a list loop `while (b) { next = b->next; ...; b = b->next; }`
+  VC6 tests `b` again at the end; with `for (; b; b = next)` it knows
+  that `b` is not 0 and jumps to the top (`mem_FindBefore` 0x48f7f0 of
+  dfbhdmed.exe).
+* (E13) A loop whose two exits each end with `break` after their own
+  stores (`if (next) { ...; if (found) { ...; break; } } else { ...;
+  break; }`) keeps the blocks in the order of the source; a `goto` to a
+  shared tail moves the first exit to the end (`mem_GetMemEx` 0x48f480
+  of dfbhdmed.exe).
 * (N6) `head = a[i]; p = a[i];` (the slot read two times) keeps the copy
   in another register than `head = a[i]; p = head;` (`AddAnimSeq`
   0x413920).
