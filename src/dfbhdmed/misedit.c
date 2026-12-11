@@ -330,3 +330,52 @@ void ReportWaypoints(MENTRIES *m, char *name)
     }
     fclose(f);
 }
+
+int med_41a0d0(char *name);                                 /* 0x41a0d0: the colour of the name */
+
+/* The colours of the mission (0x104 bytes each). */
+#define MCOLOR(m, i) MI(m, 0x1944f8c + (i) * 0x104)
+
+/* 0x43e960: sets the 23 colours of the mission from their names. */
+void SetMissionColors(MENTRIES *m)
+{
+    MCOLOR(m, 0) = med_41a0d0("WHITE");
+    MCOLOR(m, 1) = med_41a0d0("TEAL");
+    MCOLOR(m, 2) = med_41a0d0("RED");
+    MCOLOR(m, 3) = med_41a0d0("ORANGE");
+    MCOLOR(m, 4) = med_41a0d0("TAN");
+    MCOLOR(m, 5) = med_41a0d0("CYAN");
+    MCOLOR(m, 6) = med_41a0d0("VIOLET");
+    MCOLOR(m, 7) = med_41a0d0("PINK");
+    MCOLOR(m, 8) = med_41a0d0("MAGENTA");
+    MCOLOR(m, 9) = med_41a0d0("BLUE");
+    MCOLOR(m, 10) = med_41a0d0("GRAY");
+    MCOLOR(m, 11) = med_41a0d0("DARKRED");
+    MCOLOR(m, 12) = med_41a0d0("PURPLE");
+    MCOLOR(m, 13) = med_41a0d0("DARKBLUE");
+    MCOLOR(m, 14) = med_41a0d0("DARKGREEN");
+    MCOLOR(m, 15) = med_41a0d0("YELLOW");
+    MCOLOR(m, 16) = med_41a0d0("GREEN");
+    MCOLOR(m, 17) = med_41a0d0("LTGRAY");
+    MCOLOR(m, 18) = med_41a0d0("BROWN");
+    MCOLOR(m, 19) = med_41a0d0("AQUA");
+    MCOLOR(m, 20) = med_41a0d0("INDIGO");
+    MCOLOR(m, 21) = med_41a0d0("DARKYELLOW");
+    MCOLOR(m, 22) = med_41a0d0("BLACK");
+}
+
+/* 0x43eae0: selects the string of the combo box whose data is data (the
+ * first one if there is none). */
+void SelectComboData(HWND hwnd, int data)
+{
+    int n, i;
+
+    n = SendMessageA(hwnd, CB_GETCOUNT, 0, 0);
+    for (i = 0; i < n; i++) {
+        if (SendMessageA(hwnd, CB_GETITEMDATA, i, 0) == data) {
+            SendMessageA(hwnd, CB_SETCURSEL, i, 0);
+            return;
+        }
+    }
+    SendMessageA(hwnd, CB_SETCURSEL, 0, 0);
+}
