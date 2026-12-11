@@ -44,8 +44,32 @@ typedef struct MedItem {
     int group;                          /* +0x44 */
     char pad48[4];
     int area;                           /* +0x4c: the area trigger of a marker */
-    char pad50[0x17c - 0x50];
+    char pad50[0x16c - 0x50];
+    int event;                          /* +0x16c: the event of an event item (0x1775) */
+    char pad170[0x17c - 0x170];
 } MedItem;                              /* 0x17c */
+
+/* a trigger or an action of an event */
+typedef struct MedCond {
+    unsigned int flags;                 /* trigger: 1 false, 2 or, 4 xor */
+    int type;
+    int sub;                            /* trigger: the condition; action: the subtype */
+    int values[4];
+    int pad1c;
+} MedCond;                              /* 0x20 */
+
+/* an event of a mission */
+typedef struct MedEvent {
+    char name[0x40];
+    unsigned int flags;                 /* 1 pre mission, 2 post mission, 4 (0x1075) */
+    int delay;                          /* +0x44 */
+    int reset;                          /* +0x48: reset after */
+    int numTriggers;                    /* +0x4c */
+    int numActions;                     /* +0x50 */
+    MedCond triggers[20];               /* +0x54 */
+    MedCond actions[20];                /* +0x2d4 */
+    int pad554[2];
+} MedEvent;                             /* 0x55c */
 
 /* an open mission document */
 typedef struct MedDoc {
@@ -54,7 +78,9 @@ typedef struct MedDoc {
     MedItem items[8096];                /* +0x15c1380 */
     char pad18b0500[0x18e8984 - 0x18b0500];
     MedGroup groups[64];                /* +0x18e8984 */
-    char pad18ecd84[0x1946f0c - 0x18ecd84];
+    int numEvents;                      /* +0x18ecd84 */
+    MedEvent events[256];               /* +0x18ecd88 */
+    char pad1942988[0x1946f0c - 0x1942988];
     MedArea areas[100];                 /* +0x1946f0c */
     char pad194e8ec[0x1951ec8 - 0x194e8ec];
 } MedDoc;                               /* 0x1951ec8 */
@@ -314,14 +340,6 @@ BOOL CALLBACK GroupsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 /* ------------------------------------------------------------------ */
 /* A trigger of an event (dialog EVENTTRIGGERS) */
 
-/* a trigger or an action of an event */
-typedef struct MedCond {
-    unsigned int flags;                 /* trigger: 1 false, 2 or, 4 xor */
-    int type;
-    int sub;                            /* trigger: the condition; action: the subtype */
-    int values[4];
-    int pad1c;
-} MedCond;                              /* 0x20 */
 
 /* a type of trigger or of action, with the list of its conditions */
 typedef struct MedCondType {
@@ -658,6 +676,168 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         return TRUE;
     }
     return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The events (dialog EDITEVENTS) */
+
+char *med_4331e0(MedCond *trigger, int last); /* 0x4331e0: the text of a trigger */
+char *med_4343b0(MedCond *action);      /* 0x4343b0: the text of an action */
+
+#define IDC_EVENT_NAME          0x1069
+#define IDC_EVENT_RESET         0x106a
+#define IDC_EVENT_PRE           0x106b
+#define IDC_EVENT_DELAY         0x106c
+#define IDC_EVENT_TRIGGERS      0x106d
+#define IDC_EVENT_ACTIONS       0x106e
+#define IDC_EVENT_POST          0x1074
+#define IDC_EVENT_FLAG4         0x1075
+
+/* 0x411450 */
+void ShowEvent(HWND hDlg, int ev)
+{
+    char text[300];
+    MedEvent *event = &DOC.events[ev];
+    int i;
+    int last;
+
+    sprintf(text, "%i", event->reset);
+    SetDlgItemTextA(hDlg, IDC_EVENT_RESET, text);
+    sprintf(text, "%i", event->delay);
+    SetDlgItemTextA(hDlg, IDC_EVENT_DELAY, text);
+    CheckDlgButton(hDlg, IDC_EVENT_PRE, event->flags & 1);
+    CheckDlgButton(hDlg, IDC_EVENT_POST, (event->flags >> 1) & 1);
+    CheckDlgButton(hDlg, IDC_EVENT_FLAG4, (event->flags >> 2) & 1);
+    SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < event->numTriggers; i++) {
+        last = 0;
+        if (i == event->numTriggers - 1)
+            last = 1;
+        sprintf(text, "(%i) %s", i, med_4331e0(&event->triggers[i], last));
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_ADDSTRING, 0, (LPARAM)text);
+    }
+    if (event->numTriggers < 20)
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_TRIGGER"));
+    SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < event->numActions; i++) {
+        sprintf(text, "(%i) %s", i, med_4343b0(&event->actions[i]));
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_ADDSTRING, 0, (LPARAM)text);
+    }
+    if (event->numActions < 20)
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_ACTION"));
+    SetDlgItemTextA(hDlg, IDC_EVENT_NAME, event->name);
+}
+
+/* 0x411680 */
+void SaveEvent(HWND hDlg, int ev)
+{
+    char text[80];
+    MedEvent *event = &DOC.events[ev];
+
+    GetDlgItemTextA(hDlg, IDC_EVENT_NAME, event->name, 60);
+    GetDlgItemTextA(hDlg, IDC_EVENT_RESET, text, 60);
+    event->reset = atoi(text);
+    GetDlgItemTextA(hDlg, IDC_EVENT_DELAY, text, 60);
+    event->delay = atoi(text);
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_PRE) == 1)
+        event->flags |= 1;
+    else
+        event->flags &= ~1;
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_POST) == 1)
+        event->flags |= 2;
+    else
+        event->flags &= ~2;
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_FLAG4) == 1)
+        event->flags |= 4;
+    else
+        event->flags &= ~4;
+}
+
+/* 0x411770 */
+/* near: the registers of the start (retail keeps the document offset in edx,
+   here in eax). Tried: memcpy for the exchange, pointers to the events. */
+int MoveEventUp(int ev)
+{
+    MedEvent tmp;
+    int i, j;
+    int *p;
+
+    if (ev - 1 < 0)
+        return 0;
+    tmp = DOC.events[ev];
+    DOC.events[ev] = DOC.events[ev - 1];
+    DOC.events[ev - 1] = tmp;
+    for (i = 0; i < DOC.numEvents; i++) {
+        for (j = 0; j < DOC.events[i].numTriggers; j++) {
+            if (DOC.events[i].triggers[j].type == 3) {
+                if (DOC.events[i].triggers[j].values[0] == ev)
+                    DOC.events[i].triggers[j].values[0]--;
+                else if (DOC.events[i].triggers[j].values[0] == ev - 1)
+                    DOC.events[i].triggers[j].values[0]++;
+            }
+        }
+        for (j = 0; j < DOC.events[i].numActions; j++) {
+            if (DOC.events[i].actions[j].type == 0x22) {
+                if (DOC.events[i].actions[j].values[0] == ev)
+                    DOC.events[i].actions[j].values[0]--;
+                else if (DOC.events[i].actions[j].values[0] == ev - 1)
+                    DOC.events[i].actions[j].values[0]++;
+            }
+        }
+    }
+    for (i = 0; i < DOC.numItems; i++) {
+        if (DOC.items[i].type == 0x1775) {
+            p = &DOC.items[i].event;
+            if (*p == ev)
+                (*p)--;
+            else if (*p == ev - 1)
+                (*p)++;
+        }
+    }
+    return 1;
+}
+
+/* 0x4118e0 */
+/* near: as MoveEventUp. */
+int MoveEventDown(int ev)
+{
+    MedEvent tmp;
+    int i, j;
+    int *p;
+
+    if (ev + 1 >= DOC.numEvents)
+        return 0;
+    tmp = DOC.events[ev];
+    DOC.events[ev] = DOC.events[ev + 1];
+    DOC.events[ev + 1] = tmp;
+    for (i = 0; i < DOC.numEvents; i++) {
+        for (j = 0; j < DOC.events[i].numTriggers; j++) {
+            if (DOC.events[i].triggers[j].type == 3) {
+                if (DOC.events[i].triggers[j].values[0] == ev)
+                    DOC.events[i].triggers[j].values[0]++;
+                else if (DOC.events[i].triggers[j].values[0] == ev + 1)
+                    DOC.events[i].triggers[j].values[0]--;
+            }
+        }
+        for (j = 0; j < DOC.events[i].numActions; j++) {
+            if (DOC.events[i].actions[j].type == 0x22) {
+                if (DOC.events[i].actions[j].values[0] == ev)
+                    DOC.events[i].actions[j].values[0]++;
+                else if (DOC.events[i].actions[j].values[0] == ev + 1)
+                    DOC.events[i].actions[j].values[0]--;
+            }
+        }
+    }
+    for (i = 0; i < DOC.numItems; i++) {
+        if (DOC.items[i].type == 0x1775) {
+            p = &DOC.items[i].event;
+            if (*p == ev)
+                (*p)++;
+            else if (*p == ev + 1)
+                (*p)--;
+        }
+    }
+    return 1;
 }
 
 /* 0x413fd0 */
