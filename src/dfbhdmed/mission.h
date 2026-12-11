@@ -37,13 +37,13 @@ typedef struct MEDITEM {
     int waccuracy2;  /* 0x78 */
     int perception2;  /* 0x7c */
     int perfectionist2;  /* 0x80 */
-    int f_84;  /* 0x84 */
+    int max_attack_distance;  /* 0x84 */
     int edistances[2];  /* 0x88 */
     char pad_90[0x39];
-    char f_c9;  /* 0xc9 */
-    char f_ca;  /* 0xca */
-    char f_cb;  /* 0xcb */
-    char f_cc;  /* 0xcc */
+    char blink_parent_a;  /* 0xc9 */
+    char blink_parent_b;  /* 0xca */
+    char blink_group_a;  /* 0xcb */
+    char blink_group_b;  /* 0xcc */
     char grenades;  /* 0xcd */
     char wpgoal[4];  /* 0xce */
     char pad_d2[0x2];
@@ -55,47 +55,60 @@ typedef struct MEDITEM {
     char pad_e8[0x14];
     int group_rel;  /* 0xfc */
     int ttoolindex;  /* 0x100 */
-    int f_104;  /* 0x104 */
-    int f_108;  /* 0x108 */
-    int f_10c;  /* 0x10c */
-    int f_110;  /* 0x110 */
-    int f_114;  /* 0x114 */
-    int f_118;  /* 0x118 */
-    char f_11c[0xc];  /* 0x11c */
-    int f_128;  /* 0x128 */
+    int extra_val[5];  /* 0x104 */
+    int extra_valmode;  /* 0x118 */
+    char extra_mlink[0xc];  /* 0x11c */
+    int extra_bheight;  /* 0x128 */
     char ai_textfile[0x14];  /* 0x12c */
-    char f_140[0x24];  /* 0x140 */
-    int f_164;  /* 0x164 */
-    int f_168;  /* 0x168 */
+    char gen_string[0x24];  /* 0x140 */
+    int mission_critical;  /* 0x164 */
+    int height_lock;  /* 0x168 */
     int wp_adv_trigger;  /* 0x16c */
-    int f_170;  /* 0x170 */
-    int f_174;  /* 0x174 */
-    int f_178;  /* 0x178 */
+    int next_ssn;  /* 0x170 */
+    int active_area;  /* 0x174 */
+    int color_override;  /* 0x178 */
 } MEDITEM; /* 0x17c bytes */
 
-typedef struct MEDWPLIST {
-    int n;  /* 0x0 */
-    int ids[0x182];  /* 0x4 */
-} MEDWPLIST; /* 0x60c bytes */
+typedef struct MEDWP {
+    char description[0x100];  /* 0x0 */
+    char pad_100[0x400];
+    int attrib;  /* 0x500 */
+    int color;  /* 0x504 */
+    int n;  /* 0x508 */
+    int ids[0x40];  /* 0x50c */
+} MEDWP; /* 0x60c bytes */
+
+typedef struct MEDWAV {
+    char description[0x100];  /* 0x0 */
+    char file_name[0x28];  /* 0x100 */
+} MEDWAV; /* 0x128 bytes */
+
+typedef struct MEDLAYER {
+    char description[0x100];  /* 0x0 */
+    int color;  /* 0x100 */
+} MEDLAYER; /* 0x104 bytes */
 
 typedef struct MEDGROUP {
     char description[0x100];  /* 0x0 */
-    int f_100;  /* 0x100 */
-    int f_104;  /* 0x104 */
-    int f_108;  /* 0x108 */
+    int attrib;  /* 0x100 */
+    int color;  /* 0x104 */
+    int commander;  /* 0x108 */
     int nitems;  /* 0x10c */
 } MEDGROUP; /* 0x110 bytes */
 
 typedef struct MEDAREA {
-    int id;  /* 0x0 */
-    int first;  /* 0x4 */
-    int x0;  /* 0x8 */
-    int y1;  /* 0xc */
-    int x1;  /* 0x10 */
-    int y0;  /* 0x14 */
-    int z1;  /* 0x18 */
-    int z0;  /* 0x1c */
-    char pad_20[0x118];
+    char description[0x100];  /* 0x0 */
+    int attrib;  /* 0x100 */
+    int color;  /* 0x104 */
+    int id;  /* 0x108 */
+    int first;  /* 0x10c */
+    int x0;  /* 0x110 */
+    int y1;  /* 0x114 */
+    int x1;  /* 0x118 */
+    int y0;  /* 0x11c */
+    int z1;  /* 0x120 */
+    int z0;  /* 0x124 */
+    char pad_128[0x10];
 } MEDAREA; /* 0x138 bytes */
 
 typedef struct MEDTRIG {
@@ -114,46 +127,30 @@ typedef struct MEDEVENT {
     char pad_554[0x8];
 } MEDEVENT; /* 0x55c bytes */
 
-typedef struct MEDMAP {
-    char pad_0[0xa0];
-    char path[0x100];  /* 0xa0 */
-    char terrain[0x100];  /* 0x1a0 */
-    char pad_2a0[0x228];
-    int f_4c8;  /* 0x4c8 */
-    char pad_4cc[0x4];
-    int f_4d0;  /* 0x4d0 */
-    char pad_4d4[0x40];
-    int img[0x100000];  /* 0x514 */
-    int depth[0x100000];  /* 0x400514 */
-    char pad_800514[0x400000];
-    int f_c00514[0x40000];  /* 0xc00514 */
-    int f_d00514[0xc0];  /* 0xd00514 */
-    int f_d00814[0x100000];  /* 0xd00814 */
-    int f_1100814[0x100000];  /* 0x1100814 */
-    char pad_1500814[0x4];
-    int f_1500818[0x30000];  /* 0x1500818 */
-    int f_15c0818;  /* 0x15c0818 */
-    char pad_15c081c[0x38];
-    int f_15c0854;  /* 0x15c0854 */
-    int f_15c0858[0x2c7];  /* 0x15c0858 */
-    int f_15c1374;  /* 0x15c1374 */
-    int f_15c1378;  /* 0x15c1378 */
-    int nitems;  /* 0x15c137c */
-    MEDITEM items[0x1fa0];  /* 0x15c1380 */
-    int nsel;  /* 0x18b0500 */
-    int sel[0x1fa0];  /* 0x18b0504 */
-    char pad_18b8384[0x508];
-    MEDWPLIST wplist[0x7f];  /* 0x18b888c */
-    char pad_18e8880[0x104];
-    MEDGROUP groups[0x40];  /* 0x18e8984 */
-    int nevents;  /* 0x18ecd84 */
-    MEDEVENT events[0x100];  /* 0x18ecd88 */
-    char pad_1942988[0x468c];
-    MEDAREA areas[100];  /* 0x1947014 */
-    char pad_194e9f4[0x10b4];
-    int f_194faa8[4];  /* 0x194faa8 */
-    char pad_194fab8[0x2410];
-} MEDMAP; /* 0x1951ec8 bytes */
+typedef struct MEDTERRINFO {
+    char pad_0[0x400];
+    char cpt[0x100];  /* 0x400 */
+    char pad_500[0x61c];
+} MEDTERRINFO; /* 0xb1c bytes */
+
+typedef struct MEDTERR {
+    char pad_0[0x204];
+    char jpg[0x20];  /* 0x204 */
+    char pcx[0x10];  /* 0x224 */
+    char tga[0x20];  /* 0x234 */
+    char pad_254[0x8c];
+    int f_2e0;  /* 0x2e0 */
+    char pad_2e4[0x40];
+    MEDTERRINFO info;  /* 0x324 */
+    int f_e40;  /* 0xe40 */
+    int f_e44;  /* 0xe44 */
+} MEDTERR; /* 0xe48 bytes */
+
+typedef struct MEDVDEF {
+    char pad_0[0x28];
+    int cls;  /* 0x28 */
+    char pad_2c[0x32c];
+} MEDVDEF; /* 0x358 bytes */
 
 typedef struct MEDAPP {
     char pad_0[0x20];
@@ -167,9 +164,164 @@ typedef struct MEDAPP {
     char pad_76cbb8[0x448];
 } MEDAPP; /* 0x76d000 bytes */
 
+typedef struct MEDREC {
+    int type_id;  /* 0x0 */
+    int name_index;  /* 0x4 */
+    int id;  /* 0x8 */
+    int bmsi_attributes;  /* 0xc */
+    int pos[3];  /* 0x10 */
+    int wpdistance;  /* 0x1c */
+    short waccuracy2;  /* 0x20 */
+    short waccuracy1;  /* 0x22 */
+    int perception2;  /* 0x24 */
+    int perfectionist2;  /* 0x28 */
+    int edistances[2];  /* 0x2c */
+    short facing[2];  /* 0x34 */
+    short fov;  /* 0x38 */
+    short movetimer;  /* 0x3a */
+    short crouchtimer;  /* 0x3c */
+    short shoottimer;  /* 0x3e */
+    short attention;  /* 0x40 */
+    char alert_state;  /* 0x42 */
+    char team;  /* 0x43 */
+    char nomorethan;  /* 0x44 */
+    char nolessthan;  /* 0x45 */
+    char weapon_type;  /* 0x46 */
+    char sweapon_type;  /* 0x47 */
+    char group_id;  /* 0x48 */
+    char waypoint_id;  /* 0x49 */
+    char wpnumber;  /* 0x4a */
+    char obliqueness;  /* 0x4b */
+    char map_symbol;  /* 0x4c */
+    char pad_4d[0x3];
+    int group_rel;  /* 0x50 */
+    int advancetimer;  /* 0x54 */
+    int ttoolindex;  /* 0x58 */
+    char f_5c;  /* 0x5c */
+    char f_5d;  /* 0x5d */
+    char f_5e;  /* 0x5e */
+    char f_5f;  /* 0x5f */
+    char grenades;  /* 0x60 */
+    char wpgoal[4];  /* 0x61 */
+    char iai_name[8];  /* 0x65 */
+    char ai_textfile[8];  /* 0x6d */
+    char f_75[0x21];  /* 0x75 */
+    char f_96;  /* 0x96 */
+    char pad_97[0x1];
+    short wp_adv_trigger;  /* 0x98 */
+    char pad_9a[0x2];
+    int f_9c;  /* 0x9c */
+    int f_a0;  /* 0xa0 */
+    int f_a4;  /* 0xa4 */
+    char f_a8;  /* 0xa8 */
+    char pad_a9[0x7];
+} MEDREC; /* 0xb0 bytes */
+
+typedef struct MEDDEF {
+    char pad_0[0x40];
+    char iai_name[8];  /* 0x40 */
+    char pad_48[0x4c];
+} MEDDEF; /* 0x94 bytes */
+
+typedef struct MEDTGA {
+    char pad_0[0x20];
+    short w;  /* 0x20 */
+    short h;  /* 0x22 */
+    char pad_24[0x4];
+    int* data;  /* 0x28 */
+} MEDTGA; /* 0x2c bytes */
+
+typedef struct MEDPCX {
+    char pad_0[0x28];
+    int* data;  /* 0x28 */
+    int* pal;  /* 0x2c */
+} MEDPCX; /* 0x30 bytes */
+
+typedef struct MEDMAP {
+    char name[0x50];  /* 0x0 */
+    char designer[0x50];  /* 0x50 */
+    char path[0x100];  /* 0xa0 */
+    char terrain[0x10];  /* 0x1a0 */
+    char cnv_file[0x10];  /* 0x1b0 */
+    char tt_file[0x10];  /* 0x1c0 */
+    int terrain_color;  /* 0x1d0 */
+    int attrib;  /* 0x1d4 */
+    int visible_if;  /* 0x1d8 */
+    int notvisible_if;  /* 0x1dc */
+    int arty;  /* 0x1e0 */
+    int water_level;  /* 0x1e4 */
+    int fog_level;  /* 0x1e8 */
+    int fog_color;  /* 0x1ec */
+    int weather_type;  /* 0x1f0 */
+    char default_primary[0x40];  /* 0x1f4 */
+    char default_secondary[0x40];  /* 0x234 */
+    char default_accessory[0x40];  /* 0x274 */
+    int weapons[0x80];  /* 0x2b4 */
+    char pad_4b4[0x8];
+    int wind[2];  /* 0x4bc */
+    char pad_4c4[0x4];
+    int layer;  /* 0x4c8 */
+    int lowest_elev;  /* 0x4cc */
+    int f_4d0;  /* 0x4d0 */
+    int wp_names_blue[8];  /* 0x4d4 */
+    int wp_names_red[8];  /* 0x4f4 */
+    int img[0x100000];  /* 0x514 */
+    int depth[0x100000];  /* 0x400514 */
+    int edge[0x100000];  /* 0x800514 */
+    int f_c00514[0x40000];  /* 0xc00514 */
+    int f_d00514[0xc0];  /* 0xd00514 */
+    int f_d00814[0x100000];  /* 0xd00814 */
+    int f_1100814[0x100000];  /* 0x1100814 */
+    char pad_1500814[0x4];
+    int f_1500818[0x30000];  /* 0x1500818 */
+    int f_15c0818;  /* 0x15c0818 */
+    char pad_15c081c[0x38];
+    int f_15c0854;  /* 0x15c0854 */
+    MEDTERRINFO tinfo;  /* 0x15c0858 */
+    int f_15c1374;  /* 0x15c1374 */
+    int f_15c1378;  /* 0x15c1378 */
+    int nitems;  /* 0x15c137c */
+    MEDITEM items[0x1fa0];  /* 0x15c1380 */
+    int nsel;  /* 0x18b0500 */
+    int sel[0x1fa0];  /* 0x18b0504 */
+    MEDWP wps[0x80];  /* 0x18b8384 */
+    MEDGROUP groups[0x40];  /* 0x18e8984 */
+    int nevents;  /* 0x18ecd84 */
+    MEDEVENT events[0x100];  /* 0x18ecd88 */
+    char pad_1942988[0x4];
+    MEDWAV wavs[0x20];  /* 0x194298c */
+    MEDLAYER layers[0x20];  /* 0x1944e8c */
+    MEDAREA areas[100];  /* 0x1946f0c */
+    char pad_194e8ec[0x103c];
+    char briefing[0x100];  /* 0x194f928 */
+    char subgoals_win[8];  /* 0x194fa28 */
+    char subgoals_lose[8];  /* 0x194fa30 */
+    char sunset[0x20];  /* 0x194fa38 */
+    char terrain_tile_tga[0x50];  /* 0x194fa58 */
+    int gen_def_val[4];  /* 0x194faa8 */
+    char pad_194fab8[0x23e0];
+    unsigned char hardwin;  /* 0x1951e98 */
+    unsigned char hardlose;  /* 0x1951e99 */
+    short win_scores[8];  /* 0x1951e9a */
+    short lose_scores[8];  /* 0x1951eaa */
+    char player_type;  /* 0x1951eba */
+    char pad_1951ebb[0x1];
+    int max_saves;  /* 0x1951ebc */
+    int bonus_expiration;  /* 0x1951ec0 */
+    float map_zoom;  /* 0x1951ec4 */
+} MEDMAP; /* 0x1951ec8 bytes */
+
+/* a line of a text file, in words (0x4451b0 gives it to its callback) */
+typedef struct MEDTOK {
+    int argc;
+    char *argv[32];
+} MEDTOK;
+
 /* the application (0x8498380); med_425ae0 gives its address */
 MEDAPP *med_425ae0(void);               /* 0x425ae0 (e07) */
 extern int g_849833c;                   /* 0x849833c: the index of the current map */
 extern MEDMAP g_38a25a0[];              /* 0x38a25a0: the maps */
+extern MEDDEF *g_8c082b0;               /* 0x8c082b0: the definitions of the item types */
+extern MEDVDEF *g_8c082c0;              /* 0x8c082c0: the definitions of the vehicles */
 
 #endif
