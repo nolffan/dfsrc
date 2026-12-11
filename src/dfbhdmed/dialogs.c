@@ -320,7 +320,8 @@ typedef struct MedCond {
     int type;
     int sub;                            /* trigger: the condition; action: the subtype */
     int values[4];
-} MedCond;
+    int pad1c;
+} MedCond;                              /* 0x20 */
 
 /* a type of trigger or of action, with the list of its conditions */
 typedef struct MedCondType {
@@ -500,6 +501,160 @@ BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
             CheckRadioButton(hDlg, IDC_TRIG_AND, IDC_TRIG_XOR, IDC_TRIG_AND);
         hCombo = GetDlgItem(hDlg, IDC_TRIG_COND);
         EnableWindow(hCombo, enable);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* An action of an event (dialog EVENTACTIONS) */
+
+extern MedCondType g_4ab808[];          /* 0x4ab808: the action types */
+extern MedCond *g_8c09c58;              /* 0x8c09c58: the action of the dialog */
+extern int g_8c09c5c;                   /* 0x8c09c5c: 1 when the action dialog was cancelled */
+
+void med_431a70(char **labels, int *values, MedCond *action, int *enable); /* 0x431a70 */
+void med_434e90(HWND hDlg, MedCond *action, int *values); /* 0x434e90 */
+char *med_4324c0(int type);             /* 0x4324c0: the name of an action type */
+char *med_432940(int type, int sub);    /* 0x432940: the name of an action subtype */
+void med_435620(HWND hCombo);           /* 0x435620 */
+void med_4361b0(HWND hCombo);           /* 0x4361b0 */
+
+#define IDC_ACT_TYPE            0x1130
+#define IDC_ACT_LABEL1          0x1131
+#define IDC_ACT_LABEL2          0x1132
+#define IDC_ACT_LABEL3          0x1133
+#define IDC_ACT_LABEL4          0x1134
+#define IDC_ACT_VALUE1          0x1135
+#define IDC_ACT_VALUE2          0x1136
+#define IDC_ACT_VALUE3          0x1137
+#define IDC_ACT_VALUE4          0x1138
+#define IDC_ACT_SUB             0x1139
+
+MedCond g_4bd8e0;                       /* 0x4bd8e0: the action before the dialog */
+
+/* 0x410d30 */
+BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char *labels[4];
+    int values[4];
+    int enable;
+    int *subs;
+    int sel;
+    int value;
+    int i;
+    HWND hCombo;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            *g_8c09c58 = g_4bd8e0;
+            g_8c09c5c = 1;
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            g_8c09c58->type = GetComboData(hDlg, IDC_ACT_TYPE);
+            g_8c09c58->sub = GetComboData(hDlg, IDC_ACT_SUB);
+            g_8c09c58->values[0] = GetComboData(hDlg, IDC_ACT_VALUE1);
+            g_8c09c58->values[1] = GetComboData(hDlg, IDC_ACT_VALUE2);
+            g_8c09c58->values[2] = GetComboData(hDlg, IDC_ACT_VALUE3);
+            g_8c09c58->values[3] = GetComboData(hDlg, IDC_ACT_VALUE4);
+            g_8c09c5c = 0;
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_ACT_TYPE:
+            sel = GetComboData(hDlg, IDC_ACT_TYPE);
+            if (sel == g_8c09c58->type)
+                break;
+            g_8c09c58->type = sel;
+            g_8c09c58->sub = 0;
+            med_431a70(labels, values, g_8c09c58, &enable);
+            med_434e90(hDlg, g_8c09c58, values);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL1, labels[0]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL2, labels[1]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL3, labels[2]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL4, labels[3]);
+            for (i = 0; g_4ab808[i].type != -1; i++) {
+                if (g_4ab808[i].type == g_8c09c58->type) {
+                    subs = g_4ab808[i].subs;
+                    break;
+                }
+            }
+            hCombo = GetDlgItem(hDlg, IDC_ACT_SUB);
+            SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+            for (; *subs != -1; subs++) {
+                sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432940(g_8c09c58->type, *subs));
+                SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
+            }
+            med_43eae0(hCombo, g_8c09c58->sub);
+            EnableWindow(hCombo, enable);
+            break;
+        case IDC_ACT_SUB:
+            sel = GetComboData(hDlg, IDC_ACT_SUB);
+            if (sel == g_8c09c58->sub)
+                break;
+            g_8c09c58->sub = sel;
+            med_431a70(labels, values, g_8c09c58, &enable);
+            med_434e90(hDlg, g_8c09c58, values);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL1, labels[0]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL2, labels[1]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL3, labels[2]);
+            SetDlgItemTextA(hDlg, IDC_ACT_LABEL4, labels[3]);
+            break;
+        case IDC_ACT_VALUE2:
+            if (HIWORD(wParam) != CBN_SELCHANGE)
+                break;
+            hCombo = GetDlgItem(hDlg, IDC_ACT_TYPE);
+            sel = SendMessageA(hCombo, CB_GETCURSEL, 0, 0);
+            sel = SendMessageA(hCombo, CB_GETITEMDATA, sel, 0);
+            if (sel == 1 || sel == 0x13) {
+                hCombo = GetDlgItem(hDlg, IDC_ACT_VALUE2);
+                sel = SendMessageA(hCombo, CB_GETCURSEL, 0, 0);
+                value = SendMessageA(hCombo, CB_GETITEMDATA, sel, 0);
+                hCombo = GetDlgItem(hDlg, IDC_ACT_VALUE3);
+                if (value == 0x7d)
+                    med_435620(hCombo);
+                else
+                    med_4361b0(hCombo);
+                med_43eae0(hCombo, g_8c09c58->values[2]);
+            }
+            break;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENT_ACTION"));
+        SetDlgItemTextA(hDlg, 0x113a, med_444c60("Dialog Message", "ACTION_TYPE"));
+        SetDlgItemTextA(hDlg, 0x113b, med_444c60("Dialog Message", "ACTION_SUBTYPE"));
+        SetDlgItemTextA(hDlg, 0x113c, med_444c60("Dialog Message", "ACTION_VARIABLES"));
+        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        g_4bd8e0 = *g_8c09c58;
+        hCombo = GetDlgItem(hDlg, IDC_ACT_TYPE);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        subs = g_4ab808[0].subs;
+        for (i = 0; g_4ab808[i].type != -1; i++) {
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_4324c0(g_4ab808[i].type));
+            SendMessageA(hCombo, CB_SETITEMDATA, sel, g_4ab808[i].type);
+            if (g_4ab808[i].type == g_8c09c58->type)
+                subs = g_4ab808[i].subs;
+        }
+        med_43eae0(hCombo, g_8c09c58->type);
+        hCombo = GetDlgItem(hDlg, IDC_ACT_SUB);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        for (; *subs != -1; subs++) {
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432940(g_8c09c58->type, *subs));
+            SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
+        }
+        med_43eae0(hCombo, g_8c09c58->sub);
+        med_431a70(labels, values, g_8c09c58, &enable);
+        EnableWindow(hCombo, enable);
+        med_434e90(hDlg, g_8c09c58, values);
+        SetDlgItemTextA(hDlg, IDC_ACT_LABEL1, labels[0]);
+        SetDlgItemTextA(hDlg, IDC_ACT_LABEL2, labels[1]);
+        SetDlgItemTextA(hDlg, IDC_ACT_LABEL3, labels[2]);
+        SetDlgItemTextA(hDlg, IDC_ACT_LABEL4, labels[3]);
         return TRUE;
     }
     return FALSE;
