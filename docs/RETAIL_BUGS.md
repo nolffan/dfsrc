@@ -848,6 +848,14 @@ Source: `src/dfbhdmed/`.
   is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
   other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
   unchecked box sets all the high bits of the flags of the area trigger.
+* `FindItemsDlgProc` (0x415350, `dialogs.c`), the check box 0x445 ("show
+  objects with events"): the code sends the command of the class button
+  again, with a `switch` on the class filter. The button 0xaf8 ("all")
+  sets the filter to 0, but the `switch` tests 0x65 for that button. Thus
+  with "all" the dialog sends the command of 0xaf0 (Foliage), and the
+  list changes to the foliage items.
+* `FindItemsDlgProc`: the button "Print list" (0x42f) only calls
+  `GetDlgItem` and does nothing.
 
 * `MedLoadMissionText` (0x43b210) and `MedSaveMissionText` (0x43bb10)
   call `FindFirstFileA` to read the read-only flag of the file, but do

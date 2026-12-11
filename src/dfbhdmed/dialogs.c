@@ -196,7 +196,10 @@ static __inline void SaveArea(HWND hDlg)
 /* near: the jumps of the failed HIWORD tests of IDC_AREA_NAME and
    IDC_AREA_COLOR go to the return of IDCANCEL in retail, to the return of
    their own case here. Tried: early returns, break with a return after the
-   inner switch. */
+   inner switch, goto to a label after the EndDialog of IDCANCEL. With
+   break in IDC_AREA_NAME and IDC_AREA_COLOR, `default: return FALSE;` in
+   the inner switch and `return TRUE;` after it, the jumps are correct, but
+   the default of the outer switch then gets its own return block. */
 BOOL CALLBACK AreaTriggersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     char line[256];
@@ -1634,7 +1637,12 @@ int *g_4bd948;                          /* 0x4bd948: x, z and angle of each sele
 
 /* 0x4142e0 */
 /* near: at the end of the free of g_4bd948, retail stores the NULL before
-   the pop of esi, here after it. */
+   the pop of esi, here after it (the failed test of g_4bd948 jumps to the
+   return block of case 0x404 here). IDOK with `break`, `default: return
+   FALSE;` in the inner switch and `return TRUE;` after the outer switch
+   gives retail's free and return, but the default of the outer switch then
+   gets its own return block. Tried also: an inline function for the free,
+   an early return. */
 BOOL CALLBACK GroupRotateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     unsigned int flag;
@@ -1791,9 +1799,12 @@ MedTile *med_425730(MedTileSet *set, int tile); /* 0x425730 */
 int med_430880(MedApp *app);            /* 0x430880 */
 
 /* 0x414830 */
-/* near: the register order of the centre offset, the slots of two locals,
-   one load that VC6 keeps here but retail reads again (the tile index after
-   the test > 7), and the load of wParam at the start of WM_COMMAND. */
+/* near: the base and index registers of the two lea of the MoveWindow
+   position (tried: offset first in the sums), the slots of two locals, one
+   load that VC6 keeps here but retail reads again (the tile index after the
+   test > 7), and the load of wParam at the start of WM_COMMAND. The order
+   of the terms of the centre offset (right - right - left + left) is the
+   retail order. */
 BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     RECT rcList;
@@ -1817,7 +1828,7 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_RESETCONTENT, 0, 0);
         GetClientRect(GetDlgItem(hDlg, IDC_TILE_LIST), &rcList);
         GetClientRect(hDlg, &rcDlg);
-        offset = (rcDlg.right - rcDlg.left - rcList.right + rcList.left) / 2;
+        offset = (rcDlg.right - rcList.right - rcDlg.left + rcList.left) / 2;
         MoveWindow(GetDlgItem(hDlg, IDC_TILE_LIST), rcList.left + offset - 3, rcList.top + offset + 35,
                    rcList.right - rcList.left + 4, rcList.bottom - rcList.top + 3, FALSE);
         for (i = 0; i < med_425ae0()->tileSets[g_849833c]->count; i++)
