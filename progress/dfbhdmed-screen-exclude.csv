@@ -33,3 +33,5 @@ addr,reason
 0x00450017,"NOT A FUNCTION: interior block of 0x0044fe60: decoded from that start, 0x00450016 is `call 0x42abf0` (e8 d5 ab fd ff), so 0x00450017 is inside it (the 1 dword(s) in the file equal to 0x00450017 cannot be pointers to it); nothing calls or jumps to 0x00450017 from outside it"
 0x004841a9,NOT A FUNCTION: interior block of 0x00484090: 0x00484101 `jne 0x4841a9` (0f 85 a2 00 00 00) in that function branches to it; nothing calls or jumps to 0x004841a9 from outside it and no copy of the address is in the file
 0x004890b9,NOT A FUNCTION: interior block of 0x00488f30: 0x004890b8 `push eax` (50) falls through into 0x004890b9; nothing calls or jumps to 0x004890b9 from outside it and no copy of the address is in the file
+0x004909e0,"NOT A FUNCTION OF THE EDITOR: libcmt's _fpmath (the floating-point initialisation of the C runtime), linked after the editor's code (as dfbhd.exe 0x5c1bd0)"
+0x004909f8,NOT A FUNCTION OF THE EDITOR: libcmt's _cfltcvt_init (the floating-point conversions of the C runtime; as dfbhd.exe 0x5c1be7)

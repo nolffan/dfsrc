@@ -8548,6 +8548,7 @@ dfbhdmed.exe	sub_4832e0
 dfbhdmed.exe	sub_483320
 dfbhdmed.exe	sub_483340
 dfbhdmed.exe	sub_4837f0
+dfbhdmed.exe	sub_483a80
 dfbhdmed.exe	sub_483e70
 dfbhdmed.exe	sub_483e90
 dfbhdmed.exe	sub_484240
@@ -8598,6 +8599,7 @@ dfbhdmed.exe	sub_4875f0
 dfbhdmed.exe	sub_487660
 dfbhdmed.exe	sub_487700
 dfbhdmed.exe	sub_487790
+dfbhdmed.exe	sub_487900
 dfbhdmed.exe	sub_487bb0
 dfbhdmed.exe	sub_488340
 dfbhdmed.exe	sub_488370
@@ -8607,6 +8609,7 @@ dfbhdmed.exe	sub_489820
 dfbhdmed.exe	sub_489840
 dfbhdmed.exe	sub_4898c0
 dfbhdmed.exe	sub_4898f0
+dfbhdmed.exe	sub_489b20
 dfbhdmed.exe	sub_48a2f0
 dfbhdmed.exe	sub_48a640
 dfbhdmed.exe	sub_48ad10

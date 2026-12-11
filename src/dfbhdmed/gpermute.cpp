@@ -716,7 +716,11 @@ GPERMDATA *MakePermutation(DWORD blend)
 // again with any result after the first time. Alpha 6 tries two and three
 // stages of its own. The value of the descriptor keeps the combination.
 // near: retail is 197 bytes larger (the stack slots of the counters, the
-// returns of the values) and keeps m_pForced in ebx.
+// returns of the values) and keeps m_pForced in ebx. Retail keeps the
+// outer counters (i, j, k) in stack slots (it stores 0 and loads it again
+// for the push), the inner ones (l, n) in ebx and esi, and alpha0 in the
+// slot of the parameter alpha. `volatile` outer counters give 3111 bytes
+// but other registers (not kept).
 GPERMDATA *MakeAlphaPermutation(DWORD blend, int alpha)
 {
     static GPERMSTATIC s;
