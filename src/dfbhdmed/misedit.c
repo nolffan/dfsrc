@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 
 /* The fields of the mission (MISSION: the parameter m) by offset. */
 #define MI(m, off) (*(int *)((char *)(m) + (off)))
@@ -36,7 +37,12 @@ typedef struct MITEM {
     int x;                                      /* +0x0c */
     int z;                                      /* +0x10 */
     int y;                                      /* +0x14 */
-    char unknown18[0xd8 - 0x18];
+    int f18;                                    /* +0x18: an angle (degrees) */
+    int f1c;                                    /* +0x1c: an angle (degrees) */
+    char unknown20[0xcb - 0x20];
+    char blink1;                                /* +0xcb: a blink group */
+    char blink2;                                /* +0xcc: a blink group */
+    char unknowncd[0xd8 - 0xcd];
     int fd8;                                    /* +0xd8 */
     int fdc;                                    /* +0xdc */
     unsigned short fe0;                         /* +0xe0 */
@@ -44,7 +50,11 @@ typedef struct MITEM {
     int flags;                                  /* +0xe4, 2: selected */
     char unknowne8[0x108 - 0xe8];
     int f108;                                   /* +0x108 */
-    char unknown10c[0x17c - 0x10c];
+    char unknown10c[0x128 - 0x10c];
+    int f128;                                   /* +0x128: a height */
+    char unknown12c[0x168 - 0x12c];
+    int onground;                               /* +0x168: the height follows the ground */
+    char unknown16c[0x17c - 0x16c];
 } MITEM;
 
 #define MAX_ITEMS 0x1fa0
@@ -416,4 +426,132 @@ int MapHeight(MAPDATA *map, int x, int z)
     w10 = fx - w11;
     return (((h00 & 0xffff) * w00 + (h10 & 0xffff) * w10 + (h01 & 0xffff) * w01 + (h11 & 0xffff) * w11) >> 16)
            + (h00 >> 16) * w00 + (h10 >> 16) * w10 + (h01 >> 16) * w01 + (h11 >> 16) * w11;
+}
+
+int med_421b90(char *text);                                 /* 0x421b90: adds a line to the message box */
+void med_421c30(void);                                      /* 0x421c30: shows the message box */
+
+/* 0x43ec80: shows how many items each blink group has. */
+void ReportBlinkGroups(MENTRIES *m)
+{
+    char text[256] = "";
+    int counts[127];
+    int i;
+
+    memset(counts, 0, sizeof(counts));
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].blink1)
+            counts[m->items[i].blink1]++;
+        if (m->items[i].blink2)
+            counts[m->items[i].blink2]++;
+    }
+    for (i = 0; i < 127; i++) {
+        if (counts[i]) {
+            sprintf(text, "Blink Group %d:  %d", i, counts[i]);
+            med_421b90(text);
+        }
+    }
+    if (!text[0])
+        sprintf(text, "No Items assigned to Blink Groups");
+    med_421c30();
+}
+
+/* 0x43ed70: makes the heights of the items that follow the ground
+ * relative to the sea level (adds the height of the ground). */
+void ItemsToAbsolute(MENTRIES *m)
+{
+    int i;
+
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].onground) {
+            m->items[i].y += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+        }
+    }
+}
+
+/* 0x43ede0: makes the heights of the items that follow the ground
+ * relative to the ground (subtracts the height of the ground). */
+void ItemsToRelative(MENTRIES *m)
+{
+    int i;
+
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].onground) {
+            m->items[i].y -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+        }
+    }
+}
+
+/* A key and its value of a parsed file. */
+typedef struct PARSEITEM {
+    int unknown00;
+    char *key;                                  /* +0x04 */
+    char *value;                                /* +0x08 */
+} PARSEITEM;
+
+void SetExtension(char *name, char *ext);                   /* 0x444f70 */
+int ParseFile(char *name, int (*fn)(PARSEITEM *), int key); /* 0x444ff0 */
+int file_Exists(char *name);                                /* 0x48fd40 */
+
+#define ENVNAME(m) ((char *)(m) + 0x194fa68)
+
+/* 0x43ee50: the parse function of the .env file. */
+int env_Parse(PARSEITEM *p)
+{
+    char *m = g_38a25a0[g_849833c].data;
+
+    if (p && !_stricmp(p->key, "enviro_name"))
+        strcpy(ENVNAME(m), p->value);
+    return 0;
+}
+
+/* 0x43eeb0: reads the name of the environment from the .env file of
+ * the mission. Gives 0 if the file is bad. */
+int LoadEnvName(MENTRIES *m)
+{
+    char name[256];
+
+    strcpy(name, (char *)m + 0x194fa38);
+    SetExtension(name, "env");
+    strcpy(ENVNAME(m), "");
+    if (!file_Exists(name))
+        return 1;
+    return !ParseFile(name, env_Parse, 0x2a5a8ead);
+}
+
+/* The bounds of a model (at +0x84 of the model). */
+typedef struct BOUNDS {
+    char unknown00[0x18];
+    int f18, f1c, f20, f24, f28;                /* +0x18 */
+} BOUNDS;
+
+/* 0x43ef50: gives 0 if a selected item goes below the sea level. */
+int SelectionAboveZero(MENTRIES *m)
+{
+    int i;
+    MITEM *it;
+    float sa, ca, sb, a;
+    int y;
+    char *model;
+    BOUNDS *b;
+
+    for (i = 0; i < m->numsel; i++) {
+        a = m->items[m->sel[i]].f18 * 0.01745328f;
+        sa = (float)sin(a);
+        ca = (float)cos(a);
+        it = &m->items[m->sel[i]];
+        sb = (float)sin(it->f1c * 0.01745328f);
+        y = it->y + med_424f90((MISTERRAIN *)m, it->x, it->z);
+        model = g_8c082c0[m->items[m->sel[i]].fd8].model;
+        if (model) {
+            b = *(BOUNDS **)(model + 0x84);
+            if ((b->f24 * sa - b->f1c * ca) * sb + y + b->f28 < 0.0f)
+                return 0;
+            if ((b->f20 * sa - b->f18 * ca) * sb + y + b->f28 < 0.0f)
+                return 0;
+        }
+    }
+    return 1;
 }
