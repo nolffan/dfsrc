@@ -79,9 +79,18 @@ typedef struct MedWavList {
     char file[0x28];                    /* +0x100 */
 } MedWavList;                           /* 0x128 */
 
+/* a layer of a mission */
+typedef struct MedLayer {
+    char name[0x100];
+    int color;                          /* +0x100 */
+} MedLayer;                             /* 0x104 */
+
 /* an open mission document */
 typedef struct MedDoc {
-    char pad0[0x15c137c];
+    char pad0[0x4c4];
+    unsigned int hiddenLayers;          /* +0x4c4: one bit for each layer */
+    int defaultLayer;                   /* +0x4c8 */
+    char pad4cc[0x15c137c - 0x4cc];
     int numItems;                       /* +0x15c137c */
     MedItem items[8096];                /* +0x15c1380 */
     char pad18b0500[0x18e8984 - 0x18b0500];
@@ -90,7 +99,7 @@ typedef struct MedDoc {
     MedEvent events[256];               /* +0x18ecd88 */
     int pad1942988;
     MedWavList wavLists[32];            /* +0x194298c */
-    char pad1944e8c[0x1946f0c - 0x1944e8c];
+    MedLayer layers[32];                /* +0x1944e8c */
     MedArea areas[100];                 /* +0x1946f0c */
     char pad194e8ec[0x1951ec8 - 0x194e8ec];
 } MedDoc;                               /* 0x1951ec8 */
@@ -121,7 +130,7 @@ int med_419820(MedDoc *doc, int item);  /* 0x419820: an item that can be selecte
 int g_4bd940;                           /* 0x4bd940: the area trigger of the dialog */
 int g_4bd8cc;                           /* 0x4bd8cc: 1 while the dialog sets its controls */
 
-static void SaveArea(HWND hDlg)
+static __inline void SaveArea(HWND hDlg)
 {
     char text[300];
     MedArea *area = &DOC.areas[g_4bd940];
@@ -253,7 +262,7 @@ BOOL CALLBACK AreaTriggersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
 int g_4bd91c;                           /* 0x4bd91c: the group of the dialog */
 int g_4bd904;                           /* 0x4bd904: 1 while the dialog sets its controls */
 
-static void SaveGroup(HWND hDlg)
+static __inline void SaveGroup(HWND hDlg)
 {
     char text[300];
     MedGroup *group = &DOC.groups[g_4bd91c];
@@ -386,7 +395,7 @@ void med_43eae0(HWND hCombo, int data); /* 0x43eae0: select the entry with this 
 int g_4bd918;                           /* 0x4bd918: the trigger type of the dialog */
 int g_4bd8c8;                           /* 0x4bd8c8: the trigger condition of the dialog */
 
-static int GetComboData(HWND hDlg, int id)
+static __inline int GetComboData(HWND hDlg, int id)
 {
     int sel = SendMessageA(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0);
 
@@ -882,7 +891,7 @@ void med_41cf60(HWND hDlg, MedDoc *doc); /* 0x41cf60: print all events */
 
 int g_4bd8d4;                           /* 0x4bd8d4: the event of the dialog, -1 none */
 
-static void FillEventList(HWND hDlg)
+static __inline void FillEventList(HWND hDlg)
 {
     char text[128];
     int i;
@@ -1260,6 +1269,107 @@ BOOL CALLBACK WavListsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_FILE), DOC.wavLists[g_4bd910].file);
         g_4bd910 = 0;
         g_4bd8c4 = 1;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The visible layers (dialog VISIBLELAYERS) */
+
+void med_417100(MedDoc *doc);           /* 0x417100: apply the visible layers */
+
+#define IDC_LAYER_CHECK         0x12c0  /* 32 check boxes */
+#define IDC_LAYER_SHOWALL       0x12f3
+#define IDC_LAYER_HIDEALL       0x12f4
+#define IDC_LAYER_DEFAULT       0x12f5
+
+int g_4bd914;                           /* 0x4bd914: 1 while the dialog sets its controls */
+
+static __inline void CheckLayers(HWND hDlg)
+{
+    int i;
+
+    for (i = 0; i < 32; i++)
+        CheckDlgButton(hDlg, IDC_LAYER_CHECK + i, !(DOC.hiddenLayers & (1 << i)));
+}
+
+/* 0x413450 */
+/* near: the merge of the equal case tails. Retail joins IDC_LAYER_DEFAULT and
+   IDC_LAYER_HIDEALL to the tail of the check boxes; here IDC_LAYER_SHOWALL
+   joins IDC_LAYER_HIDEALL. Tried: all 120 orders of the cases. */
+BOOL CALLBACK VisibleLayersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char line[256];
+    int id;
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (id = LOWORD(wParam)) {
+        case IDOK:
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case 0x12c0: case 0x12c1: case 0x12c2: case 0x12c3:
+        case 0x12c4: case 0x12c5: case 0x12c6: case 0x12c7:
+        case 0x12c8: case 0x12c9: case 0x12ca: case 0x12cb:
+        case 0x12cc: case 0x12cd: case 0x12ce: case 0x12cf:
+        case 0x12d0: case 0x12d1: case 0x12d2: case 0x12d3:
+        case 0x12d4: case 0x12d5: case 0x12d6: case 0x12d7:
+        case 0x12d8: case 0x12d9: case 0x12da: case 0x12db:
+        case 0x12dc: case 0x12dd: case 0x12de: case 0x12df:
+            if (IsDlgButtonChecked(hDlg, id) == 1)
+                DOC.hiddenLayers &= ~(1 << (id - IDC_LAYER_CHECK));
+            else
+                DOC.hiddenLayers |= 1 << (id - IDC_LAYER_CHECK);
+            DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
+            CheckLayers(hDlg);
+            med_417100(&DOC);
+            return TRUE;
+        case IDC_LAYER_SHOWALL:
+            DOC.hiddenLayers = 0;
+            DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
+            CheckLayers(hDlg);
+            med_417100(&DOC);
+            return TRUE;
+        case IDC_LAYER_DEFAULT:
+            if (g_4bd914) {
+                g_4bd914 = 0;
+                return TRUE;
+            }
+            DOC.defaultLayer = SendMessageA(GetDlgItem(hDlg, IDC_LAYER_DEFAULT), CB_GETCURSEL, 0, 0);
+            DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
+            CheckLayers(hDlg);
+            med_417100(&DOC);
+            return TRUE;
+        case IDC_LAYER_HIDEALL:
+            DOC.hiddenLayers = 0xffffffff;
+            DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
+            CheckLayers(hDlg);
+            med_417100(&DOC);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "VISIBLE_LAYERS"));
+        SetDlgItemTextA(hDlg, 0x4b5, med_444c60("Dialog Message", "LAYER_VISIBILITY"));
+        SetDlgItemTextA(hDlg, 0x4b6, med_444c60("Dialog Message", "DEFAULT_LAYER"));
+        SetDlgItemTextA(hDlg, IDC_LAYER_SHOWALL, med_444c60("Dialog Message", "SHOW_ALL"));
+        SetDlgItemTextA(hDlg, IDC_LAYER_HIDEALL, med_444c60("Dialog Message", "HIDE_ALL"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        for (i = 0; i < 32; i++) {
+            if (strlen(DOC.layers[i].name))
+                sprintf(line, "%2i - %s", i + 1, DOC.layers[i].name);
+            else
+                sprintf(line, med_444c60("Dialog Message", "LAYERNAME"), i + 1);
+            SetDlgItemTextA(hDlg, IDC_LAYER_CHECK + i, line);
+            SendMessageA(GetDlgItem(hDlg, IDC_LAYER_DEFAULT), CB_ADDSTRING, 0, (LPARAM)line);
+        }
+        SendMessageA(GetDlgItem(hDlg, IDC_LAYER_DEFAULT), CB_SETCURSEL, DOC.defaultLayer, 0);
+        DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
+        CheckLayers(hDlg);
+        g_4bd914 = 1;
         return TRUE;
     }
     return FALSE;

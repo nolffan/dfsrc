@@ -322,7 +322,7 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Source File
 
 SOURCE=.\dialogs.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # End Group
 # Begin Group "e04"
