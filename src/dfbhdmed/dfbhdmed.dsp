@@ -392,6 +392,11 @@ SOURCE=.\surface.c
 SOURCE=.\misdef.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\misedit.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 

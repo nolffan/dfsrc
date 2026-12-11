@@ -1,0 +1,206 @@
+/* misedit.c -- the end of a file of the mission editor (it starts in the
+ * range before 0x43de90): the lists of the records of the entries of a
+ * mission, the items of the map, the reports of the groups, the area
+ * triggers and the waypoints, the names of the colours, the blink groups
+ * and the environment.
+ * Reconstructed for dfsrc from dfbhdmed.exe (0x43de90..0x4400c4). */
+
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+
+/* The fields of the mission (MISSION: the parameter m) by offset. */
+#define MI(m, off) (*(int *)((char *)(m) + (off)))
+
+/* The entries of a mission (0x55c bytes each): two lists of up to 20
+ * records of 0x20 bytes. */
+#define MAX_RECS 20
+typedef struct REC20 {
+    int data[8];
+} REC20;
+
+typedef struct MENTRY {
+    char unknown00[0x4c];
+    int num1;                                   /* +0x4c */
+    int num2;                                   /* +0x50 */
+    REC20 rec1[MAX_RECS];                       /* +0x54 */
+    REC20 rec2[MAX_RECS];                       /* +0x2d4 */
+    char unknown554[0x55c - 0x554];
+} MENTRY;
+
+/* An item of the map (0x17c bytes). */
+typedef struct MITEM {
+    int f00;                                    /* +0x00 */
+    int id;                                     /* +0x04 */
+    int type;                                   /* +0x08, 0x65: ... */
+    int x;                                      /* +0x0c */
+    int z;                                      /* +0x10 */
+    int y;                                      /* +0x14 */
+    char unknown18[0xd8 - 0x18];
+    int fd8;                                    /* +0xd8 */
+    int fdc;                                    /* +0xdc */
+    unsigned short fe0;                         /* +0xe0 */
+    short unknowne2;
+    int flags;                                  /* +0xe4, 2: selected */
+    char unknowne8[0x108 - 0xe8];
+    int f108;                                   /* +0x108 */
+    char unknown10c[0x17c - 0x10c];
+} MITEM;
+
+#define MAX_ITEMS 0x1fa0
+
+/* The mission (the parameter m). */
+typedef struct MENTRIES {
+    char unknown0000000[0x15c137c];
+    int numitems;                               /* +0x15c137c */
+    MITEM items[MAX_ITEMS];                     /* +0x15c1380 */
+    int numsel;                                 /* +0x18b0500 */
+    int sel[1];                                 /* +0x18b0504: the indices of the selected items */
+    char unknown18b0508[0x18ecd84 - 0x18b0508];
+    int count;                                  /* +0x18ecd84 */
+    MENTRY e[1];                                /* +0x18ecd88 */
+} MENTRIES;
+
+/* A block of each mission (0x1951ec8 bytes each): the terrain. */
+typedef struct MISTERRAIN {
+    char data[0x1951ec8];
+} MISTERRAIN;
+extern MISTERRAIN g_38a25a0[];                              /* 0x38a25a0 */
+
+int med_424f90(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
+int med_4255f0(int a, int b, int c, int d, int e, int f);   /* 0x4255f0 */
+
+char *med_425ae0(void);                                     /* 0x425ae0: the state of the editor */
+extern int g_849833c;                                       /* 0x849833c: the index of the current mission */
+
+/* The current mission is changed. */
+#define SET_MODIFIED() (((int *)(med_425ae0() + 0x758670))[g_849833c] = 1)
+
+#define E m->e[idx]
+
+/* 0x43de90: puts the record at the place pos of the first list of the
+ * entry idx. */
+void InsertRec1(MENTRIES *m, int idx, int pos, REC20 *rec)
+{
+    int i;
+
+    if (idx < 0 || idx >= m->count || pos < 0)
+        return;
+    if (pos > E.num1 || E.num1 >= MAX_RECS)
+        return;
+    SET_MODIFIED();
+    for (i = E.num1; i > pos; i--)
+        E.rec1[i] = E.rec1[i - 1];
+    E.rec1[pos] = *rec;
+    E.num1++;
+}
+
+/* 0x43df50: removes the record at the place pos of the second list of
+ * the entry idx. Gives 1. */
+int RemoveRec2(MENTRIES *m, int idx, int pos)
+{
+    int i;
+
+    if (idx < 0)
+        return 1;
+    if (idx >= m->count)
+        return 1;
+    if (pos < 0)
+        return 1;
+    if (pos >= E.num2)
+        return 1;
+    SET_MODIFIED();
+    for (i = pos; i < E.num2 - 1; i++)
+        E.rec2[i] = E.rec2[i + 1];
+    memset(&E.rec2[E.num2 - 1], 0, sizeof(REC20));
+    E.num2--;
+    return 1;
+}
+
+/* 0x43e030: puts the record at the place pos of the second list of the
+ * entry idx. */
+void InsertRec2(MENTRIES *m, int idx, int pos, REC20 *rec)
+{
+    int i;
+
+    if (idx < 0 || idx >= m->count || pos < 0)
+        return;
+    if (pos > E.num2 || E.num2 >= MAX_RECS)
+        return;
+    SET_MODIFIED();
+    for (i = E.num2; i > pos; i--)
+        E.rec2[i] = E.rec2[i - 1];
+    E.rec2[pos] = *rec;
+    E.num2++;
+}
+
+#undef E
+
+int AddItem(MENTRIES *m, MITEM *it, int place);
+
+/* 0x43e0f0: adds copies of the selected items of src, moved by dx, dy,
+ * dz, to m; the copies become the selected items of m. With ground, the
+ * height of the ground is taken from their y. */
+void PasteItems(MENTRIES *m, MENTRIES *src, int dx, int dz, int dy, int unused, int ground)
+{
+    MITEM it;
+    int i, j, n;
+
+    m->numsel = 0;
+    for (i = 0; i < m->numitems; i++)
+        m->items[i].flags &= ~2;
+    for (i = 0; i < src->numsel; i++) {
+        it = src->items[src->sel[i]];
+        it.x += dx;
+        it.z += dz;
+        it.y += dy;
+        it.fdc = 0;
+        if (ground)
+            it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+        n = AddItem(m, &it, 1);
+        if (n >= 0) {
+            for (j = 0; j < m->numsel; j++) {
+                if (m->sel[j] == n)
+                    goto next;
+            }
+            if (n < m->numitems) {
+                m->sel[m->numsel] = n;
+                m->numsel++;
+            }
+        }
+next:;
+    }
+}
+
+/* 0x43e260: adds a copy of the item (with a new id) to the mission;
+ * gives its index, or -1 if there is no place.
+ * near: retail saves edi only around the copy and clears the low word
+ * of x through esi; it addresses the byte of the id as
+ * (numitems + 0xea7f) * 0x17c (ours from the address of the item). */
+int AddItem(MENTRIES *m, MITEM *it, int place)
+{
+    int i, max;
+
+    if (m->numitems >= MAX_ITEMS)
+        return -1;
+    SET_MODIFIED();
+    max = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].id > max)
+            max = m->items[i].id;
+    }
+    it->id = max + 1;
+    memcpy(&m->items[m->numitems], it, sizeof(MITEM));
+    if (place && m->items[m->numitems].type == 0x65 && m->items[m->numitems].f00 >= 3) {
+        m->items[m->numitems].z &= 0xffff0000;
+        m->items[m->numitems].x &= 0xffff0000;
+        m->items[m->numitems].f108 = med_4255f0(((int *)(med_425ae0() + 0x76cb78))[g_849833c],
+                                                m->items[m->numitems].f00 - 3,
+                                                m->items[m->numitems].x,
+                                                m->items[m->numitems].z,
+                                                *(unsigned char *)&m->items[m->numitems].id,
+                                                m->items[m->numitems].fe0);
+    }
+    m->numitems++;
+    return m->numitems - 1;
+}
