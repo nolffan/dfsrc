@@ -323,6 +323,11 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e04"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\map2d.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e05"
 
