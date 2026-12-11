@@ -770,17 +770,6 @@ caller is byte-identical to retail, so retail has the same calls:
 * `credits_Draw` (0x4d71c0) gives the text of a line to `sprintf` as the
   format. A "%" in nlist.kda thus reads arguments that are not there.
 
-### `dfbhdmed.exe` (the second copies of the C library)
-
-Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
-
-* `pff_Load` (0x4904b0) and `pff_Free` (0x4905f0) write the error flag
-  of the archive after they free the archive, as in the game.
-* `pff_Load` does not examine the result of `mem_SysAlloc`: when the
-  system heap is full, it writes to address 0.
-* `mem_GetMemEx` (0x48f480) reads the variable of the next block before
-  it sets it when the heap has no first block.
-
 ### `TextTool.exe`
 
 Source: `src/TextTool/texttool.c`.
@@ -801,17 +790,6 @@ Source: `src/TextTool/texttool.c`.
 * `SaveRcFile` shows "Unable to create RC file" for all `.rc` failures.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
-
-### `dfbhdmed.exe` (range e11)
-
-Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
-
-* `textbin_LoadNames` (0x444d10) does not close the .DBF file. Each load
-  of the dialog names thus loses one `FILE`.
-* `textbin_LoadNames` limits the count of the 0x20-byte blocks of the
-  header to 128, but not the count of the dialogs. A file with more than
-  127 dialogs writes past the end of the name table (128 names of 32
-  bytes; name 0 is "null").
 
 ### `TrnGen.exe`
 
@@ -845,22 +823,11 @@ Source: `src/TrnGen/`.
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
 
-## The mission editor (dfbhdmed.exe)
-
-* `LoadoutDlgProc` (0x416170) always shows 9 rows of the weapon list.
-  When the list has fewer than 9 weapons, `WM_INITDIALOG` reads past
-  the end of the status buffer (`malloc` of 4 bytes for each weapon),
-  and `WM_VSCROLL` sets the position to a negative value (it clamps to
-  0 first and then to `count - 9`), and reads before the buffer.
-* `DrawGrid` (0x417260) calculates the four points of a cross at the
-  centre of the view, but does not draw it.
-* `DrawIconSquare` (0x417ee0) and `DrawIconTriangle` (0x418350)
-  transform 6 points, but do not set all of them (the stack values are
-  used, but not drawn).
-
-### `dfbhdmed.exe`
+## The mission editor (`dfbhdmed.exe`)
 
 Source: `src/dfbhdmed/`.
+
+### The dialogs, the items and the mission files
 
 * `PlaceItems` (0x401430, `meditems.c`): `sprintf(buf, "%s%02i", buf, n)`
   gives the destination also as the source of `%s`. The C library does
@@ -881,8 +848,6 @@ Source: `src/dfbhdmed/`.
   is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
   other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
   unchecked box sets all the high bits of the flags of the area trigger.
-
-Source: `src/dfbhdmed/mission.c` (range e09).
 
 * `MedLoadMissionText` (0x43b210) and `MedSaveMissionText` (0x43bb10)
   call `FindFirstFileA` to read the read-only flag of the file, but do
@@ -929,10 +894,40 @@ Source: `src/dfbhdmed/mission.c` (range e09).
   stored value is `dir * 0.711111 + 0.5`: thus the two values of the
   same wind can be different by one degree.
 
-### `dfbhdmed.exe` (range of e06)
+* `med_SaveSelection` (0x42e100) writes the selected item `i` to
+  `saved[i]`, but counts only the items that are not tiles (type 0x65).
+  When a tile is selected, `saved` has gaps, and `med_RestoreSelection`
+  (0x42e1a0) selects old values from `saved[0..nsaved-1]`.
+* `med_UndoDelete` (0x42f040) moves the items from `nitems` down to the
+  index one place up. It thus also copies `items[nitems]` to
+  `items[nitems + 1]`. With 8095 or 8096 items this writes past the end
+  of the item array, into the count and the list of the selected items.
 
-Sources: `src/dfbhdmed/`.
+* `EventTriggerDlgProc` (0x410520) and `EventActionDlgProc` (0x410d30)
+  look for the type of the trigger or action in a table. When the type is
+  not in the table, the pointer to the subtypes is not set. The code then
+  uses the stack slot of `hDlg` as that pointer.
+* `TerrainTileDlgProc` (0x414830) puts only 31 of the 32 layers in the
+  layer list. The terrain tiles cannot go to layer 32 from this dialog.
+* `0x4331e0` (`trigtext.c`, the texts of the triggers): the single
+  subtype 17 shows the texts GROUP_HAS_SHOT_SINGLE and
+  GROUP_HAS_NOT_SHOT_SINGLE, and the single subtype 0 shows "GROUP-NULL"
+  (labels copied from other entries).
+* `0x435b10` (`trigtext.c`): it sends `CB_SETITEMDATA` to the index that
+  `CB_RESETCONTENT` returned, before the combo box has an item.
 
+### The map, the definitions and the tiles
+
+* `LoadoutDlgProc` (0x416170) always shows 9 rows of the weapon list.
+  When the list has fewer than 9 weapons, `WM_INITDIALOG` reads past
+  the end of the status buffer (`malloc` of 4 bytes for each weapon),
+  and `WM_VSCROLL` sets the position to a negative value (it clamps to
+  0 first and then to `count - 9`), and reads before the buffer.
+* `DrawGrid` (0x417260) calculates the four points of a cross at the
+  centre of the view, but does not draw it.
+* `DrawIconSquare` (0x417ee0) and `DrawIconTriangle` (0x418350)
+  transform 6 points, but do not set all of them (the stack values are
+  used, but not drawn).
 * `LoadItemDefs` (0x423900) tests only the first allocation ("Item
   Defs"). When the second allocation ("Item Defs 2") fails, the code
   clears memory at the address 0.
@@ -952,9 +947,29 @@ Sources: `src/dfbhdmed/`.
 * `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
   fails. The find handle is not released (a handle leak).
 
-### `dfbhdmed.exe`: the JPEG decoder
+### The texts and the 3D view (`textbin.c`, `view3d.c`)
 
-Source: `src/dfbhdmed/jpeglib.c`.
+Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
+
+* `textbin_LoadNames` (0x444d10) does not close the .DBF file. Each load
+  of the dialog names thus loses one `FILE`.
+* `textbin_LoadNames` limits the count of the 0x20-byte blocks of the
+  header to 128, but not the count of the dialogs. A file with more than
+  127 dialogs writes past the end of the name table (128 names of 32
+  bytes; name 0 is "null").
+
+### The second copies of the C library
+
+Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
+
+* `pff_Load` (0x4904b0) and `pff_Free` (0x4905f0) write the error flag
+  of the archive after they free the archive, as in the game.
+* `pff_Load` does not examine the result of `mem_SysAlloc`: when the
+  system heap is full, it writes to address 0.
+* `mem_GetMemEx` (0x48f480) reads the variable of the next block before
+  it sets it when the heap has no first block.
+
+### The JPEG decoder (`jpeglib.c`)
 
 * `jpg_IdctIslow` (0x48b6e0), the column pass, reads coefficient 54 in
   place of coefficient 48 (`DCTSIZE*6`) for `z3`. The even part of each
@@ -970,21 +985,3 @@ Source: `src/dfbhdmed/jpeglib.c`.
 * `jpg_JPGToRGB` does not skip the segment of an APP0 marker that is not
   "JFIF": it stops with an error. A second APP0 (for example a JFXX
   thumbnail) thus stops the decoder.
-
-Source: `src/dfbhdmed/` (range e07: `medmain.c`).
-
-* `med_SaveSelection` (0x42e100) writes the selected item `i` to
-  `saved[i]`, but counts only the items that are not tiles (type 0x65).
-  When a tile is selected, `saved` has gaps, and `med_RestoreSelection`
-  (0x42e1a0) selects old values from `saved[0..nsaved-1]`.
-* `med_UndoDelete` (0x42f040) moves the items from `nitems` down to the
-  index one place up. It thus also copies `items[nitems]` to
-  `items[nitems + 1]`. With 8095 or 8096 items this writes past the end
-  of the item array, into the count and the list of the selected items.
-
-* `EventTriggerDlgProc` (0x410520) and `EventActionDlgProc` (0x410d30)
-  look for the type of the trigger or action in a table. When the type is
-  not in the table, the pointer to the subtypes is not set. The code then
-  uses the stack slot of `hDlg` as that pointer.
-* `TerrainTileDlgProc` (0x414830) puts only 31 of the 32 layers in the
-  layer list. The terrain tiles cannot go to layer 32 from this dialog.
