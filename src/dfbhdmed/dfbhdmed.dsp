@@ -96,7 +96,7 @@ SOURCE=..\dfbhd\snddone.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sndtrig.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -126,7 +126,7 @@ SOURCE=..\dfbhd\input.c
 # Begin Source File
 
 SOURCE=..\dfbhd\sysmgr.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -166,7 +166,7 @@ SOURCE=..\dfbhd\dsound.c
 # Begin Source File
 
 SOURCE=..\dfbhd\memmap.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -306,10 +306,20 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e01"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\meditems.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e02"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\meddlg.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e03"
 
@@ -322,10 +332,95 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e05"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\fileio.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\infownd.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\dxt.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\cmdline.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\lod.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\dirlist.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\msglog.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\strutil.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\toolbar.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\vshader.cpp
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\objdefs.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\mapview.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e06"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\itemdefs.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\loadout.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\maptile.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\medexport.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\medview.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e07"
 
@@ -334,22 +429,122 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e08"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\medtiler.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\trigtext.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\medmem.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e09"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\mission.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e10"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\gpm.cpp
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\list.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\strlist.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\prefs.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\effects.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\filelist.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\pcxsave.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\surface.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\misdef.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\misedit.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\textbin.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\tokfile.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\terrdef.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\view3d.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e12"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\view3dwnd.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\wind.cpp
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e13"
 
@@ -358,6 +553,22 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e14"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\jpeglib.c
+# ADD CPP /Od /ZI /GZ /D "_DEBUG" /Fd"../built/Release/dfbhdmed/jpeglib.pdb"
+# SUBTRACT CPP /O2 /Oy- /Ob2 /G6 /D "NDEBUG"
+# End Source File
+# Begin Source File
+
+SOURCE=.\pathpart.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\textload.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # End Group
 # End Target

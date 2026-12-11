@@ -802,6 +802,17 @@ Source: `src/TextTool/texttool.c`.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
 
+### `dfbhdmed.exe` (range e11)
+
+Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
+
+* `textbin_LoadNames` (0x444d10) does not close the .DBF file. Each load
+  of the dialog names thus loses one `FILE`.
+* `textbin_LoadNames` limits the count of the 0x20-byte blocks of the
+  header to 128, but not the count of the dialogs. A file with more than
+  127 dialogs writes past the end of the name table (128 names of 32
+  bytes; name 0 is "null").
+
 ### `TrnGen.exe`
 
 Source: `src/TrnGen/`.
@@ -833,3 +844,116 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/`.
+
+* `PlaceItems` (0x401430, `meditems.c`): `sprintf(buf, "%s%02i", buf, n)`
+  gives the destination also as the source of `%s`. The C library does
+  not permit overlapping arguments (the result is undefined).
+* `PlaceItems` (0x401430): for an AI item (class 0x65) the code writes
+  `m->items[n].unknown108` and the facing without a test of `n` (the
+  result of 0x42f2f0). The other item classes test `n >= 0`. This is a
+  bug if 0x42f2f0 can fail (not examined).
+
+* `EditWaypointsDlgProc` (0x40e3e0), `WM_INITDIALOG`: after the loop
+  that fills the colour combo box, the dialog uses the loop counter
+  (23) as the index of the waypoint list. It thus shows the colour and
+  the flags of list 23, not of list 1 (the list that it selects).
+* `EditWaypointsDlgProc`: `IDCANCEL` also copies the controls into the
+  current waypoint list. Only `IDOK` marks the mission as changed.
+* `ItemAttribDlgProc` (0x409280), `IDOK`, the area triggers: for the
+  "Mana Rate" check box (1256) the code ORs 0 into the flags when the box
+  is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
+  other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
+  unchecked box sets all the high bits of the flags of the area trigger.
+
+Source: `src/dfbhdmed/mission.c` (range e09).
+
+* `MedLoadMissionText` (0x43b210) and `MedSaveMissionText` (0x43bb10)
+  call `FindFirstFileA` to read the read-only flag of the file, but do
+  not call `FindClose` (a handle leak). When the file does not exist,
+  they read the attributes of an uninitialised `WIN32_FIND_DATA`.
+* `MedSaveMissionText` writes an area trigger when its id is not 0 or
+  when the DESCRIPTION OF THE WAYPOINT of the same number is not empty.
+  It does not examine the description of the area trigger.
+* `MedSaveMissionText` writes `commander` with the value of the color of
+  the group, not with the commander value.
+* `MedSaveMissionText`: in `weapon_availability`, a weapon with a value
+  other than 0, 1 or 2 gets the text of the previous weapon (the local
+  is not set).
+* `MedBuildWaypointLists` (0x43d690) accepts waypoint numbers 1..128.
+  The map has only 128 lists (0..127): number 128 writes past the end of
+  the lists, into the description of group 4. The function does not
+  clear or sort list 128.
+* `MedParseLine` (0x437ef0), the action lines: when a line has exactly 7
+  words, it reads the eighth word (a NULL pointer) with `atoi`.
+* `MedLoadMissionText`: when a map tile cannot be placed, it deletes the
+  item but does not decrement the loop index, thus it does not examine
+  the next item.
+
+* `ReadOccluders` (0x441b50, gpm.cpp) does not release its temporary
+  copy of the points when the read fails (a memory leak).
+* `list_Rotate` (0x444670, list.c) adds a node with the data 0 when the
+  list is empty.
+* `LoadEffectNames` (0x443ee0, effects.c) never releases its string list
+  (a memory leak).
+* `ReportBlinkGroups` (0x43ec80, misedit.c) writes each line into the
+  same buffer, and then tests only the first byte of the buffer. The
+  message "No Items assigned to Blink Groups" is written to the buffer
+  but never shown.
+
+* `View3DDrag` (0x44fd50, `view3dwnd.c`) and the drag with the CTRL key in
+  `View3DProc` (0x451340) give the pitch of the camera in degrees to
+  `sin` and `cos`, which take radians. The other functions of the 3D view
+  first multiply the angles by pi/180.
+* `WindDlgProc` (0x451ca0, `wind.cpp`): the error of a wrong wind shows
+  the text DLG_MSG_14 as the message and also as the title.
+* `WindDlgProc`: the list shows the direction of a new wind as it was
+  typed (degrees), but the direction of a wind loaded from the mission
+  as degrees calculated from 0..255 with a factor of 1/0.711111. The
+  stored value is `dir * 0.711111 + 0.5`: thus the two values of the
+  same wind can be different by one degree.
+
+### `dfbhdmed.exe` (range of e06)
+
+Sources: `src/dfbhdmed/`.
+
+* `LoadItemDefs` (0x423900) tests only the first allocation ("Item
+  Defs"). When the second allocation ("Item Defs 2") fails, the code
+  clears memory at the address 0.
+* `MakeLoadout` (0x424130) does not test the result of `FindLoadout`.
+  When a name is not in `weapon.def`, it reads the sub classes of the
+  loadout -1 (the memory before the array).
+* `SaveMapTiles` (0x425480) reads the count of the tiles before it
+  tests that the tile manager is not NULL.
+* `AddMapTile` (0x4255f0) shows the warning when more than 0x1800 tiles
+  are placed, but it then writes the tile after the end of the array.
+* `SaveTileFile` (0x4258a0) does not free the buffer that `SaveMapTiles`
+  returns (a memory leak for each save).
+* `CreateMapButtons` (0x425b00) stores the handles of the buttons
+  `WP_DIST` and `TEAM_GREEN` in the same global (0x8498468). The handle
+  of `WP_DIST` is lost.
+
+* `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
+  fails. The find handle is not released (a handle leak).
+
+### `dfbhdmed.exe`: the JPEG decoder
+
+Source: `src/dfbhdmed/jpeglib.c`.
+
+* `jpg_IdctIslow` (0x48b6e0), the column pass, reads coefficient 54 in
+  place of coefficient 48 (`DCTSIZE*6`) for `z3`. The even part of each
+  column thus uses the wrong value (a small error in most images).
+* `jpg_GetDimensions` (0x48c400) and `jpg_JPGToRGB` (0x48c7d0) skip a
+  segment with `buf += seglen; seglen -= seglen; len -= seglen`. `seglen`
+  is 0 when it is taken from `len`, thus `len` does not decrease. After a
+  skipped segment the decoder can read past the end of the buffer.
+* `jpg_JPGToRGB` reads the chroma with the sampling factors of component
+  1 for both chroma components, and it crosses the block indices of the
+  chroma (the horizontal block with the row, the vertical block with the
+  column). The output is correct only when the chroma is 1x1.
+* `jpg_JPGToRGB` does not skip the segment of an APP0 marker that is not
+  "JFIF": it stops with an error. A second APP0 (for example a JFXX
+  thumbnail) thus stops the decoder.
