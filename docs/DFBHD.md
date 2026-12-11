@@ -2537,10 +2537,12 @@ file.
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
 * The mission editor (`dfbhdmed.exe`): the dialog procedures of
-  `src/dfbhdmed/meddlg.c` have no frame pointer. That file needs
-  `# SUBTRACT CPP /Oy-`; with it, `NumericMCDlgProc` (0x40e110) and
-  `EditWaypointsDlgProc` (0x40e3e0) are identical with the other flags
-  of the project (/O2 /Ob2 /G6).
+  `src/dfbhdmed/meddlg.c` have no frame pointer. The editor's own files
+  use `# SUBTRACT CPP /Oy- /Ob2` (no frame pointer, /Ob1). With these
+  flags, `NumericMCDlgProc` (0x40e110) and `EditWaypointsDlgProc`
+  (0x40e3e0) are identical; their code is the same with /Ob2. Under /Ob1,
+  a helper that retail inlines must be `static __inline`
+  (`SaveWaypoint`).
 * A call whose last argument is `c ? A : B` gives a `setcc` or a
   computed value. When retail pushes A or B in two blocks and jumps to
   one copy of the call, the source has two calls: `if (c) f(.., A);
