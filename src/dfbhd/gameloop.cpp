@@ -3538,7 +3538,11 @@ loaded:
         g_TextColor = 0xff00;
         g_9f3694 = 0x41018101;
         g_9f3698 = 0x1e093309;
+#ifdef DFSRC_MODERN
+        g_FlagColor = *(int *)DfsrcBlockAt(0x9f3660, g_9f2120 * 4);
+#else
         g_FlagColor = (&g_ReportColor)[g_9f2120];
+#endif
     }
     if (g_Replay) {
         g_9e4734 = 0;

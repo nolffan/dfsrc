@@ -7,6 +7,12 @@
  *   #else
  *       memset(g_ClientBlock, 0, CLIENTBLOCK_SIZE);
  *   #endif
+ *
+ *   #ifdef DFSRC_MODERN
+ *       c = *(int *)DfsrcBlockAt(0x9f3660, i * 4);   a read of a table
+ *   #else
+ *       c = (&g_ReportColor)[i];
+ *   #endif
  */
 #ifndef DFSRC_BLOCKS_H
 #define DFSRC_BLOCKS_H
@@ -17,6 +23,7 @@ extern "C" {
 #endif
 void DfsrcClearBlock(unsigned long lo);
 void DfsrcCopyBlock(unsigned long lo, const void *src, unsigned long size);
+void *DfsrcBlockAt(unsigned long lo, unsigned long off);
 #ifdef __cplusplus
 }
 #endif

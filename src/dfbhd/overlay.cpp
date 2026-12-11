@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x460550..0x464080).
 
 #include <stdio.h>
+#include "dfsrc_blocks.h"
 #include <string.h>
 #include "pilot.h"
 #include "hud.h"
@@ -288,7 +289,11 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
     case 0x0b:
         if (++g_9f2120 > 5)
             g_9f2120 = 0;
+#ifdef DFSRC_MODERN
+        g_FlagColor = *(int *)DfsrcBlockAt(0x9f3660, g_9f2120 * 4);
+#else
         g_FlagColor = (&g_ReportColor)[g_9f2120];
+#endif
         break;
     case 0x0c:
         g_Unknown9f3700 ^= 1;
