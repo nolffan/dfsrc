@@ -73,6 +73,12 @@ typedef struct MedEvent {
     int pad554[2];
 } MedEvent;                             /* 0x55c */
 
+/* a wav file list of a mission */
+typedef struct MedWavList {
+    char desc[0x100];
+    char file[0x28];                    /* +0x100 */
+} MedWavList;                           /* 0x128 */
+
 /* an open mission document */
 typedef struct MedDoc {
     char pad0[0x15c137c];
@@ -82,7 +88,9 @@ typedef struct MedDoc {
     MedGroup groups[64];                /* +0x18e8984 */
     int numEvents;                      /* +0x18ecd84 */
     MedEvent events[256];               /* +0x18ecd88 */
-    char pad1942988[0x1946f0c - 0x1942988];
+    int pad1942988;
+    MedWavList wavLists[32];            /* +0x194298c */
+    char pad1944e8c[0x1946f0c - 0x1944e8c];
     MedArea areas[100];                 /* +0x1946f0c */
     char pad194e8ec[0x1951ec8 - 0x194e8ec];
 } MedDoc;                               /* 0x1951ec8 */
@@ -1152,6 +1160,106 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         g_4bd8d4 = 0;
         FillEventList(hDlg);
         ShowEvent(hDlg, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The unknown items (dialog INTEGRITYCHECK) */
+
+void med_43d240(MedDoc *doc);           /* 0x43d240: clear the selection */
+int med_423a70(int type);               /* 0x423a70: the definition of an item type */
+
+/* 0x412f90 */
+BOOL CALLBACK IntegrityDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char text[100];
+    int i;
+    int n;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case 0x1196:
+            med_43d240(&DOC);
+            for (i = 0; i < DOC.numItems; i++) {
+                if (!med_423a70(DOC.items[i].type))
+                    med_43d280(&DOC, i);
+            }
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        n = 0;
+        for (i = 0; i < DOC.numItems; i++) {
+            if (!med_423a70(DOC.items[i].type)) {
+                sprintf(text, "%i", i);
+                SendMessageA(GetDlgItem(hDlg, 0x1195), LB_ADDSTRING, 0, (LPARAM)text);
+                n++;
+            }
+        }
+        sprintf(text, med_444c60("Dialog Message", "UNKNOWN_ITEMS"), n);
+        SetDlgItemTextA(hDlg, 0x1194, text);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The wav file lists (dialog WAVLISTS) */
+
+#define IDC_WAV_LIST            0x125c
+#define IDC_WAV_DESC            0x125f
+#define IDC_WAV_FILE            0x1261
+
+int g_4bd910;                           /* 0x4bd910: the wav list of the dialog */
+int g_4bd8c4;                           /* 0x4bd8c4: 1 while the dialog sets its controls */
+
+/* 0x413180 */
+BOOL CALLBACK WavListsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char line[256];
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDC_WAV_LIST:
+            if (!g_4bd8c4) {
+                GetDlgItemTextA(hDlg, IDC_WAV_DESC, DOC.wavLists[g_4bd910].desc, 0x50);
+                GetDlgItemTextA(hDlg, IDC_WAV_FILE, DOC.wavLists[g_4bd910].file, 0x10);
+            } else
+                g_4bd8c4 = 0;
+            g_4bd910 = SendMessageA(GetDlgItem(hDlg, IDC_WAV_LIST), LB_GETCURSEL, 0, 0);
+            SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_DESC), DOC.wavLists[g_4bd910].desc);
+            SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_FILE), DOC.wavLists[g_4bd910].file);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            GetDlgItemTextA(hDlg, IDC_WAV_DESC, DOC.wavLists[g_4bd910].desc, 0x50);
+            GetDlgItemTextA(hDlg, IDC_WAV_FILE, DOC.wavLists[g_4bd910].file, 0x10);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        for (i = 0; i < 32; i++) {
+            sprintf(line, "%2i - %s", i + 1, DOC.wavLists[i].desc);
+            SendMessageA(GetDlgItem(hDlg, IDC_WAV_LIST), LB_ADDSTRING, 0, (LPARAM)line);
+        }
+        SendMessageA(GetDlgItem(hDlg, IDC_WAV_LIST), LB_SETCURSEL, 0, 0);
+        SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_DESC), DOC.wavLists[g_4bd910].desc);
+        SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_FILE), DOC.wavLists[g_4bd910].file);
+        g_4bd910 = 0;
+        g_4bd8c4 = 1;
         return TRUE;
     }
     return FALSE;
