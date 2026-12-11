@@ -1250,10 +1250,10 @@ int Unknown501fc0(void)
             SetWorldMatrix((D3DMATRIX *)m);
         }
         if ((!g_HudValue[7] || (g_HudValue[7] & 0x10)) && g_HudItemOn[18] && !g_Unknown9f36c0) {
-            DrawSpinMap(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3], 1);
+            DrawSpinMap(g_HitBox[0], g_HitBox[2], g_HitBox[1], g_HitBox[3], 1);
             DrawHitSectors();
-            DrawCompassRose(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
-            DrawViewBox(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
+            DrawCompassRose(g_HitBox[0], g_HitBox[2], g_HitBox[1], g_HitBox[3]);
+            DrawViewBox(g_HitBox[0], g_HitBox[2], g_HitBox[1], g_HitBox[3]);
             DrawGridRef(g_GridRefX, g_GridRefY, g_HudColor);
         }
         DrawHudItems((int)player);
