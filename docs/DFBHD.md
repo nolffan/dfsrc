@@ -2769,6 +2769,30 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+* (dfbhdmed, w12) Late save of a register (shrink-wrapping) after an
+  early return in a large function: put the code after the return in a
+  `static __forceinline` function that takes the object as a parameter.
+  `inline` only does not inline it (too large); `__forceinline` does,
+  and VC6 then saves the register where the first variable of the
+  inline function starts (`gdevice.cpp` `GHW::SetWorkarounds`,
+  0x489b20; the game's copy 0x5b09b0 has the same problem).
+* (dfbhdmed, w12) `if (!n) return p; do { ... } while (--n);` makes
+  VC6 copy the head of the loop; `for (; n; n--) { ... }` after the same
+  test gives retail's loop (`GTexture::Reduce`, 0x487900; game
+  0x5b7d30). The order of `m_0c >>= 1; m_10 >>= 1;` decides which
+  member is loaded first.
+* (dfbhdmed, w12) `((int)(x) << 8)` followed by `(DWORD)(v) >> 16 & 0xff`
+  keeps the two shifts (`shl 8; shr 16; and 0xff`); without the casts
+  VC6 joins them into one shift. A mask of a 16-bit table value that
+  retail writes as `and $0xffff00` before `shl 8` is `(t[i] << 8) &
+  0xffff0000`; `and $0x0,%cl` is `t[i] & 0xffffff00` (`Ghw_Snapshot`,
+  0x483a80; game 0x5aa7e0).
+* (dfbhdmed, w12) Loop counters that are locals of the function (not
+  of each loop block) let VC6 put them in the stack slots of dead
+  parameters, as retail does; locals of the loop blocks give those slots
+  to other locals (`Ghw_Snapshot`).
+* (dfbhdmed, w12) `DWORD p = *src; *out++ = f(p); src++;` increments
+  out before src; `DWORD p = *src++;` increments src first.
 
 ## The translation units
 

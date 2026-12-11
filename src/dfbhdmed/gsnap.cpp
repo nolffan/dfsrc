@@ -187,6 +187,10 @@ void Ghw_SetBlendMode(DWORD mode)
 // near: as in the game: retail keeps ln 64 in the slot of `start` (ours
 // puts the density there) and has the other register for the constant
 // 3 in the first branch.
+// `double density` gives retail's FPU code of the exponential branch
+// (fsts start, density kept on the FPU stack, end stored) but VC6 then
+// puts the stores of the constants of the three branches in another
+// order (13 blocks of difference, 18 with float); not kept.
 void Ghw_SetFog(float start, float end, int linear)
 {
     float density;
