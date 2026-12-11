@@ -43,20 +43,41 @@ typedef struct MedGroup {
 /* an item (an object) of a mission */
 typedef struct MedItem {
     int type;                           /* 0x177d: a marker */
-    char pad4[8];
+    int ssn;                            /* +0x4: the number of the item */
+    int kind;                           /* +0x8: the class of the item (0x65: terrain tile) */
     int x;                              /* +0xc */
     int z;                              /* +0x10 */
     int pad14;
     int angle;                          /* +0x18: degrees */
-    char pad1c[0x44 - 0x1c];
+    char pad1c[0x24 - 0x1c];
+    int f24;                            /* +0x24 */
+    char pad28[0x44 - 0x28];
     int group;                          /* +0x44 */
-    char pad48[4];
+    int f48;                            /* +0x48 */
     int area;                           /* +0x4c: the area trigger of a marker */
-    char pad50[0xcb - 0x50];
+    char pad50[0x74 - 0x50];
+    int f74;                            /* +0x74 */
+    int f78;                            /* +0x78 */
+    int f7c;                            /* +0x7c */
+    int pad80;
+    int f84;                            /* +0x84 */
+    int f88;                            /* +0x88 */
+    int f8c;                            /* +0x8c */
+    char pad90[0xcb - 0x90];
     signed char blink[2];               /* +0xcb: the blink groups */
-    char padcd[0x16c - 0xcd];
+    char padcd[0xd8 - 0xcd];
+    int def;                            /* +0xd8: the index of the definition */
+    int padDc;
+    int fe0;                            /* +0xe0: the tile layer of a terrain tile */
+    char pade4[0x108 - 0xe4];
+    int tile;                           /* +0x108: the tile of a terrain tile */
+    char pad10c[0x128 - 0x10c];
+    int tileIndex;                      /* +0x128: the tile index of a terrain tile */
+    char pad12c[0x16c - 0x12c];
     int event;                          /* +0x16c: the event of an event item (0x1775) */
-    char pad170[0x17c - 0x170];
+    int pad170;
+    int f174;                           /* +0x174 */
+    int pad178;
 } MedItem;                              /* 0x17c */
 
 /* a trigger or an action of an event */
@@ -1733,4 +1754,98 @@ BOOL CALLBACK SelectBlinkGroupDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM
 int IsOption800000(void)
 {
     return (g_8498300 >> 23) & 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* The list of the items (dialog of 0x414f80) */
+
+/* a definition of an item */
+typedef struct MedDef {
+    char name[0x2c];
+    char model[0x358 - 0x2c];           /* +0x2c: the 3DI file */
+} MedDef;                               /* 0x358 */
+
+extern MedDef *g_8c082c0;               /* 0x8c082c0: the definitions */
+extern char g_8c05480[];                /* 0x8c05480: a line of text */
+extern int g_4a7160;                    /* 0x4a7160: the class filter, 0 for all */
+extern int g_4a7164;                    /* 0x4a7164: only the items that 0x43f560 marks */
+extern int g_4a7168;                    /* 0x4a7168: 1 for the SSN first */
+extern int g_4a716c;                    /* 0x4a716c: the first field filter, -1 for none */
+extern int g_4a7170;                    /* 0x4a7170: the value of the first field filter */
+extern int g_4a7174;                    /* 0x4a7174: the second field filter, -1 for none */
+extern int g_4a7178;                    /* 0x4a7178: the value of the second field filter */
+
+int med_43f560(MedDoc *doc, MedItem *item); /* 0x43f560 */
+
+static __inline int *ItemField(MedItem *item, int field)
+{
+    switch (field) {
+    case 1: return &item->fe0;
+    case 10: return &item->f84;
+    case 11: return &item->f8c;
+    case 12: return &item->f88;
+    case 13: return &item->group;
+    case 14: return &item->f24;
+    case 16: return &item->f74;
+    case 17: return &item->f78;
+    case 18: return &item->f7c;
+    case 19: return &item->f48;
+    case 20: return &item->area;
+    case 21: return &item->f174;
+    }
+    return NULL;
+}
+
+/* 0x414f80 */
+void FillItemList(HWND hDlg)
+{
+    char mark[256];
+    MedItem *item;
+    MedDef *def;
+    char *model;
+    int *field;
+    int idx;
+    int i;
+
+    idx = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETCURSEL, 0, 0);
+    g_4a716c = SendMessageA(GetDlgItem(hDlg, 0x50a), CB_GETITEMDATA, idx, 0);
+    idx = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETCURSEL, 0, 0);
+    g_4a7174 = SendMessageA(GetDlgItem(hDlg, 0x50d), CB_GETITEMDATA, idx, 0);
+    g_4a7170 = GetDlgItemInt(hDlg, 0x3e8, NULL, TRUE);
+    g_4a7178 = GetDlgItemInt(hDlg, 0x3e9, NULL, TRUE);
+    SendMessageA(GetDlgItem(hDlg, 0x430), LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < DOC.numItems; i++) {
+        item = &DOC.items[i];
+        if (g_4a7160 && item->kind != g_4a7160)
+            continue;
+        if (g_4a716c != -1) {
+            field = ItemField(item, g_4a716c);
+            if (field && *field != g_4a7170)
+                continue;
+        }
+        if (g_4a7174 != -1) {
+            field = ItemField(item, g_4a7174);
+            if (field && *field != g_4a7178)
+                continue;
+        }
+        mark[0] = 0;
+        if (g_4a7164) {
+            if (!med_43f560(&DOC, item))
+                continue;
+            strcpy(mark, "*");
+        } else if (med_43f560(&DOC, item)) {
+            strcpy(mark, "*");
+        }
+        if (g_4a7168 == 1) {
+            def = &g_8c082c0[item->def];
+            model = def->model[0] ? def->model : "no 3DI";
+            sprintf(g_8c05480, "SSN %.3d - %s%s [%s]", item->ssn, def->name, mark, model);
+        } else {
+            def = &g_8c082c0[item->def];
+            model = def->model[0] ? def->model : "no 3DI";
+            sprintf(g_8c05480, "%s%s [%s] - SSN %.3d", def->name, mark, model, item->ssn);
+        }
+        idx = SendMessageA(GetDlgItem(hDlg, 0x430), LB_ADDSTRING, 0, (LPARAM)g_8c05480);
+        SendMessageA(GetDlgItem(hDlg, 0x430), LB_SETITEMDATA, idx, i);
+    }
 }
