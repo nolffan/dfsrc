@@ -2769,6 +2769,22 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+* The globals of the editor in the range 0x8498380..0x8c0546c are the
+  fields of one struct (`MED`, `medview.c`). As separate `extern`s they
+  give other code in the large window procedure (0x4266e0): VC6 does
+  not know that two globals are near, and it does not join tails that
+  load other globals. As fields of `g_8498380`, the code came nearer to
+  retail (about 50 fewer different lines).
+* VC6 gives the scratch registers in turn (`eax`, `ecx`, `edx`) across
+  the whole function, not only in one statement. One temp more or less
+  in an early `case` changes the registers of all the later cases, and
+  thus which tails VC6 joins (`push; call; return 0`). Find the first
+  place where the register is different and fix that first.
+* `if (p) { if (*p) ... }` with a local `char *t = expr;` gives
+  retail's `add; je` on the pointer; the same test on the expression
+  (without the local) gives other code (`MainWndProc`, the title).
+* A field of type `unsigned char` gives `orb $n, mem`; a field of type
+  `int` gives `orl` (the key state array of `MainWndProc`).
 
 ## The translation units
 
