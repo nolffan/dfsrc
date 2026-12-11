@@ -834,3 +834,15 @@ Source: `src/dfbhdmed/`.
   `m->items[n].unknown108` and the facing without a test of `n` (the
   result of 0x42f2f0). The other item classes test `n >= 0`. This is a
   bug if 0x42f2f0 can fail (not examined).
+
+* `EditWaypointsDlgProc` (0x40e3e0), `WM_INITDIALOG`: after the loop
+  that fills the colour combo box, the dialog uses the loop counter
+  (23) as the index of the waypoint list. It thus shows the colour and
+  the flags of list 23, not of list 1 (the list that it selects).
+* `EditWaypointsDlgProc`: `IDCANCEL` also copies the controls into the
+  current waypoint list. Only `IDOK` marks the mission as changed.
+* `ItemAttribDlgProc` (0x409280), `IDOK`, the area triggers: for the
+  "Mana Rate" check box (1256) the code ORs 0 into the flags when the box
+  is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
+  other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
+  unchecked box sets all the high bits of the flags of the area trigger.

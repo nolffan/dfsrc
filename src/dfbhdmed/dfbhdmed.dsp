@@ -320,6 +320,11 @@ SOURCE=.\mission.c
 # Begin Group "e02"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\meddlg.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e03"
 
