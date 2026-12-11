@@ -833,3 +833,8 @@ Source: `src/dfbhdmed/`.
   the flags of list 23, not of list 1 (the list that it selects).
 * `EditWaypointsDlgProc`: `IDCANCEL` also copies the controls into the
   current waypoint list. Only `IDOK` marks the mission as changed.
+* `ItemAttribDlgProc` (0x409280), `IDOK`, the area triggers: for the
+  "Mana Rate" check box (1256) the code ORs 0 into the flags when the box
+  is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
+  other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
+  unchecked box sets all the high bits of the flags of the area trigger.

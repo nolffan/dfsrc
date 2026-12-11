@@ -2536,6 +2536,23 @@ file.
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
+* The mission editor (`dfbhdmed.exe`): the dialog procedures of
+  `src/dfbhdmed/meddlg.c` have no frame pointer. That file needs
+  `# SUBTRACT CPP /Oy-`; with it, `NumericMCDlgProc` (0x40e110) and
+  `EditWaypointsDlgProc` (0x40e3e0) are identical with the other flags
+  of the project (/O2 /Ob2 /G6).
+* A call whose last argument is `c ? A : B` gives a `setcc` or a
+  computed value. When retail pushes A or B in two blocks and jumps to
+  one copy of the call, the source has two calls: `if (c) f(.., A);
+  else f(.., B);` (`NumericMCDlgProc`, `CheckRadioButton`).
+* Two case bodies of a `switch` that end with the same code: VC6 keeps
+  the complete body in one case and makes the other jump into its tail.
+  When retail has the complete body at the lower address, the case that
+  jumps comes first in the source (`EditWaypointsDlgProc`: `IDOK` before
+  `IDCANCEL`, the colour combo box before the "no loop" check box).
+* An unsigned field (`flags >> 1`) gives `shr`; an `int` gives `sar`.
+
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
