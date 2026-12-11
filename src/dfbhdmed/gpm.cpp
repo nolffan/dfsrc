@@ -195,9 +195,18 @@ GHWCAPS g_ModelCaps;                                         // 0x568790
 int g_ShaderOff[3];                                          // 0x5687d8
 GPMMATERIAL g_Materials[0x1000];                             // 0x56ca80
 
-void Ghw_GetDeviceCaps(GHWCAPS *caps);                       // 0x482550
+// Ghw_GetDeviceCaps (glib.h): 0x482550 in the editor.
+
+// The functions of the file that the C files of the editor call have C
+// linkage (as in the game).
+extern "C" {
 void InitVertexShaders(void);                                // 0x442670
 void InitPixelShaders(void);                                 // 0x442380
+void ResetGpmModels(int flags);                              // 0x443910
+void SetModelDetail(int detail);                             // 0x4439a0
+CModel *LoadGpmModel(char *name, int *loaded);               // 0x4439b0
+USERPOINT *FindUserPoint(CModel *model, char *name);         // 0x443b70
+}
 
 // 0x440c60: frees the data of the model and takes it out of the list.
 CModel::~CModel()
