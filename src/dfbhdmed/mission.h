@@ -39,7 +39,21 @@ typedef struct MEDITEM {
     int perfectionist2;  /* 0x80 */
     int max_attack_distance;  /* 0x84 */
     int edistances[2];  /* 0x88 */
-    char pad_90[0x39];
+    char bumper[4];  /* 0x90 */
+    int camo_type;  /* 0x94 */
+    int speed;  /* 0x98 */
+    int ai;  /* 0x9c */
+    int advance;  /* 0xa0 */
+    int formation;  /* 0xa4 */
+    int icon_value;  /* 0xa8 */
+    int ammo_50_cal;  /* 0xac */
+    int ammo_tow;  /* 0xb0 */
+    int ammo_stinger;  /* 0xb4 */
+    int ammo_grenade;  /* 0xb8 */
+    int delay;  /* 0xbc */
+    int smoke_time;  /* 0xc0 */
+    char name_override[4];  /* 0xc4 */
+    char pad_c8[0x1];
     char blink_parent_a;  /* 0xc9 */
     char blink_parent_b;  /* 0xca */
     char blink_group_a;  /* 0xcb */
@@ -52,7 +66,8 @@ typedef struct MEDITEM {
     int hidden;  /* 0xdc */
     int layer;  /* 0xe0 */
     int flags;  /* 0xe4 */
-    char pad_e8[0x14];
+    char pad_e8[0x4];
+    char loadoutfile[0x10];  /* 0xec */
     int group_rel;  /* 0xfc */
     int ttoolindex;  /* 0x100 */
     int extra_val[5];  /* 0x104 */
@@ -237,6 +252,16 @@ typedef struct MEDPCX {
     int* pal;  /* 0x2c */
 } MEDPCX; /* 0x30 bytes */
 
+typedef struct MEDWIND {
+    char name[0x18];  /* 0x0 */
+    int start;  /* 0x18 */
+    int stop;  /* 0x1c */
+    short heading;  /* 0x20 */
+    short speed;  /* 0x22 */
+    char pad_24[0x4];
+    void* next;  /* 0x28 */
+} MEDWIND; /* 0x2c bytes */
+
 typedef struct MEDMAP {
     char name[0x50];  /* 0x0 */
     char designer[0x50];  /* 0x50 */
@@ -292,11 +317,17 @@ typedef struct MEDMAP {
     MEDWAV wavs[0x20];  /* 0x194298c */
     MEDLAYER layers[0x20];  /* 0x1944e8c */
     MEDAREA areas[100];  /* 0x1946f0c */
-    char pad_194e8ec[0x103c];
+    char pad_194e8ec[0x1028];
+    MEDWIND* winds;  /* 0x194f914 */
+    char pad_194f918[0x4];
+    int time_limit;  /* 0x194f91c */
+    int tank_loadout;  /* 0x194f920 */
+    char pad_194f924[0x4];
     char briefing[0x100];  /* 0x194f928 */
     char subgoals_win[8];  /* 0x194fa28 */
     char subgoals_lose[8];  /* 0x194fa30 */
-    char sunset[0x20];  /* 0x194fa38 */
+    char sunset[0x10];  /* 0x194fa38 */
+    char loadoutfile[0x10];  /* 0x194fa48 */
     char terrain_tile_tga[0x50];  /* 0x194fa58 */
     int gen_def_val[4];  /* 0x194faa8 */
     char pad_194fab8[0x23e0];
@@ -310,6 +341,12 @@ typedef struct MEDMAP {
     int bonus_expiration;  /* 0x1951ec0 */
     float map_zoom;  /* 0x1951ec4 */
 } MEDMAP; /* 0x1951ec8 bytes */
+
+typedef struct MEDWEAPON {
+    char name[0x40];  /* 0x0 */
+    int f_40;  /* 0x40 */
+    char pad_44[0x10];
+} MEDWEAPON; /* 0x54 bytes */
 
 /* a line of a text file, in words (0x4451b0 gives it to its callback) */
 typedef struct MEDTOK {
