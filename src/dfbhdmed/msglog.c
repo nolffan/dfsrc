@@ -1,11 +1,13 @@
 /*
  * msglog.c: the message log of the editor (the "MESSAGELOG" dialog).
- * dfbhdmed.exe 0x421a80..0x421c73.
+ * dfbhdmed.exe 0x421a80..0x421c73, and the string compare 0x421c80 (the
+ * editor's copy of the game's gate_StrEqual).
  */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "e05med.h"
 
 #define DOC ((char *)med_425ae0())
@@ -81,4 +83,18 @@ void ShowMessageLog(void)
 	hwnd = CreateDialogParam(*(HINSTANCE *)(DOC + 0x18), "MESSAGELOG",
 		*(HWND *)(DOC + 0x20), MessageLogProc, 0);
 	*(HWND *)(DOC + 0x6c) = hwnd;
+}
+
+// 0x421c80: 1 if the two strings are equal without case.
+int StrEqual(const char *a, const char *b)
+{
+	if (a && b) {
+		for (; *a && *b; a++, b++) {
+			if (toupper(*a) != toupper(*b))
+				break;
+		}
+		if (!*a && !*b)
+			return 1;
+	}
+	return 0;
 }

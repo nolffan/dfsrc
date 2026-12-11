@@ -125,14 +125,10 @@ HWND CreateItemInfoWindow(RECT rc)
 }
 
 // 0x41f890
-// near: register choice only (retail: ecx = rc.left, edx = rc.bottom, eax =
-// rc.right; ours other registers). Tried: the order of w and h, +1 in w and h,
-// rc changed in place.
 HWND CreatePageWindow(RECT rc)
 {
 	WNDCLASSEX wc;
 	HWND hwnd;
-	int w, h;
 
 	wc.cbSize = sizeof(WNDCLASSEX);
 	wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
@@ -147,12 +143,12 @@ HWND CreatePageWindow(RECT rc)
 	wc.lpszClassName = "PageWindow";
 	wc.hIconSm = NULL;
 	RegisterClassEx(&wc);
-	h = rc.bottom - rc.top;
-	w = rc.right - rc.left;
 	hwnd = CreateWindowEx(WS_EX_CLIENTEDGE, "PageWindow", NULL,
-		WS_CHILD | WS_VISIBLE, rc.left, rc.top, w + 1, h + 1,
+		WS_CHILD | WS_VISIBLE, rc.left, rc.top,
+		rc.right - rc.left + 1, rc.bottom - rc.top + 1,
 		DOCHWND(0x20), NULL, *(HINSTANCE *)(DOC + 0x18), NULL);
-	g_8498220(*(HINSTANCE *)(DOC + 0x18), hwnd, 0, w + 1, h + 1, 1, 1, 32, 0);
+	g_8498220(*(HINSTANCE *)(DOC + 0x18), hwnd, 0, rc.right - rc.left + 1,
+		rc.bottom - rc.top + 1, 1, 1, 32, 0);
 	med_4439a0(0);
 	return hwnd;
 }
@@ -166,16 +162,11 @@ LRESULT CALLBACK CenterInfoProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 	HDC hdc;
 
 	switch (msg) {
-	case WM_CREATE:
-		return 0;
-	case WM_DESTROY:
-		PostQuitMessage(0);
-		return 0;
 	case WM_PAINT:
 		hdc = BeginPaint(hwnd, &ps);
 		GetClientRect(hwnd, &rc);
-		rc.left += 5;
 		rc.top += 5;
+		rc.left += 5;
 		sprintf(text, med_444c60("Center Info", "DF_CENTER_POS"),
 			g_8498310 * (1.0 / 256), g_8498314 * (1.0 / 256));
 		DrawText(hdc, text, -1, &rc, DT_SINGLELINE | DT_NOCLIP);
@@ -189,11 +180,15 @@ LRESULT CALLBACK CenterInfoProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 		if (!g_selCount)
 			SendMessage(DOCHWND(0x20), WM_COMMAND, 0x73, 0);
 		return 0;
+	case WM_CREATE:
 	case WM_LBUTTONUP:
 	case WM_RBUTTONDOWN:
 	case WM_RBUTTONUP:
 	case WM_MBUTTONDOWN:
 	case WM_MBUTTONUP:
+		return 0;
+	case WM_DESTROY:
+		PostQuitMessage(0);
 		return 0;
 	}
 	return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -205,10 +200,9 @@ LRESULT CALLBACK ItemInfoProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	PAINTSTRUCT ps;
 
 	switch (msg) {
-	case WM_CREATE:
-		return 0;
-	case WM_DESTROY:
-		PostQuitMessage(0);
+	case WM_LBUTTONDOWN:
+		if (!g_selCount && !g_selType)
+			SendMessage(DOCHWND(0x20), WM_COMMAND, 0xaa, 0);
 		return 0;
 	case WM_PAINT:
 		med_41d100(hwnd, BeginPaint(hwnd, &ps));
@@ -216,17 +210,16 @@ LRESULT CALLBACK ItemInfoProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		return 0;
 	case WM_COMMAND:
 		return 0;
+	case WM_CREATE:
 	case WM_MOUSEMOVE:
-		return 0;
-	case WM_LBUTTONDOWN:
-		if (!g_selCount && !g_selType)
-			SendMessage(DOCHWND(0x20), WM_COMMAND, 0xaa, 0);
-		return 0;
 	case WM_LBUTTONUP:
 	case WM_RBUTTONDOWN:
 	case WM_RBUTTONUP:
 	case WM_MBUTTONDOWN:
 	case WM_MBUTTONUP:
+		return 0;
+	case WM_DESTROY:
+		PostQuitMessage(0);
 		return 0;
 	}
 	return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -253,6 +246,18 @@ LRESULT CALLBACK PageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		}
 		EndPaint(hwnd, &ps);
 		return 0;
+	case WM_MOUSEMOVE:
+	case WM_LBUTTONDOWN:
+	case WM_LBUTTONUP:
+	case WM_LBUTTONDBLCLK:
+	case WM_RBUTTONDOWN:
+	case WM_RBUTTONUP:
+	case WM_RBUTTONDBLCLK:
+	case WM_MBUTTONDOWN:
+	case WM_MBUTTONUP:
+	case WM_MBUTTONDBLCLK:
+		med_41e510(hwnd, msg, wParam, lParam);
+		return 0;
 	case WM_COMMAND:
 		switch (wParam) {
 		case 0x6b: case 0x7d: case 0x89:
@@ -265,10 +270,6 @@ LRESULT CALLBACK PageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			SendMessage(DOCHWND(0x20), WM_COMMAND, wParam, lParam);
 			break;
 		}
-		return 0;
-	}
-	if (msg > 0x1ff && msg <= 0x209) {
-		med_41e510(hwnd, msg, wParam, lParam);
 		return 0;
 	}
 	return DefWindowProc(hwnd, msg, wParam, lParam);

@@ -57,7 +57,12 @@ extern int g_8c0a2cc;                                       /* 0x8c0a2cc: there 
  * match the pattern; 0 if there are none or there is no memory.
  * near: in the loops of the archives retail loads the list into esi one
  * time for strlist_Find and strlist_Add (ours loads it two times), and
- * retail puts the fail exits at the end. */
+ * retail puts the fail exits at the end. Retail pushes the list from eax
+ * for the free after the count test and from ecx (one more load) at the
+ * fail exits of the archives: two calls in the source that VC6 joins.
+ * Tried: a fail block in each loop, a second free after a label, nested
+ * ifs with one "return 0" at the end, "l = 0" after the free: each one
+ * gives more uses of the list, and VC6 then keeps it in edi. */
 STRLIST *FindFiles(char *pattern)
 {
     STRLIST *l;
