@@ -394,6 +394,15 @@ TILEIMAGE *GetTileImage(TILEMGR *mgr, int i)
     return 0;
 }
 
+/* 0x425790: always gives 0. The test of its two arguments stays, but
+ * the body is empty (the code of the test is in the retail image). */
+int med_425790(void *p, int i)
+{
+    if (p && i)
+        return 0;
+    return 0;
+}
+
 /* 0x4257a0: draws the tile image number i (med_41fe70 of e05). */
 void DrawTileImage(void *dst, TILEMGR *mgr, int i, int x, int y)
 {
@@ -428,9 +437,12 @@ void DrawTileImageEx(void *dst, TILEMGR *mgr, int i, int x, int y, int rotation,
 }
 
 /* 0x4258a0: writes the tiles to the file name.til.
- * near: retail pushes esi after the first tests and has three
- * epilogues; ours pushes esi first and has two (tried: early returns,
- * nested blocks). */
+ * near: retail has a third epilogue (pop esi, pop edi, xor eax) for the
+ * empty path and the fopen failure; ours goes to the epilogue of
+ * "return ok". When the source has "return 0" for these failures, ours
+ * pushes esi at the start (retail pushes it after the first tests).
+ * Tried: early returns, nested blocks, the tests in one condition,
+ * "else return 0", and block-scope locals. */
 int SaveTileFile(TILEMGR *mgr, char *name)
 {
     TILEHDR *hdr;
@@ -439,26 +451,24 @@ int SaveTileFile(TILEMGR *mgr, char *name)
     int size;
     int ok;
 
-    if (mgr && mgr->numtiles && name && *name) {
-        strcpy(path, name);
-        SetExtension(path, "til");
-        ok = 0;
-        hdr = 0;
-        if (path[0]) {
-            f = fopen(path, "wb");
-            if (f) {
-                size = SaveMapTiles(mgr, &hdr);
-                if (size && hdr) {
-                    fwrite(hdr, size, 1, f);
-                    ok = 1;
-                }
-                fclose(f);
-                return ok;
-            }
-        }
+    if (!mgr || !mgr->numtiles || !name || !*name)
         return 0;
+    strcpy(path, name);
+    SetExtension(path, "til");
+    hdr = 0;
+    ok = 0;
+    if (path[0]) {
+        f = fopen(path, "wb");
+        if (f) {
+            size = SaveMapTiles(mgr, &hdr);
+            if (size && hdr) {
+                fwrite(hdr, size, 1, f);
+                ok = 1;
+            }
+            fclose(f);
+        }
     }
-    return 0;
+    return ok;
 }
 
 /* 0x425990: reads the tiles of a .til file and adds them. */

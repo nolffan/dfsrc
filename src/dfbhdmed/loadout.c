@@ -125,7 +125,9 @@ int ParseLoadout(TOKENS *t, int line)
 /* 0x424010: fills a combo box with the selectable weapons of a class and
  * selects the weapon of this name (else the first).
  * near: ebx and ebp are exchanged in the second loop (sel and the
- * pointer); tried other names of the locals and an index loop. */
+ * pointer). Tried: other names and orders of the locals, an index loop,
+ * a pointer in the first loop, "for (i = 0, l = g_Loadouts; ...)", a
+ * second counter and a second pointer for the second loop. */
 void FillLoadoutCombo(HWND combo, int wclass, char *name)
 {
     LOADOUT *l;
@@ -169,10 +171,7 @@ int FindLoadout(char *name)
 /* 0x424130: the loadout string of a primary, a secondary and an
  * accessory: each name and the names of its sub classes (the weapons
  * that follow it), then the grenades and the knife. The length (with
- * the last 0) goes to size.
- * near: the count of the sub classes is loaded into ebp, retail loads
- * it into ecx, tests it and copies it to ebp (tried: do/while, while
- * (n--), an unsigned for loop, an inline helper for each name). */
+ * the last 0) goes to size. */
 char *MakeLoadout(char *primary, char *secondary, char *accessory, short *size)
 {
     char *p;
@@ -183,29 +182,38 @@ char *MakeLoadout(char *primary, char *secondary, char *accessory, short *size)
     i = FindLoadout(primary);
     strcpy(g_LoadoutBuf, primary);
     p = g_LoadoutBuf + strlen(primary) + 1;
-    l = &g_Loadouts[i];
-    for (n = l->subclasses; n; n--) {
-        l++;
-        strcpy(p, l->name);
-        p += strlen(l->name) + 1;
+    n = g_Loadouts[i].subclasses;
+    if (n) {
+        l = &g_Loadouts[i];
+        for (; n; n--) {
+            l++;
+            strcpy(p, l->name);
+            p += strlen(l->name) + 1;
+        }
     }
     i = FindLoadout(secondary);
     strcpy(p, secondary);
     p += strlen(secondary) + 1;
-    l = &g_Loadouts[i];
-    for (n = l->subclasses; n; n--) {
-        l++;
-        strcpy(p, l->name);
-        p += strlen(l->name) + 1;
+    n = g_Loadouts[i].subclasses;
+    if (n) {
+        l = &g_Loadouts[i];
+        for (; n; n--) {
+            l++;
+            strcpy(p, l->name);
+            p += strlen(l->name) + 1;
+        }
     }
     i = FindLoadout(accessory);
     strcpy(p, accessory);
     p += strlen(accessory) + 1;
-    l = &g_Loadouts[i];
-    for (n = l->subclasses; n; n--) {
-        l++;
-        strcpy(p, l->name);
-        p += strlen(l->name) + 1;
+    n = g_Loadouts[i].subclasses;
+    if (n) {
+        l = &g_Loadouts[i];
+        for (; n; n--) {
+            l++;
+            strcpy(p, l->name);
+            p += strlen(l->name) + 1;
+        }
     }
     strcpy(p, "WPN_GRENADEFB");
     p += strlen("WPN_GRENADEFB") + 1;

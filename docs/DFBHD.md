@@ -2988,6 +2988,47 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   calculation, and two locals make VC6 calculate `b` first (`PageMouse`
   0x41e510).
 
+* A long `if`/`else if` chain of keywords after `if (!t) return 0;`:
+  write the first arms ("end", "begin") without a `return`, and let all
+  the arms go to one `return 0` at the end. VC6 still makes an epilogue
+  for each arm, and pushes the next register after the `if (!t)` test,
+  as retail. With a `return 0` in the first arms, VC6 pushes it after
+  these arms (`objdefs.c` `ParseObjDef`, 0x422790).
+* `if (p && i) return 0; return 0;` keeps the test and a load of `i`
+  that has no use, as retail (`maptile.c` 0x425790).
+* `hdr = 0; ok = 0;` gives `movl $0` for `hdr`; `ok = 0; hdr = 0;`
+  stores the zero register of `ok` to `hdr` (`SaveTileFile`, 0x4258a0).
+* With one `return ok;` at the end, VC6 pushes `esi` at its first use
+  (after the first tests). A `return 0` on a failure path after that
+  point makes VC6 push `esi` at the start (`SaveTileFile`, not solved).
+* `n = a[i].count; if (n) { l = &a[i]; for (; n; n--) ... }` gives the
+  disp32 load of the count and the `lea` of the pointer after the test,
+  as retail (`MakeLoadout`, 0x424130).
+* A local copy of a pointer argument (`p = bits;`) before a call puts it
+  in a register for the full function. This stops VC6 from keeping an
+  import (`WriteFile`) in a register across a loop (`SavePcx`,
+  0x443c50).
+* VC6 shares the stack slot of a loop counter with a variable of a
+  block that comes after the loop. Two `DWORD written` variables (one in
+  the function, one in a block after the loop) give the slots of retail
+  (`SavePcx`).
+* VC6 keeps the source order for the stores of register values to the
+  fields of a structure. Put them last when retail stores them last
+  (`SavePcx`, the PCX header).
+* The stack slots of locals in blocks are shared: a `GPMCOLOR c` in the
+  block of each loop makes the frame of `CModel::Load` (0x440dc0) 4
+  bytes smaller, as retail.
+* `if (k != 3) { ... } else { ... }` and `if (k == 3)` with the arms
+  exchanged give different block orders (`CModel::Load`).
+* `&o->descs[j * 0x98]` (a `char *`) adds the base first and then the
+  offset (`CModel::Load`).
+* Local `char` arrays with initial strings, declared in a nested block
+  after the code of the flags, put `Ghw_GetDevice` and the flags code
+  before the string copies (`InitVertexShaders`, 0x442670).
+* For the byte operations on a `D3DCOLOR`, a local union `{ unsigned
+  int c; struct { unsigned char b, g, r, a; } s; }` gives the dword load
+  and `and $0xff` of retail (`CModel::Load`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

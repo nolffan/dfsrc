@@ -6,14 +6,21 @@
 
 #pragma warning(disable: 4786)
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <deque>
 #include "../dfbhd/glib.h"
+#include <d3dx8core.h>
 
 extern "C" {
 void fmem_Free(void *p);                                     // 0x48f5f0
 void *fmem_AllocAlign(int size, int align, int a, char *name, int tag); // 0x48f5c0
 int file_ReadEx(void *buf, int size);                        // 0x48ff20
+int file_CloseEx(void);                                      // 0x48fd20
+int file_ExistsEx(char *name);                               // 0x48fd40
+int file_OpenEx(char *name);                                 // 0x48fe10
+int file_SeekEx(int offset, int whence);                     // 0x48ff80
+int FindCtrlReg(char *name);                                 // 0x420cc0 (lod.c)
 }
 
 // The kinds of the models of the lists (no other code of the editor uses
@@ -160,7 +167,8 @@ public:
     void *bufcc;                                // +0xcc (fmem)
     void *bufd0;                                // +0xd0 (fmem)
     int numocc;                                 // +0xd4, the number of the occluders
-    char unknownd8[0xf0 - 0xd8];
+    struct GPMOCC *bufd8;                       // +0xd8, the occluders
+    char unknowndc[0xf0 - 0xdc];
     void *buff0;                                // +0xf0 (delete), 0x3c bytes each
     int unknownf4;                              // +0xf4, the number of buff0
     int unknownf8;                              // +0xf8
@@ -192,8 +200,10 @@ int g_5c0c60;                                                // 0x5c0c60
 int g_NumMaterials;                                          // 0x5c0c6c
 int g_ModelCount;                                            // 0x5c0ae0
 GHWCAPS g_ModelCaps;                                         // 0x568790
-int g_ShaderOff[3];                                          // 0x5687d8
+int g_ShaderOff[4];                                          // 0x5687d8
 GPMMATERIAL g_Materials[0x1000];                             // 0x56ca80
+char g_ModelText[0x100];                                     // 0x5c0b20
+unsigned int g_ModelTint;                                    // 0x5c0c5c, 0: no tint (no code sets it)
 
 // Ghw_GetDeviceCaps (glib.h): 0x482550 in the editor.
 
@@ -207,6 +217,11 @@ void SetModelDetail(int detail);                             // 0x4439a0
 CModel *LoadGpmModel(char *name, int *loaded);               // 0x4439b0
 USERPOINT *FindUserPoint(CModel *model, char *name);         // 0x443b70
 }
+
+#define I32(p, off) (*(int *)((char *)(p) + (off)))
+#define U16(p, off) (*(unsigned short *)((char *)(p) + (off)))
+#define U8(p, off) (*(unsigned char *)((char *)(p) + (off)))
+#define PTR(p, off) (*(char **)((char *)(p) + (off)))
 
 // 0x440c60: frees the data of the model and takes it out of the list.
 CModel::~CModel()
@@ -260,6 +275,372 @@ CModel::~CModel()
         }
     }
     g_ModelCount--;
+}
+
+// The header of a .3DI file (0xec bytes): "GPM", "GPS" or "GPP" and the
+// version 2; it is copied to the model at +0x04.
+struct GPMHEADER {
+    char tag[3];                                // +0x00
+    unsigned char version;                      // +0x03
+    int size;                                   // +0x04, at most 0x103
+    char unknown08[0xec - 0x08];
+};
+
+// A control register of a model (0x2c bytes): its name, and the index
+// that FindCtrlReg gives (+0x10).
+#define CTRLREG(m, i) (*(unsigned char *)((char *)(m)->bufc4 + 0x10 + (i) * 0x2c))
+
+// The number of the user points of a model (+0xb4; their array is
+// bufb8, 0x30 bytes each).
+#define POINTS_COUNT(m) (*(int *)((char *)(m) + 0xb4))
+
+// A control register of a model (0x2c bytes).
+struct GPMCTRLREG {
+    char name[0x10];
+    int index;                                  // +0x10, from FindCtrlReg
+    char unknown14[0x2c - 0x14];
+};
+
+// A colour of a vertex: blue, green, red, alpha.
+union GPMCOLOR {
+    unsigned int c;
+    struct {
+        unsigned char b, g, r, a;
+    } s;
+};
+
+// 0x440dc0: loads the model from the .3DI file: the header, the user
+// points, the mesh, the vertices (of three kinds: GPM, GPS with tangents,
+// GPP skinned; their colours are multiplied by g_ModelTint), the objects,
+// the control registers, the matrices, the light information, the vertex
+// stream and the occluders. Then the indices of the control registers in
+// the surfaces, and the kinds of vertex buffer that the model needs.
+// Returns 0, or -1 for an error.
+// Retail bug: the kind of the object is stored before the test of the
+// pointer of the object.
+// near: the stack slots of two spilled induction variables of the loop of
+// the control registers (&objs[i] and j * 0x5c: retail 0x28 and 0x18,
+// ours the reverse), and the registers of the address of the control
+// register (retail bufc4 + off, ours off + bufc4). Tried: &descs[j * 0x98]
+// (that one is better), a struct for the stages, one array for the light
+// information and the vertex stream, an if block for continue.
+int CModel::Load(char *file)
+{
+    int i, j, k;
+    GPMOBJ *o;
+    char *g;
+    char *r;
+    char *rl;
+    int kind;
+    unsigned int t;
+    GPMCOLOR out;
+    unsigned int *p;
+    GPMHEADER hdr;
+
+    sprintf(g_ModelText, "Loading '%s'\n", file);
+    if (!file_ExistsEx(file))
+        return -1;
+    if (!file_ExistsEx(file))
+        return -1;
+    file_OpenEx(file);
+    file_ReadEx(&hdr, 0xec);
+    if (hdr.version != 2) {
+        file_CloseEx();
+        return -1;
+    }
+    if (hdr.size > 0x103) {
+        file_CloseEx();
+        return -1;
+    }
+    kind = 0;
+    if (hdr.tag[0] == 'G' && hdr.tag[1] == 'P') {
+        if (hdr.tag[2] == 'M')
+            kind = 1;
+        else if (hdr.tag[2] == 'S')
+            kind = 2;
+        else if (hdr.tag[2] == 'P')
+            kind = 3;
+    }
+    unknownfc = kind;
+    if (!kind) {
+        file_CloseEx();
+        return -1;
+    }
+    memcpy((char *)this + 4, &hdr, 0xec);
+    mesh = 0;
+    objs[0] = 0;
+    objs[1] = 0;
+    objs[2] = 0;
+    objs[3] = 0;
+    bufb8 = 0;
+    if (POINTS_COUNT(this)) {
+        bufb8 = operator new(POINTS_COUNT(this) * 0x30);
+        file_ReadEx(bufb8, POINTS_COUNT(this) * 0x30);
+    } else
+        bufb8 = 0;
+    file_ReadEx(&unknownf4, 4);
+    buff0 = operator new(unknownf4 * 0x3c);
+    file_ReadEx(buff0, unknownf4 * 0x3c);
+    for (i = 0; i < unknownf4; i++) {
+        *(int *)((char *)buff0 + i * 0x3c + 0x2c) = 0;
+        *(int *)((char *)buff0 + i * 0x3c + 0x30) = 0;
+    }
+    mesh = ReadMesh();
+    if (kind == 1) {
+        verts = (char *)fmem_AllocAlign(numverts * 0x2c, 16, 0, "GPM RVerts", 0xaaaa);
+        file_ReadEx(verts, numverts * 0x2c);
+        if (g_ModelTint) {
+            for (i = 0; i < numverts; i++) {
+                GPMCOLOR c;
+
+                p = (unsigned int *)(verts + i * 0x2c + 0x18);
+                c.c = *p;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.r * c.s.r >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.r = (unsigned char)t;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.g * c.s.g >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.g = (unsigned char)t;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.b * c.s.b >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.b = (unsigned char)t;
+                out.s.a = c.s.a;
+                *p = out.c;
+            }
+        }
+        unknownf8 = 0;
+    } else if (kind == 2) {
+        verts = (char *)fmem_AllocAlign(numverts * 0x30, 16, 0, "GPM RPSVerts", 0xaaaa);
+        file_ReadEx(verts, numverts * 0x30);
+        if (g_ModelTint) {
+            for (i = 0; i < numverts; i++) {
+                GPMCOLOR c;
+
+                p = (unsigned int *)(verts + i * 0x30 + 0x1c);
+                c.c = *p;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.r * c.s.r >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.r = (unsigned char)t;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.g * c.s.g >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.g = (unsigned char)t;
+                t = (unsigned int)((GPMCOLOR *)&g_ModelTint)->s.b * c.s.b >> 7;
+                if (t > 0xff)
+                    t = 0xff;
+                out.s.b = (unsigned char)t;
+                out.s.a = c.s.a;
+                *p = out.c;
+            }
+        }
+        unknownf8 = 1;
+    } else if (kind == 3) {
+        verts = (char *)fmem_AllocAlign(numverts * 0x3c, 16, 0, "GPM RPSVerts", 0xaaaa);
+        file_ReadEx(verts, numverts * 0x3c);
+        if (g_ModelTint) {
+            for (i = 0; i < numverts; i++) {
+                GPMCOLOR c;
+
+                p = (unsigned int *)(verts + i * 0x3c + 0x28);
+                c.c = *p;
+                out.s.r = (unsigned char)((unsigned int)((GPMCOLOR *)&g_ModelTint)->s.r * c.s.r >> 8);
+                out.s.g = (unsigned char)((unsigned int)((GPMCOLOR *)&g_ModelTint)->s.g * c.s.g >> 8);
+                out.s.b = (unsigned char)((unsigned int)((GPMCOLOR *)&g_ModelTint)->s.b * c.s.b >> 8);
+                out.s.a = c.s.a;
+                *p = out.c;
+            }
+        }
+        unknownf8 = 1;
+    }
+    numindices = 0;
+    for (i = 0; i < numobjs; i++)
+        objs[i] = ReadObject();
+    for (; i < 4; i++)
+        objs[i] = 0;
+    if (unknownc0) {
+        bufc4 = fmem_AllocAlign(unknownc0 * 0x2c, 16, 0, "GPM CtrlReg", 0xaaaa);
+        if (bufc4) {
+            file_ReadEx(bufc4, unknownc0 * 0x2c);
+            for (i = 0; i < unknownc0; i++)
+                ((GPMCTRLREG *)bufc4)[i].index = FindCtrlReg(((GPMCTRLREG *)bufc4)[i].name);
+        }
+    } else
+        bufc4 = 0;
+    if (unknownc8) {
+        bufcc = fmem_AllocAlign(unknownc8 * 0x40, 16, 0, "GPM RMatrix", 0xaaaa);
+        if (bufcc)
+            file_ReadEx(bufcc, unknownc8 * 0x40);
+    } else
+        bufcc = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 1) {
+        int li[2];
+        char *q;
+
+        file_ReadEx(li, 8);
+        if (li[0] < 0x100) {
+            file_SeekEx(li[1], 1);
+            q = 0;
+        } else {
+            q = (char *)fmem_AllocAlign(li[1], 16, 0, "GPM Lightinfo", 0xaaaa);
+            if (!q) {
+                file_SeekEx(li[1], 1);
+                q = 0;
+            } else {
+                file_ReadEx(q, li[1]);
+                *(char **)(q + 0x28) = q + 0x3c;
+            }
+        }
+        bufbc = q;
+    } else
+        bufbc = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 2) {
+        int vs[4];
+        int *q;
+
+        file_ReadEx(vs, 0x10);
+        q = (int *)fmem_AllocAlign(vs[1] + 0x10, 16, 0, "GPM VStream", 0xaaaa);
+        if (!q) {
+            file_SeekEx(vs[1], 1);
+            q = 0;
+        } else {
+            memcpy(q, vs, 0x10);
+            file_ReadEx(q + 4, vs[1]);
+        }
+        bufd0 = q;
+    } else
+        bufd0 = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 4)
+        bufd8 = ReadOccluders();
+    else
+        bufd8 = 0;
+    file_CloseEx();
+    if (bufc4) {
+        for (i = 0; i < numobjs; i++) {
+            o = objs[i];
+            if (!o)
+                continue;
+            for (j = 0; j < o->numdescs; j++) {
+                char *d = &o->descs[j * 0x98];
+
+                if (U8(d, 0x50) > 0x70)
+                    U8(d, 0x51) = CTRLREG(this, U8(d, 0x51));
+                if (U8(d, 0x58) > 0x70)
+                    U8(d, 0x59) = CTRLREG(this, U8(d, 0x59));
+                if (U8(d, 0x60) > 0x70)
+                    U8(d, 0x61) = CTRLREG(this, U8(d, 0x61));
+                if (U8(d, 0x6c) > 0x70)
+                    U8(d, 0x6d) = CTRLREG(this, U8(d, 0x6d));
+            }
+            if (PTR(o, 0x58)) {
+                for (j = 0; j < o->numgroups; j++) {
+                    char *s = &PTR(o, 0x58)[j * 0x5c];
+                    unsigned int f = *(unsigned int *)s;
+
+                    if (!(f & 1))
+                        continue;
+                    if (f & 0x10) {
+                        if (U8(s, 0x24) > 0x70)
+                            U8(s, 0x25) = CTRLREG(this, U8(s, 0x25));
+                    } else if (f & 0x20) {
+                        if (U8(s, 0x24) > 0x70)
+                            U8(s, 0x25) = CTRLREG(this, U8(s, 0x25));
+                        if (U8(s, 0x2c) > 0x70)
+                            U8(s, 0x2d) = CTRLREG(this, U8(s, 0x2d));
+                        if (U8(s, 0x34) > 0x70)
+                            U8(s, 0x35) = CTRLREG(this, U8(s, 0x35));
+                    }
+                    if (f & 4) {
+                        if (U8(s, 0x0c) > 0x70)
+                            U8(s, 0x0d) = CTRLREG(this, U8(s, 0x0d));
+                        if (U8(s, 0x14) > 0x70)
+                            U8(s, 0x15) = CTRLREG(this, U8(s, 0x15));
+                        if (U8(s, 0x1c) > 0x70)
+                            U8(s, 0x1d) = CTRLREG(this, U8(s, 0x1d));
+                    }
+                }
+            }
+        }
+    }
+    for (i = 0; i < numobjs; i++) {
+        if (objs[i])
+            PTR(objs[i], 0x5c) = (char *)bufcc;
+    }
+    unknown100 = 0;
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        I32(o, 0x70) = unknownfc;
+        if (!o)
+            continue;
+        if (unknownf8) {
+            if (unknownfc == 3) {
+                for (j = 0; j < o->numgroups; j++) {
+                    g = &o->groups[j * 0x48];
+                    U8(g, 0x44) = 0;
+                    U8(g, 0x45) = 0;
+                    unknown100 = 0;
+                    if (g_ShaderOff[1]) {
+                        U8(g, 0x45) = 1;
+                        unknown100 = 1;
+                    } else
+                        U8(g, 0x44) = 1;
+                }
+            }
+        } else {
+            for (j = 0; j < o->numgroups; j++) {
+                g = o->groups + j * 0x48;
+                rl = PTR(g, 0);
+                r = PTR(rl, 0);
+                U8(g, 0x44) = 0;
+                if (!g_ShaderOff[1])
+                    U8(g, 0x44) = 1;
+                U8(g, 0x45) = 0;
+                for (k = 0; k < I32(rl, 4); k++) {
+                    if (!g_ShaderOff[0] || !(U8(PTR(r, 0), 0x11) & 2))
+                        U8(g, 0x44) = 1;
+                    else {
+                        U8(g, 0x45) = 1;
+                        unknown100 = 1;
+                    }
+                    r += U16(r, 8) * 2 + 0x28;
+                }
+            }
+        }
+    }
+    if (unknownfc != 3) {
+        if (!g_ShaderOff[0]) {
+            I32(this, 0x168) = 1;
+            I32(this, 0x16c) = 1;
+        } else if (g_ShaderOff[1]) {
+            I32(this, 0x168) = 2;
+            I32(this, 0x16c) = 2;
+        } else {
+            I32(this, 0x168) = 2;
+            if (unknown100)
+                I32(this, 0x16c) = 1;
+            else
+                I32(this, 0x16c) = 0;
+        }
+    } else {
+        I32(this, 0x168) = 2;
+        I32(this, 0x16c) = 2;
+        if (!g_ShaderOff[1]) {
+            if (g_ShaderOff[3]) {
+                I32(this, 0x168) = 2;
+                I32(this, 0x16c) = 1;
+            } else if (g_ShaderOff[0]) {
+                I32(this, 0x168) = 1;
+                I32(this, 0x16c) = 1;
+            } else {
+                I32(this, 0x168) = 1;
+                I32(this, 0x16c) = 1;
+            }
+        }
+    }
+    return 0;
 }
 
 // 0x4419b0: reads the mesh of the model from the open file: its header,
@@ -338,6 +719,8 @@ struct GPMOCC {
 // records, then their lists) and finds the centre and the radius of each.
 // near: retail loads o->numpoints again for the second loop (count in
 // esi); ours keeps it in edx from the first loop (as the game's copy).
+// Retail has a frame of 0x18 bytes, ours 0x14. Tried: a loop on a count
+// n, a for loop that counts down, a do/while loop, and n in other blocks.
 // Retail bug: the copy of the records is not freed when the allocation
 // fails.
 GPMOCC *CModel::ReadOccluders()
@@ -411,11 +794,6 @@ GPMOCC *CModel::ReadOccluders()
     }
     return occ;
 }
-
-#define I32(p, off) (*(int *)((char *)(p) + (off)))
-#define U16(p, off) (*(unsigned short *)((char *)(p) + (off)))
-#define U8(p, off) (*(unsigned char *)((char *)(p) + (off)))
-#define PTR(p, off) (*(char **)((char *)(p) + (off)))
 
 // 0x441d80: reads an object (a level of detail) of the model from the open
 // file: its header and its data; sets the lists in the data, the surfaces
@@ -606,6 +984,524 @@ GPMOBJ *CModel::ReadObject()
         }
     }
     return o;
+}
+
+// The handles of the pixel shaders of the models (InitPixelShaders; no
+// other code of the editor uses them).
+DWORD g_PShader568938;                                       // 0x568938
+DWORD g_PShader56ca78;                                       // 0x56ca78
+DWORD g_PShader5c0c70;                                       // 0x5c0c70
+DWORD g_PShader5c0b18;                                       // 0x5c0b18
+DWORD g_PShader56ca74;                                       // 0x56ca74
+DWORD g_PShader5c0c64;                                       // 0x5c0c64
+DWORD g_PShader5686b8;                                       // 0x5686b8
+DWORD g_PShader56894c;                                       // 0x56894c
+
+// 0x442380: assembles the pixel shaders (ps.1.1) of the models, when the
+// card has them (g_ShaderOff[2]).
+void InitPixelShaders(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    char ps0[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "\r\n"
+        "  dp3_sat r0, t0_bx2, v0_bx2\r\n"
+        "  mul r0, r0, c4\r\n"
+        "  add r0, r0, v1\r\n"
+        "  mul_x2 r0, r0, t1\r\n"
+        "  mov r0.a, t1.a\r\n";
+    char ps1[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "\r\n"
+        "  mov      r0, t0\r\n"
+        "  dp3_sat  r0, r0_bx2, t1_bx2\r\n"
+        "  mul      r0, r0, v0\r\n"
+        "  mul      r0, r0, t2\r\n"
+        "  mov      r0.a, t1.a\r\n";
+    char ps2[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "\r\n"
+        "  dp3_sat r0, t0_bx2, v0_bx2\r\n"
+        "  mul r0, r0, c4\r\n"
+        "  add r0, r0, v1\r\n"
+        "  mul r0, r0, t1\r\n"
+        "  mul_x2 r0, r0, t2\r\n";
+    char ps3[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "  def c0, 0.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x2pad t1, t0_bx2\r\n"
+        "  texm3x2tex t2, t0_bx2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  add r0, t2, c0\r\n"
+        "  mul r0, r0, t3\r\n"
+        "  mad r0, t2.a, t2.a, r0\r\n";
+    char ps4[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "  def c0, 0.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "  def c1, 0.30f, 0.30f, 0.30f, 0.30f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x3pad   t1, t0_bx2\r\n"
+        "  texm3x3pad   t2, t0_bx2\r\n"
+        "  texm3x3vspec t3, t0_bx2\r\n"
+        "\r\n"
+        "  mov r0, t3";
+    char ps5[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x3pad   t1, t0_bx2\r\n"
+        "  texm3x3pad   t2, t0_bx2\r\n"
+        "  texm3x3vspec t3, t0_bx2\r\n"
+        "\r\n"
+        "  mov r0, t3";
+    char ps6[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "\r\n"
+        "  mov r0, t0.a";
+    char ps7[] =
+        "\r\n"
+        " ps.1.1\r\n"
+        " def c0, 0.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "\r\n"
+        "  add r0, t0, t0.a";
+    ID3DXBuffer *code;
+
+    g_PShader568938 = 0;
+    g_PShader56ca78 = 0;
+    g_PShader5c0c70 = 0;
+    g_PShader5c0b18 = 0;
+    g_PShader56ca74 = 0;
+    g_PShader5c0c64 = 0;
+    g_PShader5686b8 = 0;
+    g_PShader56894c = 0;
+    if (!g_ShaderOff[2])
+        return;
+    code = 0;
+    D3DXAssembleShader(ps0, sizeof(ps0) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader568938);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps2, sizeof(ps2) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader56ca78);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps1, sizeof(ps1) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader5c0c70);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps3, sizeof(ps3) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader5c0b18);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps4, sizeof(ps4) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader56ca74);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps5, sizeof(ps5) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader5c0c64);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps6, sizeof(ps6) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader5686b8);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps7, sizeof(ps7) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShader56894c);
+    code->Release();
+}
+
+// The text of a vertex shader while it is assembled (0x4000 bytes).
+char g_ShaderText[0x4000];                                   // 0x568a74
+DWORD g_VShader5686f0;                                       // 0x5686f0
+DWORD g_VShader568940;                                       // 0x568940
+DWORD g_VShader568830;                                       // 0x568830
+DWORD g_VShader5c0b1c;                                       // 0x5c0b1c
+DWORD g_VShader568834;                                       // 0x568834
+DWORD g_VShader5c0c50;                                       // 0x5c0c50
+DWORD g_VShader56ca7c;                                       // 0x56ca7c
+DWORD g_VShader56893c;                                       // 0x56893c
+DWORD g_VShader568944;                                       // 0x568944
+DWORD g_VShader56872c;                                       // 0x56872c
+
+int CreateVertexShaderMed();                                 // 0x422660 (vshader.cpp)
+
+// 0x442670: assembles the vertex shaders (vs.1.1) of the models from parts
+// of their text and makes them with the declaration of one stream, and
+// the fixed function shader. g_ShaderOff[0] and [1] select the software
+// vertex processing.
+void InitVertexShaders(void)
+{
+    IDirect3DDevice8 *dev;
+    int sw1;
+    int sw2;
+    DWORD u1;
+    DWORD u2;
+    HRESULT hr;
+    LPD3DXBUFFER bA, bB, bC, bD, bE, bF, bG, bH, bI;
+    dev = Ghw_GetDevice();
+    if (!g_ShaderOff[0]) {
+        sw1 = 1;
+        sw2 = 1;
+        u1 = 0x10;
+        u2 = 0x10;
+    } else {
+        u2 = 0;
+        sw2 = 0;
+        if (g_ShaderOff[1]) {
+            sw1 = 0;
+            u1 = 0;
+        } else {
+            sw1 = 1;
+            u1 = 0x10;
+        }
+    }
+    {
+        DWORD decl[] = { 0x20000000, 0x40020000, 0x40020003, 0x40040005, 0x40010007, 0x40010008, 0x40020009, 0x4002000a, 0xffffffff };
+        char s18[] =
+            "\r\n"
+            " vs.1.1\r\n";
+        char s74[] =
+            "\r\n"
+            "  m4x4  oPos, v0, c0";
+        char s22c[] =
+            "\r\n"
+            "  dp3 r0.x, -v3, c[4]\r\n"
+            "  dp3 r0.y, -v3, c[5]\r\n"
+            "  dp3 r0.z, -v3, c[6]\r\n"
+            "  dp3 r1.x, -v9, c[4]\r\n"
+            "  dp3 r1.y, -v9, c[5]\r\n"
+            "  dp3 r1.z, -v9, c[6]\r\n"
+            "  dp3 r2.x, -v10, c[4]\r\n"
+            "  dp3 r2.y, -v10, c[5]\r\n"
+            "  dp3 r2.z, -v10, c[6]";
+        char s300[] =
+            "\r\n"
+            "  dp3 r3.x, r1.xyz, c16\r\n"
+            "  dp3 r3.y, r2.xyz, c16\r\n"
+            "  dp3 r3.z, r0.xyz, c16\r\n"
+            "  dp3 r3.w, r3.xyz, r3.xyz\r\n"
+            "  rsq r3.w, r3.w\r\n"
+            "  mul r3.w, r3.w, c16.w\r\n"
+            "  mul r3.xyz, r3.xyz, r3.w";
+        char sbd4[] =
+            "\r\n"
+            "  dp4 r4.x, v0, c[4]\r\n"
+            "  dp4 r4.y, v0, c[5]\r\n"
+            "  dp4 r4.z, v0, c[6]\r\n"
+            "  add r5.xyz, r4.xyz, -c[21].xyz\r\n"
+            "  dp3 r6.w, r5.xyz, r5.xyz\r\n"
+            "  rsq r5.w, r6.w\r\n"
+            "  dst r6, r6.wwww, r5.wwww\r\n"
+            "  dp3 r6.w, r6, c[23]\r\n"
+            "  rcp r5.w, r6.w\r\n"
+            "  dp3 r3.x, r1.xyz, r5\r\n"
+            "  dp3 r3.y, r2.xyz, r5\r\n"
+            "  dp3 r3.z, r0.xyz, r5\r\n"
+            "  dp3 r3.w, r3.xyz, r3.xyz\r\n"
+            "  rsq r3.w, r3.w\r\n"
+            "  mul r3.w, r3.w, c16.w\r\n"
+            "  mul r3.xyz, r3.xyz, r3.w\r\n"
+            "  mul r3.xyz, r3.xyz, r5.w";
+        char sa3c[] =
+            "\r\n"
+            "  dp4 r4.x, v0, c[4]\r\n"
+            "  dp4 r4.y, v0, c[5]\r\n"
+            "  dp4 r4.z, v0, c[6]\r\n"
+            "  add r5.xyz, r4.xyz, -c[21].xyz\r\n"
+            "  dp3 r6.w, r5.xyz, r5.xyz\r\n"
+            "  rsq r5.w, r6.w\r\n"
+            "  dst r6, r6.wwww, r5.wwww\r\n"
+            "  dp3 r6.w, r6, c[23]\r\n"
+            "  rcp r5.w, r6.w\r\n"
+            "  dp3 r3.x, r1.xyz, r5\r\n"
+            "  dp3 r3.y, r2.xyz, r5\r\n"
+            "  dp3 r3.z, r0.xyz, r5\r\n"
+            "  dp3 r3.w, r3.xyz, r3.xyz\r\n"
+            "  rsq r3.w, r3.w\r\n"
+            "  mul r3.w, r3.w, c16.w\r\n"
+            "  mul r3.xyz, r3.xyz, r3.w\r\n"
+            "  mov r3.w, r5.w";
+        char se4[] =
+            "\r\n"
+            "  mad r3, r3, c10.y, c10.y\r\n"
+            "  mov r3.w, c10.z\r\n"
+            "  mov oD0, r3";
+        char scc[] =
+            "\r\n"
+            "  mov oD0.xyz, r3.w";
+        char sa0[] =
+            "\r\n"
+            "  mov oD0, c13";
+        char s400[] =
+            "\r\n"
+            "  dp3 r1.y, v3, c[5]\r\n"
+            "  mad r2.x, r1.y, c10.y, c10.y\r\n"
+            "  sub r2.y, c10.z, r2.x\r\n"
+            "  mul r3, r2.x, c9\r\n"
+            "  mad r3, r2.y, c8, r3\r\n"
+            "  mov oD1, r3";
+        char s5fc[] =
+            "\r\n"
+            "  dp3 r1.y, v3, c[5]\r\n"
+            "  mad r2.x, r1.y, c10.y, c10.y\r\n"
+            "  sub r2.y, c10.z, r2.x\r\n"
+            "  mul r3, r2.x, c12\r\n"
+            "  mad r3, r2.y, c11, r3\r\n"
+            "  mov oD1, r3";
+        char sb4[] =
+            "\r\n"
+            "  mov oD1, c22.xyz";
+        char s8c[] =
+            "\r\n"
+            "  mov oD1, c10.x";
+        char s124[] =
+            "\r\n"
+            "  dp4 r1, v0, c[2]\r\n"
+            "  add r1, r1, -c[20].x\r\n"
+            "  mad oFog.x, -r1.x, c[20].y, c[20].z";
+        char s178[] =
+            "\r\n"
+            "  dp4 r1, v0, c[2]\r\n"
+            "  add r1, r1, -c[20].x\r\n"
+            "  mad oFog.x, -r1.x, c[20].w, c[20].z";
+        char s1cc[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT1.xy, v7.xy           ; Tex coords 1";
+        char s4ec[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT1.xy, v8.xy           ; Tex coords 1";
+        char s68c[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT1.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT2.xy, v8.xy           ; Tex coords 1";
+        char s54c[] =
+            "\r\n"
+            "  dp4 r4.x, v0, c[4]\r\n"
+            "  dp4 r4.y, v0, c[5]\r\n"
+            "  dp4 r4.z, v0, c[6]\r\n"
+            "  add r5.xyz, -r4.xyz, c[17].xyz\r\n"
+            "  dp3 r5.w, r5.xyz, r5.xyz\r\n"
+            "  rsq r5.w, r5.w\r\n"
+            "  mul r5.xyz, r5.xyz, r5.w";
+        char s93c[] =
+            "\r\n"
+            "  add r5.xyz, r5.xyz, c[16].xyz\r\n"
+            "  dp3 r5.w, r5.xyz, r5.xyz\r\n"
+            "  rsq r5.w, r5.w\r\n"
+            "  mul r5.xyz, r5.xyz, r5.w\r\n"
+            "  dp3 r6.x, r1.xyz, r5\r\n"
+            "  dp3 r6.y, r2.xyz, r5\r\n"
+            "  dp3 r6.z, r0.xyz, r5\r\n"
+            "  dp3 r6.w, r6.xyz, r6.xyz\r\n"
+            "  rsq r6.w, r6.w\r\n"
+            "  mul r6.xyz, r6.xyz, r6.w";
+        char s718[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT1.xyz, r3.xyz         ; L\r\n"
+            "  mov oT2.xyz, r6.xyz         ; H\r\n"
+            "  mov oT3.xy, v8.xy           ; Tex coords 1";
+        char s48c[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy           ; Tex coords 0\r\n"
+            "  mov oT1.xyz, r3.xyz         ; Light Vector";
+        char s3b0[] =
+            "\r\n"
+            "  mul r7.xyz, r5.xyz, c[21].www\r\n"
+            "  mad oT2.xyz, r7.xyz, c[10].yyy, c[10].yyy";
+        char s860[] =
+            "\r\n"
+            "  dp3 oT1.z, -v3, c[4]\r\n"
+            "  dp3 oT2.z, -v3, c[5]\r\n"
+            "  dp3 oT3.z, -v3, c[6]\r\n"
+            "  dp3 oT1.x, -v9, c[4]\r\n"
+            "  dp3 oT2.x, -v9, c[5]\r\n"
+            "  dp3 oT3.x, -v9, c[6]\r\n"
+            "  dp3 oT1.y, -v10, c[4]\r\n"
+            "  dp3 oT2.y, -v10, c[5]\r\n"
+            "  dp3 oT3.y, -v10, c[6]";
+        char s7bc[] =
+            "\r\n"
+            "  mov oT0.xy, v7.xy       ; Tex coords for normal map\r\n"
+            "  mov oT1.w, r5.x         ; eye.x\r\n"
+            "  mov oT2.w, r5.y         ; eye.y\r\n"
+            "  mov oT3.w, r5.z         ; eye.z";
+        char s10[] =
+            "\r\n";
+        char sd74[] =
+            "\r\n"
+            " vs.1.1\r\n"
+            "\r\n"
+            "  dp4 oPos.x, v0, c[0]\r\n"
+            "  dp4 oPos.y, v0, c[1]\r\n"
+            "  dp4 oPos.z, v0, c[2]\r\n"
+            "  dp4 oPos.w, v0, c[3]\r\n"
+            "  dp3 r1.x, -v10, c[4]\r\n"
+            "  dp3 r1.y, -v10, c[5]\r\n"
+            "  dp3 r1.z, -v10, c[6]\r\n"
+            "  dp4 r4.x, v0, c[4]\r\n"
+            "  dp4 r4.y, v0, c[5]\r\n"
+            "  dp4 r4.z, v0, c[6]\r\n"
+            "  add r5.xyz, -r4.xyz, -c[17].xyz\r\n"
+            "  dp3 r5.w, r5.xyz, r5.xyz\r\n"
+            "  rsq r5.w, r5.w\r\n"
+            "  mul r5.xyz, r5.xyz, r5.w\r\n"
+            "  add r3, r5, c[16]\r\n"
+            "  dp3 r3.w, r3.xyz, r3.xyz\r\n"
+            "  rsq r3.w, r3.w\r\n"
+            "  mul r3.xyz, r3.xyz, r3.w\r\n"
+            "  dp3 r6.x, c[16], r1\r\n"
+            "  dp3 r6.y, r3, r1\r\n"
+            "  mad oT0.xy, r6.xy, c[10].y, c[10].y\r\n";
+
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, s300);
+        strcat(g_ShaderText, se4);
+        strcat(g_ShaderText, s5fc);
+        strcat(g_ShaderText, s178);
+        strcat(g_ShaderText, s1cc);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bA, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, sbd4);
+        strcat(g_ShaderText, se4);
+        strcat(g_ShaderText, sb4);
+        strcat(g_ShaderText, s178);
+        strcat(g_ShaderText, s1cc);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bB, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, sa3c);
+        strcat(g_ShaderText, scc);
+        strcat(g_ShaderText, sb4);
+        strcat(g_ShaderText, s178);
+        strcat(g_ShaderText, s48c);
+        strcat(g_ShaderText, s3b0);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bC, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, s300);
+        strcat(g_ShaderText, se4);
+        strcat(g_ShaderText, s400);
+        strcat(g_ShaderText, s124);
+        strcat(g_ShaderText, s1cc);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bD, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, s300);
+        strcat(g_ShaderText, se4);
+        strcat(g_ShaderText, s400);
+        strcat(g_ShaderText, s124);
+        strcat(g_ShaderText, s68c);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bE, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s124);
+        strcat(g_ShaderText, sa0);
+        strcat(g_ShaderText, s8c);
+        strcat(g_ShaderText, s4ec);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bF, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s22c);
+        strcat(g_ShaderText, s54c);
+        strcat(g_ShaderText, s93c);
+        strcat(g_ShaderText, s300);
+        strcat(g_ShaderText, s718);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bG, 0) < 0)
+            return;
+        g_ShaderText[0] = 0;
+        strcat(g_ShaderText, s18);
+        strcat(g_ShaderText, s74);
+        strcat(g_ShaderText, s860);
+        strcat(g_ShaderText, s54c);
+        strcat(g_ShaderText, s124);
+        strcat(g_ShaderText, s7bc);
+        strcat(g_ShaderText, s10);
+        if (D3DXAssembleShader(g_ShaderText, strlen(g_ShaderText), 0, 0, &bH, 0) < 0)
+            return;
+        if (D3DXAssembleShader(sd74, sizeof(sd74) - 1, 0, 0, &bI, 0) < 0)
+            return;
+        dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw1);
+        dev->CreateVertexShader(decl, (DWORD *)bA->GetBufferPointer(), &g_VShader5686f0, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bB->GetBufferPointer(), &g_VShader568940, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bC->GetBufferPointer(), &g_VShader568830, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bD->GetBufferPointer(), &g_VShader5c0b1c, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bE->GetBufferPointer(), &g_VShader568834, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bF->GetBufferPointer(), &g_VShader5c0c50, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bG->GetBufferPointer(), &g_VShader56ca7c, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bH->GetBufferPointer(), &g_VShader56893c, u1);
+        dev->CreateVertexShader(decl, (DWORD *)bI->GetBufferPointer(), &g_VShader568944, u1);
+        dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw2);
+        hr = dev->CreateVertexShader(decl, 0, &g_VShader56872c, u2);
+        dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, 0);
+        bA->Release();
+        bB->Release();
+        bC->Release();
+        bD->Release();
+        bE->Release();
+        bF->Release();
+        bG->Release();
+        bH->Release();
+        bI->Release();
+        if (hr >= 0)
+            CreateVertexShaderMed();
+    }
 }
 
 // 0x443910: frees all the models and the materials.
