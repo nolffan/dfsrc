@@ -358,12 +358,12 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Source File
 
 SOURCE=.\view3d.c
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
 SOURCE=.\wind.cpp
-# SUBTRACT CPP /Oy-
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # End Group
 # Begin Group "e13"

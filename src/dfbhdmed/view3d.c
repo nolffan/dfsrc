@@ -64,8 +64,30 @@ typedef struct VIEW3D {
 } VIEW3D;
 
 // A model of the 3D view, with its levels of detail.
+typedef struct VERT {
+    short x, y, z, w;
+} VERT;
+
+typedef struct FACE {
+    short idx[3];               // 0x00: the vertices
+    char _pad06[0x2c - 6];
+} FACE;
+
+// A mesh of a model (0x80 bytes).
+typedef struct MESH {
+    int f00;                    // 0x00
+    int f04;                    // 0x04
+    VERT *verts;                // 0x08
+    int nfaces;                 // 0x0c
+    FACE *faces;                // 0x10
+    char _pad14[0x80 - 0x14];
+} MESH;
+
 typedef struct MODEL {
-    char _pad00[0x64];
+    char _pad00[0x48];
+    int nmeshes;                // 0x48
+    MESH *meshes;               // 0x4c
+    char _pad50[0x64 - 0x50];
     int radius;                 // 0x64: 16.16
     char _pad68[0x84 - 0x68];
     int f84;                    // 0x84
@@ -154,6 +176,9 @@ void med_447ff0(VIEW3D *v);                             // 0x447ff0
 void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod); // 0x44d970
 struct MODEL *med_4439b0(char *name, int *n);           // 0x4439b0: load a model (.3di)
 extern char g_4bd950[];                                 // 0x4bd950: the title of the view
+void med_4465d0(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
+    int color, int ax, int ay, int az, int f);          // 0x4465d0
+void med_4467a0(float *p0, float *p1);                  // 0x4467a0: draw a line
 void View3DDrawModel(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
     MODEL *m, int lod, int color, int ax, int ay, int az);
 void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
@@ -162,6 +187,58 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
 void View3DKill(VIEW3D *v);                             // 0x44fa80
 int View3DCreate(VIEW3D *v, char *title);               // 0x44fb90
 LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x451340
+
+// The place of a vertex of the mesh, turned and moved into the view.
+#define VTRANSFORM(p, k) \
+    pv = &mesh->verts[k]; \
+    a = -pv->y * 0.00390625f; \
+    b = pv->z * 0.00390625f; \
+    c = pv->x * 0.00390625f; \
+    p[2] = b * sb * sa + a * ca - c * cb * sa + ex + fx; \
+    p[1] = b * cb + c * sb + ez + fz; \
+    p[0] = a * sa - b * sb * ca + c * cb * ca + ey + fy
+
+// near: retail loads camZ before camX for ex (here camX is on the FPU
+// stack first); the stores of the last vertex and the pushes of the
+// first line call are interleaved here. Tried: (float) casts of sin/cos
+// (needed: without them the constants are doubles).
+// 0x44d590: draw the edges of the faces of a model (wire frame).
+void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
+    MODEL *m, int lod, int color, int ax, int ay, int az)
+{
+    float sa, ca, cb, sb;
+    float fx, ez, fz, ey, fy, ex;
+    float p1[3], p0[3], p2[3];
+    float a, b, c;
+    MESH *mesh;
+    FACE *f;
+    VERT *pv;
+    int i;
+
+    sa = (float)sin(ra);
+    ca = (float)cos(ra);
+    sb = (float)sin(rb);
+    cb = (float)cos(rb);
+    fx = x * 1.52587890625e-05f;
+    fy = y * 1.52587890625e-05f;
+    fz = z * 1.52587890625e-05f;
+    ex = v->camZ * (float)sin(yaw) * -1.52587890625e-05f - v->camX * (float)cos(yaw) * 1.52587890625e-05f;
+    ey = v->camX * (float)sin(yaw) * 1.52587890625e-05f - v->camZ * (float)cos(yaw) * 1.52587890625e-05f;
+    ez = v->camY * 1.52587890625e-05f;
+    if (!m)
+        return;
+    med_4465d0(v, x, y, z, yaw, pitch, ra, rb, color, ax, ay, az, 0);
+    for (mesh = m->meshes; mesh < m->meshes + m->nmeshes; mesh++) {
+        for (i = 0, f = mesh->faces; i < mesh->nfaces; i++, f++) {
+            VTRANSFORM(p0, f->idx[0]);
+            VTRANSFORM(p1, f->idx[1]);
+            VTRANSFORM(p2, f->idx[2]);
+            med_4467a0(p0, p1);
+            med_4467a0(p1, p2);
+            med_4467a0(p2, p0);
+        }
+    }
+}
 
 // near: the start: retail loads area.x with `lea (doc,i,4)` and pushes y, x,
 // doc from eax, ecx, esi; here other registers (doc in edi, not esi).
@@ -489,7 +566,7 @@ void View3DKill(VIEW3D *v)
     DestroyWindow(v->hWnd);
 }
 
-static void View3DSize(VIEW3D *v, int w, int h)
+static __inline void View3DSize(VIEW3D *v, int w, int h)
 {
     if (h == 0)
         h = 1;

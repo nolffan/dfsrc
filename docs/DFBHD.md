@@ -2536,6 +2536,21 @@ file.
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
+* (dfbhdmed, e12) A `double` local (not a temporary) in a function
+  without a frame pointer makes VC6 align the stack (`push ebp; mov
+  ebp,esp; and $-8,esp`). Retail's copy of the `CWaveTables`
+  constructor in the editor (0x451a00) has no alignment: write `sin(a)`
+  two times, VC6 then keeps the value in an 8-byte temporary slot.
+* (dfbhdmed, e12) In inline assembler, `pusha` and `popa` give the
+  16-bit forms (`66 60`); retail's `60`/`61` are `pushad`/`popad`.
+* (dfbhdmed, e12) `x * sin(a) * 1.5e-05f` multiplies by a double constant
+  (`fmull`), as `sin` returns a double; `(float)sin(a)` gives `fmuls`.
+* (dfbhdmed, e12) A struct field of an indexed array element
+  (`doc->areas[i].x`, each use written in full) gives retail's
+  `lea (doc,i*k)` and the field offset as a displacement; a pointer to the
+  element (`a = &doc->areas[i]`) puts the offset of the array into the
+  `lea`.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
