@@ -770,6 +770,17 @@ caller is byte-identical to retail, so retail has the same calls:
 * `credits_Draw` (0x4d71c0) gives the text of a line to `sprintf` as the
   format. A "%" in nlist.kda thus reads arguments that are not there.
 
+### `dfbhdmed.exe` (the second copies of the C library)
+
+Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
+
+* `pff_Load` (0x4904b0) and `pff_Free` (0x4905f0) write the error flag
+  of the archive after they free the archive, as in the game.
+* `pff_Load` does not examine the result of `mem_SysAlloc`: when the
+  system heap is full, it writes to address 0.
+* `mem_GetMemEx` (0x48f480) reads the variable of the next block before
+  it sets it when the heap has no first block.
+
 ### `TextTool.exe`
 
 Source: `src/TextTool/texttool.c`.
