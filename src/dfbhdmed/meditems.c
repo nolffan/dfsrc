@@ -33,12 +33,47 @@ typedef struct MEDITEM {
 
 /* One mission (0x1951ec8 bytes) */
 typedef struct MEDMISSION {
-    char unknown0[0x15c137c];
+    char name[0x50];                    /* +0x0 */
+    char designer[0x50];                /* +0x50 */
+    char path[0x100];                   /* +0xa0 */
+    char terrain[0x10];                 /* +0x1a0: the terrain (.trn) */
+    char cnvFile[0x10];                 /* +0x1b0: the dialog file */
+    char ttFile[0x10];                  /* +0x1c0: the mission file */
+    int terrainType;                    /* +0x1d0 */
+    unsigned int attrib;                /* +0x1d4: the flags of the mission */
+    unsigned int visibleIf;             /* +0x1d8: the visible campaign variables */
+    int unknown1dc;                     /* +0x1dc */
+    int arty;                           /* +0x1e0: the fire missions */
+    int waterLevel;                     /* +0x1e4 */
+    int fogLevel;                       /* +0x1e8 (fixed 16.16) */
+    int fogColor;                       /* +0x1ec: 0xrrggbb */
+    int weather;                        /* +0x1f0 */
+    char unknown1f4[0x4b4 - 0x1f4];
+    int teamPrimary;                    /* +0x4b4 */
+    int teamSecondary;                  /* +0x4b8 */
+    int wind[2];                        /* +0x4bc: the speed and the direction */
+    char unknown4c4[0x15c137c - 0x4c4];
     int numItems;                       /* +0x15c137c */
     MEDITEM items[MAXMEDITEMS];         /* +0x15c1380 */
     int numSel;                         /* +0x18b0500: the number of selected items */
     int sel[MAXMEDITEMS];               /* +0x18b0504: the selected items */
-    char unknown18b8384[0x1951ec8 - 0x18b8384];
+    char unknown18b8384[0x194fa28 - 0x18b8384];
+    signed char winConds[8];            /* +0x194fa28: the win conditions */
+    signed char loseConds[8];           /* +0x194fa30: the lose conditions */
+    char envName[0x10];                 /* +0x194fa38: the environment */
+    char unknown194fa48[0x10];          /* +0x194fa48 */
+    char tileFile[0x50];                /* +0x194fa58: the terrain tiles */
+    int defVal[4];                      /* +0x194faa8 */
+    char unknown194fab8[0x1951e98 - 0x194fab8];
+    unsigned char hardWin;              /* +0x1951e98: the critical win conditions */
+    unsigned char hardLose;             /* +0x1951e99: the critical lose conditions */
+    short winScores[8];                 /* +0x1951e9a */
+    short loseScores[8];                /* +0x1951eaa */
+    char playerType;                    /* +0x1951eba */
+    char unknown1951ebb;
+    int maxSaves;                       /* +0x1951ebc */
+    int bonusExpiration;                /* +0x1951ec0 */
+    float mapZoom;                      /* +0x1951ec4 */
 } MEDMISSION;
 
 /* An AI type of a mission (0x24 bytes) */
@@ -58,7 +93,10 @@ typedef struct MEDAPP {
     HINSTANCE hInst;                    /* +0x18 */
     int unknown1c;                      /* +0x1c */
     HWND hWnd;                          /* +0x20 */
-    char unknown24[0x758670 - 0x24];
+    char unknown24[0x753540 - 0x24];
+    void *texts[2];                     /* +0x753540: the texts of each mission */
+    void *medTexts;                     /* +0x753548: the texts of the editor */
+    char unknown75354c[0x758670 - 0x75354c];
     int unknown758670[2];               /* +0x758670 */
     char unknown758678[0x758688 - 0x758678];
     int numAiTypes[2];                  /* +0x758688 */
@@ -132,6 +170,36 @@ extern MEDOBJDEF *g_8c082c0;    /* 0x8c082c0: the object definitions */
 extern int g_8c082c4;           /* 0x8c082c4: the number of object definitions */
 extern int g_8c096e4;           /* 0x8c096e4: show all the objects (/SHOWALL) */
 
+/* A file of the list of 0x444060 */
+typedef struct MEDFILE {
+    int unknown0;
+    struct MEDFILE *next;               /* +0x4 */
+    int unknown8;
+    char *name;                         /* +0xc */
+} MEDFILE;
+
+typedef struct MEDFILELIST {
+    MEDFILE *first;                     /* +0x0 */
+} MEDFILELIST;
+
+/* An entry of the player classes */
+typedef struct MEDCLASSNAME {
+    int id;
+    char *name;
+} MEDCLASSNAME;
+
+extern MEDMISSION g_38a25a0[];          /* 0x38a25a0: the missions */
+void med_424690(HWND hDlg);                         /* 0x424690: hide the team controls */
+MEDFILELIST *med_444060(char *pattern);             /* 0x444060: find the files */
+char **med_48f290(void *texts, char *section, char *key); /* 0x48f290: find a text */
+void med_43eae0(HWND hCombo, int data);             /* 0x43eae0: select the entry with this data */
+void med_43ed70(MEDMISSION *m);                     /* 0x43ed70 */
+void med_43b690(MEDMISSION *m);                     /* 0x43b690: load the terrain */
+void med_43ede0(MEDMISSION *m);                     /* 0x43ede0 */
+void med_43eeb0(MEDMISSION *m);                     /* 0x43eeb0: load the environment name */
+void med_42fd90(MEDAPP *app, char *terrain);        /* 0x42fd90: load the terrain */
+void med_4301b0(MEDAPP *app, char *tiles);          /* 0x4301b0: load the tiles */
+
 /* ------------------------------------------------------------------ */
 /* The globals of this file */
 
@@ -147,6 +215,15 @@ int g_4a7150 = 1;               /* 0x4a7150: put items in an area */
 int g_4a7154 = 0;               /* 0x4a7154: the number of items in the area */
 int g_4a7158 = 1;               /* 0x4a7158: the area is an ellipse */
 int g_4a715c = 1;               /* 0x4a715c: a random facing (area) */
+
+/* 0x4a7180: the player classes */
+MEDCLASSNAME g_4a7180[] = {
+    { 1, "DELTAFORCE" },
+    { 2, "RANGER" },
+    { 3, "TENTHMTN" },
+    { 4, "SAS" },
+    { -1, NULL }
+};
 
 /* ------------------------------------------------------------------ */
 
@@ -514,6 +591,521 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             return TRUE;
         case IDCANCEL:
             EndDialog(hDlg, 0);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+#define MI_TEXT(k)      med_444c60("Dialog Message", k)
+#define MI_TBM_SETPOS       0x405
+#define MI_TBM_SETRANGE     0x406
+#define MI_TBM_SETTICFREQ   0x414
+#define MI_TBM_GETPOS       0x400
+
+/* Hide a control of the dialog */
+#define MI_HIDE(id) \
+    SetWindowLongA(GetDlgItem(hDlg, id), GWL_STYLE, \
+        GetWindowLongA(GetDlgItem(hDlg, id), GWL_STYLE) & ~WS_VISIBLE)
+
+/* Fill a combo box with the conditions of the texts of the mission */
+#define MI_FILLCONDS(id, fmt, section, sel) \
+    n = 0; \
+    sprintf(buf, fmt, n); \
+    p = med_48f290(med_425ae0()->texts[g_849833c], section, buf); \
+    while (p) { \
+        SendDlgItemMessageA(hDlg, id, CB_ADDSTRING, 0, (LPARAM)*p); \
+        n++; \
+        sprintf(buf, fmt, n); \
+        p = med_48f290(med_425ae0()->texts[g_849833c], section, buf); \
+    } \
+    SendDlgItemMessageA(hDlg, id, CB_SETCURSEL, sel, 0)
+
+/* Get a flag of the mission from a check box */
+#define MI_GETFLAG(id, flag) \
+    if (IsDlgButtonChecked(hDlg, id) == 1) \
+        m->attrib |= flag; \
+    else \
+        m->attrib &= ~(flag)
+
+/* Get the selection of a combo box into a string of the mission */
+#define MI_GETNAME(id) \
+    buf[0] = 0; \
+    n = SendMessageA(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0); \
+    SendMessageA(GetDlgItem(hDlg, id), CB_GETLBTEXT, n, (LPARAM)buf)
+
+#define MI_GETCOND(id) \
+    (char)SendMessageA(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0)
+
+/* 0x402000: the general information of the mission (dialog 103) */
+/* near: only the stack slot of f in the loops of the .trn and .env files
+   (retail 0x10, with hCombo and k; ours 0x14, with i). Tried: the order of
+   the declarations, f in each block, other variables for the counters, the
+   loop of the hidden controls with another variable. */
+BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    MEDMISSION *m = &g_38a25a0[g_849833c];
+    MEDFILELIST *list;
+    MEDFILE *f;
+    int k;
+    HWND hCombo;
+    char **p;
+    int i, n, j;
+    HWND hStatus;
+    char buf[0x100];
+
+    switch (msg) {
+    case WM_INITDIALOG:
+        med_424690(hDlg);
+        SetDlgItemInt(hDlg, 0x402, m->defVal[0], TRUE);
+        SetDlgItemInt(hDlg, 0x403, m->defVal[1], TRUE);
+        SetDlgItemInt(hDlg, 0x400, m->defVal[2], FALSE);
+        SetDlgItemInt(hDlg, 0x401, m->defVal[3], FALSE);
+        MI_HIDE(0xef4);
+        MI_HIDE(0x3ec);
+        MI_HIDE(0xef6);
+        MI_HIDE(0x492);
+        MI_HIDE(0xee1);
+        MI_HIDE(0x4a9);
+        MI_HIDE(0xee2);
+        MI_HIDE(0x4aa);
+        MI_HIDE(0xedb);
+        MI_HIDE(0x3e8);
+        for (i = 0xf15; i - 0xf14 < 31; i++)
+            MI_HIDE(i);
+        SetWindowTextA(hDlg, MI_TEXT("GENERAL_INFORMATION"));
+        SetDlgItemTextA(hDlg, 0x49e, MI_TEXT("MISSION_NAME"));
+        SetDlgItemTextA(hDlg, 0x49f, MI_TEXT("MISSION_DESIGNER"));
+        SetDlgItemTextA(hDlg, 0x4a0, MI_TEXT("MISSION_TERRAIN"));
+        SetDlgItemTextA(hDlg, 0x4b2, MI_TEXT("MISSION_TTILE"));
+        SetDlgItemTextA(hDlg, 0x3e8, MI_TEXT("ITEM_COLORS"));
+        SetDlgItemTextA(hDlg, 0x3ec, MI_TEXT("DIALOG_FILE"));
+        SetDlgItemTextA(hDlg, 0x3f3, MI_TEXT("MISSION_FILE"));
+        SetDlgItemTextA(hDlg, 0x4a5, MI_TEXT("EQUIPMENT"));
+        SetDlgItemTextA(hDlg, 0x4e2, MI_TEXT("CLASS"));
+        SetDlgItemTextA(hDlg, 0x4a4, MI_TEXT("PRIMARY"));
+        SetDlgItemTextA(hDlg, 0x4a6, MI_TEXT("SECONDARY"));
+        SetDlgItemTextA(hDlg, 0x4ab, MI_TEXT("EXPLOSIVES"));
+        SetDlgItemTextA(hDlg, 0x4a8, MI_TEXT("AUXILIARY"));
+        SetDlgItemTextA(hDlg, 0x4a7, MI_TEXT("SIDEARM"));
+        SetDlgItemTextA(hDlg, 0x4a9, MI_TEXT("TEAMMATE_PRIMARY"));
+        SetDlgItemTextA(hDlg, 0x4aa, MI_TEXT("TEAMMATE_SECONDARY"));
+        SetDlgItemTextA(hDlg, 0x4d0, MI_TEXT("WIND"));
+        SetDlgItemTextA(hDlg, 0x4d1, MI_TEXT("SPEED_KPH"));
+        SetDlgItemTextA(hDlg, 0x4d2, MI_TEXT("DIRECTION"));
+        SetDlgItemTextA(hDlg, 0x3eb, MI_TEXT("MAP_TYPES"));
+        SetDlgItemTextA(hDlg, 0xeed, MI_TEXT("COOPERATIVE"));
+        SetDlgItemTextA(hDlg, 0xeee, MI_TEXT("DEATHMATCH"));
+        SetDlgItemTextA(hDlg, 0xef2, MI_TEXT("TEAM_DEATHMATCH"));
+        SetDlgItemTextA(hDlg, 0xeef, MI_TEXT("KING_OF_THE_HILL"));
+        SetDlgItemTextA(hDlg, 0xef3, MI_TEXT("TEAM_KING_OF_THE_HILL"));
+        SetDlgItemTextA(hDlg, 0xef1, MI_TEXT("CAPTURE_THE_FLAG"));
+        SetDlgItemTextA(hDlg, 0xef7, MI_TEXT("ATTACK_AND_DEFEND"));
+        SetDlgItemTextA(hDlg, 0xef8, MI_TEXT("SEARCH_AND_DESTROY"));
+        SetDlgItemTextA(hDlg, 0xef9, MI_TEXT("FLAGBALL"));
+        SetDlgItemTextA(hDlg, 0x4a3, MI_TEXT("TERRAIN_OVERRIDES"));
+        SetDlgItemTextA(hDlg, 0x481, MI_TEXT("WATER_LEVEL"));
+        SetDlgItemTextA(hDlg, 0x482, MI_TEXT("FOG_LEVEL"));
+        SetDlgItemTextA(hDlg, 0x483, MI_TEXT("FOG_COLOR"));
+        SetDlgItemTextA(hDlg, 0x50f, MI_TEXT("ROTATE180"));
+        SetDlgItemTextA(hDlg, 0x4b1, MI_TEXT("SKY_SETTINGS"));
+        SetDlgItemTextA(hDlg, 0x485, MI_TEXT("WEATHER"));
+        SetDlgItemTextA(hDlg, 0x4b0, MI_TEXT("SUN"));
+        SetDlgItemTextA(hDlg, 0xef5, MI_TEXT("NVG_AVAILABLE"));
+        SetDlgItemTextA(hDlg, 0xefa, MI_TEXT("NVG_START_ON"));
+        SetDlgItemTextA(hDlg, 0x424, MI_TEXT("AWACS_RADAR"));
+        SetDlgItemTextA(hDlg, 0x4a1, MI_TEXT("WIN_CONDITION"));
+        SetDlgItemTextA(hDlg, 0x4a2, MI_TEXT("LOSE_CONDITION"));
+        SetDlgItemTextA(hDlg, 0x3ee, MI_TEXT("MISC"));
+        SetDlgItemTextA(hDlg, 0x3f1, MI_TEXT("FIRE_MISSIONS_AVAILABLE"));
+        SetDlgItemTextA(hDlg, 0x492, MI_TEXT("VISIBLE_CAMP_VARS"));
+        SetDlgItemTextA(hDlg, IDCANCEL, MI_TEXT("CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, MI_TEXT("OK"));
+        SetDlgItemTextA(hDlg, 0x42a, MI_TEXT("SCORE"));
+        SetDlgItemTextA(hDlg, 0x42b, MI_TEXT("SCORE"));
+        SetDlgItemTextA(hDlg, 0x42c, MI_TEXT("CRITICAL"));
+        SetDlgItemTextA(hDlg, 0x42d, MI_TEXT("CRITICAL"));
+        SetDlgItemTextA(hDlg, 0x439, MI_TEXT("MAX_SAVES"));
+        SetDlgItemTextA(hDlg, 0x43b, MI_TEXT("MAP_ZOOM"));
+        SetDlgItemTextA(hDlg, 0x43c, MI_TEXT("MIN"));
+        SetDlgItemTextA(hDlg, 0x43d, MI_TEXT("MAX"));
+        SetDlgItemTextA(hDlg, 0x43e, MI_TEXT("BONUS_EXPIRATION"));
+        SetDlgItemTextA(hDlg, 0xed8, m->name);
+        SetDlgItemTextA(hDlg, 0xed9, m->designer);
+        SetDlgItemTextA(hDlg, 0xef4, m->cnvFile);
+        SetDlgItemTextA(hDlg, 0xef6, m->ttFile);
+
+        list = med_444060("*.trn");
+        if (list) {
+            for (f = list->first; f; f = f->next) {
+                f->name[strlen(f->name) - 4] = 0;
+                SendMessageA(GetDlgItem(hDlg, 0xeda), CB_ADDSTRING, 0, (LPARAM)f->name);
+            }
+            i = SendDlgItemMessageA(hDlg, 0xeda, CB_FINDSTRINGEXACT, -1, (LPARAM)m->terrain);
+            SendDlgItemMessageA(hDlg, 0xeda, CB_SETCURSEL, i, 0);
+        }
+        list = med_444060("*.env");
+        if (list) {
+            for (f = list->first; f; f = f->next) {
+                f->name[strlen(f->name) - 4] = 0;
+                _strupr(f->name);
+                sprintf(buf, "STR_ENV_%s", f->name);
+                p = med_48f290(med_425ae0()->medTexts, "ENV", buf);
+                if (p)
+                    SendMessageA(GetDlgItem(hDlg, 0x486), CB_ADDSTRING, 0, (LPARAM)*p);
+                else
+                    SendMessageA(GetDlgItem(hDlg, 0x486), CB_ADDSTRING, 0, (LPARAM)f->name);
+            }
+            _strupr(m->envName);
+            sprintf(buf, "STR_ENV_%s", m->envName);
+            p = med_48f290(med_425ae0()->medTexts, "ENV", buf);
+            if (p) {
+                i = SendDlgItemMessageA(hDlg, 0x486, CB_FINDSTRINGEXACT, -1, (LPARAM)*p);
+                SendDlgItemMessageA(hDlg, 0x486, CB_SETCURSEL, i, 0);
+            } else {
+                i = SendDlgItemMessageA(hDlg, 0x486, CB_FINDSTRINGEXACT, -1, (LPARAM)m->envName);
+                SendDlgItemMessageA(hDlg, 0x486, CB_SETCURSEL, i, 0);
+            }
+        }
+        list = med_444060("trntile*.tga");
+        if (list) {
+            for (f = list->first; f; f = f->next) {
+                f->name[strlen(f->name) - 4] = 0;
+                SendMessageA(GetDlgItem(hDlg, 0xedc), CB_ADDSTRING, 0, (LPARAM)f->name);
+            }
+            i = SendDlgItemMessageA(hDlg, 0xedc, CB_FINDSTRINGEXACT, -1, (LPARAM)m->tileFile);
+            SendDlgItemMessageA(hDlg, 0xedc, CB_SETCURSEL, i, 0);
+        }
+
+        hCombo = GetDlgItem(hDlg, 0xee4);
+        for (k = 0; g_4a7180[k].name; k++) {
+            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Characters", g_4a7180[k].name));
+            SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7180[k].id);
+        }
+        if (!m->playerType)
+            m->playerType = 1;
+        med_43eae0(hCombo, m->playerType);
+
+        MI_FILLCONDS(0x496, "STRWINCOND%0.3i", "WinConditions", m->winConds[0]);
+        MI_FILLCONDS(0x497, "STRWINCOND%0.3i", "WinConditions", m->winConds[1]);
+        MI_FILLCONDS(0x498, "STRWINCOND%0.3i", "WinConditions", m->winConds[2]);
+        MI_FILLCONDS(0x499, "STRWINCOND%0.3i", "WinConditions", m->winConds[3]);
+        MI_FILLCONDS(0x4a4, "STRWINCOND%0.3i", "WinConditions", m->winConds[4]);
+        MI_FILLCONDS(0x4a6, "STRWINCOND%0.3i", "WinConditions", m->winConds[5]);
+        MI_FILLCONDS(0x4a7, "STRWINCOND%0.3i", "WinConditions", m->winConds[6]);
+        MI_FILLCONDS(0x4a8, "STRWINCOND%0.3i", "WinConditions", m->winConds[7]);
+        CheckDlgButton(hDlg, 0x414, m->hardWin & 1);
+        CheckDlgButton(hDlg, 0x415, (m->hardWin >> 1) & 1);
+        CheckDlgButton(hDlg, 0x416, (m->hardWin >> 2) & 1);
+        CheckDlgButton(hDlg, 0x417, (m->hardWin >> 3) & 1);
+        CheckDlgButton(hDlg, 0x41b, (m->hardWin >> 4) & 1);
+        CheckDlgButton(hDlg, 0x41d, (m->hardWin >> 5) & 1);
+        CheckDlgButton(hDlg, 0x41e, (m->hardWin >> 6) & 1);
+        CheckDlgButton(hDlg, 0x41f, m->hardWin >> 7);
+        SetDlgItemInt(hDlg, 0x3ee, m->winScores[0], FALSE);
+        SetDlgItemInt(hDlg, 0x3fb, m->winScores[1], FALSE);
+        SetDlgItemInt(hDlg, 0x3f4, m->winScores[2], FALSE);
+        SetDlgItemInt(hDlg, 0x3f5, m->winScores[3], FALSE);
+        SetDlgItemInt(hDlg, 0x3f6, m->winScores[4], FALSE);
+        SetDlgItemInt(hDlg, 0x3f7, m->winScores[5], FALSE);
+        SetDlgItemInt(hDlg, 0x3f8, m->winScores[6], FALSE);
+        SetDlgItemInt(hDlg, 0x3f9, m->winScores[7], FALSE);
+
+        MI_FILLCONDS(0x49a, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[0]);
+        MI_FILLCONDS(0x49b, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[1]);
+        MI_FILLCONDS(0x49c, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[2]);
+        MI_FILLCONDS(0x49d, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[3]);
+        MI_FILLCONDS(0x4ab, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[4]);
+        MI_FILLCONDS(0x4ac, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[5]);
+        MI_FILLCONDS(0x4ad, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[6]);
+        MI_FILLCONDS(0x4ae, "STRLOSECOND%0.3i", "LoseConditions", m->loseConds[7]);
+        CheckDlgButton(hDlg, 0x41a, m->hardLose & 1);
+        CheckDlgButton(hDlg, 0x419, (m->hardLose >> 1) & 1);
+        CheckDlgButton(hDlg, 0x418, (m->hardLose >> 2) & 1);
+        CheckDlgButton(hDlg, 0x41c, (m->hardLose >> 3) & 1);
+        CheckDlgButton(hDlg, 0x422, (m->hardLose >> 4) & 1);
+        CheckDlgButton(hDlg, 0x421, (m->hardLose >> 5) & 1);
+        CheckDlgButton(hDlg, 0x420, (m->hardLose >> 6) & 1);
+        CheckDlgButton(hDlg, 0x423, m->hardLose >> 7);
+        SetDlgItemInt(hDlg, 0x3f3, m->loseScores[0], FALSE);
+        SetDlgItemInt(hDlg, 0x3fc, m->loseScores[1], FALSE);
+        SetDlgItemInt(hDlg, 0x3fd, m->loseScores[2], FALSE);
+        SetDlgItemInt(hDlg, 0x3fe, m->loseScores[3], FALSE);
+        SetDlgItemInt(hDlg, 0x3ff, m->loseScores[4], FALSE);
+        SetDlgItemInt(hDlg, 0x408, m->loseScores[5], FALSE);
+        SetDlgItemInt(hDlg, 0x409, m->loseScores[6], FALSE);
+        SetDlgItemInt(hDlg, 0x40b, m->loseScores[7], FALSE);
+
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "GREEN"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "BROWN"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "WHITE"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "ALPHA"));
+        switch (m->terrainType) {
+        case 0:
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "GREEN"));
+            break;
+        case 1:
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "BROWN"));
+            break;
+        case 2:
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "WHITE"));
+            break;
+        case 3:
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "ALPHA"));
+            break;
+        }
+        SendDlgItemMessageA(hDlg, 0xedb, CB_SETCURSEL, i, 0);
+        sprintf(buf, "%i", m->arty);
+        SetDlgItemTextA(hDlg, 0xee8, buf);
+        for (i = 1; i < 31; i++)
+            CheckDlgButton(hDlg, 0xf14 + i, (m->visibleIf & (1 << i)) != 0);
+        CheckDlgButton(hDlg, 0xeed, (m->attrib >> 24) & 1);
+        CheckDlgButton(hDlg, 0xeee, (m->attrib >> 25) & 1);
+        CheckDlgButton(hDlg, 0xef2, (m->attrib >> 29) & 1);
+        CheckDlgButton(hDlg, 0xeef, (m->attrib >> 26) & 1);
+        CheckDlgButton(hDlg, 0xef3, (m->attrib >> 30) & 1);
+        CheckDlgButton(hDlg, 0xef1, (m->attrib >> 28) & 1);
+        CheckDlgButton(hDlg, 0xef7, (m->attrib >> 23) & 1);
+        CheckDlgButton(hDlg, 0xef8, m->attrib >> 31);
+        CheckDlgButton(hDlg, 0xef9, (m->attrib >> 27) & 1);
+        i = (m->attrib >> 20) & 1;
+        CheckDlgButton(hDlg, 0xef5, i);
+        if (i == 1) {
+            CheckDlgButton(hDlg, 0xefa, (m->attrib >> 22) & 1);
+        } else {
+            EnableWindow(GetDlgItem(hDlg, 0xefa), FALSE);
+            m->attrib &= ~0x400000;
+        }
+        CheckDlgButton(hDlg, 0x488, (m->attrib >> 21) & 1);
+        CheckDlgButton(hDlg, 0x481, m->attrib & 1);
+        sprintf(buf, "%i", m->waterLevel);
+        SetDlgItemTextA(hDlg, 0x3ea, buf);
+        CheckDlgButton(hDlg, 0x482, (m->attrib >> 1) & 1);
+        sprintf(buf, "%i", m->fogLevel >> 16);
+        SetDlgItemTextA(hDlg, 0x3e9, buf);
+        CheckDlgButton(hDlg, 0x50f, (m->attrib >> 5) & 1);
+        CheckDlgButton(hDlg, 0x483, (m->attrib >> 2) & 1);
+        sprintf(buf, "%i", (m->fogColor >> 16) & 0xff);
+        SetDlgItemTextA(hDlg, 0x3ef, buf);
+        sprintf(buf, "%i", (m->fogColor >> 8) & 0xff);
+        SetDlgItemTextA(hDlg, 0x3f0, buf);
+        sprintf(buf, "%i", m->fogColor & 0xff);
+        SetDlgItemTextA(hDlg, 0x3f2, buf);
+        CheckDlgButton(hDlg, 0x487, (m->attrib >> 4) & 1);
+        i = (m->attrib >> 3) & 1;
+        CheckDlgButton(hDlg, 0x485, i);
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "NICE_DAY"));
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "RAIN"));
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "SNOW"));
+        switch (m->weather) {
+        case 0:
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "NICE_DAY"));
+            break;
+        case 1:
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "RAIN"));
+            break;
+        case 2:
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "SNOW"));
+            break;
+        }
+        SendDlgItemMessageA(hDlg, 0x484, CB_SETCURSEL, i, 0);
+        SetDlgItemInt(hDlg, 0x4cf, m->wind[0], FALSE);
+        SetDlgItemInt(hDlg, 0x4ce, m->wind[1], FALSE);
+        hCombo = GetDlgItem(hDlg, 0x438);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        for (i = 0; i < 10; i++) {
+            _itoa(i, buf, 10);
+            SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
+        }
+        SendMessageA(hCombo, CB_SETCURSEL, m->maxSaves, 0);
+        hCombo = GetDlgItem(hDlg, 0x43a);
+        SendMessageA(hCombo, MI_TBM_SETRANGE, TRUE, MAKELONG(0, 100));
+        SendMessageA(hCombo, MI_TBM_SETTICFREQ, 10, 0);
+        SendMessageA(hCombo, MI_TBM_SETPOS, TRUE, (int)(m->mapZoom * 100.0f));
+        SetDlgItemInt(hDlg, 0x449, m->bonusExpiration, FALSE);
+        SetDlgItemTextA(hDlg, 0x512, med_444c60("Terrain", "TERRAIN_TYPE"));
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "DESERT"));
+        SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 0);
+        if (m->terrainType == 0)
+            SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "JUNGLE"));
+        SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 1);
+        if (m->terrainType == 1)
+            SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "SNOW"));
+        SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 2);
+        if (m->terrainType == 2)
+            SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
+        break;
+
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            med_425ae0()->unknown758670[g_849833c] = 1;
+            m->hardWin = 0;
+            m->hardWin |= IsDlgButtonChecked(hDlg, 0x414) != 0;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x415) != 0) << 1;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x416) != 0) << 2;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x417) != 0) << 3;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x41b) != 0) << 4;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x41d) != 0) << 5;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x41e) != 0) << 6;
+            m->hardWin |= (IsDlgButtonChecked(hDlg, 0x41f) != 0) << 7;
+            m->winScores[0] = GetDlgItemInt(hDlg, 0x3ee, NULL, FALSE);
+            m->winScores[1] = GetDlgItemInt(hDlg, 0x3fb, NULL, FALSE);
+            m->winScores[2] = GetDlgItemInt(hDlg, 0x3f4, NULL, FALSE);
+            m->winScores[3] = GetDlgItemInt(hDlg, 0x3f5, NULL, FALSE);
+            m->winScores[4] = GetDlgItemInt(hDlg, 0x3f6, NULL, FALSE);
+            m->winScores[5] = GetDlgItemInt(hDlg, 0x3f7, NULL, FALSE);
+            m->winScores[6] = GetDlgItemInt(hDlg, 0x3f8, NULL, FALSE);
+            m->winScores[7] = GetDlgItemInt(hDlg, 0x3f9, NULL, FALSE);
+            m->hardLose = 0;
+            m->hardLose |= IsDlgButtonChecked(hDlg, 0x41a) != 0;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x419) != 0) << 1;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x418) != 0) << 2;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x41c) != 0) << 3;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x422) != 0) << 4;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x421) != 0) << 5;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x420) != 0) << 6;
+            m->hardLose |= (IsDlgButtonChecked(hDlg, 0x423) != 0) << 7;
+            m->loseScores[0] = GetDlgItemInt(hDlg, 0x3f3, NULL, FALSE);
+            m->loseScores[1] = GetDlgItemInt(hDlg, 0x3fc, NULL, FALSE);
+            m->loseScores[2] = GetDlgItemInt(hDlg, 0x3fd, NULL, FALSE);
+            m->loseScores[3] = GetDlgItemInt(hDlg, 0x3fe, NULL, FALSE);
+            m->loseScores[4] = GetDlgItemInt(hDlg, 0x3ff, NULL, FALSE);
+            m->loseScores[5] = GetDlgItemInt(hDlg, 0x408, NULL, FALSE);
+            m->loseScores[6] = GetDlgItemInt(hDlg, 0x409, NULL, FALSE);
+            m->loseScores[7] = GetDlgItemInt(hDlg, 0x40b, NULL, FALSE);
+            hStatus = CreateDialogParamA(med_425ae0()->hInst, med_444c60("Dialog Message", "STATUSDIALOG"),
+                med_425ae0()->hWnd, StatusProc, 0);
+            sprintf(buf, med_444c60("Dialog Message", "LOADING..."), g_4bd950);
+            SetDlgItemTextA(hStatus, 0xe74, buf);
+            GetDlgItemTextA(hDlg, 0xed8, m->name, 0x4e);
+            GetDlgItemTextA(hDlg, 0xed9, m->designer, 0x4e);
+            GetDlgItemTextA(hDlg, 0xef4, m->cnvFile, 0xd);
+            GetDlgItemTextA(hDlg, 0xef6, m->ttFile, 0xd);
+            m->defVal[0] = GetDlgItemInt(hDlg, 0x402, NULL, TRUE);
+            m->defVal[1] = GetDlgItemInt(hDlg, 0x403, NULL, TRUE);
+            m->defVal[2] = GetDlgItemInt(hDlg, 0x400, NULL, FALSE);
+            m->defVal[3] = GetDlgItemInt(hDlg, 0x401, NULL, FALSE);
+            MI_GETNAME(0xeda);
+            if (_stricmp(m->terrain, buf)) {
+                strcpy(m->terrain, buf);
+                med_43ed70(&g_38a25a0[g_849833c]);
+                med_43b690(&g_38a25a0[g_849833c]);
+                med_43ede0(&g_38a25a0[g_849833c]);
+                med_42fd90(med_425ae0(), m->terrain);
+            }
+            MI_GETNAME(0x486);
+            if (_stricmp(m->envName, buf)) {
+                strcpy(m->envName, buf);
+                med_43eeb0(&g_38a25a0[g_849833c]);
+            }
+            MI_GETNAME(0xedc);
+            if (_stricmp(m->tileFile, buf)) {
+                strcpy(m->tileFile, buf);
+                med_43b690(&g_38a25a0[g_849833c]);
+                med_4301b0(med_425ae0(), m->tileFile);
+            }
+            n = SendMessageA(GetDlgItem(hDlg, 0xee4), CB_GETCURSEL, 0, 0);
+            if (n != -1)
+                m->playerType = (char)SendMessageA(GetDlgItem(hDlg, 0xee4), CB_GETITEMDATA, n, 0);
+            else
+                m->playerType = 1;
+            m->terrainType = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_GETCURSEL, 0, 0);
+            m->winConds[0] = MI_GETCOND(0x496);
+            m->winConds[1] = MI_GETCOND(0x497);
+            m->winConds[2] = MI_GETCOND(0x498);
+            m->winConds[3] = MI_GETCOND(0x499);
+            m->winConds[4] = MI_GETCOND(0x4a4);
+            m->winConds[5] = MI_GETCOND(0x4a6);
+            m->winConds[6] = MI_GETCOND(0x4a7);
+            m->winConds[7] = MI_GETCOND(0x4a8);
+            m->loseConds[0] = MI_GETCOND(0x49a);
+            m->loseConds[1] = MI_GETCOND(0x49b);
+            m->loseConds[2] = MI_GETCOND(0x49c);
+            m->loseConds[3] = MI_GETCOND(0x49d);
+            m->loseConds[4] = MI_GETCOND(0x4ab);
+            m->loseConds[5] = MI_GETCOND(0x4ac);
+            m->loseConds[6] = MI_GETCOND(0x4ad);
+            m->loseConds[7] = MI_GETCOND(0x4ae);
+            GetDlgItemTextA(hDlg, 0xee8, buf, 0x20);
+            m->arty = atoi(buf);
+            m->visibleIf = 0;
+            for (i = 1; i < 31; i++) {
+                if (IsDlgButtonChecked(hDlg, 0xf14 + i) == 1)
+                    m->visibleIf |= 1 << i;
+            }
+            MI_GETFLAG(0xeed, 0x1000000);
+            MI_GETFLAG(0xeee, 0x2000000);
+            MI_GETFLAG(0xef2, 0x20000000);
+            MI_GETFLAG(0xeef, 0x4000000);
+            MI_GETFLAG(0xef3, 0x40000000);
+            MI_GETFLAG(0xef1, 0x10000000);
+            MI_GETFLAG(0xef7, 0x800000);
+            MI_GETFLAG(0xef8, 0x80000000);
+            MI_GETFLAG(0xef9, 0x8000000);
+            /* retail bug: the mask also clears 0x400000 (NVG on at the start) */
+            if (IsDlgButtonChecked(hDlg, 0xef5) == 1)
+                m->attrib |= 0x100000;
+            else
+                m->attrib &= 0xffafffff;
+            MI_GETFLAG(0xefa, 0x400000);
+            MI_GETFLAG(0x488, 0x200000);
+            MI_GETFLAG(0x481, 0x1);
+            GetDlgItemTextA(hDlg, 0x3ea, buf, 0x20);
+            m->waterLevel = atoi(buf);
+            MI_GETFLAG(0x482, 0x2);
+            MI_GETFLAG(0x50f, 0x20);
+            GetDlgItemTextA(hDlg, 0x3e9, buf, 0x20);
+            n = atoi(buf);
+            if (n < 0)
+                n = 0;
+            else if (n > 2000)
+                n = 2000;
+            m->fogLevel = n << 16;
+            MI_GETFLAG(0x483, 0x4);
+            GetDlgItemTextA(hDlg, 0x3ef, buf, 0x20);
+            m->fogColor = (atoi(buf) & 0xff) << 16;
+            GetDlgItemTextA(hDlg, 0x3f0, buf, 0x20);
+            m->fogColor |= (atoi(buf) & 0xff) << 8;
+            GetDlgItemTextA(hDlg, 0x3f2, buf, 0x20);
+            m->fogColor |= atoi(buf) & 0xff;
+            MI_GETFLAG(0x487, 0x10);
+            MI_GETFLAG(0x485, 0x8);
+            m->weather = SendMessageA(GetDlgItem(hDlg, 0x484), CB_GETCURSEL, 0, 0);
+            n = SendDlgItemMessageA(hDlg, 0xee1, CB_GETCURSEL, 0, 0);
+            m->teamPrimary = SendDlgItemMessageA(hDlg, 0xee1, CB_GETITEMDATA, n, 0);
+            n = SendDlgItemMessageA(hDlg, 0xee2, CB_GETCURSEL, 0, 0);
+            m->teamSecondary = SendDlgItemMessageA(hDlg, 0xee2, CB_GETITEMDATA, n, 0);
+            m->wind[0] = GetDlgItemInt(hDlg, 0x4cf, NULL, FALSE);
+            if (m->wind[0] >= 45)
+                m->wind[0] = 45;
+            m->wind[1] = GetDlgItemInt(hDlg, 0x4ce, NULL, FALSE);
+            n = SendMessageA(GetDlgItem(hDlg, 0x438), CB_GETCURSEL, 0, 0);
+            if (n != -1)
+                m->maxSaves = n;
+            m->bonusExpiration = GetDlgItemInt(hDlg, 0x449, NULL, FALSE);
+            /* retail bug: the position of the slider goes into the handle of
+               the status window, thus the status window stays open */
+            m->mapZoom = (int)SendDlgItemMessageA(hDlg, 0x43a, MI_TBM_GETPOS, 0, 0) * 0.01f;
+            i = SendMessageA(GetDlgItem(hDlg, 0x511), CB_GETCURSEL, 0, 0);
+            m->terrainType = SendMessageA(GetDlgItem(hDlg, 0x511), CB_GETITEMDATA, i, 0);
+            if (hStatus)
+                DestroyWindow(hStatus);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case 0xef5:
+            if (!IsDlgButtonChecked(hDlg, 0xef5)) {
+                EnableWindow(GetDlgItem(hDlg, 0xefa), FALSE);
+                CheckDlgButton(hDlg, 0xefa, BST_UNCHECKED);
+            } else {
+                EnableWindow(GetDlgItem(hDlg, 0xefa), TRUE);
+            }
             return TRUE;
         }
         break;
