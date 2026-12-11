@@ -118,7 +118,7 @@ extern int g_9e0608, g_9e060c;
 extern int g_7fab10;                                         // 0x7fab10
 extern PLACE g_7eebf8;                                       // 0x7eebf8 (netmsg.cpp)
 extern PLACE g_9eaab8;                                       // 0x9eaab8 (not defined yet)
-extern int g_63e410;                                         // 0x63e410 (not defined yet; 1 at the start)
+int g_63e410 = 1;                                            // 0x63e410, 1 at the start
 extern int g_9ed5f0;                                         // 0x9ed5f0 (not defined yet)
 extern int g_9ed640;                                         // 0x9ed640 (not defined yet)
 extern int g_9ed644;                                         // 0x9ed644 (not defined yet)

@@ -104,6 +104,93 @@ SVRNOTE g_ServerNotes[6] = {                                 // 0x63dfd0
     { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
 };
 
+// The handlers of the messages that the server receives, by their type
+// (ServerInit: BuildIndex). The list ends with a type 0 and no text.
+// Without this table the server handled no message of a client: in a
+// game of one player the player did not join (state 8), and the map
+// had no marks.
+struct SVRMSGFN {
+    int type;                                   // +0x00
+    char *text;                                 // +0x04, not 0
+    void *fn;                                   // +0x08
+    int unknown0c;
+};
+extern "C" {
+extern char g_NoText[];                                      // 0x71e014 (dcb.cpp)
+void dplay_Nop(void);                                        // 0x5382e0
+void MsgAskControl(void);                                    // 0x4310e0 (control.cpp)
+void MsgAskLeave(void);                                      // 0x431280 (control.cpp)
+void SendObjLinks(void);                                     // 0x431580 (control.cpp)
+}
+void ServerPingAnswer(SVRPLAYER *pl, char *msg);             // 0x49bf30 (server.cpp)
+void ServerFireObject(SVRPLAYER *pl, char *msg);             // 0x49af80 (server.cpp)
+void ServerLoadoutRequest(SVRPLAYER *pl, char *msg);         // 0x49ccb0 (server.cpp)
+
+SVRMSGFN g_ServerTable[] = {                                 // 0x63e030
+    { 0x3, g_NoText, (void *)ServerFireMsg, 0 },
+    { 0x4, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x5, g_NoText, (void *)ServerPingAnswer, 0 },
+    { 0x6, g_NoText, (void *)ServerJoinMsg, 0 },
+    { 0x7, g_NoText, (void *)ServerPlayerWait, 0 },
+    { 0x8, g_NoText, (void *)ServerPlayerSync, 0 },
+    { 0x9, g_NoText, (void *)ServerJoinRequest, 0 },
+    { 0xa, g_NoText, (void *)Unknown499d20, 0 },
+    { 0xb, g_NoText, (void *)ServerChatMsg, 0 },
+    { 0x1f, g_NoText, (void *)ServerSpawnReset, 0 },
+    { 0xc, g_NoText, (void *)ServerRespawnRequest, 0 },
+    { 0xd, g_NoText, (void *)ServerObjectRequest, 0 },
+    { 0x10, g_NoText, (void *)ServerArtyRequest, 0 },
+    { 0xf, g_NoText, (void *)ServerThrowRequest, 0 },
+    { 0x18, g_NoText, (void *)ServerFireObject, 0 },
+    { 0x1d, g_NoText, (void *)ServerPlayerAnim, 0 },
+    { 0x1c, g_NoText, (void *)ServerCharCheck, 0 },
+    { 0x1b, g_NoText, (void *)ServerSetChar, 0 },
+    { 0x19, g_NoText, (void *)ServerPickupRequest, 0 },
+    { 0x11, g_NoText, (void *)ServerSetTarget, 0 },
+    { 0x13, g_NoText, (void *)ServerPlayerEmote, 0 },
+    { 0x14, g_NoText, (void *)ServerMuteRequest, 0 },
+    { 0x20, g_NoText, (void *)ServerCrcCheck, 0 },
+    { 0x21, g_NoText, (void *)ServerAmmoCrcCheck, 0 },
+    { 0x15, g_NoText, (void *)ServerPlayerName, 0 },
+    { 0x17, g_NoText, (void *)ServerPlayerTextPlace, 0 },
+    { 0x16, g_NoText, (void *)ServerSetWeapons, 0 },
+    { 0x1a, g_NoText, (void *)ServerDoorRequest, 0 },
+    { 0x1e, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x22, g_NoText, (void *)ServerPlayerInfoRequest, 0 },
+    { 0x23, g_NoText, (void *)ServerSendState, 0 },
+    { 0x24, g_NoText, (void *)ServerCommand2, 0 },
+    { 0x25, g_NoText, (void *)ServerWeaponMsg, 0 },
+    { 0x26, g_NoText, (void *)MsgAskControl, 0 },
+    { 0x27, g_NoText, (void *)MsgAskLeave, 0 },
+    { 0x28, g_NoText, (void *)ServerSoundRequest, 0 },
+    { 0x29, g_NoText, (void *)ServerLinkRequest, 0 },
+    { 0x2a, g_NoText, (void *)SendObjLinks, 0 },
+    { 0x2b, g_NoText, (void *)ServerBlockRequest, 0 },
+    { 0x2c, g_NoText, (void *)ServerPingTime, 0 },
+    { 0x2d, g_NoText, (void *)ServerScoreRequest, 0 },
+    { 0x2e, g_NoText, (void *)ServerMedicRequest, 0 },
+    { 0x2f, g_NoText, (void *)ServerLoadoutRequest, 0 },
+    { 0x30, g_NoText, (void *)ServerSendEmpty59, 0 },
+    { 0x31, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x32, g_NoText, (void *)ServerFreeObjects, 0 },
+    { 0x33, g_NoText, (void *)ServerDataRequest, 0 },
+    { 0x34, g_NoText, (void *)ServerPlayerTime, 0 },
+    { 0x35, g_NoText, (void *)ServerPlayerTextMsg, 0 },
+    { 0x36, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x37, g_NoText, (void *)ServerPlayerTime2, 0 },
+    { 0x38, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x39, g_NoText, (void *)ServerSessionRequest, 0 },
+    { 0x3a, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x3b, g_NoText, (void *)dplay_Nop, 0 },
+    { 0x3c, g_NoText, (void *)ServerPlayerStats, 0 },
+    { 0x3d, g_NoText, (void *)ServerMoveMsg, 0 },
+    { 0x3e, g_NoText, (void *)ServerPlaceMsg, 0 },
+    { 0x3f, g_NoText, (void *)CheckCheats, 0 },
+    { 0x40, g_NoText, (void *)CheckCrcs, 0 },
+    { 0x41, g_NoText, (void *)dplay_Nop, 0 },
+    { 0, 0, 0, 0 },
+};
+
 extern SERVER *g_Server;                                     // 0x9ed600
 int g_LogCount;                                              // 0x9ed604
 int g_LogOn;                                                 // 0x9ed608
