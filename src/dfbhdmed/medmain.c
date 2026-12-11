@@ -6,6 +6,7 @@
  * buttons of the map, the start of the editor and the preferences.
  */
 #include <windows.h>
+#include <commctrl.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -63,19 +64,23 @@ typedef struct MEDITEM {
 /* A page (a mission). The editor has two (PAGE_1, PAGE_2). The size is
    0x1951ec8. */
 typedef struct MEDPAGE {
-    char unknown0[0x4c8];
+    char unknown0[0xa0];
+    char fa0[0x4c8 - 0xa0];     /* +0xa0 */
     int f4c8;                   /* +0x4c8 */
     char unknown4cc[0x15c137c - 0x4cc];
     int nitems;                 /* +0x15c137c */
     MEDITEM items[8096];        /* +0x15c1380 */
     int nsel;                   /* +0x18b0500 the number of selected items */
     int sel[1];                 /* +0x18b0504 the indices of the selected items */
-    char unknown18b0508[0x1951ec8 - 0x18b0508];
+    char unknown18b0508[0x194fa58 - 0x18b0508];
+    char tilestrip[0x1951ec8 - 0x194fa58]; /* +0x194fa58 */
 } MEDPAGE;
 
 /* A model of the model table (g_8c082c0). The size is 0x358. */
 typedef struct MEDMODEL {
-    char unknown0[0x28];
+    char unknown0[0x20];
+    int f20;                    /* +0x20 */
+    char unknown24[0x28 - 0x24];
     int f28;                    /* +0x28 */
     char name[0x9c - 0x2c];     /* +0x2c */
     int f9c;                    /* +0x9c the loaded model */
@@ -84,7 +89,8 @@ typedef struct MEDMODEL {
 
 extern MEDPAGE g_5fe7e0;    /* 0x5fe7e0 the page of the clipboard */
 extern MEDPAGE g_1f506c0;   /* 0x1f506c0 a page for the copies */
-extern MEDPAGE g_38a25a0[2];    /* 0x38a25a0 the two pages */
+extern MEDPAGE g_38a25a0[2];
+extern MEDPAGE g_6b46340;   /* 0x6b46340 a page for the copies of tiles */    /* 0x38a25a0 the two pages */
 extern int g_849833c;       /* 0x849833c the current page */
 
 /* A list of the editor (0x444360..0x444c47: _STRINGLIST). The size is 0x14. */
@@ -123,14 +129,27 @@ typedef struct MED {
     HWND list;                  /* +0x7581a0 0x8bf0520 */
     char unknown7581a4[0x758670 - 0x7581a4];
     int changed[2];             /* +0x758670 0x8bf09f0 the page was changed */
-    char unknown758678[0x758690 - 0x758678];
+    char unknown758678[0x758680 - 0x758678];
+    int f758680;                /* +0x758680 */
+    int f758684;                /* +0x758684 */
+    int nrulers[2];             /* +0x758688 */
     MEDRULER rulers[2][255];    /* +0x758690 the rulers of the item types */
     int nundosel;               /* +0x75ce48 the number of items in undosel */
     int undosel[(0x764ccc - 0x75ce4c) / 4]; /* +0x75ce4c the selection before an undo */
     int nsaved;                 /* +0x764ccc the number of saved selected items */
     int saved[(0x76cb50 - 0x764cd0) / 4]; /* +0x764cd0 the saved selection */
     MEDLIST undo[2];            /* +0x76cb50 0x8c04ed0 the undo lists */
-    int f76cb78[2];             /* +0x76cb78 0x8c04ef8 */
+    int f76cb78[2];             /* +0x76cb78 0x8c04ef8 the tiles of the pages */
+    char unknown76cb80[0x76cba4 - 0x76cb80];
+    HWND listbox[2];            /* +0x76cba4 0x8c04f24 */
+    char tileinfo[2][64];       /* +0x76cbac 0x8c04f2c */
+    char tilestrip[2][64];      /* +0x76cc2c 0x8c04fac */
+    char unknown76ccac[0x76cfc4 - 0x76ccac];
+    int f76cfc4;                /* +0x76cfc4 0x8c05344 */
+    int f76cfc8;                /* +0x76cfc8 0x8c05348 */
+    int f76cfcc;                /* +0x76cfcc 0x8c0534c */
+    char unknown76cfd0[0x76d0d8 - 0x76cfd0];
+    HWND f76d0d8;               /* +0x76d0d8 0x8c05458 */
 } MED;
 
 /* The image of a button (0x41fe30..0x421c74). The size is 0x2c. */
@@ -239,6 +258,16 @@ void med_4448e0(MEDLIST *l);                               // 0x4448e0 sl_Mark
 void med_4448f0(MEDLIST *l);                               // 0x4448f0 sl_ToMark
 void med_425680(int a, int b);                             // 0x425680 removes a tile
 void med_444780(MEDLIST *l, void *data);
+void med_43d350(MEDPAGE *pg, int i);                       // 0x43d350 selects an item
+int med_48fd40(const char *name);                          // 0x48fd40 the file exists
+typedef int (*MEDTOKFN)(void *tok);
+void med_444ff0(const char *name, MEDTOKFN fn, int key);   // 0x444ff0 reads a token file
+int med_423a70(int id);                                    // 0x423a70 the model of an id
+int med_43ce10(MEDPAGE *pg, int a, int b, int c, int d);   // 0x43ce10 adds an item
+int med_42fd00(void *tok);
+int med_4250e0(const char *name);                          // 0x4250e0 loads the tiles
+void med_4301b0(MED *med, const char *name);               // 0x4301b0 (e07)
+int med_42fe80(void *tok);                                 // 0x42fe80 (e07)
 int med_43e4d0(MEDPAGE *pg);                               // 0x43e4d0 a new item id                   // 0x444780 sl_AddHead
 void *med_444890(MEDLIST *l);                              // 0x444890 sl_Prev
 void med_42faa0(MED *med, MEDLIST *vals);                  // 0x42faa0 (e07)
@@ -1476,4 +1505,130 @@ void med_UndoTransform(MED *med, MEDLIST *vals)
         InvalidateRect(g_84983e0, NULL, TRUE);
     InvalidateRect(g_84983d8, NULL, FALSE);
     med_448c70(&g_8bf0524);
+}
+
+// 0x42fbc0
+void med_AddTile(MED *med, int type)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    int id;
+    int n;
+
+    if (!med || !med->f76cb78[g_849833c])
+        return;
+    id = med_4255f0(med->f76cb78[g_849833c], type, 0, 0, 0, 0);
+    if (id < 0)
+        return;
+    n = med_AddItem(med, type + 3, 0, 0, 0);
+    pg->items[n].f108 = id;
+    med_436680(&g_6b46340);
+    med_43f090(&g_6b46340, &pg->items[n].f0, 0, 0, 0, 0);
+    med_43d240(pg);
+    med_43d350(pg, n);
+    med_43d3d0(pg);
+    g_8c09838 = 0x11;
+    InvalidateRect(g_84983d8, NULL, FALSE);
+}
+
+// 0x42fc90
+void med_LoadStx(MED *med, char *name, int a, int b, int c)
+{
+    if (!med || !name || !*name)
+        return;
+    med_444f70(name, "stx");
+    if (!med_48fd40(name))
+        return;
+    med->f76cfc4 = a;
+    med->f76cfc8 = b;
+    med->f76cfcc = c;
+    med_444ff0(name, med_42fd00, 0x2a5a8ead);
+}
+
+// 0x42fd00
+int med_42fd00(void *tok)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    int n;
+    int k;
+
+    if (!tok)
+        return 1;
+    n = med_423a70(atoi(((char **)tok)[1]) - 100000);
+    if (n > 0) {
+        k = med_43ce10(pg, g_8c082c0[n].f20, g_8498380.f76cfc4, g_8498380.f76cfc8, g_8498380.f76cfcc);
+        pg->items[k].f118 = 0x80000000;
+    }
+    return 0;
+}
+
+// 0x42fd90
+void med_LoadTrn(MED *med, char *name)
+{
+    TCITEM tci;
+    char buf[256];
+
+    if (!med || !name || !*name)
+        return;
+    strcpy(buf, name);
+    med_444f70(buf, "trn");
+    tci.mask = TCIF_TEXT;
+    tci.iImage = -1;
+    tci.pszText = "Tiler";
+    SendMessageA(med->list, TCM_SETITEM, 2, (LPARAM)&tci);
+    if (med_48fd40(buf))
+        med_444ff0(buf, med_42fe80, 0);
+    if (!SendMessageA(med->list, 0x132f, 0, 0))
+        InvalidateRect(med->view3d, NULL, TRUE);
+}
+
+// 0x42fe80 (the list splits it at 0x43005d and 0x43006c; it ends at 0x4301b0)
+// near: the registers (retail keeps the page in ebx, ours in ebp).
+int med_42fe80(void *t)
+{
+    char **tok = t;
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    TCITEM tci;
+    char buf[256];
+    int i;
+
+    if (!tok)
+        return 1;
+    if (!_stricmp(tok[1], "polytrn_tilestrip")) {
+        if (g_8498380.f76cb78[g_849833c]) {
+            if (!_stricmp(tok[2], g_8498380.tilestrip[g_849833c]))
+                return 0;
+            if (pg->tilestrip[0])
+                return 0;
+        }
+        strcpy(g_8498380.tilestrip[g_849833c], tok[2]);
+        if (pg->tilestrip[0])
+            strcpy(g_8498380.tilestrip[g_849833c], pg->tilestrip);
+        med_444f70(g_8498380.tilestrip[g_849833c], "tga");
+        if (g_8498380.f76cb78[g_849833c]) {
+            med_4301b0(&g_8498380, g_8498380.tilestrip[g_849833c]);
+            return 0;
+        }
+        g_8498380.nrulers[g_849833c] = 3;
+        g_8498380.f76cb78[g_849833c] = med_4250e0(g_8498380.tilestrip[g_849833c]);
+        if (!g_8498380.f76cb78[g_849833c])
+            return 0;
+        tci.mask = TCIF_TEXT;
+        tci.iImage = -1;
+        tci.pszText = "Tiler";
+        SendMessageA(g_8bf0520, TCM_SETITEM, 2, (LPARAM)&tci);
+        SendMessageA(g_8498380.listbox[g_849833c], LB_RESETCONTENT, 0, 0);
+        for (i = 0; i < *(int *)g_8498380.f76cb78[g_849833c]; i++) {
+            sprintf(buf, "%.2d :Char Tile (type %.2d)", i + 4, i + 1);
+            strcpy(g_8498380.rulers[g_849833c][g_8498380.nrulers[g_849833c]].name, buf);
+            g_8498380.rulers[g_849833c][g_8498380.nrulers[g_849833c]].scale = i;
+            g_8498380.nrulers[g_849833c]++;
+            SendMessageA(g_8498380.listbox[g_849833c], LB_ADDSTRING, 0, i);
+        }
+        if (!g_8498380.tileinfo[g_849833c][0] || !&g_8498380 || !g_8498380.f758680)
+            strcpy(g_8498380.tileinfo[g_849833c], pg->fa0);
+        InvalidateRect(g_8498380.f76d0d8, NULL, TRUE);
+    } else if (!_stricmp(tok[1], "polytrn_tilesinfo")) {
+        strcpy(g_8498380.tileinfo[g_849833c], tok[2]);
+    }
+    return 0;
 }
