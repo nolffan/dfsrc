@@ -2536,6 +2536,28 @@ file.
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
+- A debug compile (`/Od /ZI /GZ`, `dfbhdmed.exe`'s `jpeglib.c`) shows
+  itself by `push %ebp; mov %esp,%ebp; sub $n,%esp; push %ebx; push
+  %esi; push %edi`, then `rep stos` of 0xcccccccc over the frame (`/GZ`),
+  and `cmp %esp,%ebp; call __chkesp` before the return when the function
+  calls something (also `cmp %esp,%esi` after each `__stdcall` import).
+  A frame above 4 KB calls `__chkstk` first.
+- `/ZI` (edit and continue) makes `__LINE__` a load: `movswl
+  __LINE__Var,%reg; add $n,%reg`. `__LINE__Var` is a static short of the
+  function in `.data` that holds the line of the function's `{`; `n` is
+  the distance from it. Thus the lines in such a function must keep their
+  distances (an `assert` in a macro has the line of the macro's use).
+  `/ZI` also puts each function and each string literal in a COMDAT of
+  its own (`/Gy`, `/GF`): the strings go to `.rdata`, not `.data`.
+- `/Od`: locals get frame slots in the order of their declaration, the
+  first at the highest address; a `char` local takes a 4-byte slot (in a
+  struct it takes 1 byte). The locals of nested blocks (also of each
+  expansion of a macro with a block) get slots of their own after all the
+  locals of the function, in the order of the source; compiler temporaries
+  (the value of a `switch`, of `?:`) come after them. A `switch` on an
+  `unsigned char` with three cases compares bytes (`cmpb`); with a jump
+  table it copies the value to an int temporary.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

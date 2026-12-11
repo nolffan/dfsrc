@@ -363,6 +363,12 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e14"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\jpeglib.c
+# ADD CPP /Od /ZI /GZ /D "_DEBUG" /Fd"..\built\Release\dfbhdmed\jpeglib.pdb"
+# SUBTRACT CPP /O2 /Oy- /Ob2 /G6 /D "NDEBUG"
+# End Source File
 # End Group
 # End Group
 # End Target
