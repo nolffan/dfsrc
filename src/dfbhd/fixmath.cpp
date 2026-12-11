@@ -614,10 +614,9 @@ inline void SinCosLerp(int angle, int *sin, int *cos)
     x = FixedMul22(x, c) - FixedMul22(t, s)
 
 // 0x55e450: the place of a matrix: the angles (yaw, pitch, roll) of the
-// rotation and the translation.
-// near: the stack slots of s2 and c2 (retail puts s2 in the slot of p and
-// c2 at -0x8, ours the reverse; the order of the declarations and the names
-// do not change it).
+// rotation and the translation. The second and the third rotation use the
+// cosine of the pitch first: with the sine first (as before), the roll of
+// each emplaced weapon was wrong, and the view of its gunner rolled.
 void MatrixToPlace(PLACE *p, MATRIX *m)
 {
     int x0, y0, z0;
@@ -638,8 +637,8 @@ void MatrixToPlace(PLACE *p, MATRIX *m)
     ROTATE22(y0, x0, c, s);
     p->angle.y = (int)(atan2((double)z0, (double)x0) * 683565275.5764316);
     SinCosLerp(p->angle.y, &s2, &c2);
-    ROTATE22(x2, z2, s2, c2);
-    ROTATE22(x0, z0, s2, c2);
+    ROTATE22(x2, z2, c2, s2);
+    ROTATE22(x0, z0, c2, s2);
     p->angle.z = (int)(atan2((double)y2, (double)z2) * 683565275.5764316);
     p->pos.x = m->m[3];
     p->pos.y = m->m[7];
