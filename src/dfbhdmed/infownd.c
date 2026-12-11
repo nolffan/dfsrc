@@ -29,7 +29,7 @@ extern void (*g_8498220)(HINSTANCE inst, HWND hwnd, int a, int w, int h,
 
 void med_417100(void *mission);         // 0x417100
 void med_4439a0(int a);                 // 0x4439a0
-void med_41e510(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510 (not written)
+void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510
 void DrawItemInfo(HWND hwnd, HDC hdc);  // 0x41d100
 
 extern char g_5fe7e0[];                // 0x5fe7e0
@@ -74,7 +74,9 @@ typedef struct INFITEM {
 	int def;                    /* 0xd8: the index of the definition */
 	char paddc[0xe0 - 0xdc];
 	int layer;                  /* 0xe0 */
-	char pade4[0x128 - 0xe4];
+	char pade4[0x108 - 0xe4];
+	int tile;                   /* 0x108: the tile of a tile item */
+	char pad10c[0x128 - 0x10c];
 	int length;                 /* 0x128: the length of a ruler (16.16) */
 	char pad12c[0x17c - 0x12c];
 } INFITEM;                      /* 0x17c */
@@ -90,13 +92,18 @@ typedef struct INFLAYER {
 #define INF_NITEMS ((0x18b0500 - 0x15c1380) / 0x17c)
 
 typedef struct INFMISSION {
-	char pad0[0x15c1380];
+	char pad0[0x15c0820];
+	int brush;                  /* 0x15c0820: the brush of the paint mode */
+	char pad15c0824[0x15c0854 - 0x15c0824];
+	int painted;                /* 0x15c0854 */
+	char pad15c0858[0x15c1380 - 0x15c0858];
 	INFITEM items[INF_NITEMS];  /* 0x15c1380 */
 	int nsel;                   /* 0x18b0500 */
 	int sel[(0x18e8984 - 0x18b0504) / 4]; /* 0x18b0504 */
-	INFGROUP groups[(0x1944e8c - 0x18e8984) / 0x110]; /* 0x18e8984 */
-	INFLAYER layers[(0x1951ec8 - 0x1944e8c) / 0x104]; /* 0x1944e8c */
-	char pad1951df8[0x1951ec8 - 0x1951df8];
+	INFGROUP groups[1390];      /* 0x18e8984 */
+	char pad1944e64[0x1944e8c - 0x1944e64];
+	INFLAYER layers[205];       /* 0x1944e8c */
+	char pad1951ec0[0x1951ec8 - 0x1951ec0];
 } INFMISSION;                   /* MISSION_SIZE */
 
 typedef struct INFBOX {
@@ -417,6 +424,360 @@ void DrawSelection(void)
 	}
 }
 
+extern int g_8498300;                   // 0x8498300: the options of the editor
+extern float g_849830c;                 // 0x849830c: the zoom of the 2D map
+extern int g_8498318;                   // 0x8498318: the center z
+extern int g_8498320;                   // 0x8498320: the insert mode
+extern int g_8498324;                   // 0x8498324: the paint mode
+extern int g_8498340;                   // 0x8498340
+extern float g_ViewPos[3];              // 0x8c09c04
+extern float g_ViewZoom;                // 0x8c09c10
+extern int g_CenterX;                   // 0x8c09c24
+extern int g_CenterY;                   // 0x8c09c28
+extern float g_ViewScale;               // 0x8c09c2c
+extern int g_8c0982c;                   // 0x8c0982c: the x where the zoom started
+extern float g_8c09834;                 // 0x8c09834: the zoom where the zoom started
+extern int g_8c0983c;                   // 0x8c0983c: the rectangle: the second corner
+extern int g_8c09840;                   // 0x8c09840
+extern int g_8c09844;                   // 0x8c09844: the rectangle: the first corner
+extern int g_8c09848;                   // 0x8c09848
+extern int g_8c0984c;                   // 0x8c0984c: the position of the moved item
+extern int g_8c09850;                   // 0x8c09850
+extern int g_8c09854;                   // 0x8c09854
+extern int g_8c09884;                   // 0x8c09884: the offset of the context menu
+extern int g_8c09888;                   // 0x8c09888
+extern int g_8c09894;                   // 0x8c09894
+
+int med_401d00(int px, int py, int *x, int *y, int *z); // 0x401d00: the place on the map
+void med_401c70(int *x, int *y, int *z);                // 0x401c70: snap to the grid
+void med_401000(INFMISSION *m, int x0, int y0, int x1, int y1, int add); // 0x401000: select in a rectangle
+void med_401250(INFMISSION *m, int x, int y);           // 0x401250: select at a point
+void med_401430(INFMISSION *m, int x0, int y0, int a, int x1, int y1); // 0x401430: insert
+void med_443bd0(HWND hwnd, INFMISSION *m, int brush, int x, int y); // 0x443bd0: paint
+int med_425790(void *tiles, int tile, int x, int y);    // 0x425790
+void med_42dd40(void *doc, int x, int y, int z, int abs, int a); // 0x42dd40: move the selection
+void med_43e0f0(INFMISSION *dst, void *src, int x, int y, int z, int a, int b); // 0x43e0f0: paste
+void med_4198d0(void);                                  // 0x4198d0: draw the map again
+void med_417ba0(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417ba0: a rectangle
+void med_417c40(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417c40: a line
+
+#define CUR (&MISSIONS[g_849833c])
+#define PX (lParam & 0xffff)
+#define PY ((unsigned)lParam >> 16)
+
+// near: retail keeps the constant 0 in ebp, ours in ebx; in the context
+// menu path retail reads the count of the selection twice, ours once (then
+// "imul 0x6547b2"). Tried: a local for the count, the count before the
+// writes to pt, locals for the mouse position, other forms of the test.
+// 0x41e510: the mouse in the page window. g_selType is the state of the
+// operation: 3 and 4 a selection rectangle, 8 and 9 the move of the
+// selection, 0xb and 0x11 the paste of the clipboards, 0x10 after a paste,
+// 0x12 a line in the insert mode. g_selCount is 1 and 2 for a zoom with the
+// right button, 0xf for the paint mode.
+void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+	int x, y, z;
+	POINT pt;
+	HDC hdc;
+	INFITEM *it;
+	INFMISSION *m;
+	int i, abs, last;
+	int sy;
+	float f;
+
+	if (g_8498320 && g_selType == 0x10)
+		g_selType = 0;
+	if (msg == WM_LBUTTONDOWN) {
+		if (g_selType == 0) {
+			if (g_selCount)
+				return;
+			if ((wParam & MK_SHIFT) && (wParam & MK_CONTROL))
+				return;
+			if (g_8498320 && (wParam & MK_CONTROL)) {
+				g_selType = 0x12;
+				g_8c0983c = g_8c09844 = PX;
+				g_8c09840 = g_8c09848 = PY;
+				SetCapture(hwnd);
+			} else if (wParam & MK_SHIFT) {
+				g_8c0983c = g_8c09844 = PX;
+				g_selType = 3;
+				g_8c09840 = g_8c09848 = PY;
+				SetCapture(hwnd);
+			} else if (wParam & MK_CONTROL) {
+				g_selType = 4;
+				g_8c0983c = g_8c09844 = PX;
+				g_8c09840 = g_8c09848 = PY;
+				SetCapture(hwnd);
+			} else if (g_8498320) {
+				med_401430(CUR, PX, PY, 0, 0, 0);
+			} else if (g_8498324) {
+				g_selCount = 0xf;
+				med_443bd0(hwnd, CUR, CUR->brush, PX, PY);
+				CUR->painted = 1;
+			} else {
+				med_401250(CUR, PX, PY);
+				InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			}
+		} else if (g_selType == 8) {
+			if (g_selCount)
+				return;
+			m = CUR;
+			i = m->sel[m->nsel - 1];
+			g_8c0984c = m->items[i].x;
+			g_8c09850 = m->items[i].y;
+			g_8c09854 = m->items[i].z;
+			if (!med_401d00(PX, PY, &x, &y, &z))
+				return;
+			med_401c70(&x, &y, &z);
+			g_selX = x - g_8c0984c;
+			g_selY = y - g_8c09850;
+			g_selZ = 0;
+			hdc = GetDC(hwnd);
+			med_4196f0(CUR, 1, g_selX, g_selY, g_selZ, 1);
+			ReleaseDC(hwnd, hdc);
+			g_selType = 9;
+		} else if (g_selType == 9) {
+			if (g_selCount)
+				return;
+			abs = g_8498300 & 0x800000;
+			m = CUR;
+			for (i = 0; i < m->nsel; i++) {
+				if (m->items[m->sel[i]].type == 0x65 && m->items[m->sel[i]].sub >= 3
+				 && med_425790(TILES, m->items[m->sel[i]].tile, g_selX, g_selY))
+					return;
+			}
+			med_42dd40(DOC, g_selX, g_selY, g_selZ, abs, 0);
+			med_417100(CUR);
+			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			g_selType = 0;
+		} else if (g_selType == 0xb) {
+			if (g_selCount)
+				return;
+			if (med_401d00(PX, PY, &x, &y, &z)) {
+				med_401c70(&x, &y, &z);
+			} else {
+				z = 0;
+				y = 0;
+				x = 0;
+			}
+			med_43e0f0(CUR, g_5fe7e0, x, y, z, g_8498340, g_8c09894);
+			med_417100(CUR);
+			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+			g_selType = 0;
+		} else if (g_selType == 0x11) {
+			if (g_selCount)
+				return;
+			if (med_401d00(PX, PY, &x, &y, &z)) {
+				med_401c70(&x, &y, &z);
+			} else {
+				z = 0;
+				y = 0;
+				x = 0;
+			}
+			med_43e0f0(CUR, g_6b46340, x, y, z, g_8498340, g_8c09894);
+			med_417100(CUR);
+			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+			g_selType = 0;
+			if (wParam & MK_CONTROL)
+				g_selType = 0x11;
+		} else if (g_selType == 0x10) {
+			if ((wParam & MK_SHIFT) && (wParam & MK_CONTROL))
+				return;
+			if (wParam & MK_SHIFT) {
+				g_selType = 3;
+				g_8c0983c = g_8c09844 = PX;
+				g_8c09840 = g_8c09848 = PY;
+				SetCapture(hwnd);
+			} else if (wParam & MK_CONTROL) {
+				g_selType = 4;
+				g_8c0983c = g_8c09844 = PX;
+				g_8c09840 = g_8c09848 = PY;
+				SetCapture(hwnd);
+			} else {
+				hdc = GetDC(hwnd);
+				med_401250(CUR, PX, PY);
+				ReleaseDC(hwnd, hdc);
+				InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			}
+		}
+	} else if (msg == WM_LBUTTONDBLCLK) {
+		SendMessage(DOCHWND(0x58), WM_LBUTTONDOWN, wParam, lParam);
+	} else if (msg == WM_MBUTTONDOWN) {
+	} else if (msg == WM_RBUTTONDOWN) {
+		if (wParam & MK_SHIFT) {
+			if (g_selCount)
+				return;
+			SetCapture(hwnd);
+			g_selCount = 2;
+			g_8c09834 = g_849830c;
+			g_8c0982c = PX | 1;
+			hdc = GetDC(hwnd);
+			ReleaseDC(hwnd, hdc);
+		} else if (wParam & MK_CONTROL) {
+			if (g_selCount)
+				return;
+			if (!med_401d00(PX, PY, &x, &y, &z))
+				return;
+			g_8498310 = x >> 8;
+			g_8498314 = y >> 8;
+			g_8498318 = z;
+			med_417100(CUR);
+			InvalidateRect(DOCHWND(0x64), NULL, TRUE);
+			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+		} else if (g_selType == 0) {
+			pt.x = PX;
+			pt.y = PY;
+			if (CUR->nsel) {
+				it = &CUR->items[CUR->sel[CUR->nsel - 1]];
+				sy = (int)(g_CenterY - (int)(((it->y >> 8) - g_ViewPos[1]) * g_ViewZoom) * g_ViewScale);
+				g_8c09884 = (int)((int)(((it->x >> 8) - g_ViewPos[0]) * g_ViewZoom) * g_ViewScale + g_CenterX) - pt.x;
+				g_8c09888 = sy - pt.y;
+				ClientToScreen(hwnd, &pt);
+				TrackPopupMenu(*(HMENU *)(DOC + 0x78), 0, pt.x, pt.y, 0, hwnd, NULL);
+			} else {
+				g_8c09884 = 0;
+				ClientToScreen(hwnd, &pt);
+				TrackPopupMenu(*(HMENU *)(DOC + 0x74), 0, pt.x, pt.y, 0, hwnd, NULL);
+			}
+		} else if (g_selType == 0x10) {
+			pt.x = PX;
+			pt.y = PY;
+			if (CUR->nsel) {
+				it = &CUR->items[CUR->sel[CUR->nsel - 1]];
+				sy = (int)(g_CenterY - (int)(((it->y >> 8) - g_ViewPos[1]) * g_ViewZoom) * g_ViewScale);
+				g_8c09884 = (int)((int)(((it->x >> 8) - g_ViewPos[0]) * g_ViewZoom) * g_ViewScale + g_CenterX) - pt.x;
+				g_8c09888 = sy - pt.y;
+				ClientToScreen(hwnd, &pt);
+				TrackPopupMenu(*(HMENU *)(DOC + 0x78), 0, pt.x, pt.y, 0, hwnd, NULL);
+			} else {
+				g_8c09884 = 0;
+				ClientToScreen(hwnd, &pt);
+				TrackPopupMenu(*(HMENU *)(DOC + 0x74), 0, pt.x, pt.y, 0, hwnd, NULL);
+			}
+		} else {
+			ClearSelection();
+		}
+	} else if (msg == WM_MOUSEMOVE) {
+		if (g_selCount == 2) {
+			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
+			x = PX;
+			if (x >= 2 && x <= 0x400) {
+				f = (float)x / g_8c0982c * g_8c09834;
+				if (f >= 1.0)
+					g_849830c = f;
+			}
+			if (last)
+				med_417100(CUR);
+		} else if (g_selType == 9) {
+			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
+			if (!med_401d00(PX, PY, &x, &y, &z))
+				return;
+			med_401c70(&x, &y, &z);
+			hdc = GetDC(hwnd);
+			g_selX = x - g_8c0984c;
+			g_selY = y - g_8c09850;
+			if (last) {
+				med_4196f0(CUR, 1, g_selX, g_selY, g_selZ, 1);
+				med_4198d0();
+				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+				UpdateWindow(DOCHWND(0x58));
+			}
+			ReleaseDC(hwnd, hdc);
+		} else if (g_selType == 0xb) {
+			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
+			if (!med_401d00(PX, PY, &x, &y, &z))
+				return;
+			med_401c70(&x, &y, &z);
+			g_selX = x - g_8c0984c;
+			g_selY = y - g_8c09850;
+			if (last) {
+				med_4196f0(g_5fe7e0, 1, g_selX, g_selY, g_selZ, 1);
+				med_4198d0();
+				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+				UpdateWindow(DOCHWND(0x58));
+			}
+		} else if (g_selType == 0x11) {
+			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
+			if (!med_401d00(PX, PY, &x, &y, &z))
+				return;
+			med_401c70(&x, &y, &z);
+			g_selX = x - g_8c0984c;
+			g_selY = y - g_8c09850;
+			if (last) {
+				med_4196f0(g_6b46340, 1, g_selX, g_selY, g_selZ, 1);
+				med_4198d0();
+				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
+				UpdateWindow(DOCHWND(0x58));
+			}
+		} else if (g_selType == 3 || g_selType == 4) {
+			hdc = GetDC(hwnd);
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			g_8c0983c = PX;
+			g_8c09840 = PY;
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			ReleaseDC(hwnd, hdc);
+		} else if (g_8498320 && g_selType == 0x12) {
+			hdc = GetDC(hwnd);
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			g_8c0983c = PX;
+			g_8c09840 = PY;
+			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			ReleaseDC(hwnd, hdc);
+		} else if (g_selType == 0 && g_selCount == 0) {
+			hdc = GetDC(hwnd);
+			ReleaseDC(hwnd, hdc);
+		} else if (g_selCount == 0xf) {
+			med_443bd0(hwnd, CUR, CUR->brush, PX, PY);
+			CUR->painted = 1;
+		}
+	} else if (msg == WM_LBUTTONUP) {
+		if (g_selType == 3 || g_selType == 4) {
+			hdc = GetDC(hwnd);
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			if (g_selType == 3)
+				med_401000(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 1);
+			else
+				med_401000(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			g_selType = 0;
+			ReleaseDC(hwnd, hdc);
+			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			ReleaseCapture();
+		} else if (g_8498320 && g_selType == 0x12) {
+			hdc = GetDC(hwnd);
+			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			med_401430(CUR, g_8c09844, g_8c09848, 1, g_8c0983c, g_8c09840);
+			g_selType = 0;
+			ReleaseDC(hwnd, hdc);
+			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
+			ReleaseCapture();
+		} else if (g_selCount == 0xf) {
+			g_selCount = 0;
+		}
+	} else if (msg == WM_MBUTTONUP) {
+	} else if (msg == WM_RBUTTONUP) {
+		if (g_selCount == 1) {
+			g_selCount = 0;
+			hdc = GetDC(hwnd);
+			ReleaseDC(hwnd, hdc);
+			if (!g_8498344)
+				InvalidateRect(hwnd, NULL, TRUE);
+			ReleaseCapture();
+		} else if (g_selCount == 2) {
+			g_selCount = 0;
+			hdc = GetDC(hwnd);
+			ReleaseDC(hwnd, hdc);
+			if (!g_8498344)
+				med_417100(CUR);
+			ReleaseCapture();
+		}
+	}
+}
+
 // 0x41f700
 HWND CreateCenterInfoWindow(RECT rc)
 {
@@ -599,7 +960,7 @@ LRESULT CALLBACK PageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	case WM_MBUTTONDOWN:
 	case WM_MBUTTONUP:
 	case WM_MBUTTONDBLCLK:
-		med_41e510(hwnd, msg, wParam, lParam);
+		PageMouse(hwnd, msg, wParam, lParam);
 		return 0;
 	case WM_COMMAND:
 		switch (wParam) {
