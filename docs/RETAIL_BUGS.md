@@ -873,6 +873,10 @@ Source: `src/dfbhdmed/`.
 
 * `ReadOccluders` (0x441b50, gpm.cpp) does not release its temporary
   copy of the points when the read fails (a memory leak).
+* `CModel::Load` (0x440dc0, gpm.cpp) writes the kind of the model to
+  each object before it checks the pointer of the object (the same bug
+  as the game's copy, 0x510e10). An object that did not load gives a
+  write through a null pointer.
 * `list_Rotate` (0x444670, list.c) adds a node with the data 0 when the
   list is empty.
 * `LoadEffectNames` (0x443ee0, effects.c) never releases its string list

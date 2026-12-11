@@ -33,8 +33,10 @@ extern char g_c00514[];                                     /* 0xc00514: the map
  * map of g_c00514) at the place x, z to the value; draws the window again
  * if it changes.
  * near: retail adds z to x * 0x400 before it adds map (ours adds map
- * first: tried a 2D array, a structure, and other orders of the terms);
- * retail loads hwnd after the store of the value. */
+ * first: tried a 2D array, a structure, other orders of the terms, and
+ * a local for the index); retail loads hwnd after the store of the
+ * value. "(x << 10) | z" gives retail's order of the terms and of the
+ * hwnd load, but "or" in place of "add". */
 void SetMapPoint(HWND hwnd, int map, char value, int x, int z)
 {
     int y;
@@ -53,12 +55,23 @@ void SetMapPoint(HWND hwnd, int map, char value, int x, int z)
 
 void pcx_WriteLine(HANDLE f, unsigned char *src, unsigned char *buf, unsigned int n);
 
-/* Writes the header of the PCX file of an image of width x height. */
-static __inline void pcx_WriteHeader(HANDLE f, int width, int height)
+/* 0x443c50: writes the image (8 bits, width x height) with the palette
+ * (0x300 bytes) to the PCX file name. Gives 1, or 0 if it fails.
+ * The copy p of bits and the second "written" in a block are necessary
+ * for the registers and the stack slots of retail. */
+int SavePcx(unsigned char *bits, unsigned char *pal, char *name, int width, unsigned int height)
 {
+    HANDLE f;
     PCXHEADER hdr;
     DWORD written;
+    unsigned char *buf;
+    unsigned int i;
+    unsigned char *p;
+    char c;
 
+    f = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+    if (f == INVALID_HANDLE_VALUE)
+        return 0;
     memset(&hdr, 0, sizeof(hdr));
     hdr.manufacturer = 10;
     hdr.version = 5;
@@ -67,41 +80,27 @@ static __inline void pcx_WriteHeader(HANDLE f, int width, int height)
     hdr.xmin = 0;
     hdr.ymin = 0;
     hdr.xmax = width - 1;
-    hdr.ymax = height - 1;
     hdr.hres = 0;
     hdr.vres = 0;
     hdr.planes = 1;
-    hdr.bpl = width;
     hdr.paltype = 1;
+    hdr.ymax = height - 1;
+    hdr.bpl = width;
     WriteFile(f, &hdr, sizeof(hdr), &written, 0);
-}
-
-/* 0x443c50: writes the image (8 bits, width x height) with the palette
- * (0x300 bytes) to the PCX file name. Gives 1, or 0 if it fails.
- * near: ours keeps WriteFile in ebx from the first call (retail calls
- * the first one through the import and keeps it in edi after the loop);
- * thus bits and buf have other registers. */
-int SavePcx(unsigned char *bits, unsigned char *pal, char *name, int width, unsigned int height)
-{
-    HANDLE f;
-    DWORD written;
-    unsigned char *buf;
-    unsigned int i;
-    char c;
-
-    f = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
-    if (f == INVALID_HANDLE_VALUE)
-        return 0;
-    pcx_WriteHeader(f, width, height);
+    p = bits;
     buf = (unsigned char *)malloc(PCX_BUFSIZE);
     for (i = 0; i < height; i++) {
-        pcx_WriteLine(f, bits, buf, width);
-        bits += width;
+        pcx_WriteLine(f, p, buf, width);
+        p += width;
     }
     free(buf);
-    c = 12;
-    WriteFile(f, &c, 1, &written, 0);
-    WriteFile(f, pal, 0x300, &written, 0);
+    {
+        DWORD written;
+
+        c = 12;
+        WriteFile(f, &c, 1, &written, 0);
+        WriteFile(f, pal, 0x300, &written, 0);
+    }
     CloseHandle(f);
     return 1;
 }
