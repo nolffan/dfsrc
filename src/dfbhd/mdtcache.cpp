@@ -147,7 +147,11 @@ static const D3DMATRIX s_Identity = {
     0.0f, 0.0f, 1.0f, 0.0f,
     0.0f, 0.0f, 0.0f, 1.0f
 };                                                           // 0x611dc0
-D3DCOLORVALUE g_AmbientColor;                                // 0xb80a38
+// 0xb80a38: in retail the field ambient of g_SceneLights (texcache.cpp),
+// which SetSceneLights sets; not a global of its own.
+struct SCENELIGHTS;
+extern SCENELIGHTS g_SceneLights;                            // 0xb80a10 (texcache.cpp)
+#define g_AmbientColor (*(D3DCOLORVALUE *)((char *)&g_SceneLights + 0x28)) // 0xb80a38
 
 // 0x4fd330: the states after the draw of the models: the texture stages,
 // the sources of the material colours, the light and a white material

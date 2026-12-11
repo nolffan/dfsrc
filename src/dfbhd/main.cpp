@@ -1015,7 +1015,7 @@ inline void EarlyError(int n)
     MessageBox(g_hWnd, text, g_NoText, 0);
 }
 
-#define g_a346f0 (*(int *)((char *)&g_Options + 0x538))      // 0xa346f0
+int g_a346f0;                                                // 0xa346f0, after g_Options (not in it: ResetOptions clears 0x538 bytes)
 extern "C" TOKENS Tokenize(char *line);                      // 0x4c64e0 (tokfile.cpp)
 
 // A copy of a text of at most n - 1 characters (the loop of StrCopy).
@@ -1191,7 +1191,7 @@ int GameInit(void)
     g_Sys.mapName = g_95bb24;
     g_Sys.version = g_95d3f8;
     g_Sys.unknown0c = 1;
-    *(int *)((char *)&g_Sys + 0xcc) = 1;
+    g_Timer.step = 1;           /* 0xf655ac (g_Sys + 0xcc in retail's code) */
     g_ShutDown = 0;
     sys_SetDumpFile("SYSDUMP.TXT");
     sprintf(g_95bb8c, g_626c88);

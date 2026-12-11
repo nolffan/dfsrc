@@ -10,6 +10,7 @@
 // use them inline GameText and MenuText. The name of the file is ours.
 
 #include <math.h>
+#include "dfsrc_blocks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -3201,7 +3202,11 @@ void StartMission(int restart)
     char script[0x80];
     char mus[0x100];
     char line[0x100];
-    char hdr[0x68];
+#ifdef DFSRC_MODERN
+    char hdr[0x268];    /* a MAPHEADER (docs/RETAIL_BUGS.md) */
+#else
+    char hdr[0x68];     /* retail: too small for ReadMapHeader */
+#endif
     char buf[0x100];
     char load[0x428];
 
@@ -3237,7 +3242,11 @@ void StartMission(int restart)
     SeedRandomC(0x5adeada5);
     ResetViewClip(&g_Viewport);
     if (full) {
+#ifdef DFSRC_MODERN
+        DfsrcClearBlock(0x9f52a0);  /* a block in retail (dfsrc_blocks.h) */
+#else
         memset(&g_9f52a0, 0, 0x18);
+#endif
         g_MissionFile[0] = 0;
     }
     if (g_JoyOn)
@@ -3758,8 +3767,8 @@ start:
             FreeImage(&img);
             PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
             while (!key_Any()) {
-                x = (int)(SYSF(int, 0x100) * sx);
-                z = (int)(SYSF(int, 0x104) * sy);
+                x = (int)(g_Mouse.x * sx);
+                z = (int)(g_Mouse.y * sy);
                 tick = GetTickCount();
                 text = MenuText("LoadingText", "LT_Continue");
                 Ghw_BeginScene();
@@ -3783,7 +3792,7 @@ start:
                 Ghw_EndScene();
                 Ghw_Present();
                 sys_Pump();
-                if (SYSF(int, 0x108))
+                if (g_Mouse.buttons)     /* 0xf655e8: g_Sys + 0x108 in retail's code */
                     break;
             }
             Ghw_BeginScene();

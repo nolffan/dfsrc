@@ -745,6 +745,15 @@ Sources: `src/dfbhd/`.
   and the fourth team have one colour. Probably the block was copied and
   its colour was not changed.
 
+* `StartMission` (0x4b9460): the buffer for the mission header (at
+  `ebp-0x3ec`) has 0x68 bytes, but `ReadMapHeader` (0x416b10) clears and
+  reads a full `MAPHEADER` (0x268 bytes) into it. The 0x200 bytes after
+  the buffer are the buffers `line` and `mus`, which do not hold data at
+  that time, thus retail does not fail. In our build the order of the
+  locals is different, and the write sets `full` to 0: the weapon
+  definitions are not loaded, and `EwepInit` (0x4d40c0) fails on the
+  first emplaced weapon. The modern build gives the buffer 0x268 bytes.
+
 ### Calls with other arguments than the function takes
 
 The link of our build shows calls whose callers and callee disagree; each

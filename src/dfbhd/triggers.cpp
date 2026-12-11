@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x444960..0x446c00).
 
 #include <stdio.h>
+#include "hudblock.h"
 #include <string.h>
 #include "dialog.h"
 #include "trigger.h"
@@ -368,7 +369,9 @@ void RunTriggers4(void)
 #include "session.h"
 extern struct SCRIPTSTATE g_ScriptState;                     // 0x9d84c0 (script.cpp)
 extern GROUPSTATE g_Groups[64];                              // 0x714430 (items.cpp)
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern int g_bf01c8;                                         // 0xbf01c8 (not defined yet)
+#endif
 extern int g_817644;                                         // 0x817644 (farp.cpp)
 int RadioActive(void);                                       // 0x443770 (radiomsg.cpp)
 int ObjectInArea(struct AREACOND *c);                        // 0x441250 (dlgitems.cpp)

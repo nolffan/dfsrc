@@ -11,6 +11,7 @@
 #include <ctype.h>
 #include <locale.h>
 #include "nlib.h"
+#include "dfsrc_crash.h"    /* the debug build only */
 
 /* A function of the map file: its name, its address and its object. */
 typedef struct MAPENTRY {
@@ -1162,6 +1163,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     MSG msg;
 
     __asm mov s_Esp, esp
+    DFSRC_INSTALL_CRASH_HANDLER();
     memset(&g_Sys, 0, sizeof(g_Sys));
     g_Sys.memSize = 0xf00000;
     g_Sys.tempMemSize = 0x100000;

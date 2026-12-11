@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x43d6a0..0x442130).
 
 #include <math.h>
+#include "hudblock.h"
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -138,7 +139,9 @@ extern int g_Frame;                                          // 0x9f374c
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameState;                                      // 0x9f3704
 extern int g_7fab10;                                         // 0x7fab10
+#ifndef DFSRC_MODERN  /* hudblock.h */
 extern OBJECT *g_bf01bc;                                     // 0xbf01bc
+#endif
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 extern int g_NumObjDefs;                                     // 0x87a7cc (itemdefs.cpp)

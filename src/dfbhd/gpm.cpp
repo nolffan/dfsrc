@@ -65,7 +65,10 @@ int g_VBSize;                                                // 0xd06288
 int g_IBSize;                                                // 0xd0628c
 int g_ModelCount;                                            // 0xd06060
 GHWCAPS g_ModelCaps;                                         // 0xc51888
-int g_ShaderOff[4];                                          // 0xc518d0
+// 0xc518d0: in retail the fields +0x48..+0x54 of g_ModelCaps (rangeFog,
+// vshaders, pshaders, blend), not a global of its own: 1 when the card
+// has the feature. InitGpm clears them for the flags.
+#define g_ShaderOff (&g_ModelCaps.rangeFog)                  // 0xc518d0
 int *g_ModelIds;                                             // 0xc51928
 int g_ModelMemUsed;                                          // 0xc5192c
 unsigned int g_NumModelIds;                                  // 0xc52010
