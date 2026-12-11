@@ -983,6 +983,21 @@ Source: `src/dfbhdmed/`.
 
 * `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
   fails. The find handle is not released (a handle leak).
+* `DrawItem` (0x418ef0) does not set the radius for an item of the
+  type 0x65 when the level of detail is less than 3. The visibility test
+  then uses a stack value.
+* `Map2DDrawModel` (0x41b060) does not set the kind of the model when the
+  magic is not `GPM`, `GPS` or `GPP`. The switch then uses a stack value.
+* `DrawModelLists` (0x41b420): the second loop reads the first primitive
+  of the list (`prims0`) each time, in place of the current primitive.
+* `DrawModelGpm` (0x41a110), `DrawModelGps` (0x41a630) and
+  `DrawModelGpp` (0x41ab40): in a strip (mode 1), the x value of the
+  second vertex has the wrong sign in one term
+  (`(b*c2 - a*s2)*s1 - d*c1`). The first and third vertices use
+  `-(a*s1*s2) - b*s1*c2 - d*c1`.
+* `Map2DDrawModel` gives `90 - pitch` to `DrawModelLists`, which then
+  calculates `90 - pitch` again. The model is drawn with the pitch of
+  the item, not with the pitch that the function calculates.
 
 ### The texts and the 3D view (`textbin.c`, `view3d.c`)
 

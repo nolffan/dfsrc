@@ -8237,6 +8237,7 @@ dfbhdmed.exe	sub_417ee0
 dfbhdmed.exe	sub_418010
 dfbhdmed.exe	sub_418170
 dfbhdmed.exe	sub_4184a0
+dfbhdmed.exe	sub_418ef0
 dfbhdmed.exe	sub_4196f0
 dfbhdmed.exe	sub_419820
 dfbhdmed.exe	sub_4198d0
