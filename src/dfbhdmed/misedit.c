@@ -527,7 +527,9 @@ typedef struct BOUNDS {
     int f18, f1c, f20, f24, f28;                /* +0x18 */
 } BOUNDS;
 
-/* 0x43ef50: gives 0 if a selected item goes below the sea level. */
+/* 0x43ef50: gives 0 if a selected item goes below the sea level.
+ * near: retail loads y before b->f28 (the order of the two fild and
+ * fadd); no change of the source order changes ours. */
 int SelectionAboveZero(MENTRIES *m)
 {
     int i;
@@ -543,7 +545,8 @@ int SelectionAboveZero(MENTRIES *m)
         ca = (float)cos(a);
         it = &m->items[m->sel[i]];
         sb = (float)sin(it->f1c * 0.01745328f);
-        y = it->y + med_424f90((MISTERRAIN *)m, it->x, it->z);
+        y = it->y;
+        y += med_424f90((MISTERRAIN *)m, it->x, it->z);
         model = g_8c082c0[m->items[m->sel[i]].fd8].model;
         if (model) {
             b = *(BOUNDS **)(model + 0x84);
