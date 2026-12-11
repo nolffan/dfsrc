@@ -29,6 +29,7 @@ BLOCKS = [
     (0x9f52a0, 0x18, 'StartMission'),
     (0x9f20b4, 0x28, 'ApplyGameOptions'),
     (0xb7fe60, 0x8b8, 'InitGSys'),
+    (0x9f3660, 0x28, 'the colours of the texts, a table (StartMission, overlay.cpp)'),
 ]
 MAGIC = 0x4b4c4244          # 'DBLK'
 TABLE = 'g_DfsrcBlocks'

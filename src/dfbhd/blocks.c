@@ -66,4 +66,21 @@ void DfsrcCopyBlock(unsigned long lo, const void *src, unsigned long size)
     }
 }
 
+/* our address of the retail address lo + off in the block at lo (a read
+ * of a table whose entries are separate globals in our source); a
+ * cleared dummy when no member holds it */
+void *DfsrcBlockAt(unsigned long lo, unsigned long off)
+{
+    static unsigned long dummy[4];
+    unsigned long n;
+    const unsigned long *e = DfsrcFindBlock(lo, &n);
+
+    for (; n; n--, e += 3)
+        if (lo + off >= e[0] && lo + off < e[0] + e[2])
+            return (char *)e[1] + (lo + off - e[0]);
+    DFSRC_LOG(("DfsrcBlockAt: no member at 0x%lx + 0x%lx", lo, off));
+    memset(dummy, 0, sizeof(dummy));
+    return dummy;
+}
+
 #endif /* DFSRC_MODERN */
