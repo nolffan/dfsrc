@@ -927,3 +927,22 @@ Sources: `src/dfbhdmed/`.
 
 * `ReadDirList` (0x421490) does not call `FindClose` when `AddDirEntry`
   fails. The find handle is not released (a handle leak).
+
+### `dfbhdmed.exe`: the JPEG decoder
+
+Source: `src/dfbhdmed/jpeglib.c`.
+
+* `jpg_IdctIslow` (0x48b6e0), the column pass, reads coefficient 54 in
+  place of coefficient 48 (`DCTSIZE*6`) for `z3`. The even part of each
+  column thus uses the wrong value (a small error in most images).
+* `jpg_GetDimensions` (0x48c400) and `jpg_JPGToRGB` (0x48c7d0) skip a
+  segment with `buf += seglen; seglen -= seglen; len -= seglen`. `seglen`
+  is 0 when it is taken from `len`, thus `len` does not decrease. After a
+  skipped segment the decoder can read past the end of the buffer.
+* `jpg_JPGToRGB` reads the chroma with the sampling factors of component
+  1 for both chroma components, and it crosses the block indices of the
+  chroma (the horizontal block with the row, the vertical block with the
+  column). The output is correct only when the chroma is 1x1.
+* `jpg_JPGToRGB` does not skip the segment of an APP0 marker that is not
+  "JFIF": it stops with an error. A second APP0 (for example a JFXX
+  thumbnail) thus stops the decoder.

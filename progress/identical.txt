@@ -8491,6 +8491,16 @@ dfbhdmed.exe	sub_48b340
 dfbhdmed.exe	sub_48b3b0
 dfbhdmed.exe	sub_48b3f0
 dfbhdmed.exe	sub_48b410
+dfbhdmed.exe	sub_48b540
+dfbhdmed.exe	sub_48b600
+dfbhdmed.exe	sub_48b6e0
+dfbhdmed.exe	sub_48c170
+dfbhdmed.exe	sub_48c400
+dfbhdmed.exe	sub_48c7d0
+dfbhdmed.exe	sub_48f0c0
+dfbhdmed.exe	sub_48f150
+dfbhdmed.exe	sub_48f1a0
+dfbhdmed.exe	sub_48f1f0
 dfbhdmed.exe	sub_48f200
 dfbhdmed.exe	sub_48f400
 dfbhdmed.exe	sub_48f440
