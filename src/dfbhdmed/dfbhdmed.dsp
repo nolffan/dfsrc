@@ -311,6 +311,11 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e01"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\mission.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e02"
 
