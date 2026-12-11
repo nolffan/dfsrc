@@ -315,6 +315,11 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e02"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\meddlg.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e03"
 

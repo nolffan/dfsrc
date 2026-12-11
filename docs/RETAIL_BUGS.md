@@ -822,3 +822,14 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/`.
+
+* `EditWaypointsDlgProc` (0x40e3e0), `WM_INITDIALOG`: after the loop
+  that fills the colour combo box, the dialog uses the loop counter
+  (23) as the index of the waypoint list. It thus shows the colour and
+  the flags of list 23, not of list 1 (the list that it selects).
+* `EditWaypointsDlgProc`: `IDCANCEL` also copies the controls into the
+  current waypoint list. Only `IDOK` marks the mission as changed.
