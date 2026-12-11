@@ -311,6 +311,200 @@ BOOL CALLBACK GroupsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     return FALSE;
 }
 
+/* ------------------------------------------------------------------ */
+/* A trigger of an event (dialog EVENTTRIGGERS) */
+
+/* a trigger or an action of an event */
+typedef struct MedCond {
+    unsigned int flags;                 /* trigger: 1 false, 2 or, 4 xor */
+    int type;
+    int sub;                            /* trigger: the condition; action: the subtype */
+    int values[4];
+} MedCond;
+
+/* a type of trigger or of action, with the list of its conditions */
+typedef struct MedCondType {
+    int type;                           /* -1 ends the table */
+    int *subs;                          /* -1 ends the list */
+} MedCondType;
+
+extern MedCondType g_4ab718[];          /* 0x4ab718: the trigger types */
+extern MedCond *g_8c0a208;              /* 0x8c0a208: the trigger of the dialog */
+extern int g_8c0a20c;                   /* 0x8c0a20c: 1 when the trigger dialog was cancelled */
+
+void med_4312a0(char **labels, int *values, int type, int cond, int *enable); /* 0x4312a0 */
+void med_434fd0(HWND hDlg, MedCond *trigger, int *values); /* 0x434fd0 */
+char *med_4323e0(int type);             /* 0x4323e0: the name of a trigger type */
+char *med_432d40(int type, int cond);   /* 0x432d40: the name of a trigger condition */
+void med_43eae0(HWND hCombo, int data); /* 0x43eae0: select the entry with this data */
+
+#define IDC_TRIG_TYPE           0x10cc
+#define IDC_TRIG_COND           0x10cd
+#define IDC_TRIG_TRUE           0x10ce
+#define IDC_TRIG_FALSE          0x10cf
+#define IDC_TRIG_LABEL1         0x10d0
+#define IDC_TRIG_LABEL2         0x10d1
+#define IDC_TRIG_LABEL3         0x10d2
+#define IDC_TRIG_LABEL4         0x10d3
+#define IDC_TRIG_VALUE1         0x10d4
+#define IDC_TRIG_VALUE2         0x10d5
+#define IDC_TRIG_VALUE3         0x10d6
+#define IDC_TRIG_VALUE4         0x10d7
+#define IDC_TRIG_AND            0x10d8
+#define IDC_TRIG_OR             0x10d9
+#define IDC_TRIG_XOR            0x10da
+
+int g_4bd918;                           /* 0x4bd918: the trigger type of the dialog */
+int g_4bd8c8;                           /* 0x4bd8c8: the trigger condition of the dialog */
+
+static int GetComboData(HWND hDlg, int id)
+{
+    int sel = SendMessageA(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0);
+
+    return SendMessageA(GetDlgItem(hDlg, id), CB_GETITEMDATA, sel, 0);
+}
+
+/* 0x410520 */
+BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char *labels[4];
+    int values[4];
+    int enable;
+    int *subs;
+    int sel;
+    int i;
+    HWND hCombo;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            g_8c0a20c = 1;
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            g_8c0a208->type = GetComboData(hDlg, IDC_TRIG_TYPE);
+            g_8c0a208->sub = GetComboData(hDlg, IDC_TRIG_COND);
+            if (IsDlgButtonChecked(hDlg, IDC_TRIG_TRUE) == 1)
+                g_8c0a208->flags &= ~1;
+            else
+                g_8c0a208->flags |= 1;
+            g_8c0a208->values[0] = GetComboData(hDlg, IDC_TRIG_VALUE1);
+            g_8c0a208->values[1] = GetComboData(hDlg, IDC_TRIG_VALUE2);
+            g_8c0a208->values[2] = GetComboData(hDlg, IDC_TRIG_VALUE3);
+            g_8c0a208->values[3] = GetComboData(hDlg, IDC_TRIG_VALUE4);
+            if (IsDlgButtonChecked(hDlg, IDC_TRIG_OR) == 1)
+                g_8c0a208->flags |= 2;
+            else
+                g_8c0a208->flags &= ~2;
+            if (IsDlgButtonChecked(hDlg, IDC_TRIG_XOR) == 1)
+                g_8c0a208->flags |= 4;
+            else
+                g_8c0a208->flags &= ~4;
+            g_8c0a20c = 0;
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_TRIG_TYPE:
+            sel = GetComboData(hDlg, IDC_TRIG_TYPE);
+            if (sel == g_4bd918)
+                break;
+            g_4bd918 = sel;
+            g_4bd8c8 = 0;
+            med_4312a0(labels, values, sel, 0, &enable);
+            med_434fd0(hDlg, g_8c0a208, values);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL1, labels[0]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL2, labels[1]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL3, labels[2]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL4, labels[3]);
+            for (i = 0; g_4ab718[i].type != -1; i++) {
+                if (g_4ab718[i].type == g_4bd918) {
+                    subs = g_4ab718[i].subs;
+                    break;
+                }
+            }
+            hCombo = GetDlgItem(hDlg, IDC_TRIG_COND);
+            EnableWindow(hCombo, enable);
+            SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+            for (; *subs != -1; subs++) {
+                sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432d40(g_4bd918, *subs));
+                SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
+            }
+            med_43eae0(hCombo, g_4bd8c8);
+            break;
+        case IDC_TRIG_COND:
+            sel = GetComboData(hDlg, IDC_TRIG_COND);
+            if (sel == g_4bd8c8)
+                break;
+            g_4bd8c8 = sel;
+            med_4312a0(labels, values, g_4bd918, sel, &enable);
+            med_434fd0(hDlg, g_8c0a208, values);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL1, labels[0]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL2, labels[1]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL3, labels[2]);
+            SetDlgItemTextA(hDlg, IDC_TRIG_LABEL4, labels[3]);
+            EnableWindow(GetDlgItem(hDlg, IDC_TRIG_COND), enable);
+            break;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENT_TRIGGER"));
+        SetDlgItemTextA(hDlg, 0x4ac, med_444c60("Dialog Message", "TRIGGER_TYPE"));
+        SetDlgItemTextA(hDlg, 0x4ad, med_444c60("Dialog Message", "TRIGGER_CONDITION"));
+        SetDlgItemTextA(hDlg, 0x4ab, med_444c60("Dialog Message", "TRIGGER_IF"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_TRUE, med_444c60("Dialog Message", "TRUE"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_FALSE, med_444c60("Dialog Message", "FALSE"));
+        SetDlgItemTextA(hDlg, 0x4ae, med_444c60("Dialog Message", "TRIGGER_VARIABLES"));
+        SetDlgItemTextA(hDlg, 0x4af, med_444c60("Dialog Message", "LOGIC"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_AND, med_444c60("Dialog Message", "AND"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_XOR, med_444c60("Dialog Message", "XOR"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_OR, med_444c60("Dialog Message", "OR"));
+        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowLongA(GetDlgItem(hDlg, IDC_TRIG_XOR), GWL_STYLE,
+            GetWindowLongA(GetDlgItem(hDlg, IDC_TRIG_XOR), GWL_STYLE) & ~WS_VISIBLE);
+        g_4bd918 = g_8c0a208->type;
+        g_4bd8c8 = g_8c0a208->sub;
+        hCombo = GetDlgItem(hDlg, IDC_TRIG_TYPE);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        subs = g_4ab718[0].subs;
+        for (i = 0; g_4ab718[i].type != -1; i++) {
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_4323e0(g_4ab718[i].type));
+            SendMessageA(hCombo, CB_SETITEMDATA, sel, g_4ab718[i].type);
+            if (g_4ab718[i].type == g_4bd918)
+                subs = g_4ab718[i].subs;
+        }
+        med_43eae0(hCombo, g_4bd918);
+        hCombo = GetDlgItem(hDlg, IDC_TRIG_COND);
+        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        for (; *subs != -1; subs++) {
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432d40(g_4bd918, *subs));
+            SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
+        }
+        med_43eae0(hCombo, g_4bd8c8);
+        if (g_8c0a208->flags & 1)
+            CheckRadioButton(hDlg, IDC_TRIG_TRUE, IDC_TRIG_FALSE, IDC_TRIG_FALSE);
+        else
+            CheckRadioButton(hDlg, IDC_TRIG_TRUE, IDC_TRIG_FALSE, IDC_TRIG_TRUE);
+        med_4312a0(labels, values, g_4bd918, g_4bd8c8, &enable);
+        med_434fd0(hDlg, g_8c0a208, values);
+        SetDlgItemTextA(hDlg, IDC_TRIG_LABEL1, labels[0]);
+        SetDlgItemTextA(hDlg, IDC_TRIG_LABEL2, labels[1]);
+        SetDlgItemTextA(hDlg, IDC_TRIG_LABEL3, labels[2]);
+        SetDlgItemTextA(hDlg, IDC_TRIG_LABEL4, labels[3]);
+        if (g_8c0a208->flags & 2)
+            CheckRadioButton(hDlg, IDC_TRIG_AND, IDC_TRIG_XOR, IDC_TRIG_OR);
+        else if (g_8c0a208->flags & 4)
+            CheckRadioButton(hDlg, IDC_TRIG_AND, IDC_TRIG_XOR, IDC_TRIG_XOR);
+        else
+            CheckRadioButton(hDlg, IDC_TRIG_AND, IDC_TRIG_XOR, IDC_TRIG_AND);
+        hCombo = GetDlgItem(hDlg, IDC_TRIG_COND);
+        EnableWindow(hCombo, enable);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 /* 0x413fd0 */
 BOOL CALLBACK AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
