@@ -2536,6 +2536,30 @@ file.
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
+### Facts from the mission editor (`dfbhdmed.exe`)
+
+* The editor's own files compile with `# SUBTRACT CPP /Oy- /Ob2`: there is
+  no frame pointer, and `/Ob1` is used. A `static` helper that retail
+  inlines must then be `static __inline`.
+* Two `case` labels with the same tail: VC6 joins the tails. The order of
+  the labels in the source changes which tail stays. Put `IDOK` before
+  `IDCANCEL` to get the `IDCANCEL` code first.
+* `CheckRadioButton(..., c ? A : B)` and `EnableWindow(h, g ? TRUE : FALSE)`
+  give arithmetic (`setne`). Retail has an `if`/`else` with two full calls.
+  The same applies to a `?:` argument that contains a call: retail pushes
+  the value in each branch, which comes from an `if`/`else` with two calls.
+* `idx = SendMessage(..., CB_GETCURSEL ...)` as a separate statement gives
+  the value in `eax` after the call. A nested call as the argument pushes
+  the constant arguments first.
+* A `for` loop that prints `i + 1` is changed by VC6 to a counter that
+  starts at 1. Compare with `i < n`, not with the counter.
+* `x--` and `x++` give `dec` and `inc`; `x = y - 1` does not.
+* Use `unsigned` for flag words: the shifts are then `shr`, not `sar`.
+* A pointer to a field of the current document (`&DOC.items[i].event`)
+  makes VC6 read `g_849833c` again in each pass of the loop.
+* The string literals are `/Gf` COMDATs that the linker pools across
+  objects. Their order does not show the file boundaries.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

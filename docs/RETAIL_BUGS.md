@@ -822,3 +822,12 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+* `EventTriggerDlgProc` (0x410520) and `EventActionDlgProc` (0x410d30)
+  look for the type of the trigger or action in a table. When the type is
+  not in the table, the pointer to the subtypes is not set. The code then
+  uses the stack slot of `hDlg` as that pointer.
+* `TerrainTileDlgProc` (0x414830) puts only 31 of the 32 layers in the
+  layer list. The terrain tiles cannot go to layer 32 from this dialog.
