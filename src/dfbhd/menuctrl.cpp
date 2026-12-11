@@ -152,7 +152,7 @@ void SaveGClip(void);                                        // 0x4f9d40
 void FlushObjects(void);                                     // 0x4f9e40
 void DrawModels(MENUGMODEL *model, MENUFMATRIX *m);           // 0x4ffb20
 void DrawModels2(MENUGMODEL *model, MENUFMATRIX *m);          // 0x4ffba0
-extern unsigned int g_Unknownf655a8;                         // 0xf655a8: a time (not defined yet)
+#define g_Unknownf655a8 ((unsigned int)g_Timer.ticks)        // 0xf655a8, g_Timer.ticks (nlib.h)
 }
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0

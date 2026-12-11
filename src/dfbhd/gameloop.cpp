@@ -3767,8 +3767,8 @@ start:
             FreeImage(&img);
             PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
             while (!key_Any()) {
-                x = (int)(SYSF(int, 0x100) * sx);
-                z = (int)(SYSF(int, 0x104) * sy);
+                x = (int)(g_Mouse.x * sx);
+                z = (int)(g_Mouse.y * sy);
                 tick = GetTickCount();
                 text = MenuText("LoadingText", "LT_Continue");
                 Ghw_BeginScene();
@@ -3792,7 +3792,7 @@ start:
                 Ghw_EndScene();
                 Ghw_Present();
                 sys_Pump();
-                if (SYSF(int, 0x108))
+                if (g_Mouse.buttons)     /* 0xf655e8: g_Sys + 0x108 in retail's code */
                     break;
             }
             Ghw_BeginScene();

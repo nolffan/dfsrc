@@ -27,8 +27,9 @@ click 511 660
 wait 10
 shot load1
 wait 20
-shot load2
-wait 30
+shot brief
+click 511 741
+wait 20
 shot game1
-wait 30
+wait 20
 shot game2
