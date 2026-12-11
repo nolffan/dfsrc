@@ -2769,6 +2769,30 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * `if (color == 0) pen = CreatePen(..a..); else pen = CreatePen(..b..);`
   gives one call with the two pushes of the colour in the branches
   (the tail merge), as retail (`DrawXorRect`, 0x417ba0).
+* (w05) `a = b = c = d = 100;` stores `d` first and `a` last. Retail's
+  stores in the field order come from four statements; VC6 then keeps
+  the constant in a register (`InitItem`, 0x43e510).
+* (w05) `m->items[n].extra_val[0]` (an `int` array element of an item)
+  as the argument of an `unsigned char` parameter gives retail's index
+  form `(n + 0xea7f) * 0x5f` with a zero displacement: VC6 folds the
+  offset of the field into the index. A `char` field at the same offset
+  gives the address of the item and a displacement (`AddItem`,
+  0x43e260).
+* (w05) Two cases with the same tail: `case 19: A; B; break; case 1: B;
+  break;` gives retail's label of case 1 inside the code of case 19
+  (after the reload of the switch value). A fall-through (`case 19: A;
+  case 1: B;`) puts the label before the reload (`RelinkItem`,
+  0x43f760).
+* (w05) VC6 joins two cases with the same body into one entry of the
+  jump table. Retail's two entries with the same code at the end come
+  from a fall-through: `case 44: A; /* no break */ case 46: B;`
+  (`RelinkItem`).
+* (w05) `switch (LOWORD(wp)) { case IDOK: ... }` gives `and $0xffff;
+  dec; jne`; `if (LOWORD(wp) != IDOK)` gives `cmpw $1` (dfbhdmed
+  0x43fae0).
+* (w05) Retail inlines `MedSelectItem` and `MedDeselectItem` (mission.c)
+  into misedit.c: the two files are one original file. A `static
+  __inline` copy in misedit.c gives the same code (0x43fae0).
 
 ## The translation units
 

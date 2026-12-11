@@ -7,6 +7,7 @@
 
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
@@ -39,7 +40,26 @@ typedef struct MITEM {
     int y;                                      /* +0x14 */
     int f18;                                    /* +0x18: an angle (degrees) */
     int f1c;                                    /* +0x1c: an angle (degrees) */
-    char unknown20[0xcb - 0x20];
+    int unknown20;
+    int team;                                   /* +0x24 */
+    char unknown28[0x50 - 0x28];
+    int wpdistance;                             /* +0x50 */
+    int fov;                                    /* +0x54 */
+    int unknown58;
+    int obliqueness;                            /* +0x5c */
+    int movetimer;                              /* +0x60 */
+    int crouchtimer;                            /* +0x64 */
+    int shoottimer;                             /* +0x68 */
+    int attention;                              /* +0x6c */
+    int advancetimer;                           /* +0x70 */
+    int waccuracy1;                             /* +0x74 */
+    int waccuracy2;                             /* +0x78 */
+    int perception2;                            /* +0x7c */
+    int perfectionist2;                         /* +0x80 */
+    int max_attack_distance;                    /* +0x84 */
+    int edistance0;                             /* +0x88 */
+    int edistance1;                             /* +0x8c */
+    char unknown90[0xcb - 0x90];
     char blink1;                                /* +0xcb: a blink group */
     char blink2;                                /* +0xcc: a blink group */
     char unknowncd[0xd8 - 0xcd];
@@ -48,15 +68,15 @@ typedef struct MITEM {
     unsigned short fe0;                         /* +0xe0 */
     short unknowne2;
     int flags;                                  /* +0xe4, 2: selected */
-    char unknowne8[0x108 - 0xe8];
-    int f108;                                   /* +0x108 */
-    char unknown10c[0x128 - 0x10c];
+    char unknowne8[0x104 - 0xe8];
+    int extra_val[9];                           /* +0x104: [0] the rotation of a tile, [1] the tile */
     int f128;                                   /* +0x128: a height */
-    char unknown12c[0x13c - 0x12c];
+    char aitext[0x13c - 0x12c];                 /* +0x12c: the AI text file */
     int order;                                  /* +0x13c: the new id (RenumberItems) */
-    char unknown140[0x168 - 0x140];
+    char gen_string[0x164 - 0x140];             /* +0x140 */
+    int unknown164;
     int onground;                               /* +0x168: the height follows the ground */
-    char unknown16c[0x170 - 0x16c];
+    int wp_adv_trigger;                         /* +0x16c */
     int link;                                   /* +0x170: the id of a linked item */
     char unknown174[0x17c - 0x174];
 } MITEM;
@@ -83,11 +103,30 @@ extern MISTERRAIN g_38a25a0[];                              /* 0x38a25a0 */
 
 /* An object definition (0x358 bytes; g_8c082c0 points to them). */
 typedef struct OBJDEF {
-    char unknown000[0x9c];
+    char name[0x20];                            /* +0x00 */
+    int id;                                     /* +0x20: the type id */
+    unsigned char flags;                        /* +0x24: 1, 2: the team */
+    char unknown025[0x28 - 0x25];
+    int itemclass;                              /* +0x28 */
+    char unknown02c[0x9c - 0x2c];
     void *model;                                /* +0x9c */
     char unknown0a0[0x358 - 0xa0];
 } OBJDEF;
 extern OBJDEF *g_8c082c0;                                   /* 0x8c082c0: the object definitions */
+extern int g_8c082c4;                                       /* 0x8c082c4: the number of the object definitions */
+
+/* The second array of the definitions (0x94 bytes; g_8c082b0). */
+typedef struct OBJNAME {
+    char name[0x60];                            /* +0x00 */
+    char aitext[0x20];                          /* +0x60: the default AI text file */
+    int variants;                               /* +0x80 */
+    int max_attack_distance;                    /* +0x84 */
+    int edistance1;                             /* +0x88 */
+    int edistance0;                             /* +0x8c */
+    int advancetimer;                           /* +0x90 */
+} OBJNAME;
+extern OBJNAME *g_8c082b0;                                  /* 0x8c082b0 */
+int med_423a70(int type);                                   /* 0x423a70: the definition of a type id */
 
 /* A user point of a model. */
 typedef struct USERPOINT {
@@ -98,7 +137,7 @@ USERPOINT *FindUserPoint(void *model, char *name);          /* 0x443b70 (gpm.cpp
 int med_401d00(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
 
 int med_424f90(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
-int med_4255f0(int a, int b, int c, int d, int e, int f);   /* 0x4255f0 */
+int med_4255f0(int tm, int tile, int x, int y, unsigned char rot, unsigned short layer); /* 0x4255f0 (maptile.c) */
 
 char *med_425ae0(void);                                     /* 0x425ae0: the state of the editor */
 extern int g_849833c;                                       /* 0x849833c: the index of the current mission */
@@ -203,10 +242,7 @@ next:;
 }
 
 /* 0x43e260: adds a copy of the item (with a new id) to the mission;
- * gives its index, or -1 if there is no place.
- * near: retail saves edi only around the copy and clears the low word
- * of x through esi; it addresses the byte of the id as
- * (numitems + 0xea7f) * 0x17c (ours from the address of the item). */
+ * gives its index, or -1 if there is no place. */
 int AddItem(MENTRIES *m, MITEM *it, int place)
 {
     int i, max;
@@ -224,11 +260,11 @@ int AddItem(MENTRIES *m, MITEM *it, int place)
     if (place && m->items[m->numitems].type == 0x65 && m->items[m->numitems].f00 >= 3) {
         m->items[m->numitems].z &= 0xffff0000;
         m->items[m->numitems].x &= 0xffff0000;
-        m->items[m->numitems].f108 = med_4255f0(((int *)(med_425ae0() + 0x76cb78))[g_849833c],
+        m->items[m->numitems].extra_val[1] = med_4255f0(((int *)(med_425ae0() + 0x76cb78))[g_849833c],
                                                 m->items[m->numitems].f00 - 3,
                                                 m->items[m->numitems].x,
                                                 m->items[m->numitems].z,
-                                                *(unsigned char *)&m->items[m->numitems].id,
+                                                m->items[m->numitems].extra_val[0],
                                                 m->items[m->numitems].fe0);
     }
     m->numitems++;
@@ -271,6 +307,49 @@ int NextItemId(MENTRIES *m)
             max = m->items[i].id;
     }
     return max + 1;
+}
+
+void SetExtension(char *name, char *ext);                   /* 0x444f70 */
+int file_Exists(char *name);                                /* 0x48fd40 */
+
+/* 0x43e510: sets the defaults of a new item from its definition. */
+void InitItem(MITEM *it)
+{
+    char name[256];
+    int d;
+
+    d = med_423a70(it->f00);
+    it->fd8 = d;
+    it->type = g_8c082c0[d].itemclass;
+    it->waccuracy1 = 100;
+    it->waccuracy2 = 100;
+    it->perception2 = 100;
+    it->perfectionist2 = 100;
+    it->max_attack_distance = g_8c082b0[d].max_attack_distance;
+    it->edistance0 = g_8c082b0[d].edistance0;
+    it->edistance1 = g_8c082b0[d].edistance1;
+    it->obliqueness = 15;
+    it->movetimer = 0;
+    it->crouchtimer = 3;
+    it->shoottimer = 5;
+    it->attention = 30;
+    it->advancetimer = g_8c082b0[d].advancetimer;
+    it->fov = 180;
+    it->aitext[0] = 0;
+    if (g_8c082b0[d].aitext[0]) {
+        strcpy(name, g_8c082b0[d].aitext);
+        SetExtension(name, "aip");
+        if (file_Exists(name))
+            strcpy(it->aitext, g_8c082b0[d].aitext);
+    }
+    strcpy(it->gen_string, "null");
+    it->wpdistance = 10;
+    it->team = 0;
+    if (g_8c082c0[d].flags & 1)
+        it->team = 1;
+    if (g_8c082c0[d].flags & 2)
+        it->team = 2;
+    it->wp_adv_trigger = -1;
 }
 
 char *med_444c60(char *section, char *key);                 /* 0x444c60: a text of the text file */
@@ -495,9 +574,7 @@ typedef struct PARSEITEM {
     char *value;                                /* +0x08 */
 } PARSEITEM;
 
-void SetExtension(char *name, char *ext);                   /* 0x444f70 */
 int ParseFile(char *name, int (*fn)(PARSEITEM *), int key); /* 0x444ff0 */
-int file_Exists(char *name);                                /* 0x48fd40 */
 
 #define ENVNAME(m) ((char *)(m) + 0x194fa68)
 
@@ -592,7 +669,7 @@ void AddItemMoved(MENTRIES *m, MITEM *src, int dx, int dz, int dy, int ground)
 }
 
 int ItemIsUsed(MENTRIES *m, MITEM *it);
-void med_43f760(MENTRIES *m, MITEM *it);
+void RelinkItem(MENTRIES *m, MITEM *it);
 
 /* 0x43f170: gives new ids to the items, in the order of their types
  * (3, 1, 6 and 10, 7, 5, then the others; first the items that
@@ -652,7 +729,7 @@ void RenumberItems(MENTRIES *m)
             m->items[i].order = ++k;
     }
     for (i = 0; i < m->numitems; i++) {
-        med_43f760(m, &m->items[i]);
+        RelinkItem(m, &m->items[i]);
         if (m->items[i].link) {
             for (j = 0; j < m->numitems; j++) {
                 if (m->items[j].id == m->items[i].link && m->items[j].order)
@@ -750,14 +827,216 @@ int ItemIsUsed(MENTRIES *m, MITEM *it)
     return 0;
 }
 
+/* The flags of the second word of a record: the fields that
+ * RelinkItem has already changed. */
+#define RF_3 0x80000000
+#define RF_4 0x40000000
+#define RF_5 0x20000000
+
+#define RELINK(r, f, k)                                 \
+    if (!((r)[1] & (f)) && (r)[k] == it->id) {          \
+        (r)[1] |= (f);                                  \
+        (r)[k] = it->order;                             \
+    }
+
+#define RELINK5(r)                                                      \
+    if (!((r)[1] & RF_5) && (r)[4] == 0x7d && (r)[5] == it->id) {       \
+        (r)[1] |= RF_5;                                                 \
+        (r)[5] = it->order;                                             \
+    }
+
+/* 0x43f760: changes the id of the item to its new id (order) in the
+ * records of the entries of the mission. A flag in the second word of
+ * the record marks each changed field: it is not changed again. */
+void RelinkItem(MENTRIES *m, MITEM *it)
+{
+    int i, j;
+
+    for (i = 0; i < m->count; i++) {
+        for (j = 0; j < m->e[i].num1; j++) {
+            switch (R1[1] & 0xfffffff) {
+            case 1:
+                if (R1[2] >= 15 && R1[2] <= 17)
+                    RELINK(R1, RF_4, 4)
+                break;
+            case 2:
+                switch (R1[2]) {
+                case 1: case 2: case 3: case 4: case 5: case 6: case 7:
+                case 8: case 9: case 10: case 11: case 12: case 13: case 14:
+                    RELINK(R1, RF_3, 3)
+                    break;
+                case 15: case 16: case 17:
+                    RELINK(R1, RF_3, 3)
+                    RELINK(R1, RF_4, 4)
+                    break;
+                }
+                break;
+            }
+        }
+        for (j = 0; j < m->e[i].num2; j++) {
+            switch (R2[1] & 0xfffffff) {
+            case 19:
+                RELINK(R2, RF_3, 3)
+                RELINK5(R2)
+                break;
+            case 1:
+                RELINK5(R2)
+                break;
+            case 21:
+                if (R2[2] == 0x1f || R2[2] == 0x2c) {
+                    RELINK(R2, RF_3, 3)
+                    RELINK(R2, RF_4, 4)
+                } else
+                    RELINK(R2, RF_3, 3)
+                break;
+            case 3:
+                if (R2[2] == 0x1f || R2[2] == 0x2c)
+                    RELINK(R2, RF_4, 4)
+                break;
+            case 39:
+                if (R2[2] > 0 && R2[2] <= 3)
+                    RELINK(R2, RF_3, 3)
+                break;
+            case 20: case 22: case 23: case 24: case 25: case 26:
+            case 33: case 37:
+                RELINK(R2, RF_3, 3)
+                break;
+            case 42: case 43:
+                RELINK(R2, RF_3, 3)
+                RELINK(R2, RF_4, 4)
+                break;
+            case 44: case 45:
+                RELINK(R2, RF_3, 3)
+                /* no break */
+            case 46: case 47:
+                RELINK(R2, RF_4, 4)
+                break;
+            }
+        }
+    }
+}
+
+#undef RELINK
+#undef RELINK5
 #undef R1
 #undef R2
 
-BOOL CALLBACK med_43fae0(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);   /* 0x43fae0: the dialog procedure (not written) */
+int med_43ce10(MENTRIES *m, int type, int x, int z, int y);  /* 0x43ce10 (mission.c): adds an item */
+void med_42ee60(char *app);                                 /* 0x42ee60 */
+void med_42b0c0(void);                                      /* 0x42b0c0 */
+
+/* Copies of MedSelectItem (0x43d280) and MedDeselectItem (0x43d2e0)
+ * of mission.c: retail inlines them in the same file. */
+static __inline int SelectItem(MENTRIES *m, int item)
+{
+    int i;
+
+    for (i = 0; i < m->numsel; i++)
+        if (m->sel[i] == item)
+            return 0;
+    if (item < m->numitems) {
+        m->sel[m->numsel] = item;
+        m->numsel++;
+        return 1;
+    }
+    return 0;
+}
+
+static __inline int DeselectItem(MENTRIES *m, int item)
+{
+    int i, j;
+
+    for (i = 0; i < m->numsel; i++) {
+        if (m->sel[i] == item) {
+            for (j = i; j < m->numsel; j++)
+                m->sel[j] = m->sel[j + 1];
+            m->numsel--;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+#define IDC_OBJECTS 1001
+#define IDC_REPLACEMENTS 1002
+
+static MENTRIES *s_switchmis;                               /* 0x5686a4 */
+
+/* 0x43fae0: the procedure of the dialog 101 ("Mis Object Switcher"):
+ * replaces each item of the type of the list "Objects" with one item of
+ * each type selected in the list "Replacements". */
+BOOL CALLBACK ObjectSwitcherDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    char text[256];
+    int i, k, idx, n, type, *types;
+
+    switch (msg) {
+    case WM_INITDIALOG:
+        s_switchmis = (MENTRIES *)lp;
+        for (i = 0; i < s_switchmis->numitems - 1; i++) {
+            if (s_switchmis->sel[i]) {
+                sprintf(text, "%s", g_8c082c0[med_423a70(s_switchmis->items[i].f00)].name);
+                idx = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_ADDSTRING, 0, (LPARAM)text);
+                SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_SETITEMDATA, idx, s_switchmis->items[i].f00);
+            }
+        }
+        for (i = 0; i < g_8c082c4; i++) {
+            if (strlen(g_8c082c0[i].name)) {
+                sprintf(text, "%s", g_8c082c0[i].name);
+                idx = SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_ADDSTRING, 0, (LPARAM)text);
+                SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_SETITEMDATA, idx, g_8c082c0[i].id);
+            }
+        }
+        return TRUE;
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDOK:
+            idx = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_GETCURSEL, 0, 0);
+            type = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_GETITEMDATA, idx, 0);
+            n = SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_GETSELCOUNT, 0, 0);
+            types = (int *)malloc(n * sizeof(int));
+            SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_GETSELITEMS, n, (LPARAM)types);
+            for (i = 0; i < s_switchmis->numitems - 1; i++) {
+                if (s_switchmis->items[i].f00 == type && s_switchmis->sel[i]) {
+                    DeselectItem(s_switchmis, i);
+                    for (k = 0; k < n; k++) {
+                        idx = SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_GETITEMDATA, types[k], 0);
+                        idx = med_43ce10(s_switchmis, idx, s_switchmis->items[i].x, s_switchmis->items[i].z,
+                                         s_switchmis->items[i].y);
+                        SelectItem(s_switchmis, idx);
+                    }
+                }
+            }
+            med_42ee60(med_425ae0());
+            free(types);
+            med_42b0c0();
+            SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_RESETCONTENT, 0, 0);
+            SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_RESETCONTENT, 0, 0);
+            for (i = 0; i < s_switchmis->numitems - 1; i++) {
+                sprintf(text, "%s", g_8c082c0[med_423a70(s_switchmis->items[i].f00)].name);
+                idx = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_ADDSTRING, 0, (LPARAM)text);
+                SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_SETITEMDATA, idx, s_switchmis->items[i].f00);
+            }
+            for (i = 0; i < g_8c082c4; i++) {
+                if (strlen(g_8c082c0[i].name)) {
+                    sprintf(text, "%s", g_8c082c0[i].name);
+                    idx = SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_ADDSTRING, 0, (LPARAM)text);
+                    SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_SETITEMDATA, idx, g_8c082c0[i].id);
+                }
+            }
+            break;
+        }
+        break;
+    case WM_CLOSE:
+        EndDialog(hwnd, 0);
+        break;
+    }
+    return FALSE;
+}
 
 /* 0x4400a0: opens the dialog 0x65 (its procedure is med_43fae0). */
 int OpenDialog65(LPARAM param)
 {
     return DialogBoxParamA(*(HINSTANCE *)(med_425ae0() + 0x18), MAKEINTRESOURCE(0x65),
-                           *(HWND *)(med_425ae0() + 0x20), med_43fae0, param);
+                           *(HWND *)(med_425ae0() + 0x20), ObjectSwitcherDlgProc, param);
 }
