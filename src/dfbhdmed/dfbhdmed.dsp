@@ -100,22 +100,17 @@ SOURCE=..\dfbhd\sndtrig.c
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\fastmem.c
+SOURCE=.\memmgr.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\memmgr.c
+SOURCE=.\file.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\file.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\textmgr.c
+SOURCE=.\textmgr.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
@@ -155,8 +150,8 @@ SOURCE=..\dfbhd\reverb.c
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\pff.c
-# SUBTRACT CPP /Oy-
+SOURCE=.\pff.c
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
@@ -255,7 +250,7 @@ SOURCE=..\dfbhd\glib.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\gsnap.cpp
+SOURCE=.\gsnap.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File
 # Begin Source File
@@ -265,7 +260,7 @@ SOURCE=..\dfbhd\gversion.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\gimage.cpp
+SOURCE=.\gimage.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File
 # Begin Source File
@@ -280,12 +275,12 @@ SOURCE=..\dfbhd\gsysinfo.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\gdevice.cpp
+SOURCE=.\gdevice.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\gpermute.cpp
+SOURCE=.\gpermute.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File
 # Begin Source File
@@ -295,7 +290,7 @@ SOURCE=..\dfbhd\gtarget.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\gtexture.cpp
+SOURCE=.\gtexture.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File
 # Begin Source File
