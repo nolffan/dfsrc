@@ -976,7 +976,7 @@ extern float g_MnuScaleX;                                          /* 0xf663ac, 
 extern float g_MnuScaleY;                                          /* 0xf663b0, height / 600 */
 extern int g_MnuFrames;                                            /* 0xf66300 */
 extern int g_MnuDraws;                                             /* 0xf663b4 */
-extern int g_MnuGhwState[0x20];                                    /* 0xf66320 */
+extern int g_MnuGhwState[0x21];                                    /* 0xf66320, a GHWCAPS */
 extern char g_SndFile[32];                                         /* 0xf66180 */
 extern char g_SndStart[32];                                        /* 0xf66160 */
 extern char g_SndDown[32];                                         /* 0xf662c0 */

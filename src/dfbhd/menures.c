@@ -23,7 +23,10 @@ float g_MouseScaleY;
 int g_MnuFrames;
 int g_MnuDraws;
 int g_ScreenChanged;
-int g_MnuGhwState[0x20];
+/* the GHWCAPS of the device (0x84 bytes, glib.h), which g_MnuGhw.fn[4]
+ * copies in mnu_Init: 0x21 ints. With 0x20, the last one was written on
+ * the next common (g_MnuScaleY in our link), and the menus drew nothing. */
+int g_MnuGhwState[0x21];
 char g_SndFile[32];
 char g_SndStart[32];
 char g_SndDown[32];

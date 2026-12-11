@@ -440,7 +440,7 @@ void DrawTextAt3(GAMEFONT *font, int x, int y, char *text, int color, int flags)
     DrawFontText3(font, x, y, text, color, flags);
 }
 
-float g_TextZ;                                               // 0x64b438
+float g_TextZ = 0.5f;                                        // 0x64b438
 
 // Not inlined into DrawTextAt (see docs/DFBHD.md: the functions that are
 // defined after their caller).
