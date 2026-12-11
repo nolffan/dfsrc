@@ -328,6 +328,11 @@ SOURCE=..\dfbhd\gateapi.c
 SOURCE=.\map2d.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
+# Begin Source File
+
+SOURCE=.\fileio.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e05"
 

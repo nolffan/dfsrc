@@ -9,6 +9,8 @@
 #include <windows.h>
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
 /* The pixel buffer of the 2D map (at 0x75417c in the document). */
 typedef struct MedBitmap {
@@ -26,6 +28,8 @@ char *med_425ae0(void); // 0x425ae0 (e06): returns the document (0x8498380)
 void med_424f80(char *doc); // 0x424f80 (e05)
 void *med_425730(void *list, int i); // 0x425730 (e05): the tile manager, item i of a list
 void med_41e460(void); // 0x41e460 (e05)
+char *med_444c60(char *section, char *key); // 0x444c60 (e11): a text of the text file
+void med_424fb0(int *a, int *b); // 0x424fb0 (e05)
 void med_446550(float *v, float x, float y, float z); // 0x446550 (e12): sets a vector
 void med_4465a0(float *a, float *b, float *out); // 0x4465a0 (e12): out = a - b
 
@@ -36,6 +40,9 @@ extern int g_8498310; // 0x8498310: the position of the 2D view (x, y, z)
 extern int g_8498314; // 0x8498314
 extern int g_8498318; // 0x8498318
 extern int g_849831c; // 0x849831c
+extern int g_8498320; // 0x8498320: insert mode
+extern int g_8498324; // 0x8498324: paint mode
+extern int g_8498328; // 0x8498328: depth pixel mode
 extern int g_8498330; // 0x8498330: show the grid
 extern int g_8498338; // 0x8498338: the size of a grid square
 extern int g_849833c; // 0x849833c: the current layer set
@@ -72,15 +79,16 @@ void DrawBounds(void);
 void med_419ba0(char *doc);
 void med_419e40(char *doc);
 void med_419f70(char *doc);
-int med_419820(char *doc, int i);
+int IsItemVisible(char *doc, int i);
 void med_418ef0(char *doc, int i, int sel);
 void med_4196f0(char *doc, int a, int b, int c, int d, int e);
-void med_4198d0(void);
+void BlitMap(void);
 void med_41b7a0(void *list, int i);
 
 #define SWAP(a, b) { a ^= b; b ^= a; a ^= b; }
 
 /* 0x416df0 */
+/* near: retail keeps code1 in a stack slot as well as in edx */
 void DrawMapLine(int x0, int y0, int x1, int y1, int color, int color2)
 {
     MedBitmap *bmp;
@@ -232,13 +240,13 @@ void DrawMap(char *doc)
     for (i = 0; i < *(int *)(doc + 0x15c137c); i++) {
         item = doc + 0x15c1380 + i * 0x17c;
         if (*(int *)(item + 8) != 0x65 || *(int *)item < 3) {
-            if (med_419820(doc, i))
+            if (IsItemVisible(doc, i))
                 med_418ef0(doc, i, 0);
         }
     }
     med_4196f0(doc, 1, 0, 0, 0, 1);
     med_41e460();
-    med_4198d0();
+    BlitMap();
 }
 
 /* 0x417260 */
@@ -322,6 +330,7 @@ void SetupView(void)
 }
 
 /* 0x417710 */
+/* near: as DrawMapLine, the stack slot of code1 */
 void DrawSolidLine(int x0, int y0, int x1, int y1, int color)
 {
     int xmax, ymax;
@@ -452,6 +461,7 @@ void DrawBounds(void)
 }
 
 /* 0x417ba0 */
+/* near: retail saves the registers before the test of color (shrink-wrap) */
 void DrawXorRect(HDC hdc, int x0, int y0, int x1, int y1, int color)
 {
     HPEN pen;
@@ -473,6 +483,7 @@ void DrawXorRect(HDC hdc, int x0, int y0, int x1, int y1, int color)
 }
 
 /* 0x417c40 */
+/* near: as DrawXorRect, and FP order in the loop */
 void DrawXorEllipse(HDC hdc, int x0, int y0, int x1, int y1, int color)
 {
     HPEN pen;
@@ -646,6 +657,7 @@ void DrawIconArrow(int x, int y, int angle, float size, int color)
 }
 
 /* 0x418350 */
+/* near: retail loads t first for -(t * v) (flds t; fmul st1) */
 void DrawIconTriangle(int x, int y, int angle, float size, int color)
 {
     float c, s, v; float t;
@@ -744,4 +756,441 @@ void DrawIconCircle(int x, int y, int angle, float size, int color)
         a += 10;
     }
     DrawLine3(&out[35].x, &out[0].x, color);
+}
+
+/* 0x418960 */
+/* near: the arc loop computes cos late (retail stores cos before sin) */
+void DrawIconSquareCone(int x, int y, int angle, float size, int color, int fov)
+{
+    float c, s, fx, fy;
+    MedVec pts[45], out[45];
+    double r;
+    int i, n, a, a1, a2, half;
+
+    r = (90 - angle) * (3.14159 / 180.0);
+    size = (float)(size * 256.0);
+    pts[0].x = 0.0f;
+    pts[0].y = 0.0f;
+    pts[1].x = (float)(size * 1.3);
+    pts[1].y = 0.0f;
+    pts[2].x = size;
+    pts[2].y = 0.0f;
+    pts[3].x = 0.0f;
+    pts[3].y = size;
+    pts[4].x = -size;
+    pts[4].y = 0.0f;
+    pts[5].x = 0.0f;
+    pts[5].y = -size;
+    c = (float)cos(r);
+    s = (float)sin(r);
+    fx = (float)x;
+    fy = (float)y;
+    for (i = 0; i < 6; i++) {
+        out[i].x = c * pts[i].x - s * pts[i].y + fx;
+        out[i].y = c * pts[i].y + s * pts[i].x + fy;
+    }
+    DrawLine3(&out[0].x, &out[1].x, color);
+    DrawLine3(&out[2].x, &out[3].x, color);
+    DrawLine3(&out[3].x, &out[4].x, color);
+    DrawLine3(&out[4].x, &out[5].x, color);
+    DrawLine3(&out[5].x, &out[2].x, color);
+    if (fov) {
+        half = fov / 2;
+        a1 = 90 - half - angle;
+        a2 = half - angle + 90;
+        n = 1;
+        for (a = a1; a < a2; a += 10) {
+            r = a * (3.14159 / 180.0);
+            c = (float)cos(r);
+            s = (float)sin(r);
+            pts[n].x = size * 8.0f;
+            pts[n].y = 0.0f;
+            out[n].x = c * pts[n].x + fx;
+            out[n].y = s * pts[n].x + fy;
+            n++;
+        }
+        r = a2 * (3.14159 / 180.0);
+        c = (float)cos(r);
+        s = (float)sin(r);
+        pts[n].x = size * 8.0f;
+        pts[n].y = 0.0f;
+        out[n].x = c * pts[n].x + fx;
+        out[n].y = s * pts[n].x + fy;
+        for (i = 1; i <= n; i++)
+            DrawLine3(&out[i - 1].x, &out[i].x, color);
+        DrawLine3(&out[0].x, &out[n].x, color);
+    }
+}
+
+/* 0x418c30 */
+/* near: the arc loop computes cos late (retail stores cos before sin) */
+void DrawIconCone(int x, int y, int angle, float size, int color, int fov)
+{
+    float c, s, fx, fy;
+    MedVec pts[45], out[45];
+    double r;
+    int i, n, a, a1, a2, half;
+
+    r = (90 - angle) * (3.14159 / 180.0);
+    pts[0].x = 0.0f;
+    pts[0].y = 0.0f;
+    pts[1].x = 332.8f;
+    pts[1].y = 0.0f;
+    pts[2].x = 256.0f;
+    pts[2].y = 0.0f;
+    pts[3].x = 0.0f;
+    pts[3].y = 256.0f;
+    pts[4].x = -256.0f;
+    pts[4].y = 0.0f;
+    pts[5].x = 0.0f;
+    pts[5].y = -256.0f;
+    c = (float)cos(r);
+    s = (float)sin(r);
+    fx = (float)x;
+    fy = (float)y;
+    for (i = 0; i < 6; i++) {
+        out[i].x = (float)((c * pts[i].x - s * pts[i].y) * 0.5468 + fx);
+        out[i].y = (float)((s * pts[i].x + c * pts[i].y) * 0.5468 + fy);
+    }
+    DrawLine3(&out[0].x, &out[1].x, color);
+    DrawLine3(&out[2].x, &out[3].x, color);
+    DrawLine3(&out[3].x, &out[4].x, color);
+    DrawLine3(&out[4].x, &out[5].x, color);
+    DrawLine3(&out[5].x, &out[2].x, color);
+    if (fov) {
+        half = fov / 2;
+        a1 = 90 - half - angle;
+        a2 = half - angle + 90;
+        n = 1;
+        for (a = a1; a < a2; a += 10) {
+            r = a * (3.14159 / 180.0);
+            c = (float)cos(r);
+            s = (float)sin(r);
+            pts[n].x = size * 256.0f;
+            pts[n].y = 0.0f;
+            out[n].x = c * pts[n].x + fx;
+            out[n].y = s * pts[n].x + fy;
+            n++;
+        }
+        r = a2 * (3.14159 / 180.0);
+        c = (float)cos(r);
+        s = (float)sin(r);
+        pts[n].x = size * 256.0f;
+        pts[n].y = 0.0f;
+        out[n].x = c * pts[n].x + fx;
+        out[n].y = s * pts[n].x + fy;
+        for (i = 1; i <= n; i++)
+            DrawLine3(&out[i - 1].x, &out[i].x, color);
+        DrawLine3(&out[0].x, &out[n].x, color);
+    }
+}
+
+typedef struct MedItem {
+    int level;              /* 0x0 */
+    int unk4;
+    int type;               /* 0x8 */
+    int x, y, z;            /* 0xc: 24.8 fixed point */
+    int unk18[3];
+    int sub;                /* 0x24 */
+    char pad28[0x50 - 0x28];
+    int unk50;              /* 0x50: the size of the arrow of a path */
+    char pad54[0xd8 - 0x54];
+    int def;                /* 0xd8 */
+    int hidden;             /* 0xdc */
+    int layer;              /* 0xe0 */
+    int flags;              /* 0xe4 */
+    char pade8[0x170 - 0xe8];
+    int link;               /* 0x170 */
+    char pad174[0x17c - 0x174];
+} MedItem;
+
+#define DOC_ITEMS(doc) ((MedItem *)((doc) + 0x15c1380))
+#define DOC_NSEL(doc) (*(int *)((doc) + 0x18b0500))
+#define DOC_SEL(doc) ((int *)((doc) + 0x18b0504))
+#define DOC_HWND(doc) (*(HWND *)((doc) + 0x58))
+
+/* A path: a line of items (0x60c bytes, 128 at 0x18b8884 in the document) */
+typedef struct MedPath {
+    int flags;              /* bit 0: open */
+    int color;
+    int count;
+    int nodes[384];
+} MedPath;
+
+/* A zone: a rectangle (0x138 bytes, 100 at 0x1947010 in the document) */
+typedef struct MedZone {
+    int color;
+    int used;
+    int item;
+    int x0, y0, x1, y1;
+    char pad[0x138 - 0x1c];
+} MedZone;
+
+#define DOC_PATHS(doc) ((MedPath *)((doc) + 0x18b8884))
+#define DOC_ZONES(doc) ((MedZone *)((doc) + 0x1947010))
+#define DOC_NITEMS(doc) (*(int *)((doc) + 0x15c137c))
+
+/* A named color (36 bytes) */
+typedef struct MedColor {
+    int rgb;
+    char name[32];
+} MedColor;
+
+/* 0x4a8640: the named colors (in .data between the texts of the dialogs and of the tool modes) */
+MedColor g_Colors[23] = {
+    { 0xff8f00, "ORANGE" },
+    { 0x000000, "BLACK" },
+    { 0xffff00, "YELLOW" },
+    { 0xff0000, "RED" },
+    { 0x00ff00, "GREEN" },
+    { 0x0000ff, "BLUE" },
+    { 0x8f8f8f, "GRAY" },
+    { 0xdcdcdc, "LTGRAY" },
+    { 0x8f008f, "PURPLE" },
+    { 0x00ffff, "CYAN" },
+    { 0xbb7106, "BROWN" },
+    { 0x009186, "AQUA" },
+    { 0xb2006a, "INDIGO" },
+    { 0xf4ac35, "TAN" },
+    { 0x008f8f, "TEAL" },
+    { 0x8f0000, "DARKRED" },
+    { 0xffffff, "WHITE" },
+    { 0x8f8fff, "VIOLET" },
+    { 0xff008f, "PINK" },
+    { 0xff00ff, "MAGENTA" },
+    { 0x00008f, "DARKBLUE" },
+    { 0x008f00, "DARKGREEN" },
+    { 0xa07b00, "DARKYELLOW" },
+};
+#define COLOR(i) ((i) >= 0 && (i) < 23 ? g_Colors[i].rgb : 0xffffff)
+
+void med_43d690(char *doc); // 0x43d690 (e07)
+void med_43d870(char *doc); // 0x43d870 (e07)
+
+/* 0x4196f0 */
+void DrawSelection(char *doc, int unused, int dx, int dy, int dz, int snap)
+{
+    int ox, oy, oz, i;
+
+    ox = (int)g_ViewPos[0];
+    oy = (int)g_ViewPos[1];
+    oz = (int)g_ViewPos[2];
+    dx >>= 8;
+    g_ViewPos[0] = (float)(ox - dx);
+    dy >>= 8;
+    g_ViewPos[1] = (float)(oy - dy);
+    g_ViewPos[2] = (float)(oz - dz);
+    g_4bd958 = g_4bd95c = 0;
+    if (snap) {
+        g_4bd958 = ox - (dx & ~0xff);
+        g_4bd95c = oy - (dy & ~0xff);
+    }
+    for (i = 0; i < DOC_NSEL(doc); i++) {
+        if (IsItemVisible(doc, DOC_SEL(doc)[i]))
+            med_418ef0(doc, DOC_SEL(doc)[i], 1);
+    }
+    g_ViewPos[0] = (float)ox;
+    g_ViewPos[1] = (float)oy;
+    g_ViewPos[2] = (float)oz;
+    if (snap) {
+        g_4bd958 = ox;
+        g_4bd95c = oy;
+    }
+}
+
+/* 0x419820 */
+int IsItemVisible(char *doc, int i)
+{
+    if (DOC_ITEMS(doc)[i].hidden)
+        return 0;
+    if (DOC_ITEMS(doc)[i].type <= 15 && !((1 << DOC_ITEMS(doc)[i].type) & g_8498300))
+        return 0;
+    if (DOC_ITEMS(doc)[i].type <= 31 && !((1 << (DOC_ITEMS(doc)[i].sub + 16)) & g_8498300))
+        return 0;
+    if ((1 << DOC_ITEMS(doc)[i].layer) & *(int *)(doc + 0x4c4))
+        return 0;
+    if (DOC_ITEMS(doc)[i].type == 0x65 && DOC_ITEMS(doc)[i].level >= 3 && !(g_8498300 & 0x1000))
+        return 0;
+    return 1;
+}
+
+/* 0x4198d0 */
+void BlitMap(void)
+{
+    HDC dc;
+    RECT rc;
+    POINT pt;
+    char buf[256];
+
+    dc = GetDC(DOC_HWND(med_425ae0()));
+    if (!SetDIBitsToDevice(dc, 0, 0, MED_BMP(med_425ae0())->w, MED_BMP(med_425ae0())->h,
+                           0, 0, 0, MED_BMP(med_425ae0())->h,
+                           *(void **)(med_425ae0() + 0x10c),
+                           (BITMAPINFO *)(med_425ae0() + 0x110), 0))
+        GetLastError();
+    if (g_8498320) {
+        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        rc.top += 10;
+        rc.right -= 10;
+        DrawTextA(dc, med_444c60("Tool Modes", "INSERT_MODE"), -1, &rc, 0x122);
+    }
+    if (g_8498324) {
+        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        rc.top += 10;
+        rc.right -= 10;
+        DrawTextA(dc, med_444c60("Tool Modes", "PAINT_MODE"), -1, &rc, 0x122);
+    }
+    if (g_8498328) {
+        med_424fb0(&pt.x, &pt.y);
+        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        rc.top += 30;
+        rc.right -= 10;
+        sprintf(buf, med_444c60("Tool Modes", "DEPTHPIXEL_MODE"), pt.x, pt.y);
+        DrawTextA(dc, buf, -1, &rc, 0x122);
+    }
+    ReleaseDC(DOC_HWND(med_425ae0()), dc);
+}
+
+/* 0x419a90 */
+void DrawPathArrow(float *a, float *b, int color, int size)
+{
+    float dx, c, s, v, ang;
+    MedVec pts[3], out[3];
+    int i;
+
+    if (g_8498300 & 0x800) {
+        dx = b[0] - a[0];
+        ang = (float)atan((b[1] - a[1]) / dx);
+        if (dx < 0.0f)
+            ang += 3.14159f;
+        pts[0].x = 0.0f;
+        pts[0].y = 0.0f;
+        c = (float)cos(ang);
+        s = (float)sin(ang);
+        v = size * 256.0f;
+        pts[1].x = -v;
+        pts[1].y = v * 0.5f;
+        pts[2].x = -v;
+        pts[2].y = v * -0.5f;
+        for (i = 0; i < 3; i++) {
+            out[i].x = c * pts[i].x - pts[i].y * s + b[0];
+            out[i].y = b[1] + (s * pts[i].x + c * pts[i].y);
+        }
+        DrawLine3(&out[0].x, &out[1].x, color);
+        DrawLine3(&out[1].x, &out[2].x, color);
+        DrawLine3(&out[2].x, &out[0].x, color);
+    }
+}
+
+/* 0x419ba0 */
+/* near: FP store order of the temporaries of the coordinates */
+void DrawPaths(char *doc)
+{
+    MedPath *p;
+    float bx, by;
+    float va[3], vb[3];
+    int k, i;
+
+    med_43d690(doc);
+    for (k = 0; k < 128; k++) {
+        p = &DOC_PATHS(doc)[k];
+        if (p->count > 1 && IsItemVisible(doc, p->nodes[0])) {
+            for (i = 0; i < p->count - 1; i++) {
+                bx = (float)(DOC_ITEMS(doc)[p->nodes[i + 1]].x >> 8);
+                by = (float)(DOC_ITEMS(doc)[p->nodes[i + 1]].y >> 8);
+                med_446550(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
+                           (float)(DOC_ITEMS(doc)[p->nodes[i]].y >> 8), 0.0f);
+                med_446550(vb, bx, by, 0.0f);
+                DrawLine3(va, vb, COLOR(p->color));
+                DrawPathArrow(va, vb, COLOR(p->color), DOC_ITEMS(doc)[p->nodes[i + 1]].unk50);
+            }
+            if (!(p->flags & 1)) {
+                bx = (float)(DOC_ITEMS(doc)[p->nodes[0]].x >> 8);
+                by = (float)(DOC_ITEMS(doc)[p->nodes[0]].y >> 8);
+                med_446550(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
+                           (float)(DOC_ITEMS(doc)[p->nodes[i]].y >> 8), 0.0f);
+                med_446550(vb, bx, by, 0.0f);
+                DrawLine3(va, vb, COLOR(p->color));
+                DrawPathArrow(va, vb, COLOR(p->color), DOC_ITEMS(doc)[p->nodes[0]].unk50);
+            }
+        }
+    }
+}
+
+/* 0x419e40 */
+void DrawZones(char *doc)
+{
+    MedZone *z;
+    MedVec q[4];
+    int k, color;
+
+    if (g_8498300 & 0x200000) {
+        med_43d870(doc);
+        for (k = 0; k < 100; k++) {
+            z = &DOC_ZONES(doc)[k];
+            if (z->used && IsItemVisible(doc, z->item)) {
+                q[0].x = (float)(z->x0 >> 8);
+                q[0].y = (float)(z->y0 >> 8);
+                q[1].x = (float)(z->x1 >> 8);
+                q[1].y = (float)(z->y0 >> 8);
+                q[2].x = (float)(z->x1 >> 8);
+                q[2].y = (float)(z->y1 >> 8);
+                q[3].x = (float)(z->x0 >> 8);
+                q[3].y = (float)(z->y1 >> 8);
+                color = COLOR(z->color);
+                DrawLine3(&q[0].x, &q[1].x, color);
+                DrawLine3(&q[1].x, &q[2].x, color);
+                DrawLine3(&q[2].x, &q[3].x, color);
+                DrawLine3(&q[3].x, &q[0].x, color);
+            }
+        }
+    }
+}
+
+/* 0x419f70 */
+void DrawLinks(char *doc)
+{
+    MedItem *src, *dst, *it;
+    float va[3], vb[3];
+    int i, j, color;
+
+    src = NULL;
+    if (g_8498300 & 0x10) {
+        for (i = 0; i < DOC_NITEMS(doc); i++) {
+            it = &DOC_ITEMS(doc)[i];
+            if (it->level == 0x178e) {
+                color = 0x8f;
+                src = it;
+            } else if (it->level == 0x178f || it->level == 0x1790 || it->level == 0x1791) {
+                color = 0xff0000;
+                src = it;
+            }
+            if (src && src->link) {
+                dst = NULL;
+                for (j = 0; j < DOC_NITEMS(doc); j++) {
+                    if (DOC_ITEMS(doc)[j].unk4 == src->link)
+                        dst = &DOC_ITEMS(doc)[j];
+                }
+                if (dst) {
+                    med_446550(va, (float)(src->x >> 8), (float)(src->y >> 8), 0.0f);
+                    med_446550(vb, (float)(dst->x >> 8), (float)(dst->y >> 8), 0.0f);
+                    DrawLine3(va, vb, color);
+                    DrawPathArrow(va, vb, color, 8);
+                    src = NULL;
+                }
+            }
+        }
+    }
+}
+
+/* 0x41a0d0 */
+int FindColor(char *name)
+{
+    int i;
+
+    for (i = 0; i < 23; i++) {
+        if (!_stricmp(name, g_Colors[i].name))
+            return i;
+    }
+    return 0;
 }
