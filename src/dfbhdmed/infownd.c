@@ -26,11 +26,15 @@ extern int g_8498344;                   // 0x8498344
 extern void (*g_8498220)(HINSTANCE inst, HWND hwnd, int a, int w, int h,
 	int b, int c, int bits, int d);      // 0x8498220
 
-void med_4196f0(void *obj, int a, int x, int y, int z, int b); // 0x4196f0
 void med_417100(void *mission);         // 0x417100
 void med_4439a0(int a);                 // 0x4439a0
 void med_41e510(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510 (not written)
 void med_41d100(HWND hwnd, HDC hdc);    // 0x41d100 (not written)
+
+extern char g_5fe7e0[];                // 0x5fe7e0
+extern char g_6b46340[];                // 0x6b46340
+
+void med_4196f0(void *obj, int a, int x, int y, int z, int b); // 0x4196f0
 
 int g_selType;                          // 0x8c09838
 int g_selCount;                         // 0x8c09820
