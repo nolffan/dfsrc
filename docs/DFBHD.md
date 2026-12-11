@@ -2536,6 +2536,29 @@ file.
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
 
+* A loop `while (!r) { if (!more) { r = f(0, line); break; } ...;
+  line++; }` followed by one `free(data); return r;` gives retail's two
+  copies of the free and the return (VC6 duplicates the tail) and the
+  loop test `je top; jmp exit`. `while (1)` with `if (r) { free; return
+  r; }` in the body is near (dfbhdmed `ParseFile` 0x444ff0 and
+  `ParseTextFile` 0x4451b0; the game's near `ParseFile` and
+  `ParseTextFile` of `tokfile.cpp` probably have the same form).
+* A copy of a float struct (`p0 = p1;` with `VEC3`) is three integer
+  moves and hides the values from the constant propagation; three float
+  assignments (`p0[2] = p1[2]`) let VC6 fold a later division by the
+  constant (dfbhdmed `DrawItemCylinder` 0x446bf0: retail divides by
+  `p0.z` from memory and multiplies `p1` by -1/2048).
+* Two float locals for two values (`h0`, `h1`) and one local used two
+  times give other dead parameter slots; the names do not change them
+  (dfbhdmed `DrawLine3D` 0x4467a0).
+* `a->z * (s6 * s5)` keeps the product of the two globals first; VC6
+  reorders `s6 * s5 * a->z` and `s6 * a->z * s5` to the same code
+  (dfbhdmed `DrawLine3D`).
+* An extern function that VC6 inlines into a later caller of the same
+  file and that other files also call needs /Ob2 (dfbhdmed
+  `textbin_NewNames` 0x444cb0 in `textbin_LoadNames`): `textbin.c` is
+  the one file of e11 that keeps /Ob2.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

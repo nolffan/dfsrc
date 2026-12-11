@@ -53,6 +53,49 @@ typedef struct VIEW {
     int perspective;                    /* +0x480 */
 } VIEW;
 
+/* An item of the map of a view (0x17c bytes). */
+typedef struct MAPITEM {
+    char unknown00[0x50];
+    int radius;                         /* +0x50 */
+    char unknown54[0x17c - 0x54];
+} MAPITEM;
+
+/* The map of a view. */
+typedef struct MAP {
+    char unknown0000000[0x15c1380];
+    MAPITEM items[1];                   /* +0x15c1380 */
+} MAP;
+
+/* A vertex of a mesh of a model (8 bytes). */
+typedef struct MVERTEX {
+    short x;
+    short y;
+    short z;
+    short unknown6;
+} MVERTEX;
+
+/* A face of a mesh of a model (0x2c bytes). */
+typedef struct MFACE {
+    short v[3];
+    char unknown06[0x2c - 6];
+} MFACE;
+
+/* A mesh of a model (0x80 bytes). */
+typedef struct MMESH {
+    int unknown00[2];
+    MVERTEX *verts;                     /* +0x08 */
+    int nfaces;                         /* +0x0c */
+    MFACE *faces;                       /* +0x10 */
+    char unknown14[0x80 - 0x14];
+} MMESH;
+
+/* A model (only the fields that this file uses). */
+typedef struct MODEL {
+    char unknown00[0x48];
+    int nmeshes;                        /* +0x48 */
+    MMESH *meshes;                      /* +0x4c */
+} MODEL;
+
 /* The projection of the view that SetView sets (0x5fd7e0). */
 typedef struct PROJ {
     VIEW *view;                         /* +0x00 */
@@ -160,21 +203,21 @@ void SetView(VIEW *v, int x, int y, int z, float a5, float a6, float a7, float a
 }
 
 /* Draws the line between two projected points (x, y and the depth). */
-static __inline void DrawProjLine(VIEW *v, float *p0, float *p1, DWORD color)
+static __inline void DrawProjLine(VIEW *v, VEC3 *p0, VEC3 *p1, DWORD color)
 {
     float x0, y0, x1, y1, w;
 
-    x0 = p0[0];
-    y0 = p0[1];
-    x1 = p1[0];
-    y1 = p1[1];
+    x0 = p0->x;
+    y0 = p0->y;
+    x1 = p1->x;
+    y1 = p1->y;
     if (v->perspective) {
-        w = 2048.0f / p0[2];
-        x0 = p0[0] / w;
-        y0 = p0[1] / w;
-        w = 2048.0f / p1[2];
-        x1 = p1[0] / w;
-        y1 = p1[1] / w;
+        w = 2048.0f / p0->z;
+        x0 = p0->x / w;
+        y0 = p0->y / w;
+        w = 2048.0f / p1->z;
+        x1 = p1->x / w;
+        y1 = p1->y / w;
     }
     DrawLine(v, (int)x0, (int)y0, (int)x1, (int)y1, color);
 }
@@ -191,8 +234,8 @@ void DrawLine3D(VEC3 *a, VEC3 *b)
     float scale;
     float h1;
     float h0;
-    float p0[3];
-    float p1[3];
+    VEC3 p0;
+    VEC3 p1;
 
     v = g_Proj.view;
     wide = 0;
@@ -200,14 +243,14 @@ void DrawLine3D(VEC3 *a, VEC3 *b)
     if (zoom <= 0x40)
         wide = 1;
     scale = zoom * 0.00390625f;
-    p0[0] = (-g_Proj.sin5 * a->x - g_Proj.cos5 * a->z) * scale + g_Proj.cx;
-    p0[1] = (g_Proj.sin6 * a->x * g_Proj.cos5 - g_Proj.cos6 * a->y -
+    p0.x = (-g_Proj.sin5 * a->x - g_Proj.cos5 * a->z) * scale + g_Proj.cx;
+    p0.y = (g_Proj.sin6 * a->x * g_Proj.cos5 - g_Proj.cos6 * a->y -
              a->z * (g_Proj.sin6 * g_Proj.sin5)) * scale + g_Proj.cy;
-    p0[2] = (float)g_Proj.depth;
-    p1[0] = (-g_Proj.sin5 * b->x - g_Proj.cos5 * b->z) * scale + g_Proj.cx;
-    p1[1] = (g_Proj.sin6 * b->x * g_Proj.cos5 - g_Proj.cos6 * b->y -
+    p0.z = (float)g_Proj.depth;
+    p1.x = (-g_Proj.sin5 * b->x - g_Proj.cos5 * b->z) * scale + g_Proj.cx;
+    p1.y = (g_Proj.sin6 * b->x * g_Proj.cos5 - g_Proj.cos6 * b->y -
              g_Proj.sin6 * g_Proj.sin5 * b->z) * scale + g_Proj.cy;
-    p1[2] = (float)g_Proj.depth;
+    p1.z = (float)g_Proj.depth;
     if (v->hide && g_Proj.hide) {
         h0 = a->y - g_Proj.fz - g_Proj.camy + g_Proj.ground;
         under0 = med_424f90(g_Proj.view->map,
@@ -220,14 +263,190 @@ void DrawLine3D(VEC3 *a, VEC3 *b)
                             g_Proj.mapz - (int)((b->z - g_Proj.fy - g_Proj.camz) * -65536.0f)) *
                      (1.0f / 65536.0f) > h1;
         if (under0 && under1)
-            DrawProjLine(g_Proj.view, p0, p1, 0xffff);
+            DrawProjLine(g_Proj.view, &p0, &p1, 0xffff);
         else if (!wide && (under0 || under1))
-            DrawProjLine(g_Proj.view, p0, p1, 0xff0000);
+            DrawProjLine(g_Proj.view, &p0, &p1, 0xff0000);
         else
-            DrawProjLine(g_Proj.view, p0, p1, g_Proj.color);
+            DrawProjLine(g_Proj.view, &p0, &p1, g_Proj.color);
         return;
     }
-    DrawProjLine(v, p0, p1, g_Proj.color);
+    DrawProjLine(v, &p0, &p1, g_Proj.color);
+}
+
+/* near (1149/1178 bytes): the x87 registers of the start; retail keeps
+ * zoom in a stack slot and cos(yaw) on the x87 stack, and keeps two
+ * copies of sin(yaw). The loops are the same. */
+/* 0x446bf0: draws the cylinder of the item n of the map of v: two circles
+ * of its radius around (x, z), at the heights y0 and y1. */
+void DrawItemCylinder(VIEW *v, int n, int x, int z, int y0, int y1, DWORD color)
+{
+    MAPITEM *it;
+    int zoom;
+    int radius;
+    float yaw;
+    float pitch;
+    float sinyaw;
+    float cosyaw;
+    float sinpitch;
+    float cospitch;
+    float ax;
+    float az;
+    float ay;
+    float fx;
+    float fz;
+    float fy0;
+    float fy1;
+    float r;
+    float t;
+    float scale;
+    float cx;
+    float cy;
+    float px;
+    float py;
+    float pz;
+    VEC3 p0;
+    VEC3 p1;
+
+    yaw = v->yaw * 0.017453279f;
+    zoom = v->zoom;
+    pitch = v->pitch * 0.017453279f;
+    sinyaw = (float)sin(yaw);
+    cosyaw = (float)cos(yaw);
+    ax = v->x * sinyaw * -0.00390625f - v->y * cosyaw * 0.00390625f;
+    az = v->y * sinyaw * 0.00390625f - v->x * cosyaw * 0.00390625f;
+    ay = v->z * 0.00390625f;
+    if (n < 0)
+        return;
+    it = &((MAP *)v->map)->items[n];
+    if (!it)
+        return;
+    radius = it->radius << 8;
+    fx = x * 0.00390625f;
+    fz = z * 0.00390625f;
+    fy0 = y0 * 0.00390625f;
+    fy1 = y1 * 0.00390625f;
+    p0.z = -1.0f;
+    p1.z = -1.0f;
+    sinpitch = (float)sin(pitch);
+    cospitch = (float)cos(pitch);
+    r = (float)radius;
+    t = 0;
+    px = r + fx + ax;
+    py = fy0 + ay;
+    pz = fz + az;
+    scale = zoom * (1.0f / 65536.0f);
+    cx = (float)(v->width >> 1);
+    cy = (float)(v->height >> 1);
+    p0.x = (-px * sinyaw - pz * cosyaw) * scale + cx;
+    p0.y = (px * sinpitch * cosyaw - py * cospitch - pz * sinpitch * sinyaw) * scale + cy;
+    for (; t <= 6.28318f; t += 0.09817469f) {
+        px = (float)cos(t) * r + fx + ax;
+        pz = (float)sin(t) * r + fz + az;
+        p1.x = (-px * sinyaw - pz * cosyaw) * scale + cx;
+        p1.y = (px * sinpitch * cosyaw - py * cospitch - pz * sinpitch * sinyaw) * scale + cy;
+        DrawProjLine(v, &p0, &p1, color);
+        p0 = p1;
+    }
+    if (fy0 != fy1) {
+        t = 0;
+        px = r + fx + ax;
+        py = fy1 + ay;
+        pz = fz + az;
+        p0.x = (-px * sinyaw - pz * cosyaw) * scale + cx;
+        p0.y = (px * sinpitch * cosyaw - py * cospitch - pz * sinpitch * sinyaw) * scale + cy;
+        for (; t <= 6.28318f; t += 0.09817469f) {
+            px = (float)cos(t) * r + fx + ax;
+            pz = (float)sin(t) * r + fz + az;
+            p1.x = (-px * sinyaw - pz * cosyaw) * scale + cx;
+            p1.y = (px * sinpitch * cosyaw - py * cospitch - pz * sinpitch * sinyaw) * scale + cy;
+            DrawProjLine(v, &p0, &p1, color);
+            p0 = p1;
+        }
+    }
+}
+
+/* Projects the point a of the view (the locals of DrawBox) to p. */
+#define BOXPROJECT(a, p)                                                      \
+    (p).x = (-(a).x * sinyaw - (a).z * cosyaw) * scale + cx;                  \
+    (p).y = ((a).x * sinpitch * cosyaw - (a).y * cospitch -                   \
+             (a).z * sinpitch * sinyaw) * scale + cy
+
+/* Draws the edge from (x0, y0, z0) to (x1, y1, z1) (DrawBox). */
+#define BOXEDGE(x0, y0, z0, x1, y1, z1)                                       \
+    a.x = x0;                                                                 \
+    a.y = y0;                                                                 \
+    a.z = z0;                                                                 \
+    b.x = x1;                                                                 \
+    b.y = y1;                                                                 \
+    b.z = z1;                                                                 \
+    BOXPROJECT(a, p0);                                                        \
+    BOXPROJECT(b, p1);                                                        \
+    DrawProjLine(v, &p0, &p1, color)
+
+/* near (3947/3933 bytes): the x87 registers of the start (retail keeps
+ * cos(yaw) on the x87 stack, as in DrawItemCylinder); the edges are the
+ * same. */
+/* 0x447090: draws the box from (x0, y0, z0) to (x1, y1, z1) (the 12
+ * edges). */
+void DrawBox(VIEW *v, int z0, int x0, int z1, int x1, int y0, int y1, DWORD color)
+{
+    int zoom;
+    float yaw;
+    float pitch;
+    float sinyaw;
+    float cosyaw;
+    float sinpitch;
+    float cospitch;
+    float ax;
+    float az;
+    float ay;
+    float fx0;
+    float fx1;
+    float fy0;
+    float fy1;
+    float fz0;
+    float fz1;
+    float scale;
+    float cx;
+    float cy;
+    VEC3 a;
+    VEC3 b;
+    VEC3 p0;
+    VEC3 p1;
+
+    yaw = v->yaw * 0.017453279f;
+    zoom = v->zoom;
+    pitch = v->pitch * 0.017453279f;
+    sinyaw = (float)sin(yaw);
+    cosyaw = (float)cos(yaw);
+    ax = v->x * sinyaw * -0.00390625f - v->y * cosyaw * 0.00390625f;
+    az = v->y * sinyaw * 0.00390625f - v->x * cosyaw * 0.00390625f;
+    ay = v->z * 0.00390625f;
+    fz0 = z0 * 0.00390625f;
+    fz1 = z1 * 0.00390625f;
+    fx0 = x0 * 0.00390625f;
+    fx1 = x1 * 0.00390625f;
+    fy0 = y0 * 0.00390625f;
+    fy1 = y1 * 0.00390625f;
+    p0.z = -1.0f;
+    p1.z = -1.0f;
+    sinpitch = (float)sin(pitch);
+    cospitch = (float)cos(pitch);
+    scale = zoom * (1.0f / 65536.0f);
+    cx = (float)(v->width >> 1);
+    cy = (float)(v->height >> 1);
+    BOXEDGE(fx0 + az, fy0 + ay, fz0 + ax, fx0 + az, fy0 + ay, fz1 + ax);
+    BOXEDGE(fx0 + az, fy0 + ay, fz0 + ax, fx0 + az, fy1 + ay, fz0 + ax);
+    BOXEDGE(fx0 + az, fy0 + ay, fz0 + ax, fx1 + az, fy0 + ay, fz0 + ax);
+    BOXEDGE(fx1 + az, fy0 + ay, fz0 + ax, fx1 + az, fy1 + ay, fz0 + ax);
+    BOXEDGE(fx1 + az, fy0 + ay, fz0 + ax, fx1 + az, fy0 + ay, fz1 + ax);
+    BOXEDGE(fx0 + az, fy1 + ay, fz0 + ax, fx1 + az, fy1 + ay, fz0 + ax);
+    BOXEDGE(fx0 + az, fy1 + ay, fz0 + ax, fx0 + az, fy1 + ay, fz1 + ax);
+    BOXEDGE(fx1 + az, fy1 + ay, fz0 + ax, fx1 + az, fy1 + ay, fz1 + ax);
+    BOXEDGE(fx0 + az, fy0 + ay, fz1 + ax, fx1 + az, fy0 + ay, fz1 + ax);
+    BOXEDGE(fx0 + az, fy0 + ay, fz1 + ax, fx0 + az, fy1 + ay, fz1 + ax);
+    BOXEDGE(fx1 + az, fy0 + ay, fz1 + ax, fx1 + az, fy1 + ay, fz1 + ax);
+    BOXEDGE(fx0 + az, fy1 + ay, fz1 + ax, fx1 + az, fy1 + ay, fz1 + ax);
 }
 
 /* 0x448c70: draws the view again. */
@@ -361,6 +580,82 @@ void DrawLine(VIEW *v, int x0, int y0, int x1, int y1, DWORD color)
         for (; y0 <= y1; y0++) {
             s->rows[y0][f >> 16] = color;
             f += step;
+        }
+    }
+}
+
+/* Turns the vertex p of a model by the angles of DrawModel and moves it
+ * to its place. */
+#define MODELPOINT(p, out)                                                    \
+    vy = -p->y * 0.00390625f;                                                 \
+    vz = p->z * 0.00390625f;                                                  \
+    vx = p->x * 0.00390625f;                                                  \
+    t1 = vz * sin9;                                                           \
+    t2 = vx * cos9;                                                           \
+    (out).z = t1 * sin8 + vy * cos8 - t2 * sin8 + ax + fx;                    \
+    (out).y = vz * cos9 + vx * sin9 + ay + fz;                                \
+    (out).x = vy * sin8 - t1 * cos8 + t2 * cos8 + az + fy
+
+/* near (1013/986 bytes): VC6 pushes the arguments of the first DrawLine3D
+ * before it computes p2 (retail after), thus the later stack offsets need
+ * 32-bit displacements. */
+/* 0x44a6c0: draws the triangles of the model m (wire), turned by a8 and
+ * a9, at (x, y, z). */
+void DrawModel(VIEW *v, int a2, int x, int y, int z, float a6, float a7, float a8, float a9,
+               int a10, MODEL *m, int color, int mapx, int mapz, int mapy)
+{
+    MMESH *mesh;
+    MFACE *f;
+    MVERTEX *p;
+    int i;
+    float sin8;
+    float cos8;
+    float sin9;
+    float cos9;
+    float fx;
+    float fy;
+    float fz;
+    float sin6;
+    float cos6;
+    float ax;
+    float az;
+    float ay;
+    float vx;
+    float vy;
+    float vz;
+    float t1;
+    float t2;
+    VEC3 p0;
+    VEC3 p1;
+    VEC3 p2;
+
+    sin8 = (float)sin(a8);
+    cos8 = (float)cos(a8);
+    sin9 = (float)sin(a9);
+    cos9 = (float)cos(a9);
+    fx = x * (1.0f / 65536.0f);
+    fy = y * (1.0f / 65536.0f);
+    fz = z * (1.0f / 65536.0f);
+    sin6 = (float)sin(a6);
+    cos6 = (float)cos(a6);
+    ax = v->x * sin6 * -(1.0f / 65536.0f) - v->y * cos6 * (1.0f / 65536.0f);
+    az = v->y * sin6 * (1.0f / 65536.0f) - v->x * cos6 * (1.0f / 65536.0f);
+    ay = v->z * (1.0f / 65536.0f);
+    if (!m)
+        return;
+    SetView(v, x, y, z, a6, a7, a8, a9, color, mapx, mapz, mapy, 1);
+    for (mesh = m->meshes; mesh < m->meshes + m->nmeshes; mesh++) {
+        f = mesh->faces;
+        for (i = 0; i < mesh->nfaces; i++, f++) {
+            p = &mesh->verts[f->v[0]];
+            MODELPOINT(p, p0);
+            p = &mesh->verts[f->v[1]];
+            MODELPOINT(p, p1);
+            p = &mesh->verts[f->v[2]];
+            MODELPOINT(p, p2);
+            DrawLine3D(&p0, &p1);
+            DrawLine3D(&p1, &p2);
+            DrawLine3D(&p2, &p0);
         }
     }
 }
