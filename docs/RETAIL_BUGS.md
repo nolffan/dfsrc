@@ -791,6 +791,17 @@ Source: `src/TextTool/texttool.c`.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
 
+### `dfbhdmed.exe` (range e11)
+
+Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
+
+* `textbin_LoadNames` (0x444d10) does not close the .DBF file. Each load
+  of the dialog names thus loses one `FILE`.
+* `textbin_LoadNames` limits the count of the 0x20-byte blocks of the
+  header to 128, but not the count of the dialogs. A file with more than
+  127 dialogs writes past the end of the name table (128 names of 32
+  bytes; name 0 is "null").
+
 ### `TrnGen.exe`
 
 Source: `src/TrnGen/`.
