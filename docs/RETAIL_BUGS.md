@@ -965,6 +965,13 @@ Source: `src/dfbhdmed/view3dwnd.c`.
 * `View3DKeys` (0x44fe60), Control and keypad 4: the code adds 90 to the
   yaw and then subtracts 360 when the yaw is less than 0. The yaw can then
   go above 359 and does not wrap. The test must be `yaw > 359`.
+* `View3DDrawGround` (0x44d970), the perspective mode (`f480`) for lines
+  that span more than one cell: the depth of a point is
+  `(y * cos(pitch) * s - x * cos(pitch) * s) * scale + 1024`, with the
+  same sine `s` in the two terms. Probably the second term must use the
+  cosine of the yaw (as the screen x and y do). Then the depth, and thus
+  the size of these lines, is incorrect for most angles. (In the other
+  branch, the lines are only halved.)
 * `View3DKeys` tests each letter key as `keys['A'] || keys['a']`. The
   table holds virtual-key codes, and the codes of the lower-case letters
   (0x60..0x6f) are the keys of the numeric keypad (`'a'` is

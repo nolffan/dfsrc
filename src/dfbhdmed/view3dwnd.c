@@ -183,6 +183,7 @@ extern LRESULT (*g_8498224)(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); 
 void med_448790(VIEW3D *v);                             // 0x448790
 void med_447ff0(VIEW3D *v);                             // 0x447ff0
 void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod); // 0x44d970
+void med_448c90(VIEW3D *v, int x0, int y0, int x1, int y1, int color); // 0x448c90: draw a line
 struct MODEL *med_4439b0(char *name, int *n);           // 0x4439b0: load a model (.3di)
 extern char g_4bd950[];                                 // 0x4bd950: the title of the view
 void med_4465d0(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
@@ -246,6 +247,186 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
             med_4467a0(p1, p2);
             med_4467a0(p2, p0);
         }
+    }
+}
+
+// near: 5034 of 5432 bytes. Retail stores the four screen values (fsts,
+// fstps) and loads them again before the test of f480; here VC6 keeps
+// them on the FPU stack. Retail also does not use a[1] * c2 again for b
+// (it keeps b[1] * c2 out of the loop). Tried: x0..y1 scaled in place
+// (shorter), the values in an array (shorter), one call for both cases.
+// 0x44d970: draw the ground around the point (x, y) as a grid of lines.
+// r is the half size of the grid in cells of 0x10000; with lod > 0 each
+// edge of a cell has lod parts, with lod < 1 a line spans 1 - lod cells.
+#define GROUND_K 1.52587890625e-05f
+#define GROUND_H(px, py) \
+    (med_424f90(v->doc, (px) + v->orgX + x, (py) + v->orgY + y) * GROUND_K + ez + fz)
+#define GROUND_LINE() \
+    x0 = (a[1] * c2 - a[0] * s2) * (zoom * 0.00390625f) + cx; \
+    y0 = (a[1] * sp * s2 - a[2] * cp + a[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
+    x1 = (b[1] * c2 - b[0] * s2) * (zoom * 0.00390625f) + cx; \
+    y1 = (b[1] * sp * s2 - b[2] * cp + b[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
+    if (v->f480) \
+        med_448c90(v, (int)(x0 * 0.5f), (int)(y0 * 0.5f), (int)(x1 * 0.5f), (int)(y1 * 0.5f), color); \
+    else \
+        med_448c90(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
+
+/* The same with the depth of the two ends: in perspective (f480) the
+ * ends are divided by 2048 / depth. */
+#define GROUND_LINE_P() \
+    x0 = (a[1] * c2 - a[0] * s2) * (zoom * 0.00390625f) + cx; \
+    y0 = (a[1] * sp * s2 - a[2] * cp + a[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
+    w0 = (a[1] * cp * s2 - a[0] * cp * s2) * (zoom * 0.00390625f) + 1024.0f; \
+    x1 = (b[1] * c2 - b[0] * s2) * (zoom * 0.00390625f) + cx; \
+    y1 = (b[1] * sp * s2 - b[2] * cp + b[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
+    w1 = (b[1] * cp * s2 - b[0] * cp * s2) * (zoom * 0.00390625f) + 1024.0f; \
+    if (v->f480) \
+        med_448c90(v, (int)(x0 / (2048.0f / w0)), (int)(y0 / (2048.0f / w0)), \
+            (int)(x1 / (2048.0f / w1)), (int)(y1 / (2048.0f / w1)), color); \
+    else \
+        med_448c90(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
+
+void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod)
+{
+    float step = 1.0f / lod;
+    int zoom = v->zoom;
+    int cx = v->width >> 1;
+    int cy = v->height >> 1;
+    float fx = x * GROUND_K;
+    float fy = y * GROUND_K;
+    float fz = (z - med_424f90(v->doc, v->orgX + x, v->orgY + y)) * GROUND_K;
+    float ex, ey, ez;
+    float s2, c2, sp, cp;
+    float a[3], b[3];
+    float x0, y0, w0, x1, y1, w1;
+    float xi, yj, t;
+    int color;
+    int i, j, k;
+
+    ex = v->camZ * (float)sin(yaw) * -GROUND_K - v->camX * (float)cos(yaw) * GROUND_K;
+    ey = (v->camX * (float)sin(yaw) + v->camZ * (float)cos(yaw)) * GROUND_K;
+    ez = v->camY * GROUND_K;
+    if (pitch > 0)
+        color = v->f47c ? 0xcccc77 : 0x888844;
+    else
+        color = v->f47c ? 0x88ff88 : 0x11ee11;
+    s2 = (float)sin(yaw + 1.57077);
+    c2 = (float)cos(yaw + 1.57077);
+    sp = (float)sin(pitch);
+    cp = (float)cos(pitch);
+    if (r <= 0)
+        r = 1;
+
+    for (j = -r; j < r; ) {
+        yj = (float)j + ey + fy;
+        for (i = -r; i < r; ) {
+            /* the edge along x */
+            a[1] = yj;
+            xi = (float)i + ex + fx;
+            a[0] = xi;
+            a[2] = GROUND_H(i << 16, j << 16);
+            if (lod > 0) {
+                b[1] = yj;
+                k = 1;
+                do {
+                    t = k * step;
+                    b[0] = (float)i + t + ex + fx;
+                    b[2] = GROUND_H((i << 16) - (int)(t * -65536.0f), j << 16);
+                    GROUND_LINE();
+                    a[2] = b[2];
+                    a[0] = b[0];
+                    a[1] = b[1];
+                } while (k++ < lod);
+            } else {
+                b[1] = yj;
+                b[0] = (1 - lod) + (float)i + ex + fx;
+                b[2] = GROUND_H((i + 1 - lod) << 16, j << 16);
+                GROUND_LINE_P();
+            }
+            /* the edge along y */
+            a[0] = xi;
+            a[1] = yj;
+            a[2] = GROUND_H(i << 16, j << 16);
+            if (lod > 0) {
+                b[0] = xi;
+                k = 1;
+                do {
+                    t = k * step;
+                    b[1] = (float)j + t + ey + fy;
+                    b[2] = GROUND_H(i << 16, (j << 16) - (int)(t * -65536.0f));
+                    GROUND_LINE();
+                    a[2] = b[2];
+                    a[0] = b[0];
+                    a[1] = b[1];
+                } while (k++ < lod);
+            } else {
+                b[0] = xi;
+                b[1] = (1 - lod) + (float)j + ey + fy;
+                b[2] = GROUND_H(i << 16, (j + 1 - lod) << 16);
+                GROUND_LINE_P();
+            }
+            if (lod < 1)
+                i += 1 - lod;
+            else
+                i++;
+        }
+        /* the last edge along y */
+        xi = (float)i + ex + fx;
+        a[0] = xi;
+        a[1] = yj;
+        a[2] = GROUND_H(i << 16, j << 16);
+        if (lod > 0) {
+            b[0] = xi;
+            k = 1;
+            do {
+                t = k * step;
+                b[1] = (float)j + t + ey + fy;
+                b[2] = GROUND_H(i << 16, (j << 16) - (int)(t * -65536.0f));
+                GROUND_LINE();
+                a[2] = b[2];
+                a[0] = b[0];
+                a[1] = b[1];
+            } while (k++ < lod);
+        } else {
+            b[0] = xi;
+            b[1] = (1 - lod) + (float)j + ey + fy;
+            b[2] = GROUND_H(i << 16, (j + 1 - lod) << 16);
+            GROUND_LINE_P();
+        }
+        if (lod < 1)
+            j += 1 - lod;
+        else
+            j++;
+    }
+    /* the last edge along x */
+    yj = (float)j + ey + fy;
+    for (i = -r; i < r; ) {
+        a[1] = yj;
+        xi = (float)i + ex + fx;
+        a[0] = xi;
+        a[2] = GROUND_H(i << 16, j << 16);
+        if (lod > 0) {
+            b[1] = yj;
+            k = 1;
+            do {
+                t = k * step;
+                b[0] = (float)i + t + ex + fx;
+                b[2] = GROUND_H((i << 16) - (int)(t * -65536.0f), j << 16);
+                GROUND_LINE();
+                a[2] = b[2];
+                a[0] = b[0];
+                a[1] = b[1];
+            } while (k++ < lod);
+        } else {
+            b[1] = yj;
+            b[0] = (1 - lod) + (float)i + ex + fx;
+            b[2] = GROUND_H((i + 1 - lod) << 16, j << 16);
+            GROUND_LINE_P();
+        }
+        if (lod < 1)
+            i += 1 - lod;
+        else
+            i++;
     }
 }
 
