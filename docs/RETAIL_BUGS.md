@@ -904,3 +904,23 @@ Source: `src/dfbhdmed/mission.c` (range e09).
   as degrees calculated from 0..255 with a factor of 1/0.711111. The
   stored value is `dir * 0.711111 + 0.5`: thus the two values of the
   same wind can be different by one degree.
+
+### `dfbhdmed.exe` (range of e06)
+
+Sources: `src/dfbhdmed/`.
+
+* `LoadItemDefs` (0x423900) tests only the first allocation ("Item
+  Defs"). When the second allocation ("Item Defs 2") fails, the code
+  clears memory at the address 0.
+* `MakeLoadout` (0x424130) does not test the result of `FindLoadout`.
+  When a name is not in `weapon.def`, it reads the sub classes of the
+  loadout -1 (the memory before the array).
+* `SaveMapTiles` (0x425480) reads the count of the tiles before it
+  tests that the tile manager is not NULL.
+* `AddMapTile` (0x4255f0) shows the warning when more than 0x1800 tiles
+  are placed, but it then writes the tile after the end of the array.
+* `SaveTileFile` (0x4258a0) does not free the buffer that `SaveMapTiles`
+  returns (a memory leak for each save).
+* `CreateMapButtons` (0x425b00) stores the handles of the buttons
+  `WP_DIST` and `TEAM_GREEN` in the same global (0x8498468). The handle
+  of `WP_DIST` is lost.

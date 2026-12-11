@@ -2645,6 +2645,30 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   element (`a = &doc->areas[i]`) puts the offset of the array into the
   `lea`.
 
+* The editor (`dfbhdmed.exe`): a byte field that retail loads as a
+  dword and masks (`mov 0x20(%esp),%ebx; and $0xff,%ebx`) is an
+  `unsigned char` that goes to an `int` parameter of an inline function;
+  a field that retail stores without a mask (`mov %di,...`) goes to a
+  `short` parameter. The types of the parameters of the inline function
+  decide the masks (`maptile.c` `LoadTileFile`, 0x425990, with
+  `AddMapTile`).
+* The editor: `movsbl` of the bytes of a name copy shows a `char`
+  array; `movzbl` an `unsigned char` array (`medexport.c` `ExportMarks`,
+  0x424810).
+* The editor: a pointer that retail biases to the second field of an
+  array element (`mov -0x4(%edx),%eax` for the first field) comes from
+  an index loop (`refs[i].used`, `refs[i].obj`), not from a pointer loop
+  (`ExportMarks`, 0x424810).
+* The editor: a function that retail calls, not inlines, although the
+  callee is a small function of the same subject, is in another file:
+  at /Ob2 VC6 inlines a function of the same file also when it is
+  defined later (`SavePageTiles`, 0x424f50, calls `SaveTileFile`,
+  0x4258a0; `SaveMapTiles`, 0x425480, inlines `GetMapTile`, 0x425730).
+* The editor: when retail returns 0 from a test of a pointer that it
+  allocated with a separate epilogue, the source has the work inside
+  `if (p) { ... return 1; }` and the error after it (`LoadItemDefs`,
+  0x423900; `SaveMapTiles`, 0x425480).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
