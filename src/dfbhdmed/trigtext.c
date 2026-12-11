@@ -4,11 +4,16 @@
  * functions that fill the combo boxes of the parameters.
  *
  * The file starts at 0x4312a0 (a new run of strings and tables at
- * 0x4ab490) and ends at 0x434e90 (the dialog functions start there).
+ * 0x4ab480). The strings of the fill functions (0x434e90..0x4364b0) and
+ * of 0x436680 continue the same run, thus they are in this file. The
+ * memory functions 0x4364b0 and 0x4365f0 (medmem.c) use no strings; they
+ * can be in this file too. 0x436aa0 (the load of a mission) is not
+ * written yet.
  */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <commctrl.h>
 #include "medmap.h"
 
 typedef void (*FillFn)(HWND combo);
@@ -2486,4 +2491,90 @@ void med_436450(HWND combo)
         idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Hud", g_4ab520[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab520[i].id);
     }
+}
+
+/* A field of a map that has no name in MedMap yet. */
+#define MAPF(m, off, t) (*(t *)((char *)(m) + (off)))
+
+/* A file that med_444060 finds. */
+typedef struct MedFind {
+    int x0;
+    int x4;
+    int x8;
+    char *name;                 /* 0xc */
+} MedFind;
+
+MedFind **med_444060(char *pattern);                    /* 0x444060: find the files */
+void med_444f70(char *path, char *ext);                 /* 0x444f70: set the extension */
+int med_48fd40(char *path);                             /* 0x48fd40 (C library copy) */
+void med_444ff0(char *path, void (*fn)(void), int key); /* 0x444ff0: read a file */
+void med_43ee50(void);                                  /* 0x43ee50 */
+void med_43e960(MedMap *m);                             /* 0x43e960 */
+void med_425470(int x);                                 /* 0x425470 (e07) */
+void *med_48f1f0(char *path);                           /* 0x48f1f0 (C library copy): load the texts */
+extern char g_4bd950[];                                 /* 0x4bd950 */
+
+int g_5686b0;                   /* 0x5686b0: 1 when the warning was shown */
+
+/* 0x436680: make an empty map. */
+void med_436680(MedMap *m)
+{
+    TCITEMA item;
+    char buf[256];
+    MedFind **t;
+    MedFind *f;
+    void *p;
+    int i;
+
+    memset(m, 0, sizeof(MedMap));
+    if (!m->groups[2].name[0])
+        strcpy(m->groups[2].name, med_444c60("Players", "BLUEPLAYERS"));
+    if (!m->groups[3].name[0])
+        strcpy(m->groups[3].name, med_444c60("Players", "REDPLAYERS"));
+    med_43e960(m);
+    strcpy((char *)m + 0x18e7760, med_444c60("Waypoints", "GOTO_SSN"));
+    strcpy((char *)m + 0x18e7d6c, med_444c60("Waypoints", "GOTO_GROUP"));
+    strcpy((char *)m + 0x18e8378, med_444c60("Waypoints", "GOTO_PLAYER"));
+    if (m == &g_38a25a0[g_849833c]) {
+        t = med_444060("*.env");
+        if (t && (f = *t) != 0 && f->name) {
+            f->name[strlen(f->name) - 4] = 0;
+            strcpy((char *)m + 0x194fa38, f->name);
+            strcpy(buf, (char *)m + 0x194fa38);
+            med_444f70(buf, "env");
+            MAPF(m, 0x194fa68, char) = g_4bd950[0];
+            if (med_48fd40(buf))
+                med_444ff0(buf, med_43ee50, 0x2a5a8ead);
+        }
+        strcpy((char *)m + 0x194fa48, med_444c60("Dialog Message", "DEFAULT"));
+        med_425470(med_425ae0()->x76cb78[g_849833c]);
+        med_425ae0()->x76cb78[g_849833c] = 0;
+        med_425ae0()->x758688[g_849833c] = 3;
+        med_425ae0()->x76cbac[g_849833c][0] = 0;
+        med_425ae0()->x76cbac[g_849833c + 2][0] = 0;
+        item.mask = TCIF_TEXT;
+        item.iImage = -1;
+        item.pszText = "Tiler";
+        SendMessageA(med_425ae0()->x7581a0, TCM_SETITEMA, 2, (LPARAM)&item);
+        p = med_48f1f0("medmssn.bin");
+        med_425ae0()->texts[g_849833c] = p;
+        if (!p && !g_5686b0) {
+            MessageBoxA(med_425ae0()->hwnd, "Warning: Unable to load default waypoint bin file", 0, 0);
+            g_5686b0 = 1;
+        }
+        MAPF(m, 0xa0, char) = 0;
+    }
+    MAPF(m, 0x194fab8, int) = 0;
+    MAPF(m, 0x194faa8, int) = 0;
+    MAPF(m, 0x194faac, int) = 0;
+    MAPF(m, 0x194fab0, int) = 0;
+    MAPF(m, 0x194fab4, int) = 0;
+    strcpy((char *)m + 0x1f4, "WPN_CAR15AUTO");
+    strcpy((char *)m + 0x234, "WPN_M9Berreta");
+    strcpy((char *)m + 0x274, "WPN_CLAYMORE");
+    for (i = 0; i < 128; i++)
+        MAPF(m, 0x2b4 + i * 4, int) = 1;
+    MAPF(m, 0x1951ec0, int) = 10;
+    MAPF(m, 0x1951ebc, int) = 3;
+    MAPF(m, 0x1951ec4, float) = 0.5f;
 }

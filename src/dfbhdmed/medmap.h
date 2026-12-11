@@ -32,9 +32,12 @@ typedef struct MedWnd {
     HMENU hmenu;                /* 0x70 */
     char pad74[0x753540 - 0x74];
     void *texts[1];             /* 0x753540: the texts of the conditions, by map */
-    char pad753544[0x758684 - 0x753544];
+    char pad753544[0x7581a0 - 0x753544];
+    HWND x7581a0;               /* 0x7581a0: the tab control */
+    char pad7581a4[0x758684 - 0x7581a4];
     int x758684;                /* 0x758684 */
-    char pad758688[0x76cb78 - 0x758688];
+    int x758688[7];             /* 0x758688: by g_849833c */
+    char pad7586a4[0x76cb78 - 0x7586a4];
     int x76cb78[13];            /* 0x76cb78: by g_849833c */
     char x76cbac[7][64];        /* 0x76cbac: the tile file names, by g_849833c */
     char pad76cd6c[0x76d0e0 - 0x76cd6c];
