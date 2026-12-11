@@ -329,6 +329,11 @@ SOURCE=.\meddlg.c
 # Begin Group "e03"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\dialogs.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e04"
 

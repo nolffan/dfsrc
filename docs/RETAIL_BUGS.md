@@ -957,3 +957,10 @@ Source: `src/dfbhdmed/` (range e07: `medmain.c`).
   index one place up. It thus also copies `items[nitems]` to
   `items[nitems + 1]`. With 8095 or 8096 items this writes past the end
   of the item array, into the count and the list of the selected items.
+
+* `EventTriggerDlgProc` (0x410520) and `EventActionDlgProc` (0x410d30)
+  look for the type of the trigger or action in a table. When the type is
+  not in the table, the pointer to the subtypes is not set. The code then
+  uses the stack slot of `hDlg` as that pointer.
+* `TerrainTileDlgProc` (0x414830) puts only 31 of the 32 layers in the
+  layer list. The terrain tiles cannot go to layer 32 from this dialog.
