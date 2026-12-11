@@ -13,28 +13,59 @@
 /* An item of a page (an object of the mission). The size is 0x17c. */
 typedef struct MEDITEM {
     int f0;                     /* +0x00 */
-    char unknown4[0x8 - 0x4];
+    int f4;                     /* +0x04 */
     int type;                   /* +0x08 */
     int x;                      /* +0x0c */
     int y;                      /* +0x10 */
     int z;                      /* +0x14 */
-    char unknown18[0xcb - 0x18];
+    int f18;                    /* +0x18 */
+    int f1c;                    /* +0x1c */
+    char unknown20[0x24 - 0x20];
+    int f24;                    /* +0x24 */
+    char unknown28[0x50 - 0x28];
+    int f50;                    /* +0x50 */
+    int f54;                    /* +0x54 */
+    char unknown58[0x5c - 0x58];
+    int f5c;                    /* +0x5c */
+    int f60;                    /* +0x60 */
+    int f64;                    /* +0x64 */
+    int f68;                    /* +0x68 */
+    int f6c;                    /* +0x6c */
+    int f70;                    /* +0x70 */
+    int f74;                    /* +0x74 */
+    int f78;                    /* +0x78 */
+    int f7c;                    /* +0x7c */
+    int f80;                    /* +0x80 */
+    int f84;                    /* +0x84 */
+    int f88;                    /* +0x88 */
+    int f8c;                    /* +0x8c */
+    char unknown90[0xcb - 0x90];
     signed char group1;         /* +0xcb */
     signed char group2;         /* +0xcc */
     char unknowncd[0xd8 - 0xcd];
     int model;                  /* +0xd8 the index in the model table */
     char unknowndc[0xe0 - 0xdc];
-    unsigned short fe0;         /* +0xe0 */
-    char unknowne2[0x104 - 0xe2];
+    int fe0;                    /* +0xe0 */
+    char unknowne4[0x104 - 0xe4];
     int f104;                   /* +0x104 */
     int f108;                   /* +0x108 */
-    char unknown10c[0x17c - 0x10c];
+    int f10c;                   /* +0x10c */
+    int f110;                   /* +0x110 */
+    int f114;                   /* +0x114 */
+    int f118;                   /* +0x118 */
+    char f11c;                  /* +0x11c */
+    char unknown11d[0x128 - 0x11d];
+    int f128;                   /* +0x128 */
+    char f12c;                  /* +0x12c */
+    char unknown12d[0x17c - 0x12d];
 } MEDITEM;
 
 /* A page (a mission). The editor has two (PAGE_1, PAGE_2). The size is
    0x1951ec8. */
 typedef struct MEDPAGE {
-    char unknown0[0x15c137c];
+    char unknown0[0x4c8];
+    int f4c8;                   /* +0x4c8 */
+    char unknown4cc[0x15c137c - 0x4cc];
     int nitems;                 /* +0x15c137c */
     MEDITEM items[8096];        /* +0x15c1380 */
     int nsel;                   /* +0x18b0500 the number of selected items */
@@ -71,6 +102,12 @@ typedef struct MEDUNDO {
     MEDLIST items;              /* +0x14 */
 } MEDUNDO;
 
+/* A ruler of an item type. The size is 0x24. */
+typedef struct MEDRULER {
+    char name[0x20];            /* +0x00 */
+    int scale;                  /* +0x20 */
+} MEDRULER;
+
 /* The state of the editor (g_8498380). The other ranges use its fields
    as single globals (g_84983a0 = hwnd, ...). */
 typedef struct MED {
@@ -86,7 +123,8 @@ typedef struct MED {
     HWND list;                  /* +0x7581a0 0x8bf0520 */
     char unknown7581a4[0x758670 - 0x7581a4];
     int changed[2];             /* +0x758670 0x8bf09f0 the page was changed */
-    char unknown758678[0x75ce48 - 0x758678];
+    char unknown758678[0x758690 - 0x758678];
+    MEDRULER rulers[2][255];    /* +0x758690 the rulers of the item types */
     int nundosel;               /* +0x75ce48 the number of items in undosel */
     int undosel[(0x764ccc - 0x75ce4c) / 4]; /* +0x75ce4c the selection before an undo */
     int nsaved;                 /* +0x764ccc the number of saved selected items */
@@ -191,6 +229,7 @@ void *med_444670(MEDLIST *l);                              // 0x444670 sl_Remove
 void *med_444860(MEDLIST *l);                              // 0x444860 sl_Next
 void med_42d8b0(MED *med, int a, int b, int c);            // 0x42d8b0 (e07) rotates the selection
 void med_42f8d0(MED *med, int a, int b, int c, int d, int e, int f, int g); // 0x42f8d0 (e07)
+void med_4256e0(int tiles, int id, int x, int y, unsigned char c, unsigned short d); // 0x4256e0 moves a tile
 void med_42ee60(MED *med);                                 // 0x42ee60 (e07)
 void med_42f1f0(MED *med, MEDLIST *items);                 // 0x42f1f0 (e07)
 int med_4255f0(int tiles, int type, int x, int y, char c, int d); // 0x4255f0 adds a tile
@@ -199,7 +238,8 @@ void med_4448c0(MEDLIST *l, void *data);                   // 0x4448c0 sl_SetCur
 void med_4448e0(MEDLIST *l);                               // 0x4448e0 sl_Mark
 void med_4448f0(MEDLIST *l);                               // 0x4448f0 sl_ToMark
 void med_425680(int a, int b);                             // 0x425680 removes a tile
-void med_444780(MEDLIST *l, void *data);                   // 0x444780 sl_AddHead
+void med_444780(MEDLIST *l, void *data);
+int med_43e4d0(MEDPAGE *pg);                               // 0x43e4d0 a new item id                   // 0x444780 sl_AddHead
 void *med_444890(MEDLIST *l);                              // 0x444890 sl_Prev
 void med_42faa0(MED *med, MEDLIST *vals);                  // 0x42faa0 (e07)
 void med_42f040(MED *med, int a, int b, MEDLIST *items, void *head); // 0x42f040 (e07)                                 // 0x42e200 (e07)
@@ -1217,7 +1257,7 @@ void med_UndoDelete(MED *med, int back, int n, MEDLIST *items, MEDLIST *pool)
             pg->items[idx].y &= 0xffff0000;
             pg->items[idx].x &= 0xffff0000;
             pg->items[idx].f108 = med_4255f0(med->f76cb78[g_849833c], pg->items[idx].f0 - 3, pg->items[idx].x, pg->items[idx].y,
-                (char)pg->items[idx].f104, pg->items[idx].fe0);
+                (char)pg->items[idx].f104, (unsigned short)pg->items[idx].fe0);
         }
         n--;
     }
@@ -1250,4 +1290,190 @@ void med_FixUndoIndices(MED *med, MEDLIST *items)
         }
     }
     med_4448f0(&med->undo[g_849833c]);
+}
+
+// 0x42f2f0
+// near: the order of the stores into the new item (x, the 10s, the zeros).
+int med_AddItem(MED *med, int type, int x, int y, int z)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDLIST *head;
+    MEDUNDO *u;
+    MEDITEM *it;
+    int i;
+    int undo, redo;
+
+    if (pg->nitems >= 0x1fa0)
+        return 0;
+    g_8498380.changed[g_849833c] = 1;
+    head = med_444630(&g_8498380.undo[g_849833c]);
+    med_444800(&g_8498380.undo[g_849833c]);
+    while (med_444840(&g_8498380.undo[g_849833c]) != med_444650(&g_8498380.undo[g_849833c])) {
+        u = med_4447c0(&g_8498380.undo[g_849833c]);
+        if ((int)med_444630(&u->vals) == 1) {
+            for (i = 0; i < med_444620(&u->items); i++)
+                free(med_444740(head));
+        }
+        free(u);
+    }
+    redo = 0;
+    undo = 0;
+    if (med_444620(&g_8498380.undo[g_849833c]) == 0) {
+        undo = 1;
+        redo = undo;
+    }
+    if (med_444840(&g_8498380.undo[g_849833c]) == med_444650(&g_8498380.undo[g_849833c]))
+        redo = 1;
+    if (med_444840(&g_8498380.undo[g_849833c]) == med_444630(&g_8498380.undo[g_849833c]))
+        undo = 1;
+    EnableMenuItem(g_84983f0, 0x9c4e, undo);
+    EnableMenuItem(g_84983f0, 0x9c4f, redo);
+    it = &pg->items[pg->nitems];
+    memset(it, 0, sizeof(MEDITEM));
+    it->f0 = type;
+    it->f4 = med_43e4d0(pg);
+    it->f74 = 100;
+    it->f78 = 100;
+    it->f7c = 100;
+    it->f80 = 100;
+    it->f84 = 100;
+    it->f8c = 100;
+    it->y = y;
+    it->f88 = 10;
+    it->f70 = 10;
+    it->z = z;
+    it->model = 0;
+    it->f60 = 0;
+    it->type = 0x65;
+    it->f5c = 15;
+    it->f64 = 3;
+    it->f68 = 5;
+    it->f6c = 30;
+    it->f54 = 180;
+    it->f50 = 4;
+    it->f24 = 1;
+    it->x = x;
+    it->fe0 = pg->f4c8;
+    it->f104 = 0;
+    it->f108 = 0;
+    it->f10c = 0;
+    it->f110 = 0;
+    it->f114 = 0;
+    it->f11c = 0;
+    it->f118 = 0;
+    it->f12c = 0;
+    it->f128 = med->rulers[g_849833c][type].scale;
+    return pg->nitems++;
+}
+
+// 0x42f620
+void med_SaveUndoTransform(MED *med, int a, int b, int c, int d, int e, int f, int g)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    void *head;
+    MEDUNDO *u;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    head = med_444630(&med->undo[g_849833c]);
+    while (med_444840(&med->undo[g_849833c]) != med_444650(&med->undo[g_849833c])) {
+        u = med_4447c0(&med->undo[g_849833c]);
+        if ((int)med_444630(&u->vals) == 1) {
+            for (i = 0; i < med_444620(&u->items); i++)
+                free(med_444740(head));
+        }
+        free(u);
+    }
+    u = malloc(sizeof(MEDUNDO));
+    med_444600(&u->vals);
+    med_4446f0(&u->vals, (void *)4);
+    med_4446f0(&u->vals, (void *)a);
+    med_4446f0(&u->vals, (void *)b);
+    med_4446f0(&u->vals, (void *)c);
+    med_4446f0(&u->vals, (void *)d);
+    med_4446f0(&u->vals, (void *)e);
+    med_4446f0(&u->vals, (void *)f);
+    med_4446f0(&u->vals, (void *)g);
+    for (i = 0; i < pg->nsel; i++) {
+        med_4446f0(&u->vals, (void *)pg->items[pg->sel[i]].x);
+        med_4446f0(&u->vals, (void *)pg->items[pg->sel[i]].y);
+        med_4446f0(&u->vals, (void *)pg->items[pg->sel[i]].z);
+        med_4446f0(&u->vals, (void *)pg->items[pg->sel[i]].f18);
+        med_4446f0(&u->vals, (void *)pg->items[pg->sel[i]].f1c);
+    }
+    med_4446f0(&u->vals, (void *)med->changed[g_849833c]);
+    med_444600(&u->items);
+    for (i = 0; i < pg->nsel; i++)
+        med_4446f0(&u->items, (void *)(pg->sel[i] + 1));
+    med_4446f0(&med->undo[g_849833c], u);
+    med_42e200(med);
+}
+
+// 0x42f8d0
+// near: the place of "push x" before the load of g_849833c for med_4256e0.
+void med_SetSelected(MED *med, int x, int y, int z, int f18, int f1c, int flags, int ground)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDITEM *it;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    med->changed[g_849833c] = 1;
+    for (i = 0; i < pg->nsel; i++) {
+        it = &pg->items[pg->sel[i]];
+        if (flags & 2)
+            it->x = x;
+        if (flags & 4)
+            it->y = y;
+        if (flags & 8)
+            it->z = z;
+        if (flags & 0x10)
+            it->f18 = f18;
+        if (flags & 0x20)
+            it->f1c = f1c;
+        if (ground && (flags & 8))
+            it->z -= med_424f90(pg, it->x, it->y);
+        if (it->type == 0x65 && it->f0 >= 3) {
+            it->x &= 0xffff0000;
+            it->y &= 0xffff0000;
+            med_4256e0(med->f76cb78[g_849833c], it->f108, it->x, it->y,
+                (unsigned char)it->f104, (unsigned short)it->fe0);
+        }
+    }
+    if (!SendMessageA(g_8bf0520, 0x132f, 0, 0))
+        InvalidateRect(g_84983e0, NULL, TRUE);
+    InvalidateRect(g_84983d8, NULL, FALSE);
+    med_448c70(&g_8bf0524);
+}
+
+// 0x42faa0
+void med_UndoTransform(MED *med, MEDLIST *vals)
+{
+    MEDPAGE *pg = &g_38a25a0[g_849833c];
+    MEDITEM *it;
+    int x, y, z, f18, f1c;
+    int i;
+
+    if (pg->nsel == 0)
+        return;
+    med->changed[g_849833c] = 1;
+    for (i = 0; i < pg->nsel; i++) {
+        it = &pg->items[pg->sel[i]];
+        x = (int)med_444670(vals);
+        y = (int)med_444670(vals);
+        z = (int)med_444670(vals);
+        f18 = (int)med_444670(vals);
+        f1c = (int)med_444670(vals);
+        it->x = x;
+        it->y = y;
+        it->z = z;
+        it->f18 = f18;
+        it->f1c = f1c;
+    }
+    if (!SendMessageA(g_8bf0520, 0x132f, 0, 0))
+        InvalidateRect(g_84983e0, NULL, TRUE);
+    InvalidateRect(g_84983d8, NULL, FALSE);
+    med_448c70(&g_8bf0524);
 }
