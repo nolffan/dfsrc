@@ -138,14 +138,11 @@ static char s_eventListFilter[256];     // 0x4bd960
 
 
 // 0x41c0d0
-// near: VC6 copies the loop head (the OPENFILENAME stores and the call) to
-// the end of the loop; retail keeps "jmp" to the head and keeps g_FileTitle
-// in edi. Tried: for (;;), do-while, goto, a local pointer, cl 8168.
 int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 {
 	char *name;
-	char *title;
 	int ext;
+	int done;
 
 	sprintf(s_saveFilter, "%s%c%s%c%c",
 		med_444c60("File I/O", "DF_IN_FILTER_DES"), 0,
@@ -155,37 +152,34 @@ int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 	g_Ofn.lpstrFilter = s_saveFilter;
 	strcpy(g_FileName, name);
 	g_FileTitle[0] = 0;
-	for (;;) {
-		title = g_FileTitle;
-		g_Ofn.hwndOwner = hwnd;
-		g_Ofn.lpstrFile = g_FileName;
-		g_Ofn.lpstrFileTitle = title;
-		g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-		if (!GetSaveFileName(&g_Ofn))
+	done = 0;
+	while (!done) {
+		if (!SaveFileDlg(hwnd, g_FileName, g_FileTitle))
 			return 0;
 		ext = 0;
-		if (!strchr(title, '.'))
+		if (!strchr(g_FileTitle, '.'))
 			ext = 4;
-		if (strlen(title) + ext < 32)
-			break;
-		MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
-			med_444c60("Dialog Message", "ERROR"), MB_OK);
+		if (strlen(g_FileTitle) + ext >= 32)
+			MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
+				med_444c60("Dialog Message", "ERROR"), MB_OK);
+		else
+			done = 1;
 	}
 	*(int *)(DOC + 0x758670 + g_849833c * 4) = 0;
-	if (!med_43bb10(mission, g_FileName))
-		return 0;
-	strcpy(name, g_FileName);
-	strcpy(DOC + 0x76cbac + g_849833c * 64, name);
-	med_444570(*(int *)(DOC + 0x76d0e0), name);
-	return 1;
+	if (med_43bb10(mission, g_FileName)) {
+		strcpy(name, g_FileName);
+		strcpy(DOC + 0x76cbac + g_849833c * 64, name);
+		med_444570(*(int *)(DOC + 0x76d0e0), name);
+		return 1;
+	}
+	return 0;
 }
 
 // 0x41c340
-// near: the same loop head copy as SaveMissionAs.
 int ExportMission(HWND hwnd, MEDMISSION *mission)
 {
 	int ext;
-	unsigned int len;
+	int done;
 
 	sprintf(s_exportFilter, "%s%c%s%c%c",
 		med_444c60("File I/O", "DF_OUT_FILTER_DES"), 0,
@@ -195,24 +189,25 @@ int ExportMission(HWND hwnd, MEDMISSION *mission)
 	g_FileTitle[0] = 0;
 	strcpy(g_FileName, mission->name);
 	med_444f70(g_FileName, "bms");
-	do {
-		g_Ofn.hwndOwner = hwnd;
-		g_Ofn.lpstrFile = g_FileName;
-		g_Ofn.lpstrFileTitle = g_FileTitle;
-		g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-		if (!GetSaveFileName(&g_Ofn))
-			return 0;
+	done = 0;
+	while (!done) {
+		if (!SaveFileDlg(hwnd, g_FileName, g_FileTitle))
+			break;
 		ext = 0;
 		if (!strchr(g_FileTitle, '.'))
 			ext = 4;
-		len = strlen(g_FileTitle) + ext;
-		if (len >= 32)
+		if (strlen(g_FileTitle) + ext >= 32)
 			MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
 				med_444c60("Dialog Message", "ERROR"), MB_OK);
-	} while (len >= 32);
-	strcpy(DOC + 0x76cbac + g_849833c * 64, g_FileName);
-	med_436aa0(mission, g_FileName, 0);
-	return 1;
+		else
+			done = 1;
+	}
+	if (done) {
+		strcpy(DOC + 0x76cbac + g_849833c * 64, g_FileName);
+		med_436aa0(mission, g_FileName, 0);
+		return 1;
+	}
+	return 0;
 }
 
 // 0x41c570

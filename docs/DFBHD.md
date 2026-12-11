@@ -2952,6 +2952,42 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * (dfbhdmed, w12) `DWORD p = *src; *out++ = f(p); src++;` increments
   out before src; `DWORD p = *src++;` increments src first.
 
+* (dfbhdmed, w09) The order of the cases in the source does not change
+  the layout of the switch of a window procedure. The case that is last
+  in the source keeps the shared tail (`xor eax,eax; add esp; ret`), and
+  the equal returns of the other cases jump to it (`ItemInfoProc`
+  0x41fb10, `CenterInfoProc` 0x41f980: `WM_DESTROY` last).
+* (dfbhdmed, w09) Ten cases 0x200..0x209 with one body give the range
+  compare, and the messages up to 0xf then go directly to
+  `DefWindowProc`. `if (msg > 0x1ff && msg <= 0x209)` in the default path
+  does not (`PageProc` 0x41fc10).
+* (dfbhdmed, w09) Two calculations of a width inline
+  (`rc.right - rc.left + 1`) give other registers than two locals
+  (`CreatePageWindow` 0x41f890).
+* (dfbhdmed, w09) A `for (;;)`, a `goto` or a `do`-`while` loop around a
+  call of `GetSaveFileName` gets a copy of its head. `done = 0; while
+  (!done) { if (!dlg) return 0; ...; if (len >= 32) MessageBox(...);
+  else done = 1; }` gives the `jmp` to the head of retail
+  (`SaveMissionAs`, `ExportMission`, `fileio.c`).
+* (dfbhdmed, w09) VC6 shares a stack slot between the locals of two
+  blocks. Retail `ToolbarProc` (0x421ff0) has the `POINT` of
+  `WM_COMMAND` and the row counter of `WM_DRAWITEM` in one slot: declare
+  them in the blocks of the cases.
+* (dfbhdmed, w09) The multiplication by 0x358 (the definitions) has three
+  forms: `lea (,x,8); sub; shl 2; sub; shl 2; sub` (retail, and
+  `FillItemList` of `dialogs.c`), four `lea` (`DrawItemInfo` 0x41d100)
+  and `lea (x,x,2); lea (y,y,8); shl 2; sub` (small test files). /G3 to
+  /G6 do not change it. The cause is not known.
+* (dfbhdmed, w09) A `typedef` of the mission must have the exact size
+  (0x1951ec8). An array of `(end - start) / size` elements rounds down,
+  and a wrong size changes the `imul` and the registers. Give each array
+  an exact count and add padding.
+* (dfbhdmed, w09) Retail calculates two screen values and then stores
+  the two globals. `sy = (int)(a); h = (int)(b) - pt.x; g = sy - pt.y;`
+  gives this order. Two direct assignments store each value after its
+  calculation, and two locals make VC6 calculate `b` first (`PageMouse`
+  0x41e510).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

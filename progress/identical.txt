@@ -8249,6 +8249,8 @@ dfbhdmed.exe	sub_41bda0
 dfbhdmed.exe	sub_41be60
 dfbhdmed.exe	sub_41bea0
 dfbhdmed.exe	sub_41bee0
+dfbhdmed.exe	sub_41c0d0
+dfbhdmed.exe	sub_41c340
 dfbhdmed.exe	sub_41c570
 dfbhdmed.exe	sub_41c6d0
 dfbhdmed.exe	sub_41c830
@@ -8260,6 +8262,10 @@ dfbhdmed.exe	sub_41d0c0
 dfbhdmed.exe	sub_41e460
 dfbhdmed.exe	sub_41f700
 dfbhdmed.exe	sub_41f7d0
+dfbhdmed.exe	sub_41f890
+dfbhdmed.exe	sub_41f980
+dfbhdmed.exe	sub_41fb10
+dfbhdmed.exe	sub_41fc10
 dfbhdmed.exe	sub_41fe30
 dfbhdmed.exe	sub_41fe50
 dfbhdmed.exe	sub_41fe70
@@ -8271,9 +8277,11 @@ dfbhdmed.exe	sub_420bd0
 dfbhdmed.exe	sub_420cc0
 dfbhdmed.exe	sub_421300
 dfbhdmed.exe	sub_4218d0
+dfbhdmed.exe	sub_421930
 dfbhdmed.exe	sub_421a80
 dfbhdmed.exe	sub_421b90
 dfbhdmed.exe	sub_421c30
+dfbhdmed.exe	sub_421c80
 dfbhdmed.exe	sub_421ce0
 dfbhdmed.exe	sub_421d30
 dfbhdmed.exe	sub_421e30

@@ -93,7 +93,9 @@ static __inline void SetDirTime(DIRTIME *t, FILETIME *ft)
 
 // 0x421490 (near: retail puts the free of the list after the return of
 // the list; ours puts it in the loop. Tried: goto to the end, an inline
-// FreeDirList.)
+// FreeDirList, "if (!e) {...} else {...}", "list = NULL; break;".
+// "if (e) {...} else { free; return NULL; }" puts the free at the end as
+// retail, but VC6 then joins the two early "return NULL" with it.)
 // The files that match the pattern, sorted by name; NULL if
 // there are none. A retail bug: when an entry cannot be made, the find
 // handle stays open.
@@ -171,9 +173,7 @@ void FreeDirList(DIRLIST *list)
 	med_4365f0(list);
 }
 
-// 0x421930 (near: retail has its own copy of the "else" insert at the end of
-// each search loop (with e->next = p), ours one; 20 bytes. Tried: while
-// loops, e->next = p after the if.)
+// 0x421930
 // A new entry, at its place in the order of the names.
 DIRENTRY *AddDirEntry(DIRLIST *list, char *name, int flags)
 {
@@ -198,12 +198,12 @@ DIRENTRY *AddDirEntry(DIRLIST *list, char *name, int flags)
 		while (p && strcmp(p->name, e->name) < 0)
 			p = p->next;
 	}
-	if (p) {
-		e->prev = p->prev;
+	if (!p) {
+		e->prev = list->last;
 		e->next = p;
 	} else {
-		e->prev = list->last;
-		e->next = NULL;
+		e->prev = p->prev;
+		e->next = p;
 	}
 	if (e->prev)
 		e->prev->next = e;

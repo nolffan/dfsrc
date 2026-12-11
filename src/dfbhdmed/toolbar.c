@@ -25,7 +25,7 @@ extern char g_38a25a0[];                // 0x38a25a0: the missions
 void med_425820(HDC hdc, void *tiles, int tile, int x, int y, int w, int h); // 0x425820: draws a tile
 void med_417100(void *mission);         // 0x417100
 void DrawSelection(void);               // 0x41e460 (infownd.c)
-void med_41e510(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510
+void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510 (infownd.c)
 void med_42fbc0(void *doc, int tile);   // 0x42fbc0: selects a tile
 
 BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -76,20 +76,23 @@ int HideToolbar(TOOLBAR *tb)
 }
 
 // 0x421ff0
-// near: registers in the CTRL loop (retail: hdc in ebx and DrawTextA in ebp;
-// ours hdc in ebp). Tried: the order of the changes of rc.
+// near: registers (retail: hdc in ebx, the constant 0 in ebp, DrawTextA in
+// ebp in the CTRL loop; ours: hdc in ebp, 0 in ebx, and a second counter for
+// "n - 1" in ebx). The locals in blocks give the frame of retail (pt and row
+// share a slot). Tried: the order of the changes of rc, n++ in sprintf, the
+// order of the declarations.
 BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	RECT rc;
-	int row;
-	POINT pt;
 	PAINTSTRUCT ps;
-	char text[256];
-	HDC hdc;
-	int x, n, sel;
+	int sel;
 
 	switch (msg) {
-	case WM_DRAWITEM:
+	case WM_DRAWITEM: {
+		HDC hdc;
+		int row, x, n;
+		char text[256];
+
 		if (LOWORD(wParam) != IDC_TILELIST)
 			break;
 		hdc = GetDC(GetDlgItem(hDlg, IDC_TILELIST));
@@ -98,10 +101,10 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				n = 1;
 				for (row = 0; n < 65; row++) {
 					SendMessage(GetDlgItem(hDlg, IDC_TILELIST), LB_GETITEMRECT, row, (LPARAM)&rc);
-					for (x = 0; x < 0x108; x += 0x21, n++) {
+					for (x = 0; x < 0x108; x += 0x21) {
 						med_425820(hdc, *(void **)(DOC + 0x76cb78 + g_849833c * 4), n - 1,
 							rc.left + x + 1, rc.top + 1, 32, 32);
-						sprintf(text, "%d", n);
+						sprintf(text, "%d", n++);
 						rc.left += x + 8;
 						rc.top += 8;
 						DrawText(hdc, text, -1, &rc, DT_SINGLELINE | DT_NOCLIP);
@@ -120,6 +123,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		}
 		ReleaseDC(GetDlgItem(hDlg, IDC_TILELIST), hdc);
 		return 0;
+	}
 	case WM_PAINT:
 		BeginPaint(hDlg, &ps);
 		med_417100(g_38a25a0 + g_849833c * MISSION_SIZE);
@@ -140,7 +144,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		return 0;
 	case 0x200: case 0x201: case 0x202: case 0x203: case 0x204:
 	case 0x205: case 0x206: case 0x207: case 0x208: case 0x209:
-		med_41e510(hDlg, msg, wParam, lParam);
+		PageMouse(hDlg, msg, wParam, lParam);
 		return 0;
 	case WM_COMMAND:
 		switch (LOWORD(wParam)) {
@@ -156,7 +160,9 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		case 0x9c41: case 0x9c48: case 0x9c4a: case 0x9c4d: case 0x9c53:
 			SendMessage(*(HWND *)(DOC + 0x20), WM_COMMAND, wParam, lParam);
 			break;
-		case IDC_TILELIST:
+		case IDC_TILELIST: {
+			POINT pt;
+
 			if (!*(void **)(DOC + 0x76cb78 + g_849833c * 4))
 				break;
 			sel = SendMessage(GetDlgItem(hDlg, IDC_TILELIST), LB_GETCURSEL, 0, 0);
@@ -168,6 +174,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			med_42fbc0(DOC, sel * 8 + (pt.x - rc.left - 1) / 33);
 			SetFocus(*(HWND *)(DOC + 0x20));
 			return 0;
+		}
 		}
 		break;
 	}

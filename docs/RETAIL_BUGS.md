@@ -999,6 +999,12 @@ Source: `src/dfbhdmed/`.
   calculates `90 - pitch` again. The model is drawn with the pitch of
   the item, not with the pitch that the function calculates.
 
+* `DrawItemInfo` (0x41d100, `infownd.c`): the list of the selection (tab
+  2) tests the class and the kind of the last selected item for each
+  line, not of the item of that line. When the last item is a ruler or a
+  tile, all lines show "RULER" or "CHAR_TILE". When it is not, a ruler or
+  a tile in the list shows the name of definition 0.
+
 ### The texts and the 3D view (`textbin.c`, `view3d.c`)
 
 Source: `src/dfbhdmed/textbin.c`, `src/dfbhdmed/view3d.c`.
