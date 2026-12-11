@@ -822,3 +822,19 @@ Source: `src/TrnGen/`.
   much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
+
+### `dfbhdmed.exe`
+
+Source: `src/dfbhdmed/`.
+
+* `ReadOccluders` (0x441b50, gpm.cpp) does not release its temporary
+  copy of the points when the read fails (a memory leak).
+* `list_Rotate` (0x444670, list.c) adds a node with the data 0 when the
+  list is empty.
+* `LoadEffectNames` (0x443ee0, effects.c) never releases its string list
+  (a memory leak).
+* `ReportBlinkGroups` (0x43ec80, misedit.c) writes each line into the
+  same buffer, and then tests only the first byte of the buffer. The
+  message "No Items assigned to Blink Groups" is written to the buffer
+  but never shown.
+
