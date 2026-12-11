@@ -306,18 +306,18 @@
       "kind": "image",
       "middleware": 856,
       "middleware_bytes": 197301,
-      "near": 65,
+      "near": 66,
       "small": 38,
       "started": false,
-      "todo": 60,
+      "todo": 59,
       "unlinked": 0,
       "unlinked_bytes": 0,
-      "unplaced": 676,
-      "unplaced_bytes": 203598,
+      "unplaced": 675,
+      "unplaced_bytes": 183990,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 60,
-      "unwritten_bytes": 135435
+      "unwritten": 59,
+      "unwritten_bytes": 115331
     },
     "nlascexp.dle": {
       "attempted": 0,
@@ -382,12 +382,12 @@
     "bytes_total": 4294242,
     "funcs": 12936,
     "identical": 8688,
-    "near": 1103,
+    "near": 1104,
     "small": 665,
-    "todo": 2480,
-    "unplaced": 1088,
-    "unplaced_bytes": 632295,
-    "unwritten": 2480,
-    "unwritten_bytes": 1208334
+    "todo": 2479,
+    "unplaced": 1087,
+    "unplaced_bytes": 612687,
+    "unwritten": 2479,
+    "unwritten_bytes": 1188230
   }
 }

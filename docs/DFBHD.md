@@ -2847,6 +2847,34 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
 * A field of type `unsigned char` gives `orb $n, mem`; a field of type
   `int` gives `orl` (the key state array of `MainWndProc`).
 
+* VC6 puts the block locals of sibling blocks (`{ BOOL ok; ... }` in
+  each branch of an `if`/`else if` chain) and the spilled values into the
+  same stack slots. When the address of one variable (the `lpTranslated`
+  of `GetDlgItemInt`) is at a different stack offset in each branch,
+  each branch has its own block local. A function-scope variable gets a
+  slot of its own and makes the frame larger (`meddlg.c`
+  `ItemAttribDlgProc`, 0x409280: the frame went from 0x298 to retail's
+  0x29c).
+* The stack slot of a spilled value does not change with the name, the
+  declaration order or the scope of a non-address-taken variable, nor
+  when two variables become one: VC6 allocates the slots by live range
+  (`ItemAttribDlgProc`).
+* A pointer that retail keeps as `m + index * 0x17c` (the offset of the
+  items array, 0x15c1380, is in the displacement of each field access)
+  comes from `(MEDITEM *)((char *)m + index * sizeof(MEDITEM))` with the
+  fields read as `((MISSION *)item)->items[0].field`.
+  `&m->items[index]` puts the offset into the `lea` of the prologue; an
+  `int index` with `m->items[index].field` gives the multiply at the
+  first use in each `case`, not in the prologue (`ItemAttribDlgProc`).
+* `n = SendMessage(...); if (!_stricmp(table[n], s))` calls the function
+  before it pushes `s`; with the call in the argument list
+  (`_stricmp(table[SendMessage(...)], s)`) VC6 pushes `s` first
+  (`ItemAttribDlgProc`).
+* The scorer pairs a function that is not identical only when its first
+  16 bytes are equal or when half of its bytes are equal at the same
+  offsets. For a large function the frame size (`sub $N,%esp`, the
+  first instruction) must thus be correct before the scorer pairs it.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
