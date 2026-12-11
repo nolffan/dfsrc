@@ -331,6 +331,21 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e06"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\itemdefs.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\loadout.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\maptile.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e07"
 
