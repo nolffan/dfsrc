@@ -596,7 +596,9 @@ void med_43f760(MENTRIES *m, MITEM *it);
 
 /* 0x43f170: gives new ids to the items, in the order of their types
  * (3, 1, 6 and 10, 7, 5, then the others; first the items that
- * med_43f560 accepts). Updates the links between the items. */
+ * med_43f560 accepts). Updates the links between the items.
+ * near: in the first passes, ours loads the type to a register and
+ * puts the lea of the item before the jne (retail: cmpl $n, mem). */
 void RenumberItems(MENTRIES *m)
 {
     int i, j, k;
