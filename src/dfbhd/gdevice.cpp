@@ -404,7 +404,7 @@ int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
     } else {
         win = "Fullscreen";
     }
-    z = depth ? "" : "NoZ";
+    z = depth ? "Z" : "NoZ";
     sprintf(g_InitLine, "CreateDevice:  device:%ld   %ldx%ld  %s  %s  %s  aa%ld\n", adapter,
             width, height, z, win, Ghw_DepthModeName(mode), aa);
     Log(g_InitLine);

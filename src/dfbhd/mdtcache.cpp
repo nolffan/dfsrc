@@ -9,6 +9,7 @@
 #include <mmsystem.h>
 #include <d3dx8math.h>
 #include "render1.h"
+#include "matcolor.h"
 
 GTexture *g_GSysGray;                                        // 0xbea740
 GTexture *g_GSysPhong;                                       // 0xbea760
@@ -23,7 +24,7 @@ MDTUNKNOWN g_MdtUnknown;                                     // (0x4fcbd0)
 
 int g_Unknownb807b8;                                         // 0xb807b8
 int g_Unknownb7a03c;                                         // 0xb7a03c
-char g_Unknownbe96e0[0x100];                                 // 0xbe96e0
+char g_Unknownbe96e0[0x1000];                                // 0xbe96e0, the matrices of the parts (64; the next global is at 0xbea6e0)
 int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
 // 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
@@ -284,14 +285,8 @@ void SetUnknownb7a03c(int v)
 // The colours (0xb807c0: 0, 1 of gsys.cpp, 2, 3 of the material, 4 the
 // flicker) and the alphas (0xb79ffc: 0, 1 of gsys.cpp, 2 of the material,
 // 3 its control value) that the stages of a material name by index.
-struct GSYSCOLOR;
-extern GSYSCOLOR g_GSysColor0;                               // 0xb807c0 (gsys.cpp)
-extern int g_Unknownb79ffc;                                  // 0xb79ffc (gsys.cpp)
-#define g_MatColors ((D3DXCOLOR *)&g_GSysColor0)
-#define g_MatAlphas ((float *)&g_Unknownb79ffc)
-extern D3DCOLORVALUE g_Unknownb807e0;                         // 0xb807e0 (texcache.cpp), g_MatColors[2]
-extern D3DCOLORVALUE g_Unknownb807f0;                         // 0xb807f0 (texcache.cpp), g_MatColors[3]
-extern float g_Unknownb7a004;                                // 0xb7a004 (gsys.cpp), g_MatAlphas[2]
+#define g_MatColors ((D3DXCOLOR *)g_MatColorTab)
+#define g_MatAlphas (g_MatAlphaTab)
 struct SCENELIGHTS;
 extern SCENELIGHTS g_SceneLights;                            // 0xb80a10 (texcache.cpp)
 #define g_Unknownb80a6c (*(int *)((char *)&g_SceneLights + 0x5c)) // 0xb80a6c, 1: no lighting of the materials
@@ -383,8 +378,6 @@ extern int g_BlendModeAsked;                                 // 0xbea808
 #define g_Unknownb80a10 (*(int *)&g_SceneLights)             // 0xb80a10 (texcache.cpp), the sun is on
 extern DWORD g_Unknownb80710;                                // 0xb80710 (texcache.cpp)
 extern DWORD g_Unknownb80714;                                // 0xb80714 (texcache.cpp)
-extern float g_Unknownb7a008;                                // 0xb7a008 (gsys.cpp)
-extern D3DCOLORVALUE g_Unknownb80800;                        // 0xb80800 (texcache.cpp)
 D3DMATRIX *TexWaveMatrix(int t, unsigned char *u, unsigned char *v); // 0x518230 (gpm.cpp)
 
 // 0x4fd460 (near: registers): the states of the draw of the stage n of a

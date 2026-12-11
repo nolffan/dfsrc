@@ -8,15 +8,13 @@
 #include <string.h>
 #include <d3dx8math.h>
 #include "render1.h"
+#include "matcolor.h"
 
 GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4
 DWORD g_Unknownb80710;                                       // 0xb80710, the second colour of a stage
 DWORD g_Unknownb80714;                                       // 0xb80714, the colour of the other stages
 int g_Unknownb8078c;                                         // 0xb8078c, the shadow matrices of the vertex shaders
-D3DCOLORVALUE g_Unknownb80800;                               // 0xb80800, the colour of the material now
-D3DCOLORVALUE g_Unknownb807e0;                                // 0xb807e0, the first colour of the material
-D3DCOLORVALUE g_Unknownb807f0;                                // 0xb807f0, its second colour
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec

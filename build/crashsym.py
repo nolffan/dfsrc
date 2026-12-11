@@ -31,7 +31,7 @@ def name(a):
 
 for line in open(log, errors='replace'):
     line = line.rstrip('\n')
-    m = re.search(r'(?:CRASH: exception \S+ at 0x|eip |stack \+[0-9a-f]+: )([0-9a-f]{8})', line)
+    m = re.search(r'(?:CRASH: exception \S+ at 0x|eip |stack \+[0-9a-f]+: |by 0x)([0-9a-f]{8})', line)
     if m and 'crash' in line:
         print(line, '  ', name(int(m.group(1), 16)))
     elif 'crash' in line:

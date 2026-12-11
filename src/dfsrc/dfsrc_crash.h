@@ -24,6 +24,11 @@
  * build/crashsym.py gives the function of each address from the .map:
  *
  *   build/crashsym.py out/dfbhd-modern-debug/dfsrc.log
+ *
+ * DFSRC_WATCH=<hex address> (in the environment) also sets a hardware
+ * watchpoint: each write to the 4 bytes at that address logs the code
+ * address of the write and the code addresses on the stack (the first 32
+ * writes). build/run.sh passes it to the game.
  */
 #ifndef DFSRC_CRASH_H
 #define DFSRC_CRASH_H
@@ -35,6 +40,9 @@
 #define DFSRC_CRASH_LOG(args) (DfsrcLogAt("crash", 0), DfsrcLogf args)
 
 static int g_DfsrcCrashes;
+static DWORD g_DfsrcWatch;              /* DFSRC_WATCH: the address that is watched */
+static int g_DfsrcWatchHits;
+static HANDLE g_DfsrcWatchThread;       /* the main thread */
 
 static LONG WINAPI DfsrcCrashHandler(EXCEPTION_POINTERS *ep)
 {
@@ -49,6 +57,20 @@ static LONG WINAPI DfsrcCrashHandler(EXCEPTION_POINTERS *ep)
     DWORD top;
     int i, n;
 
+    if (code == EXCEPTION_SINGLE_STEP && (c->Dr6 & 0xf)) {
+        if (g_DfsrcWatchHits++ < 32) {
+            DFSRC_CRASH_LOG(("WATCH: write to 0x%08lx by 0x%08lx (value now 0x%08lx)",
+                             g_DfsrcWatch, c->Eip, *(DWORD *)g_DfsrcWatch));
+            sp = (DWORD *)c->Esp;
+            for (i = n = 0; i < 0x400 && n < 8; i++)
+                if (sp[i] >= lo && sp[i] < hi) {
+                    DFSRC_CRASH_LOG(("  stack +%04x: %08lx", i * 4, sp[i]));
+                    n++;
+                }
+        }
+        c->Dr6 = 0;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
         code != EXCEPTION_BREAKPOINT && code != EXCEPTION_INT_DIVIDE_BY_ZERO &&
         code != EXCEPTION_STACK_OVERFLOW)
@@ -76,6 +98,40 @@ static LONG WINAPI DfsrcCrashHandler(EXCEPTION_POINTERS *ep)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+/* sets the debug register 0 of the main thread: a write of 4 bytes at
+ * g_DfsrcWatch. A thread cannot set its own debug registers while it runs,
+ * thus a second thread does it. */
+static DWORD WINAPI DfsrcWatchProc(LPVOID unused)
+{
+    CONTEXT ctx;
+
+    SuspendThread(g_DfsrcWatchThread);
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+    ctx.Dr0 = g_DfsrcWatch & ~3;
+    ctx.Dr7 = 1 | (1 << 16) | (3 << 18);        /* L0, a write, 4 bytes */
+    if (!SetThreadContext(g_DfsrcWatchThread, &ctx))
+        DFSRC_LOG(("watch: SetThreadContext failed (%lu)", GetLastError()));
+    ResumeThread(g_DfsrcWatchThread);
+    return 0;
+}
+
+static void DfsrcInstallWatch(void)
+{
+    char buf[32];
+    HANDLE t;
+
+    if (!GetEnvironmentVariableA("DFSRC_WATCH", buf, sizeof(buf)))
+        return;
+    g_DfsrcWatch = strtoul(buf, 0, 16);
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(),
+                    &g_DfsrcWatchThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    t = CreateThread(0, 0, DfsrcWatchProc, 0, 0, 0);
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    DFSRC_LOG(("watch: writes to 0x%08lx", g_DfsrcWatch));
+}
+
 typedef PVOID (WINAPI *DfsrcAddVeh_t)(ULONG, LONG (WINAPI *)(EXCEPTION_POINTERS *));
 
 static void DfsrcInstallCrashHandler(void)
@@ -86,6 +142,8 @@ static void DfsrcInstallCrashHandler(void)
     if (add)
         add(1, DfsrcCrashHandler);
     DFSRC_LOG(("crash handler %s", add ? "installed" : "not available"));
+    if (add)
+        DfsrcInstallWatch();
 }
 
 #define DFSRC_INSTALL_CRASH_HANDLER() DfsrcInstallCrashHandler()

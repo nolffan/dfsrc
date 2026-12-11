@@ -66,7 +66,7 @@ struct RROUND {
     int unknown14;
 };
 
-RROUND g_RenderRounds[0x200];                                // 0xdc5b20 (?)
+RROUND g_RenderRounds[4000];                                 // 0xdc5b20 (0x17700 bytes to 0xddd220)
 
 // A part of kind 2 of the model of a vehicle in the world (0x1c bytes, at
 // 0xd99340; g_NumVehParts counts them).
@@ -78,7 +78,7 @@ struct VEHPART {
     D3DXVECTOR3 pos;                            // +0x10, in the world
 };
 
-VEHPART g_VehParts[0x100];                                   // 0xd99340 (?)
+VEHPART g_VehParts[0x400];                                   // 0xd99340 (0x7000 bytes)
 int g_NumVehParts;                                           // 0xdef314
 
 // A link between the parts of kind 2 of two vehicles that are near each
@@ -92,7 +92,7 @@ struct VEHLINK {
     int b2;                                     // +0x14
 };
 
-VEHLINK g_VehLinks[0x100];                                   // 0xda0750 (?)
+VEHLINK g_VehLinks[0x800];                                   // 0xda0750 (0xc000 bytes to 0xdac750)
 int g_NumVehLinks;                                           // 0xda074c
 
 // The levels of detail of an object (OBJECT +0x30): four distances, a
