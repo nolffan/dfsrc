@@ -78,8 +78,9 @@ files whose functions are all identical stay shared.
    of the game's objects. Extract the resources (`rsrc2rc.py`, done:
    `src/dfbhdmed/dfbhdmed.rc`, 32 dialogs and 3 menus): the dialogs give
    the names of the controls that the dialog procedures use.
-2. **The second copies** (one agent). The comparison is done (above).
-   Make the copies and change them to the editor's code.
+2. **The second copies** (done, write wave 1, e13). `memmgr.c`,
+   `textmgr.c`, `file.c`, `pff.c` and five GLib2 files are copies in
+   `src/dfbhdmed/`, changed to the editor's code.
 3. **The file boundaries.** Find the boundaries of the editor's files
    from the strings, the guards (`$E` functions), the `.bss` order and
    the changes of subject, as `docs/DFBHD.md` "The map of the whole
@@ -92,3 +93,52 @@ files whose functions are all identical stay shared.
    code. The JPEG library is a separate package: it can be a version of
    the Independent JPEG Group library.
 5. **The near work.** As for the game, after the write waves.
+
+## Write wave 1 (14 agents, Opus)
+
+The result: 478 identical functions (from 118), 153721 identical bytes
+of 385685 (39.9%). The game did not change. Each range wrote its files
+into `src/dfbhdmed/` (one group of `dfbhdmed.dsp` for each range); the
+JPEG library is NovaLogic's own decoder (`jpeglib.c`, a debug compile
+`/Od /ZI /GZ`, with parts of IJG release 6).
+
+The facts of the build that the wave found:
+
+* The editor's own files have no frame pointer: each file subtracts
+  `/Oy-`. Some files also need `/Ob2` subtracted (retail does not inline
+  a function of the same file), others need `/Ob2` (retail inlines a
+  function that other files also call). This is a fact of each file:
+  the agents tested it on the functions of the file.
+* `pathpart.c` also subtracts `/G6`.
+* Some files of the editor are one original file that two ranges wrote
+  in two parts: `view3d.c` and `view3dwnd.c` (the 3D view, joined
+  later), `meddlg.c` and `meditems.c` (the dialogs of 0x401000..),
+  `misedit.c` and `mission.c`. `fileio.c` is already one file (e04 and
+  e05).
+* The names: each range gave names to its functions and globals, and
+  called the functions of other ranges as `med_<address>` and used their
+  globals as `g_<address>`. A later step replaces these with the names
+  that the owner gave (the `// 0xADDR` comments give the pairs).
+* Each range declared the structures that it uses (the mission, 0x1951ec8
+  bytes, at 0x38a25a0; the item, 0x17c bytes; the application data at
+  0x8498380) with other names. A later step makes one header.
+
+Not written or not paired (the largest; `out/progress/functions.csv`
+has the list):
+
+| Address | Bytes | What |
+|---|---|---|
+| 0x409280 | 20104 | `ItemAttribDlgProc` (written, near: not paired) |
+| 0x4266e0 | 15280 | the main window procedure (a Ghidra draft: `out/work/med-drafts/e06-wndproc.c`) |
+| 0x402000 | 12472 | the mission information dialog |
+| 0x44d970 | 5432 | `View3DDrawGround` |
+| 0x44fe60 | 5343 | `View3DKeys` |
+| 0x436aa0 | 5194 | the mission load |
+| 0x4050c0 | 5057 | `ItemDlgProc` (written, near: not paired) |
+| 0x44aaa0 | 5054 | a drawing function of the 3D view |
+| 0x41d100, 0x41e510 | 4949, 4584 | the info windows (`infownd.c`) |
+| 0x442670 | 4760 | the vertex shaders (`gpm.cpp`) |
+| 0x422790 | 4452 | the editor's copy of the game's `ParseItemDef` |
+
+There are 69 such rows (163 KB), and 67 near functions (68 KB).
+
