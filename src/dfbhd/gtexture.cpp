@@ -498,9 +498,7 @@ void BoxFilter(DWORD *dst, DWORD *src, unsigned width, unsigned height)
     }
 }
 
-// 0x5b7d30. near: registers and the loop (retail keeps the sizes in ecx
-// and edx and does not copy the head of the loop).
-// Makes the pixels smaller by halves, for the flags (0x10000
+// 0x5b7d30. Makes the pixels smaller by halves, for the flags (0x10000
 // and 0x20000: one and two halves; 0x1000, 0x2000, 0x4000: not larger
 // than 512, 256, 128) and the largest size of the device.
 DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
@@ -535,9 +533,9 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
     if (!n)
         return pix;
     src = pix;
-    do {
-        m_10 >>= 1;
+    for (; n; n--) {
         m_0c >>= 1;
+        m_10 >>= 1;
         dst = new DWORD[m_0c * m_10 * 4];
         if (!dst)
             return pix;
@@ -545,7 +543,7 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
         if (src != pix)
             delete src;
         src = dst;
-    } while (--n);
+    }
     return dst;
 }
 

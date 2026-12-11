@@ -1068,6 +1068,7 @@ dfbhd.exe	gfont.obj	?BlendGlyph@GFont@@QAEXHHKPAUGGLYPH@@@Z	30	4	c65c6602640bff5
 dfbhd.exe	gfont.obj	?BlendGlyph@GFont@@QAEXHHKPAUGGLYPH@@@Z	50	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
 dfbhd.exe	gfont.obj	?BlendGlyph@GFont@@QAEXHHKPAUGGLYPH@@@Z	76	4	3625f77b62bdacac102ea46db5e6e8365f84a06dcfd2418021b4efe630b91e45
 dfbhd.exe	gfont.obj	?BlendGlyph@GFont@@QAEXHHKPAUGGLYPH@@@Z	137	4	3625f77b62bdacac102ea46db5e6e8365f84a06dcfd2418021b4efe630b91e45
+dfbhd.exe	gdevice.obj	?SetWorkarounds@GHW@@QAEHXZ	44	4	634e4cd78858b08c0b45ebd46c403f758c6cc096ba0897a7c7151b443d895253
 dfbhd.exe	gtexture.obj	?ClipLeft@@YAHPAUGCLIPVERTEX@@00M@Z	87	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	gtexture.obj	?ClipRight@@YAHPAUGCLIPVERTEX@@00M@Z	87	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	gtexture.obj	?ClipTop@@YAHPAUGCLIPVERTEX@@00M@Z	95	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
