@@ -340,9 +340,13 @@ static __inline int GridRound(int v)
 
 /* 0x401430 */
 /* near: the registers of the grid snap (retail: g in ecx, the half in
-   esi, both products after both divisions); and the order of the two
-   terms of the ellipse test (retail squares dx first). Tried: other forms
-   of the snap, the names of a2 and b2, dx and dy at the top. */
+   esi, both products after both divisions; ours: g in esi, the half in
+   ecx); and the order of the two terms of the ellipse test (retail
+   squares dx first). Tried: other forms of GridRound (a local for the
+   half or for g, ?:, += and -=), the snap without GridRound and with
+   locals for the grid cells, the names and the declaration order and
+   types of dx, dy, a2 and b2, the order of the terms. cx, cy before w
+   gives retail's code for the centre. */
 void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
 {
     int x, y, z;
@@ -381,8 +385,8 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
         if (x2 < x1) { n = x1; x1 = x2; x2 = n; }
         if (y2 < y1) { n = y1; y1 = y2; y2 = n; }
         cx = (x1 + x2) >> 1;
-        w = x2 - x1;
         cy = (y1 + y2) >> 1;
+        w = x2 - x1;
         wh = w & 0xffff0000;
         if (wh < 0x10000)
             wh = 0x10000;
