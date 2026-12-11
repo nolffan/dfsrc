@@ -440,6 +440,16 @@ SOURCE=.\view3d.c
 # Begin Group "e12"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\view3dwnd.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\wind.cpp
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
 # End Group
 # Begin Group "e13"
 

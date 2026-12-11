@@ -8323,6 +8323,11 @@ dfbhdmed.exe	sub_446570
 dfbhdmed.exe	sub_4465a0
 dfbhdmed.exe	sub_4467a0
 dfbhdmed.exe	sub_448c70
+dfbhdmed.exe	sub_44f7d0
+dfbhdmed.exe	sub_44f940
+dfbhdmed.exe	sub_44fa80
+dfbhdmed.exe	sub_44fb90
+dfbhdmed.exe	sub_451970
 dfbhdmed.exe	sub_482750
 dfbhdmed.exe	sub_4829d0
 dfbhdmed.exe	sub_482a20

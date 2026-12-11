@@ -893,3 +893,14 @@ Source: `src/dfbhdmed/mission.c` (range e09).
   message "No Items assigned to Blink Groups" is written to the buffer
   but never shown.
 
+* `View3DDrag` (0x44fd50, `view3dwnd.c`) and the drag with the CTRL key in
+  `View3DProc` (0x451340) give the pitch of the camera in degrees to
+  `sin` and `cos`, which take radians. The other functions of the 3D view
+  first multiply the angles by pi/180.
+* `WindDlgProc` (0x451ca0, `wind.cpp`): the error of a wrong wind shows
+  the text DLG_MSG_14 as the message and also as the title.
+* `WindDlgProc`: the list shows the direction of a new wind as it was
+  typed (degrees), but the direction of a wind loaded from the mission
+  as degrees calculated from 0..255 with a factor of 1/0.711111. The
+  stored value is `dir * 0.711111 + 0.5`: thus the two values of the
+  same wind can be different by one degree.
