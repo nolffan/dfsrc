@@ -1,7 +1,7 @@
 /* loadout.c -- the loadouts of the weapons of the editor (weapon.def):
  * the parse of the file, the combo boxes of the weapons, the loadout
  * strings of the mission (the names of a loadout, each ended by a 0).
- * Reconstructed for dfsrc from dfbhdmed.exe (0x423b90..0x42450f).
+ * Reconstructed for dfsrc from dfbhdmed.exe (0x423b90..0x424808).
  */
 
 #include <stdio.h>
@@ -291,4 +291,41 @@ void ShowSelectable(int sel, int state, HWND text, HWND combo)
         EnableWindow(combo, 0);
         SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     }
+}
+
+/* 0x424690: hides the controls of the team and of the weather (of the
+ * dialog 103). */
+void HideTeamControls(HWND dlg)
+{
+    ShowWindow(GetDlgItem(dlg, 1005), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1026), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1029), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1027), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1028), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1024), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1031), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1025), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1030), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1157), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1156), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1159), SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, 1160), SW_HIDE);
+}
+
+/* 0x424750: enables and shows the controls of the rates (of the
+ * dialog 102). */
+void ShowRateControls(HWND dlg)
+{
+    EnableWindow(GetDlgItem(dlg, 1259), 1);
+    EnableWindow(GetDlgItem(dlg, 1258), 1);
+    EnableWindow(GetDlgItem(dlg, 1257), 1);
+    EnableWindow(GetDlgItem(dlg, 1256), 1);
+    EnableWindow(GetDlgItem(dlg, 1029), 1);
+    EnableWindow(GetDlgItem(dlg, 1023), 1);
+    ShowWindow(GetDlgItem(dlg, 1259), SW_SHOW);
+    ShowWindow(GetDlgItem(dlg, 1258), SW_SHOW);
+    ShowWindow(GetDlgItem(dlg, 1257), SW_SHOW);
+    ShowWindow(GetDlgItem(dlg, 1256), SW_SHOW);
+    ShowWindow(GetDlgItem(dlg, 1029), SW_SHOW);
+    ShowWindow(GetDlgItem(dlg, 1023), SW_SHOW);
 }

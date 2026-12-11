@@ -1,11 +1,12 @@
 /* maptile.c -- the tile manager of the editor: the tile images (64 x 64
  * parts of an image file) and the tiles that the map has (a position, an
  * image, a rotation and a layer each).
- * Reconstructed for dfsrc from dfbhdmed.exe (0x424fd0..0x42579e). The
- * functions 0x424f80..0x424fb0 (calls to the image functions of e05) can
- * be the start of this file; they are identical already.
+ * Reconstructed for dfsrc from dfbhdmed.exe (0x424fd0..0x425ad9). The
+ * functions 0x424f80..0x424fb0 (calls to the image functions of e05) are
+ * in this file too; they are identical already (shared copies).
  */
 
+#include <stdio.h>
 #include <string.h>
 #include "../dfbhd/nlib.h"
 
@@ -27,6 +28,9 @@ typedef struct IMAGE {
 void med_41fe50(IMAGE *img);                                 /* 0x41fe50 (e05): frees an image */
 int med_420390(IMAGE *img, char *name);                      /* 0x420390 (e05): loads an image, 0 if it is loaded */
 void med_420bc0(IMAGE *img);                                 /* 0x420bc0 (e05): clears an image */
+void med_41fe70(IMAGE *img, void *dst, int x, int y);        /* 0x41fe70 (e05): draws an image */
+void med_4309d0(IMAGE *img, void *dst, int x, int y, int a4, int a5); /* 0x4309d0 (e07): draws an image turned */
+void SetExtension(char *name, char *ext);                    /* 0x444f70 */
 
 #define TILE_SIZE 64
 #define MAX_TILES 0x1800
@@ -65,6 +69,7 @@ typedef struct TILEHDR {
 } TILEHDR;
 
 MAPTILE *GetMapTile(TILEMGR *mgr, int i);
+int SaveTileFile(TILEMGR *mgr, char *name);
 
 /* 0x424fd0 */
 void ClearTileRotation(MAPTILE *tile)
@@ -322,7 +327,7 @@ int SaveMapTiles(TILEMGR *mgr, TILEHDR **out)
 }
 
 /* 0x4255f0: adds a tile; returns -1 when the image is not valid. */
-int AddMapTile(TILEMGR *mgr, int image, int x, int y, int rotation, int layer)
+int AddMapTile(TILEMGR *mgr, int image, int x, int y, unsigned char rotation, unsigned short layer)
 {
     if (mgr) {
         if (mgr->numtiles > MAX_TILES)
@@ -331,8 +336,8 @@ int AddMapTile(TILEMGR *mgr, int image, int x, int y, int rotation, int layer)
             mgr->tiles[mgr->numtiles].image = (unsigned char)image;
             mgr->tiles[mgr->numtiles].x = x;
             mgr->tiles[mgr->numtiles].y = y;
-            mgr->tiles[mgr->numtiles].rotation = (unsigned char)rotation;
-            mgr->tiles[mgr->numtiles].layer = (unsigned short)layer;
+            mgr->tiles[mgr->numtiles].rotation = rotation;
+            mgr->tiles[mgr->numtiles].layer = layer;
             return mgr->numtiles++;
         }
     }
@@ -387,4 +392,97 @@ TILEIMAGE *GetTileImage(TILEMGR *mgr, int i)
         }
     }
     return 0;
+}
+
+/* 0x4257a0: draws the tile image number i (med_41fe70 of e05). */
+void DrawTileImage(void *dst, TILEMGR *mgr, int i, int x, int y)
+{
+    IMAGE img;
+    TILEIMAGE *t;
+
+    t = GetTileImage(mgr, i);
+    if (t) {
+        med_420bc0(&img);
+        img.bits = t->bits;
+        img.width = (short)t->width;
+        img.height = (short)t->height;
+        med_41fe70(&img, dst, x, y);
+    }
+}
+
+/* 0x425820: draws the tile image number i with a rotation (med_4309d0
+ * of e07). */
+void DrawTileImageEx(void *dst, TILEMGR *mgr, int i, int x, int y, int rotation, int a6)
+{
+    IMAGE img;
+    TILEIMAGE *t;
+
+    t = GetTileImage(mgr, i);
+    if (t) {
+        med_420bc0(&img);
+        img.bits = t->bits;
+        img.width = (short)t->width;
+        img.height = (short)t->height;
+        med_4309d0(&img, dst, x, y, rotation, a6);
+    }
+}
+
+/* 0x4258a0: writes the tiles to the file name.til.
+ * near: retail pushes esi after the first tests and has three
+ * epilogues; ours pushes esi first and has two (tried: early returns,
+ * nested blocks). */
+int SaveTileFile(TILEMGR *mgr, char *name)
+{
+    TILEHDR *hdr;
+    char path[0x100];
+    FILE *f;
+    int size;
+    int ok;
+
+    if (mgr && mgr->numtiles && name && *name) {
+        strcpy(path, name);
+        SetExtension(path, "til");
+        ok = 0;
+        hdr = 0;
+        if (path[0]) {
+            f = fopen(path, "wb");
+            if (f) {
+                size = SaveMapTiles(mgr, &hdr);
+                if (size && hdr) {
+                    fwrite(hdr, size, 1, f);
+                    ok = 1;
+                }
+                fclose(f);
+                return ok;
+            }
+        }
+        return 0;
+    }
+    return 0;
+}
+
+/* 0x425990: reads the tiles of a .til file and adds them. */
+int LoadTileFile(TILEMGR *mgr, char *name)
+{
+    FILE *f;
+    TILEHDR hdr;
+    MAPTILE tile;
+    int i;
+
+    if (!mgr || !*name)
+        return 0;
+    f = fopen(name, "rb");
+    if (!f)
+        return 0;
+    fread(&hdr, sizeof(hdr), 1, f);
+    for (i = 0; i < hdr.count; i++) {
+        fread(&tile, sizeof(tile), 1, f);
+        if (tile.rotation == 4)
+            tile.rotation = 7;
+        else if (tile.rotation == 7)
+            tile.rotation = 4;
+        AddMapTile(mgr, tile.image, tile.x + 0x80000, tile.y - 0x80000, tile.rotation, tile.layer);
+    }
+    fclose(f);
+    return 1;
 }

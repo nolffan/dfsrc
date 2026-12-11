@@ -346,6 +346,11 @@ SOURCE=.\loadout.c
 SOURCE=.\maptile.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\medexport.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e07"
 
