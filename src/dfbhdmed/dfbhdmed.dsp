@@ -357,6 +357,11 @@ SOURCE=.\gpm.cpp
 SOURCE=.\list.c
 # SUBTRACT CPP /Oy-
 # End Source File
+# Begin Source File
+
+SOURCE=.\strlist.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 
