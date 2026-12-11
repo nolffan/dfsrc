@@ -355,6 +355,11 @@ SOURCE=..\dfbhd\gateapi.c
 # Begin Group "e12"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\view3d.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e13"
 
