@@ -1,0 +1,763 @@
+/* misedit.c -- the end of a file of the mission editor (it starts in the
+ * range before 0x43de90): the lists of the records of the entries of a
+ * mission, the items of the map, the reports of the groups, the area
+ * triggers and the waypoints, the names of the colours, the blink groups
+ * and the environment.
+ * Reconstructed for dfsrc from dfbhdmed.exe (0x43de90..0x4400c4). */
+
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+
+/* The fields of the mission (MISSION: the parameter m) by offset. */
+#define MI(m, off) (*(int *)((char *)(m) + (off)))
+
+/* The entries of a mission (0x55c bytes each): two lists of up to 20
+ * records of 0x20 bytes. */
+#define MAX_RECS 20
+typedef struct REC20 {
+    int data[8];
+} REC20;
+
+typedef struct MENTRY {
+    char unknown00[0x4c];
+    int num1;                                   /* +0x4c */
+    int num2;                                   /* +0x50 */
+    REC20 rec1[MAX_RECS];                       /* +0x54 */
+    REC20 rec2[MAX_RECS];                       /* +0x2d4 */
+    char unknown554[0x55c - 0x554];
+} MENTRY;
+
+/* An item of the map (0x17c bytes). */
+typedef struct MITEM {
+    int f00;                                    /* +0x00 */
+    int id;                                     /* +0x04 */
+    int type;                                   /* +0x08, 0x65: ... */
+    int x;                                      /* +0x0c */
+    int z;                                      /* +0x10 */
+    int y;                                      /* +0x14 */
+    int f18;                                    /* +0x18: an angle (degrees) */
+    int f1c;                                    /* +0x1c: an angle (degrees) */
+    char unknown20[0xcb - 0x20];
+    char blink1;                                /* +0xcb: a blink group */
+    char blink2;                                /* +0xcc: a blink group */
+    char unknowncd[0xd8 - 0xcd];
+    int fd8;                                    /* +0xd8 */
+    int fdc;                                    /* +0xdc */
+    unsigned short fe0;                         /* +0xe0 */
+    short unknowne2;
+    int flags;                                  /* +0xe4, 2: selected */
+    char unknowne8[0x108 - 0xe8];
+    int f108;                                   /* +0x108 */
+    char unknown10c[0x128 - 0x10c];
+    int f128;                                   /* +0x128: a height */
+    char unknown12c[0x13c - 0x12c];
+    int order;                                  /* +0x13c: the new id (RenumberItems) */
+    char unknown140[0x168 - 0x140];
+    int onground;                               /* +0x168: the height follows the ground */
+    char unknown16c[0x170 - 0x16c];
+    int link;                                   /* +0x170: the id of a linked item */
+    char unknown174[0x17c - 0x174];
+} MITEM;
+
+#define MAX_ITEMS 0x1fa0
+
+/* The mission (the parameter m). */
+typedef struct MENTRIES {
+    char unknown0000000[0x15c137c];
+    int numitems;                               /* +0x15c137c */
+    MITEM items[MAX_ITEMS];                     /* +0x15c1380 */
+    int numsel;                                 /* +0x18b0500 */
+    int sel[1];                                 /* +0x18b0504: the indices of the selected items */
+    char unknown18b0508[0x18ecd84 - 0x18b0508];
+    int count;                                  /* +0x18ecd84 */
+    MENTRY e[1];                                /* +0x18ecd88 */
+} MENTRIES;
+
+/* A block of each mission (0x1951ec8 bytes each): the terrain. */
+typedef struct MISTERRAIN {
+    char data[0x1951ec8];
+} MISTERRAIN;
+extern MISTERRAIN g_38a25a0[];                              /* 0x38a25a0 */
+
+/* An object definition (0x358 bytes; g_8c082c0 points to them). */
+typedef struct OBJDEF {
+    char unknown000[0x9c];
+    void *model;                                /* +0x9c */
+    char unknown0a0[0x358 - 0xa0];
+} OBJDEF;
+extern OBJDEF *g_8c082c0;                                   /* 0x8c082c0: the object definitions */
+
+/* A user point of a model. */
+typedef struct USERPOINT {
+    int unknown00[2];
+    int y;                                      /* +0x08 */
+} USERPOINT;
+USERPOINT *FindUserPoint(void *model, char *name);          /* 0x443b70 (gpm.cpp) */
+int med_401d00(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
+
+int med_424f90(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
+int med_4255f0(int a, int b, int c, int d, int e, int f);   /* 0x4255f0 */
+
+char *med_425ae0(void);                                     /* 0x425ae0: the state of the editor */
+extern int g_849833c;                                       /* 0x849833c: the index of the current mission */
+
+/* The current mission is changed. */
+#define SET_MODIFIED() (((int *)(med_425ae0() + 0x758670))[g_849833c] = 1)
+
+#define E m->e[idx]
+
+/* 0x43de90: puts the record at the place pos of the first list of the
+ * entry idx. */
+void InsertRec1(MENTRIES *m, int idx, int pos, REC20 *rec)
+{
+    int i;
+
+    if (idx < 0 || idx >= m->count || pos < 0)
+        return;
+    if (pos > E.num1 || E.num1 >= MAX_RECS)
+        return;
+    SET_MODIFIED();
+    for (i = E.num1; i > pos; i--)
+        E.rec1[i] = E.rec1[i - 1];
+    E.rec1[pos] = *rec;
+    E.num1++;
+}
+
+/* 0x43df50: removes the record at the place pos of the second list of
+ * the entry idx. Gives 1. */
+int RemoveRec2(MENTRIES *m, int idx, int pos)
+{
+    int i;
+
+    if (idx < 0)
+        return 1;
+    if (idx >= m->count)
+        return 1;
+    if (pos < 0)
+        return 1;
+    if (pos >= E.num2)
+        return 1;
+    SET_MODIFIED();
+    for (i = pos; i < E.num2 - 1; i++)
+        E.rec2[i] = E.rec2[i + 1];
+    memset(&E.rec2[E.num2 - 1], 0, sizeof(REC20));
+    E.num2--;
+    return 1;
+}
+
+/* 0x43e030: puts the record at the place pos of the second list of the
+ * entry idx. */
+void InsertRec2(MENTRIES *m, int idx, int pos, REC20 *rec)
+{
+    int i;
+
+    if (idx < 0 || idx >= m->count || pos < 0)
+        return;
+    if (pos > E.num2 || E.num2 >= MAX_RECS)
+        return;
+    SET_MODIFIED();
+    for (i = E.num2; i > pos; i--)
+        E.rec2[i] = E.rec2[i - 1];
+    E.rec2[pos] = *rec;
+    E.num2++;
+}
+
+#undef E
+
+int AddItem(MENTRIES *m, MITEM *it, int place);
+
+/* 0x43e0f0: adds copies of the selected items of src, moved by dx, dy,
+ * dz, to m; the copies become the selected items of m. With ground, the
+ * height of the ground is taken from their y. */
+void PasteItems(MENTRIES *m, MENTRIES *src, int dx, int dz, int dy, int unused, int ground)
+{
+    MITEM it;
+    int i, j, n;
+
+    m->numsel = 0;
+    for (i = 0; i < m->numitems; i++)
+        m->items[i].flags &= ~2;
+    for (i = 0; i < src->numsel; i++) {
+        it = src->items[src->sel[i]];
+        it.x += dx;
+        it.z += dz;
+        it.y += dy;
+        it.fdc = 0;
+        if (ground)
+            it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+        n = AddItem(m, &it, 1);
+        if (n >= 0) {
+            for (j = 0; j < m->numsel; j++) {
+                if (m->sel[j] == n)
+                    goto next;
+            }
+            if (n < m->numitems) {
+                m->sel[m->numsel] = n;
+                m->numsel++;
+            }
+        }
+next:;
+    }
+}
+
+/* 0x43e260: adds a copy of the item (with a new id) to the mission;
+ * gives its index, or -1 if there is no place.
+ * near: retail saves edi only around the copy and clears the low word
+ * of x through esi; it addresses the byte of the id as
+ * (numitems + 0xea7f) * 0x17c (ours from the address of the item). */
+int AddItem(MENTRIES *m, MITEM *it, int place)
+{
+    int i, max;
+
+    if (m->numitems >= MAX_ITEMS)
+        return -1;
+    SET_MODIFIED();
+    max = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].id > max)
+            max = m->items[i].id;
+    }
+    it->id = max + 1;
+    memcpy(&m->items[m->numitems], it, sizeof(MITEM));
+    if (place && m->items[m->numitems].type == 0x65 && m->items[m->numitems].f00 >= 3) {
+        m->items[m->numitems].z &= 0xffff0000;
+        m->items[m->numitems].x &= 0xffff0000;
+        m->items[m->numitems].f108 = med_4255f0(((int *)(med_425ae0() + 0x76cb78))[g_849833c],
+                                                m->items[m->numitems].f00 - 3,
+                                                m->items[m->numitems].x,
+                                                m->items[m->numitems].z,
+                                                *(unsigned char *)&m->items[m->numitems].id,
+                                                m->items[m->numitems].fe0);
+    }
+    m->numitems++;
+    return m->numitems - 1;
+}
+
+#define SEL m->items[m->sel[i]]
+
+/* 0x43e3d0: puts the selected items on the ground (their "Ground" user
+ * point on it). */
+void GroundSelected(MENTRIES *m)
+{
+    int i;
+    int y, z, x;
+    void *model;
+    USERPOINT *p;
+
+    SET_MODIFIED();
+    for (i = 0; i < m->numsel; i++) {
+        if (med_401d00(SEL.x, SEL.z, &x, &z, &y)) {
+            model = g_8c082c0[SEL.fd8].model;
+            if (model && (p = FindUserPoint(model, "Ground")) != 0)
+                SEL.y = y - p->y;
+            else
+                SEL.y = y;
+        }
+    }
+}
+
+#undef SEL
+
+/* 0x43e4d0: the next free id of the items (the largest id + 1). */
+int NextItemId(MENTRIES *m)
+{
+    int i, max;
+
+    max = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].id > max)
+            max = m->items[i].id;
+    }
+    return max + 1;
+}
+
+char *med_444c60(char *section, char *key);                 /* 0x444c60: a text of the text file */
+
+#define MNAME(m) ((char *)(m) + 0xa0)
+
+/* 0x43e6d0: writes the names of the groups of the mission to the file. */
+void ReportGroups(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *g;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "GROUP_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 0x40; i++) {
+        g = (char *)m + 0x18e8984 + i * 0x110;
+        if (strlen(g))
+            fprintf(f, "%2i - %s\n", i, g);
+    }
+    fclose(f);
+}
+
+/* 0x43e7a0: writes the names of the area triggers of the mission to the
+ * file. */
+void ReportAreaTriggers(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *a;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "AREATRIGGER_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 100; i++) {
+        a = (char *)m + 0x1946f0c + i * 0x138;
+        if (MI(a, 0x108) || strlen(a))
+            fprintf(f, "%3i - %s\n", i, a);
+    }
+    fclose(f);
+}
+
+/* 0x43e880: writes the names of the waypoint paths of the mission to the
+ * file. */
+void ReportWaypoints(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *w;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "WAYPOINT_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 0x80; i++) {
+        w = (char *)m + 0x18b8384 + i * 0x60c;
+        if (MI(w, 0x508) || strlen(w))
+            fprintf(f, "%3i - %s (%i)\n", i, w, MI(w, 0x508));
+    }
+    fclose(f);
+}
+
+int med_41a0d0(char *name);                                 /* 0x41a0d0: the colour of the name */
+
+/* The colours of the mission (0x104 bytes each). */
+#define MCOLOR(m, i) MI(m, 0x1944f8c + (i) * 0x104)
+
+/* 0x43e960: sets the 23 colours of the mission from their names. */
+void SetMissionColors(MENTRIES *m)
+{
+    MCOLOR(m, 0) = med_41a0d0("WHITE");
+    MCOLOR(m, 1) = med_41a0d0("TEAL");
+    MCOLOR(m, 2) = med_41a0d0("RED");
+    MCOLOR(m, 3) = med_41a0d0("ORANGE");
+    MCOLOR(m, 4) = med_41a0d0("TAN");
+    MCOLOR(m, 5) = med_41a0d0("CYAN");
+    MCOLOR(m, 6) = med_41a0d0("VIOLET");
+    MCOLOR(m, 7) = med_41a0d0("PINK");
+    MCOLOR(m, 8) = med_41a0d0("MAGENTA");
+    MCOLOR(m, 9) = med_41a0d0("BLUE");
+    MCOLOR(m, 10) = med_41a0d0("GRAY");
+    MCOLOR(m, 11) = med_41a0d0("DARKRED");
+    MCOLOR(m, 12) = med_41a0d0("PURPLE");
+    MCOLOR(m, 13) = med_41a0d0("DARKBLUE");
+    MCOLOR(m, 14) = med_41a0d0("DARKGREEN");
+    MCOLOR(m, 15) = med_41a0d0("YELLOW");
+    MCOLOR(m, 16) = med_41a0d0("GREEN");
+    MCOLOR(m, 17) = med_41a0d0("LTGRAY");
+    MCOLOR(m, 18) = med_41a0d0("BROWN");
+    MCOLOR(m, 19) = med_41a0d0("AQUA");
+    MCOLOR(m, 20) = med_41a0d0("INDIGO");
+    MCOLOR(m, 21) = med_41a0d0("DARKYELLOW");
+    MCOLOR(m, 22) = med_41a0d0("BLACK");
+}
+
+/* 0x43eae0: selects the string of the combo box whose data is data (the
+ * first one if there is none). */
+void SelectComboData(HWND hwnd, int data)
+{
+    int n, i;
+
+    n = SendMessageA(hwnd, CB_GETCOUNT, 0, 0);
+    for (i = 0; i < n; i++) {
+        if (SendMessageA(hwnd, CB_GETITEMDATA, i, 0) == data) {
+            SendMessageA(hwnd, CB_SETCURSEL, i, 0);
+            return;
+        }
+    }
+    SendMessageA(hwnd, CB_SETCURSEL, 0, 0);
+}
+
+/* The maps of the editor: the heights (1024 x 1024) at +0x400514. */
+typedef struct MAPDATA {
+    char unknown000000[0x400514];
+    unsigned int heights[0x400 * 0x400];        /* +0x400514 */
+} MAPDATA;
+
+/* 0x43eb50: the height (16.16) of the map at the place x, z (16.16),
+ * between the four heights around it.
+ * near: the registers and the order of the loads (retail keeps x0 and x1
+ * in the slots of the parameters x and z). */
+int MapHeight(MAPDATA *map, int x, int z)
+{
+    int xi, row;
+    unsigned int x0, x1, r0, r1;
+    unsigned int h00, h10, h01, h11;
+    unsigned int fx, fz;
+    unsigned int w00, w10, w01, w11;
+
+    xi = x >> 16;
+    row = 0x400 - (z >> 16);
+    x0 = xi & 0x3ff;
+    r0 = (row & 0x3ff) << 10;
+    h00 = map->heights[x0 + r0] << 7;
+    x1 = (xi + 1) & 0x3ff;
+    h10 = map->heights[x1 + r0] << 7;
+    r1 = ((row << 10) - 1) & 0xffc00;
+    h01 = map->heights[x0 + r1] << 7;
+    h11 = map->heights[x1 + r1] << 7;
+    fz = z & 0xffff;
+    fx = x & 0xffff;
+    w11 = fz * fx >> 16;
+    w00 = w11 - fz - fx + 0x10000;
+    w01 = fz - w11;
+    w10 = fx - w11;
+    return (((h00 & 0xffff) * w00 + (h10 & 0xffff) * w10 + (h01 & 0xffff) * w01 + (h11 & 0xffff) * w11) >> 16)
+           + (h00 >> 16) * w00 + (h10 >> 16) * w10 + (h01 >> 16) * w01 + (h11 >> 16) * w11;
+}
+
+int med_421b90(char *text);                                 /* 0x421b90: adds a line to the message box */
+void med_421c30(void);                                      /* 0x421c30: shows the message box */
+
+/* 0x43ec80: shows how many items each blink group has. */
+void ReportBlinkGroups(MENTRIES *m)
+{
+    char text[256] = "";
+    int counts[127];
+    int i;
+
+    memset(counts, 0, sizeof(counts));
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].blink1)
+            counts[m->items[i].blink1]++;
+        if (m->items[i].blink2)
+            counts[m->items[i].blink2]++;
+    }
+    for (i = 0; i < 127; i++) {
+        if (counts[i]) {
+            sprintf(text, "Blink Group %d:  %d", i, counts[i]);
+            med_421b90(text);
+        }
+    }
+    if (!text[0])
+        sprintf(text, "No Items assigned to Blink Groups");
+    med_421c30();
+}
+
+/* 0x43ed70: makes the heights of the items that follow the ground
+ * relative to the sea level (adds the height of the ground). */
+void ItemsToAbsolute(MENTRIES *m)
+{
+    int i;
+
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].onground) {
+            m->items[i].y += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+        }
+    }
+}
+
+/* 0x43ede0: makes the heights of the items that follow the ground
+ * relative to the ground (subtracts the height of the ground). */
+void ItemsToRelative(MENTRIES *m)
+{
+    int i;
+
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].onground) {
+            m->items[i].y -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+        }
+    }
+}
+
+/* A key and its value of a parsed file. */
+typedef struct PARSEITEM {
+    int unknown00;
+    char *key;                                  /* +0x04 */
+    char *value;                                /* +0x08 */
+} PARSEITEM;
+
+void SetExtension(char *name, char *ext);                   /* 0x444f70 */
+int ParseFile(char *name, int (*fn)(PARSEITEM *), int key); /* 0x444ff0 */
+int file_Exists(char *name);                                /* 0x48fd40 */
+
+#define ENVNAME(m) ((char *)(m) + 0x194fa68)
+
+/* 0x43ee50: the parse function of the .env file. */
+int env_Parse(PARSEITEM *p)
+{
+    char *m = g_38a25a0[g_849833c].data;
+
+    if (p && !_stricmp(p->key, "enviro_name"))
+        strcpy(ENVNAME(m), p->value);
+    return 0;
+}
+
+/* 0x43eeb0: reads the name of the environment from the .env file of
+ * the mission. Gives 0 if the file is bad. */
+int LoadEnvName(MENTRIES *m)
+{
+    char name[256];
+
+    strcpy(name, (char *)m + 0x194fa38);
+    SetExtension(name, "env");
+    strcpy(ENVNAME(m), "");
+    if (!file_Exists(name))
+        return 1;
+    return !ParseFile(name, env_Parse, 0x2a5a8ead);
+}
+
+/* The bounds of a model (at +0x84 of the model). */
+typedef struct BOUNDS {
+    char unknown00[0x18];
+    int f18, f1c, f20, f24, f28;                /* +0x18 */
+} BOUNDS;
+
+/* 0x43ef50: gives 0 if a selected item goes below the sea level.
+ * near: retail loads y before b->f28 (the order of the two fild and
+ * fadd); no change of the source order changes ours. */
+int SelectionAboveZero(MENTRIES *m)
+{
+    int i;
+    MITEM *it;
+    float sa, ca, sb, a;
+    int y;
+    char *model;
+    BOUNDS *b;
+
+    for (i = 0; i < m->numsel; i++) {
+        a = m->items[m->sel[i]].f18 * 0.01745328f;
+        sa = (float)sin(a);
+        ca = (float)cos(a);
+        it = &m->items[m->sel[i]];
+        sb = (float)sin(it->f1c * 0.01745328f);
+        y = it->y;
+        y += med_424f90((MISTERRAIN *)m, it->x, it->z);
+        model = g_8c082c0[m->items[m->sel[i]].fd8].model;
+        if (model) {
+            b = *(BOUNDS **)(model + 0x84);
+            if ((b->f24 * sa - b->f1c * ca) * sb + y + b->f28 < 0.0f)
+                return 0;
+            if ((b->f20 * sa - b->f18 * ca) * sb + y + b->f28 < 0.0f)
+                return 0;
+        }
+    }
+    return 1;
+}
+
+/* 0x43f090: adds a copy of the item, moved by dx, dz, dy, to the mission
+ * and selects it. With ground, the height of the ground is taken from
+ * its y. */
+void AddItemMoved(MENTRIES *m, MITEM *src, int dx, int dz, int dy, int ground)
+{
+    MITEM it;
+    int n, j;
+
+    it = *src;
+    it.x += dx;
+    it.z += dz;
+    it.y += dy;
+    it.fdc = 0;
+    if (ground)
+        it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+    n = AddItem(m, &it, 0);
+    if (n < 0)
+        return;
+    for (j = 0; j < m->numsel; j++) {
+        if (m->sel[j] == n)
+            return;
+    }
+    if (n < m->numitems) {
+        m->sel[m->numsel] = n;
+        m->numsel++;
+    }
+}
+
+int ItemIsUsed(MENTRIES *m, MITEM *it);
+void med_43f760(MENTRIES *m, MITEM *it);
+
+/* 0x43f170: gives new ids to the items, in the order of their types
+ * (3, 1, 6 and 10, 7, 5, then the others; first the items that
+ * ItemIsUsed accepts). Updates the links between the items.
+ * near: in the first passes, ours loads the type to a register and
+ * puts the lea of the item before the jne (retail: cmpl $n, mem). */
+void RenumberItems(MENTRIES *m)
+{
+    int i, j, k;
+
+    k = 0;
+    for (i = 0; i < m->numitems; i++)
+        m->items[i].order = 0;
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 3 && ItemIsUsed(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 1 && ItemIsUsed(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && (m->items[i].type == 6 || m->items[i].type == 10)
+            && ItemIsUsed(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 7 && ItemIsUsed(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 5 && ItemIsUsed(m, &m->items[i]))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 3)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 1)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && (m->items[i].type == 6 || m->items[i].type == 10))
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 7)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order && m->items[i].type == 5)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (!m->items[i].order)
+            m->items[i].order = ++k;
+    }
+    for (i = 0; i < m->numitems; i++) {
+        med_43f760(m, &m->items[i]);
+        if (m->items[i].link) {
+            for (j = 0; j < m->numitems; j++) {
+                if (m->items[j].id == m->items[i].link && m->items[j].order)
+                    m->items[i].link = m->items[j].order;
+            }
+        }
+    }
+    for (i = 0; i < m->numitems; i++) {
+        if (m->items[i].order) {
+            m->items[i].id = m->items[i].order;
+            m->items[i].order = 0;
+        }
+    }
+    for (i = 0; i < m->count; i++) {
+        for (j = 0; j < m->e[i].num1; j++)
+            m->e[i].rec1[j].data[3] &= 0xfffffff;
+        for (j = 0; j < m->e[i].num2; j++)
+            m->e[i].rec2[j].data[1] &= 0xfffffff;
+    }
+}
+
+#define R1 m->e[i].rec1[j].data
+#define R2 m->e[i].rec2[j].data
+
+/* 0x43f560: gives 1 if a record of an entry of the mission uses the id
+ * of the item.
+ * near: the registers (esi/edi swapped) and the tail merge of the
+ * compares in the second switch. */
+int ItemIsUsed(MENTRIES *m, MITEM *it)
+{
+    int i, j;
+
+    for (i = 0; i < m->count; i++) {
+        for (j = 0; j < m->e[i].num1; j++) {
+            if (R1[1] == 1) {
+                if (R1[2] >= 15 && R1[2] <= 17 && R1[4] == it->id)
+                    return 1;
+            } else if (R1[1] == 2) {
+                switch (R1[2]) {
+                case 1: case 2: case 3: case 4: case 5: case 6: case 7:
+                case 9: case 10: case 11: case 12: case 13: case 14:
+                    if (R1[3] == it->id)
+                        return 1;
+                    break;
+                case 15: case 16: case 17:
+                    if (R1[3] == it->id || R1[4] == it->id)
+                        return 1;
+                    break;
+                }
+            }
+        }
+        for (j = 0; j < m->e[i].num2; j++) {
+            switch (R2[1]) {
+            case 1:
+                if (R2[4] == 0x7d && R2[5] == it->id)
+                    return 1;
+                break;
+            case 19:
+                if (R2[3] == it->id)
+                    return 1;
+                if (R2[4] == 0x7d && R2[5] == it->id)
+                    return 1;
+                break;
+            case 21:
+                if (R2[2] == 0x1f || R2[2] == 0x2c) {
+                    if (R2[3] == it->id || R2[4] == it->id)
+                        return 1;
+                } else if (R2[3] == it->id)
+                    return 1;
+                break;
+            case 3:
+                if ((R2[2] == 0x1f || R2[2] == 0x2c) && R2[4] == it->id)
+                    return 1;
+                break;
+            case 39:
+                if (R2[2] > 0 && R2[2] <= 3 && R2[3] == it->id)
+                    return 1;
+                break;
+            case 20: case 22: case 23: case 24: case 25: case 26:
+            case 33: case 37: case 44: case 45:
+                if (R2[3] == it->id)
+                    return 1;
+                break;
+            case 42: case 43:
+                if (R2[3] == it->id || R2[4] == it->id)
+                    return 1;
+                break;
+            case 46: case 47:
+                if (R2[4] == it->id)
+                    return 1;
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+#undef R1
+#undef R2
+
+BOOL CALLBACK med_43fae0(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);   /* 0x43fae0: the dialog procedure (not written) */
+
+/* 0x4400a0: opens the dialog 0x65 (its procedure is med_43fae0). */
+int OpenDialog65(LPARAM param)
+{
+    return DialogBoxParamA(*(HINSTANCE *)(med_425ae0() + 0x18), MAKEINTRESOURCE(0x65),
+                           *(HWND *)(med_425ae0() + 0x20), med_43fae0, param);
+}

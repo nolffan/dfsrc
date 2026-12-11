@@ -2535,6 +2535,177 @@ file.
   that it cannot fold (`particle & 1`) gives the pushes of the two calls
   one time before the branch, as retail has them, but not retail's `test
   %ecx,%ecx`. The tests in an inline function give retail's registers.
+- `tolower(*s) == tolower(*pat)` puts the calls in the wrong order. A
+  temporary for the first call gives the retail order (`StrMatch`
+  0x421d30 in dfbhdmed.exe).
+- Explicit `case` labels for each message of a range (0x200..0x209)
+  change the root of the compare tree of a `switch` (`ToolbarProc`
+  0x421ff0 in dfbhdmed.exe). The place of `default` in the source does
+  not change the order of the case bodies.
+- A test written as `msg > 0x1ff && msg <= 0x209` gives `jbe`, as retail
+  has it. `msg >= WM_MOUSEFIRST` does not (`PageProc` 0x41fc10 in
+  dfbhdmed.exe).
+- VC6 converts an `unsigned int` to `float` with `fild` of a 64-bit
+  value that has a high half of 0 (`GetTerrainHeight` 0x421130 in
+  dfbhdmed.exe).
+- Fields of an array of large structures (`g_missions[cur].field`) give
+  retail's `imul` of the index. A `char *` to the structure that is
+  computed one time does not (`GetMapCursor` 0x421300 in dfbhdmed.exe).
+
+- The mission editor (`dfbhdmed.exe`): its own files compile without
+  `/Oy-` and with `/Ob1` (`# SUBTRACT CPP /Oy- /Ob2` in the `.dsp`):
+  no frame pointers, and a function that is not marked `__inline` is not
+  inlined (`meditems.c`: `ScreenToWorld` 0x401d00 is not inlined into
+  `PlaceItems` 0x401430). A `static` helper that retail inlines must be
+  `static __inline`. An external `__inline` function of a C file is not
+  emitted at all.
+- `if (v > 0) return (v + g / 2) / g; r = g / 2; return (v - r) / g;`
+  gives retail's else branch (the half in edx, the result in a new
+  register, v kept); the forms with `?:` or `v - g / 2` change v in its
+  register (`meditems.c` `SnapToGrid` 0x401c70).
+- `__int64 dx = (int)(...) - x;` gives the `cltd` into a register pair
+  directly after the subtraction; `(__int64)dx * dx` of an `int` local
+  does not (`meditems.c` `FindItemAt` 0x4012b0).
+- A test of one value against two constants that retail compiles to
+  `sub $X; je; sub $Y; je` is a `switch` (`case X: case Y:`); `if (v ==
+  X || v == Y)` gives `cmp`. Retail emits the `default:` body first,
+  directly after the tests: write `default:` as the first case
+  (`meditems.c` `ShowItemControls` 0x406490).
+- VC6 itself merges the identical tails of the case bodies of a `switch`
+  (a `jmp` into the middle of another case). Write each case with its
+  full list of statements: `ShowItemControls` (0x406490, 11758 bytes,
+  848 `GetDlgItem` calls) is identical so.
+
+* The mission editor (`dfbhdmed.exe`): the dialog procedures of
+  `src/dfbhdmed/meddlg.c` have no frame pointer. The editor's own files
+  use `# SUBTRACT CPP /Oy- /Ob2` (no frame pointer, /Ob1). With these
+  flags, `NumericMCDlgProc` (0x40e110) and `EditWaypointsDlgProc`
+  (0x40e3e0) are identical; their code is the same with /Ob2. Under /Ob1,
+  a helper that retail inlines must be `static __inline`
+  (`SaveWaypoint`).
+* A call whose last argument is `c ? A : B` gives a `setcc` or a
+  computed value. When retail pushes A or B in two blocks and jumps to
+  one copy of the call, the source has two calls: `if (c) f(.., A);
+  else f(.., B);` (`NumericMCDlgProc`, `CheckRadioButton`).
+* Two case bodies of a `switch` that end with the same code: VC6 keeps
+  the complete body in one case and makes the other jump into its tail.
+  When retail has the complete body at the lower address, the case that
+  jumps comes first in the source (`EditWaypointsDlgProc`: `IDOK` before
+  `IDCANCEL`, the colour combo box before the "no loop" check box).
+* An unsigned field (`flags >> 1`) gives `shr`; an `int` gives `sar`.
+
+Facts from the mission editor (dfbhdmed.exe, wave e10):
+
+- The files of the editor have no frame pointers (`# SUBTRACT CPP /Oy-`),
+  also the editor's copy of gpm.cpp (the game's gpm.cpp has /Oy-).
+- `new CModel(file)` with an inline constructor that takes parameters
+  gives retail's `t ? init : 0` form (`LoadGpmModel` 0x4439b0).
+- Each inlined copy of an inline function gets its own stack slot for
+  its locals (`pcx_Put` in `pcx_WriteLine` 0x443d90).
+- `memset(p, color, n)` with an `int` color gives `mov al,[esp+8]`; a
+  `char` gives `movsbl` and an `unsigned char` gives `movzbl`
+  (`surf_Clear` 0x444900).
+- An `unsigned` count gives `jae` in place of `jge` (`effect_Parse`).
+- A `static __inline` helper with its own `if (e)` keeps a redundant
+  `je` after the loop test (`strlist_Free` 0x444a80).
+- For an array of large structures at a large offset (the items of a
+  mission, 0x17c bytes each), `m->a[i].f = ...` in each statement gives
+  retail's `imul` once and disp32 addressing. A local pointer to the
+  element gives different code (`InsertRec1` 0x43de90,
+  `SetMissionDefaults` 0x444be0).
+- `strcpy(dst, "")` gives `mov dl,[""]; mov [dst],dl` (a byte load from
+  the literal); `char buf[256] = ""` gives the same byte load and a `rep
+  stos` of the rest (`LoadEnvName` 0x43eeb0, `ReportBlinkGroups`
+  0x43ec80).
+- `y = it->y; y += f(...);` loads `it->y` before the call (`y = it->y +
+  f(...)` loads it after) (`SelectionAboveZero` 0x43ef50).
+- VC6 keeps the order of the `fild` of two common terms of two float
+  compares (an int local and a structure field) for all orders of the
+  source terms (`SelectionAboveZero` 0x43ef50, not solved).
+
+* A loop `while (!r) { if (!more) { r = f(0, line); break; } ...;
+  line++; }` followed by one `free(data); return r;` gives retail's two
+  copies of the free and the return (VC6 duplicates the tail) and the
+  loop test `je top; jmp exit`. `while (1)` with `if (r) { free; return
+  r; }` in the body is near (dfbhdmed `ParseFile` 0x444ff0 and
+  `ParseTextFile` 0x4451b0; the game's near `ParseFile` and
+  `ParseTextFile` of `tokfile.cpp` probably have the same form).
+* A copy of a float struct (`p0 = p1;` with `VEC3`) is three integer
+  moves and hides the values from the constant propagation; three float
+  assignments (`p0[2] = p1[2]`) let VC6 fold a later division by the
+  constant (dfbhdmed `DrawItemCylinder` 0x446bf0: retail divides by
+  `p0.z` from memory and multiplies `p1` by -1/2048).
+* Two float locals for two values (`h0`, `h1`) and one local used two
+  times give other dead parameter slots; the names do not change them
+  (dfbhdmed `DrawLine3D` 0x4467a0).
+* `a->z * (s6 * s5)` keeps the product of the two globals first; VC6
+  reorders `s6 * s5 * a->z` and `s6 * a->z * s5` to the same code
+  (dfbhdmed `DrawLine3D`).
+* An extern function that VC6 inlines into a later caller of the same
+  file and that other files also call needs /Ob2 (dfbhdmed
+  `textbin_NewNames` 0x444cb0 in `textbin_LoadNames`): `textbin.c` is
+  the one file of e11 that keeps /Ob2.
+
+* (dfbhdmed, e12) A `double` local (not a temporary) in a function
+  without a frame pointer makes VC6 align the stack (`push ebp; mov
+  ebp,esp; and $-8,esp`). Retail's copy of the `CWaveTables`
+  constructor in the editor (0x451a00) has no alignment: write `sin(a)`
+  two times, VC6 then keeps the value in an 8-byte temporary slot.
+* (dfbhdmed, e12) In inline assembler, `pusha` and `popa` give the
+  16-bit forms (`66 60`); retail's `60`/`61` are `pushad`/`popad`.
+* (dfbhdmed, e12) `x * sin(a) * 1.5e-05f` multiplies by a double constant
+  (`fmull`), as `sin` returns a double; `(float)sin(a)` gives `fmuls`.
+* (dfbhdmed, e12) A struct field of an indexed array element
+  (`doc->areas[i].x`, each use written in full) gives retail's
+  `lea (doc,i*k)` and the field offset as a displacement; a pointer to the
+  element (`a = &doc->areas[i]`) puts the offset of the array into the
+  `lea`.
+
+* The editor (`dfbhdmed.exe`): a byte field that retail loads as a
+  dword and masks (`mov 0x20(%esp),%ebx; and $0xff,%ebx`) is an
+  `unsigned char` that goes to an `int` parameter of an inline function;
+  a field that retail stores without a mask (`mov %di,...`) goes to a
+  `short` parameter. The types of the parameters of the inline function
+  decide the masks (`maptile.c` `LoadTileFile`, 0x425990, with
+  `AddMapTile`).
+* The editor: `movsbl` of the bytes of a name copy shows a `char`
+  array; `movzbl` an `unsigned char` array (`medexport.c` `ExportMarks`,
+  0x424810).
+* The editor: a pointer that retail biases to the second field of an
+  array element (`mov -0x4(%edx),%eax` for the first field) comes from
+  an index loop (`refs[i].used`, `refs[i].obj`), not from a pointer loop
+  (`ExportMarks`, 0x424810).
+* The editor: a function that retail calls, not inlines, although the
+  callee is a small function of the same subject, is in another file:
+  at /Ob2 VC6 inlines a function of the same file also when it is
+  defined later (`SavePageTiles`, 0x424f50, calls `SaveTileFile`,
+  0x4258a0; `SaveMapTiles`, 0x425480, inlines `GetMapTile`, 0x425730).
+* The editor: when retail returns 0 from a test of a pointer that it
+  allocated with a separate epilogue, the source has the work inside
+  `if (p) { ... return 1; }` and the error after it (`LoadItemDefs`,
+  0x423900; `SaveMapTiles`, 0x425480).
+
+- A debug compile (`/Od /ZI /GZ`, `dfbhdmed.exe`'s `jpeglib.c`) shows
+  itself by `push %ebp; mov %esp,%ebp; sub $n,%esp; push %ebx; push
+  %esi; push %edi`, then `rep stos` of 0xcccccccc over the frame (`/GZ`),
+  and `cmp %esp,%ebp; call __chkesp` before the return when the function
+  calls something (also `cmp %esp,%esi` after each `__stdcall` import).
+  A frame above 4 KB calls `__chkstk` first.
+- `/ZI` (edit and continue) makes `__LINE__` a load: `movswl
+  __LINE__Var,%reg; add $n,%reg`. `__LINE__Var` is a static short of the
+  function in `.data` that holds the line of the function's `{`; `n` is
+  the distance from it. Thus the lines in such a function must keep their
+  distances (an `assert` in a macro has the line of the macro's use).
+  `/ZI` also puts each function and each string literal in a COMDAT of
+  its own (`/Gy`, `/GF`): the strings go to `.rdata`, not `.data`.
+- `/Od`: locals get frame slots in the order of their declaration, the
+  first at the highest address; a `char` local takes a 4-byte slot (in a
+  struct it takes 1 byte). The locals of nested blocks (also of each
+  expansion of a macro with a block) get slots of their own after all the
+  locals of the function, in the order of the source; compiler temporaries
+  (the value of a `switch`, of `?:`) come after them. A `switch` on an
+  `unsigned char` with three cases compares bytes (`cmpb`); with a jump
+  table it copies the value to an int temporary.
 
 * The mission editor (`dfbhdmed.exe`): its own C files have no frame
   pointers and no automatic inlining (`# SUBTRACT CPP /Oy- /Ob2`:
@@ -2960,6 +3131,31 @@ linkage has no unwind state for its own `new` expressions either
 * (P4) Three differences that are kept in a `VECTOR` local are at
   increasing addresses (x lowest); three `int` locals take the slots in
   the other order (`MakeRay` 0x468cb0).
+* (dfbhdmed, e09) In a chain of `if (!_stricmp(a, "x")) { ...; return 0; }`
+  tests, a test with an EMPTY result (`return 0` only) that retail jumps
+  to the shared end (`je` to the `return 0` after the `switch`) and that
+  is the last test before `return 1` must be `break`: `if (!F()) return 0;
+  return 1;` becomes `return F() != 0` (`neg; sbb; neg`) (`MedParseLine`
+  0x437ef0, the keyword "speed").
+* (dfbhdmed, e09) Two keywords with the same body: retail's `je body;
+  test; jne next; body:` (the body falls in) is two `if` statements with
+  the same body (cross-jumped), not `a || b`. With `a || b` VC6 puts the
+  body at the end of the function. Retail uses both forms in one function
+  (`MedParseLine`: "perception"/"perception2" are two `if`s,
+  "alignment"/"team" are `||`).
+* (dfbhdmed, e09) `if (!a) return 1; if (b) {...} if (c) {...} return 1;`
+  gives a second copy of the `return 1` epilogue. Retail's `jne` to the
+  shared `return 1` is `if (a) { if (b) {...} if (c) {...} } return 1;`.
+* (dfbhdmed, e09) When a struct field offset (array base plus field) is a
+  multiple of the element size, VC6 folds the base into the index:
+  `m->items[i].extra_val[0]` (0x15c1484 = 0xea7f * 0x17c) compiles to
+  `lea 0xea7f(%ebp),%eax; ... mov (%ebx,%edx,4)`. The natural source
+  gives it.
+* (dfbhdmed, e09) The files of the mission (mission.c) compile with /Ob2
+  and without /Oy-: retail expands external functions of the same file
+  (`MedClearSelection`, `MedSelectItem` into `MedLoadMissionText`,
+  `MedCountGroups` into `MedSaveMissionText`), and a function that retail
+  calls needs `#pragma auto_inline(off)` (`MedLoadMapJpg` 0x43b580).
 
 * (P5-P7) A CRC loop keeps the mask of its index (`xor %edx,%ecx; and
   $0xff,%ecx`) only when the index is a local that is set in two
