@@ -25,7 +25,13 @@ MDTUNKNOWN g_MdtUnknown;                                     // (0x4fcbd0)
 int g_Unknownb807b8;                                         // 0xb807b8
 int g_Unknownb7a03c;                                         // 0xb7a03c
 char g_Unknownbe96e0[0x1000];                                // 0xbe96e0, the matrices of the parts (64; the next global is at 0xbea6e0)
-int g_Unknownb7fefc;                                         // 0xb7fefc
+// 0xb7fefc and g_ShaderBones (0xb7ff10) are parts of g_Unknownb7fe60
+// (texcache.cpp, 0xb7fe60..0xb80718): Unknown4fedc0 gives
+// g_Unknownb7fe60[0x24..0x27] to the vertex shaders as the constant 18,
+// and its w is g_Unknownb7fefc. As a global of its own it stayed 0 in
+// the constant, and the models drawn with the shaders were black.
+extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60 (texcache.cpp)
+#define g_Unknownb7fefc (g_Unknownb7fe60[0x27])              // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
 // 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
 // initialiser (the vector constructor), and the only initialiser of this
@@ -34,7 +40,10 @@ D3DMATRIX g_Unknownbe8a70[4];
 int g_AnimRegs[16];                                          // 0xbe8b70
 D3DXMATRIX g_Unknownbea700;                                  // 0xbea700 (texcache.cpp), view * projection
 D3DXMATRIX g_Unknownbea768;                                  // 0xbea768 (texcache.cpp), the view
-float g_Unknownbea7a0;                                       // 0xbea7a0 (texcache.cpp)
+// 0xbea7a0 is _43 of g_Unknownbea768 (the view): Unknown4fb880 sets it
+// to the size of the box of the shadows after it sets the view. As a
+// float of its own, the views of the shadows had no z offset.
+#define g_Unknownbea7a0 (g_Unknownbea768._43)                // 0xbea7a0
 
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
@@ -731,7 +740,7 @@ void SkinPart(MDTSKIN *s, D3DMATRIX *mats, int a, IDirect3DIndexBuffer8 *ib, int
 // The bone matrices for the vertex shader: transposed (0..15) and
 // inverted (16..31); the light direction of each bone in the row 3 of the
 // first.
-D3DMATRIX g_ShaderBones[32];                                // 0xb7ff10
+#define g_ShaderBones ((D3DMATRIX *)&g_Unknownb7fe60[0x2c])  // 0xb7ff10, 32 matrices
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
 void Unknown4fedc0(void);                                    // 0x4fedc0

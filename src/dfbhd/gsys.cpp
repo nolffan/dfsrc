@@ -139,10 +139,10 @@ struct GSYSCOLOR {
 };
 extern float g_Float64b4ec;                                  // 0x64b4ec (texcache.cpp)
 extern float g_Float64b4f0;                                  // 0x64b4f0 (texcache.cpp)
-extern int g_Unknownb7fefc;                                  // 0xb7fefc (mdtcache.cpp)
 // 0xb7fe60..0xb80718 is cleared as one block: it holds g_Unknownb7fefc
 // and g_ShaderBones (mdtcache.cpp), thus it is one structure there.
 extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
+#define g_Unknownb7fefc (g_Unknownb7fe60[0x27])              // 0xb7fefc
 GSTATE g_GStateDefault;                                      // 0xbea7a8
 D3DCOLORVALUE g_MatColorTab[5];                              // 0xb807c0 (render1.h)
 float g_MatAlphaTab[4];                                      // 0xb79ffc (render1.h)
