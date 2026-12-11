@@ -258,3 +258,75 @@ int NextItemId(MENTRIES *m)
     }
     return max + 1;
 }
+
+char *med_444c60(char *section, char *key);                 /* 0x444c60: a text of the text file */
+
+#define MNAME(m) ((char *)(m) + 0xa0)
+
+/* 0x43e6d0: writes the names of the groups of the mission to the file. */
+void ReportGroups(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *g;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "GROUP_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 0x40; i++) {
+        g = (char *)m + 0x18e8984 + i * 0x110;
+        if (strlen(g))
+            fprintf(f, "%2i - %s\n", i, g);
+    }
+    fclose(f);
+}
+
+/* 0x43e7a0: writes the names of the area triggers of the mission to the
+ * file. */
+void ReportAreaTriggers(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *a;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "AREATRIGGER_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 100; i++) {
+        a = (char *)m + 0x1946f0c + i * 0x138;
+        if (MI(a, 0x108) || strlen(a))
+            fprintf(f, "%3i - %s\n", i, a);
+    }
+    fclose(f);
+}
+
+/* 0x43e880: writes the names of the waypoint paths of the mission to the
+ * file. */
+void ReportWaypoints(MENTRIES *m, char *name)
+{
+    FILE *f;
+    SYSTEMTIME st;
+    int i;
+    char *w;
+
+    f = fopen(name, "w");
+    if (!f)
+        return;
+    GetLocalTime(&st);
+    fprintf(f, med_444c60("File I/O", "WAYPOINT_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute);
+    for (i = 1; i < 0x80; i++) {
+        w = (char *)m + 0x18b8384 + i * 0x60c;
+        if (MI(w, 0x508) || strlen(w))
+            fprintf(f, "%3i - %s (%i)\n", i, w, MI(w, 0x508));
+    }
+    fclose(f);
+}
