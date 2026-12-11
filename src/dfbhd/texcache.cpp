@@ -14,7 +14,7 @@ GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4
 DWORD g_Unknownb80710;                                       // 0xb80710, the second colour of a stage
 DWORD g_Unknownb80714;                                       // 0xb80714, the colour of the other stages
-int g_Unknownb8078c;                                         // 0xb8078c, the shadow matrices of the vertex shaders
+// 0xb8078c, the shadow matrices of the vertex shaders, is g_GSysCaps.m_6c (gsys.cpp).
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec

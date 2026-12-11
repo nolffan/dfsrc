@@ -51,7 +51,7 @@ int TerrainRayMarch(VECTOR *a, VECTOR *b, VECTOR *hit);      // 0x5400a0
 int GroundHeight(int x, int y);                              // 0x5409a0
 }
 extern VECTOR g_TerrainStep;                                 // 0xe75ea0
-extern unsigned char *g_ShadeMap;                            // 0xe70f44
+#define g_ShadeMap (g_DepthMips[3])                         // 0xe70f44: in retail it is level 3 of g_DepthMips
 
 // 0x53fa50: the ray from a to b against the terrain; the point of a hit is
 // then moved onto the ground (8 steps back, 8 steps on, 8 halved steps).

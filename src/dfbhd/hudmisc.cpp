@@ -199,7 +199,7 @@ extern "C++" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp
 extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);         // 0x55eee0 (fixmath.cpp)
 extern "C" void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out); // 0x560160 (fixmath.cpp)
 extern GImage *g_HudImage1;                                  // 0xbeb050 (hud.cpp)
-int g_MarkDim[6];                                            // 0xbf6e78, 0x10: no mark of the kind (3, 0, blue, red, -, 5)
+#define g_MarkDim (&g_HudValue[10])                         // 0xbf6e78, 0x10: no mark of the kind (3, 0, blue, red, -, 5)
 
 // 0x506f00 (written from the draft): the mark of an object on the map
 // (x1, y1 .. x2, y2) at the angle, of the size of its model (at least min

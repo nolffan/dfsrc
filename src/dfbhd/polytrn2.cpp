@@ -51,7 +51,6 @@ int g_TerrainTargetSize;                                     // 0xe89efc
 float g_MapSin;                                              // 0xe6f2fc
 int g_MapCX;                                                 // 0xe6f31c
 int g_MapCY;                                                 // 0xe6f320
-unsigned char *g_ShadeMap;                                   // 0xe70f44
 int g_MapY0;                                                 // 0xe7102c
 float g_MapCos;                                              // 0xe75224
 float g_e75238;                                              // 0xe75238
@@ -988,7 +987,8 @@ extern FCOLOR g_FogWhite[7];                                 // 0xe70f78
 extern int g_TerrainE752dc[7];                               // 0xe752dc, the tiles drawn of each level
 extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy);
 
-int g_TerrainLightPS;                                        // 0xe752a8, the lights use the pixel shaders
+extern GHWCAPS g_TerrainCaps;                                // 0xe75258 (below)
+#define g_TerrainLightPS (g_TerrainCaps.pshaders)           // 0xe752a8, the lights use the pixel shaders
 int g_TerrainMats;                                           // 0xe7524c, the materials selected
 int g_TerrainTris;                                           // 0xe75304, the triangles drawn
 int g_TerrainWire;                                           // 0xe89ed4, the wires over the tiles
@@ -1430,7 +1430,7 @@ GMaterial *g_TileMat;                                        // 0xe6f324, the ti
 GMaterial *g_TileDetailMat;                                  // 0xe8ef14
 GMaterial *g_TileShadowMat;                                  // 0xe6d928
 GMaterial *g_CraterMats[8];                                  // 0xe89ed8, by the kind of crater
-int g_TerrainDark;                                           // 0xe75270, half bright colours
+#define g_TerrainDark (g_TerrainCaps.stageOps)              // 0xe75270, half bright colours
 extern unsigned int g_TerrainColor;                          // 0xe89ef8
 extern unsigned int g_TerrainShade;                          // 0xe8ef30
 extern int g_TerrainE75234;                                  // 0xe75234, the number of craters
