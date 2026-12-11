@@ -670,15 +670,166 @@ inline int GuidEqual(const GUID &a, const GUID &b)
 // 0x489b20. Finds the texture memory, the DXT3 textures and the driver
 // of the adapter of the device (g_DriverId), then sets the workarounds
 // of the known cards and drivers (by vendor, device and driver build).
-// near (3 instructions): retail saves ebp (subsys) after the early
-// return -1; ours saves it at the entry, thus the stack offsets before
-// that point differ. Tried: the code after the return as an inline
-// function (VC6 does not inline it: too large).
-int GHW::SetWorkarounds()
+// The code after the early return -1 is a __forceinline function (VC6
+// does not inline it with `inline` only): then VC6 saves ebp (vendor)
+// after the return, as retail does.
+static __forceinline int SetWorkaroundsTail(GHW *g)
 {
     DWORD vendor, device, subsys;
     WORD build;
 
+    vendor = g_DriverId.VendorId;
+    device = g_DriverId.DeviceId;
+    subsys = g_DriverId.SubSysId;
+    build = (WORD)g_DriverId.DriverVersion.LowPart;
+    g->m_Whql = g_DriverId.WHQLLevel != 0;
+    g->m_Guid = g_DriverId.DeviceIdentifier;
+    g->m_pModeFix = 0;
+    if (GuidEqual(g->m_Guid, g_Guid3dfx)) {
+        vendor = 0x121a;
+        device = 2;
+    }
+    if (vendor == 0x12d2) {
+    } else if (vendor == 0x10de) {
+        g->Log("VENDOR_NVIDIA\n");
+        if (build < 0x28a) {
+            g->m_90 = 1;
+            g->Log("Multilight workaround enabled\n");
+        }
+        if (build >= 4000 && build <= 0x10cb) {
+            g->m_94 = 1;
+            g->Log("Multipass workaround enabled\n");
+        }
+        switch (device) {
+        case 0x20:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv20))
+                g->m_MaxTexSize = 0x100;
+            break;
+        case 0x28:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv28)) {
+                g->m_80 = 0;
+                g->m_84 = 0;
+            }
+            break;
+        case 0x100:
+        case 0x101:
+        case 0x103:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv100)) {
+                g->m_MaxTexSize = 0x100;
+                g->Log("Texsize workaround enabled\n");
+            }
+            g->m_88 = 1;
+            g->m_pModeFix = g_ModeFix3;
+            break;
+        case 0x150:
+        case 0x151:
+        case 0x152:
+        case 0x153:
+            g->m_pModeFix = g_ModeFix2;
+            break;
+        case 0x110:
+        case 0x111:
+        case 0x113:
+            g->Log("StaticVB workaround enabled\n");
+            g->m_8c = 1;
+            break;
+        case 0x200:
+            g->m_pModeFix = g_ModeFix1;
+            return 0;
+        case 0x250: case 0x251: case 0x252: case 0x253:
+        case 0x254: case 0x255: case 0x256: case 0x257:
+        case 0x258: case 0x259: case 0x25a: case 0x25b:
+        case 0x25c: case 0x25d: case 0x25e: case 0x25f:
+            g->m_a0 = 1;
+            break;
+        }
+        if (device >= 0x300)
+            g->m_a4 = 1;
+    } else if (vendor == 0x121a) {
+        g->Log("VENDOR_3DFX\n");
+        g->m_MaxTexSize = 0x100;
+        g->m_b16Bit = 1;
+        g->m_ForceStates = 1;
+        switch (device) {
+        case 1:
+        case 3:
+            g->m_NoStageOps = 1;
+            g->m_6c = 1;
+            break;
+        case 2:
+            g->m_pForced = g_ForcedVoodoo2;
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2a)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2b)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2c)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2d))
+                g->m_pForced = g_ForcedVoodoo2Old;
+            g->m_NoStageOps = 1;
+            g->m_6c = 1;
+            break;
+        case 5:
+            g->Log("VOODOO3\n");
+            g->m_70 = 1;
+            g->m_pForced = g_ForcedVoodoo3;
+            g->m_NoStageOps = 1;
+            g->m_6c = 1;
+            break;
+        }
+    } else if (vendor == 0x1142) {
+        g->m_NoStageOps = 1;
+    } else if (vendor == 0x10d9) {
+        g->m_NoStageOps = 1;
+    } else if (vendor == 0x3d3d) {
+    } else if (vendor == 0x104c) {
+        g->Log("VENDOR_DIAMOND\n");
+    } else if (vendor == 0x8086) {
+        g->Log("VENDOR_INTEL\n");
+        switch (device) {
+        case 0x7800:
+            if (subsys == 0x1001092)
+                break;
+        case 0x7121:
+        case 0x7125:
+            g->m_70 = 1;
+            break;
+        }
+    } else if (vendor == 0x1163) {
+        g->Log("VENDOR_DIAMOND\n");
+    } else if (vendor == 0x102b) {
+        g->Log("VENDOR_MATROX\n");
+    } else if (vendor == 0x1002) {
+        g->Log("VENDOR_ATI\n");
+        switch (device) {
+        case 0x4742:
+            g->m_pForced = g_ForcedRage;
+            g->m_NoStageOps = 1;
+            break;
+        case 0x4c42:
+        case 0x4c49:
+        case 0x4c4d:
+        case 0x4c50:
+        case 0x4c52:
+            g->m_pForced = g_ForcedTristrip;
+            g->Log("Tristrip workaround enabled\n");
+            g->m_74 = 1;
+            break;
+        case 0x514c:
+        case 0x514e:
+        case 0x514f:
+            g->m_a8 = 1;
+            break;
+        }
+    } else if (vendor == 0x3d) {
+        g->Log("VENDOR_REAL3D\n");
+    } else if (vendor == 0x110b) {
+        g->Log("VENDOR_LEADTEK\n");
+    } else if (vendor == 0x105d) {
+        g->Log("VENDOR_NUMBER9\n");
+    }
+    return 0;
+}
+
+int GHW::SetWorkarounds()
+{
     m_b0 = m_pDevice->GetAvailableTextureMem();
     sprintf(g_TexMemLine, "Approx Tex Mem: %5.1fMb\n", (unsigned)m_b0 * (1.0f / 1048576.0f));
     Log(g_TexMemLine);
@@ -689,154 +840,7 @@ int GHW::SetWorkarounds()
     m_84 = 0.1f;
     if (m_pD3D->GetAdapterIdentifier(m_Adapter, 0, &g_DriverId) < 0)
         return -1;
-    vendor = g_DriverId.VendorId;
-    device = g_DriverId.DeviceId;
-    subsys = g_DriverId.SubSysId;
-    build = (WORD)g_DriverId.DriverVersion.LowPart;
-    m_Whql = g_DriverId.WHQLLevel != 0;
-    m_Guid = g_DriverId.DeviceIdentifier;
-    m_pModeFix = 0;
-    if (GuidEqual(m_Guid, g_Guid3dfx)) {
-        vendor = 0x121a;
-        device = 2;
-    }
-    if (vendor == 0x12d2) {
-    } else if (vendor == 0x10de) {
-        Log("VENDOR_NVIDIA\n");
-        if (build < 0x28a) {
-            m_90 = 1;
-            Log("Multilight workaround enabled\n");
-        }
-        if (build >= 4000 && build <= 0x10cb) {
-            m_94 = 1;
-            Log("Multipass workaround enabled\n");
-        }
-        switch (device) {
-        case 0x20:
-            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv20))
-                m_MaxTexSize = 0x100;
-            break;
-        case 0x28:
-            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv28)) {
-                m_80 = 0;
-                m_84 = 0;
-            }
-            break;
-        case 0x100:
-        case 0x101:
-        case 0x103:
-            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv100)) {
-                m_MaxTexSize = 0x100;
-                Log("Texsize workaround enabled\n");
-            }
-            m_88 = 1;
-            m_pModeFix = g_ModeFix3;
-            break;
-        case 0x150:
-        case 0x151:
-        case 0x152:
-        case 0x153:
-            m_pModeFix = g_ModeFix2;
-            break;
-        case 0x110:
-        case 0x111:
-        case 0x113:
-            Log("StaticVB workaround enabled\n");
-            m_8c = 1;
-            break;
-        case 0x200:
-            m_pModeFix = g_ModeFix1;
-            return 0;
-        case 0x250: case 0x251: case 0x252: case 0x253:
-        case 0x254: case 0x255: case 0x256: case 0x257:
-        case 0x258: case 0x259: case 0x25a: case 0x25b:
-        case 0x25c: case 0x25d: case 0x25e: case 0x25f:
-            m_a0 = 1;
-            break;
-        }
-        if (device >= 0x300)
-            m_a4 = 1;
-    } else if (vendor == 0x121a) {
-        Log("VENDOR_3DFX\n");
-        m_MaxTexSize = 0x100;
-        m_b16Bit = 1;
-        m_ForceStates = 1;
-        switch (device) {
-        case 1:
-        case 3:
-            m_NoStageOps = 1;
-            m_6c = 1;
-            break;
-        case 2:
-            m_pForced = g_ForcedVoodoo2;
-            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2a)
-                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2b)
-                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2c)
-                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2d))
-                m_pForced = g_ForcedVoodoo2Old;
-            m_NoStageOps = 1;
-            m_6c = 1;
-            break;
-        case 5:
-            Log("VOODOO3\n");
-            m_70 = 1;
-            m_pForced = g_ForcedVoodoo3;
-            m_NoStageOps = 1;
-            m_6c = 1;
-            break;
-        }
-    } else if (vendor == 0x1142) {
-        m_NoStageOps = 1;
-    } else if (vendor == 0x10d9) {
-        m_NoStageOps = 1;
-    } else if (vendor == 0x3d3d) {
-    } else if (vendor == 0x104c) {
-        Log("VENDOR_DIAMOND\n");
-    } else if (vendor == 0x8086) {
-        Log("VENDOR_INTEL\n");
-        switch (device) {
-        case 0x7800:
-            if (subsys == 0x1001092)
-                break;
-        case 0x7121:
-        case 0x7125:
-            m_70 = 1;
-            break;
-        }
-    } else if (vendor == 0x1163) {
-        Log("VENDOR_DIAMOND\n");
-    } else if (vendor == 0x102b) {
-        Log("VENDOR_MATROX\n");
-    } else if (vendor == 0x1002) {
-        Log("VENDOR_ATI\n");
-        switch (device) {
-        case 0x4742:
-            m_pForced = g_ForcedRage;
-            m_NoStageOps = 1;
-            break;
-        case 0x4c42:
-        case 0x4c49:
-        case 0x4c4d:
-        case 0x4c50:
-        case 0x4c52:
-            m_pForced = g_ForcedTristrip;
-            Log("Tristrip workaround enabled\n");
-            m_74 = 1;
-            break;
-        case 0x514c:
-        case 0x514e:
-        case 0x514f:
-            m_a8 = 1;
-            break;
-        }
-    } else if (vendor == 0x3d) {
-        Log("VENDOR_REAL3D\n");
-    } else if (vendor == 0x110b) {
-        Log("VENDOR_LEADTEK\n");
-    } else if (vendor == 0x105d) {
-        Log("VENDOR_NUMBER9\n");
-    }
-    return 0;
+    return SetWorkaroundsTail(this);
 }
 
 // (dfbhd.exe 0x5b1180; not placed in dfbhdmed.exe). Tests a display mode of an adapter: the cards with known

@@ -742,7 +742,11 @@ inline D3DFORMAT SmallFormat(DWORD flags)
 // 0x2000, 0x4000: at most 512, 256, 128 pixels). With the flag
 // 0x80000000 the levels of the file are kept: they are copied from a
 // texture in the system memory, without its first levels.
-// near: the code of the two copies is written from the draft only.
+// near (1251/1257 bytes): the structure is retail's. Two differences:
+// retail keeps `this` in esi and shift in edi (ours: edi and esi; the
+// order and the types of the declarations do not change it), and the
+// 32-bit format of SmallFormat is "test 0x100000; mov 0x15" without a
+// jump (the open problem of InitFromFile).
 void GTexture::InitFromMemory(void *data, int size, DWORD flags)
 {
     D3DXIMAGE_INFO info;
@@ -750,8 +754,6 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
     IDirect3DSurface8 *src;
     IDirect3DSurface8 *dst;
     int shift, levels, max, w, h, i, hr, n;
-    int mips;
-    D3DFORMAT fmt;
 
     if (flags & 0x10000000)
         return;
@@ -766,7 +768,15 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
         shift = flags >> 16 & 1;
     if (flags & 0x80000000) {
         m_68 = 0;
-        if (!(flags & 0x40000000)) {
+        if (flags & 0x40000000) {
+            D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                    D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
+                    D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                    &info, 0, &m_pTex);
+            m_10 = info.Height;
+            m_0c = info.Width;
+            n = m_10 * m_0c;
+        } else {
             if (!g_Ghw.GetTexOption()) {
                 tmp = 0;
                 src = 0;
@@ -792,8 +802,9 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
                     max = 0x100;
                 if (flags & 0x4000 && max > 0x80)
                     max = 0x80;
-                for (; max < w || max < h; h >>= 1) {
+                while (w > max || h > max) {
                     w >>= 1;
+                    h >>= 1;
                     shift++;
                 }
                 D3DXCreateTexture(g_Ghw.m_pDevice, w, h, levels - shift, 0,
@@ -806,12 +817,7 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
                     src->Release();
                 }
                 tmp->Release();
-            } else if (!shift) {
-                D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
-                        D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
-                        D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
-                        &info, 0, &m_pTex);
-            } else {
+            } else if (shift) {
                 tmp = 0;
                 dst = 0;
                 src = 0;
@@ -836,11 +842,12 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
                     max = 0x100;
                 if (flags & 0x4000 && max > 0x80)
                     max = 0x80;
-                for (; max < w || max < h; h >>= 1) {
+                while (w > max || h > max) {
                     w >>= 1;
+                    h >>= 1;
                     shift++;
                 }
-                if (shift + 1 < levels) {
+                if (levels > shift + 1) {
                     D3DXCreateTexture(g_Ghw.m_pDevice, w, h, levels - shift, 0,
                                       info.Format, D3DPOOL_MANAGED, &m_pTex);
                     for (i = shift; i < levels; i++) {
@@ -857,27 +864,24 @@ void GTexture::InitFromMemory(void *data, int size, DWORD flags)
                             &info, 0, &m_pTex);
                 }
                 tmp->Release();
+            } else {
+                D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                        D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
+                        D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                        &info, 0, &m_pTex);
             }
-            info.Height >>= shift;
-            info.Width >>= shift;
-            m_10 = info.Height;
-            m_0c = info.Width;
-            n = info.Height * info.Width;
-            goto done;
+            m_10 = info.Height >> shift;
+            m_0c = info.Width >> shift;
+            n = m_10 * m_0c;
         }
-        mips = 0;
-        fmt = D3DFMT_UNKNOWN;
     } else {
-        mips = m_68;
-        fmt = D3DFMT_A8R8G8B8;
+        D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size, D3DX_DEFAULT,
+                D3DX_DEFAULT, m_68, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE,
+                D3DX_FILTER_LINEAR, 0, &info, 0, &m_pTex);
+        m_10 = info.Height;
+        m_0c = info.Width;
+        n = m_10 * m_0c;
     }
-    D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size, D3DX_DEFAULT,
-            D3DX_DEFAULT, mips, 0, fmt, D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE,
-            D3DX_FILTER_LINEAR, 0, &info, 0, &m_pTex);
-    m_10 = info.Height;
-    m_0c = info.Width;
-    n = info.Height * info.Width;
-done:
     m_Size = n * 4;
     g_TexMem += m_Size;
     Ghw_StatAdd(1, m_Size);
