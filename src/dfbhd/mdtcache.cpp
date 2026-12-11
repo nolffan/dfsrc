@@ -23,7 +23,7 @@ MDTUNKNOWN g_MdtUnknown;                                     // (0x4fcbd0)
 
 int g_Unknownb807b8;                                         // 0xb807b8
 int g_Unknownb7a03c;                                         // 0xb7a03c
-char g_Unknownbe96e0[0x100];                                 // 0xbe96e0
+char g_Unknownbe96e0[0x1000];                                // 0xbe96e0, the matrices of the parts (64; the next global is at 0xbea6e0)
 int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
 // 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
