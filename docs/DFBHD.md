@@ -2792,7 +2792,10 @@ Facts from the mission editor (dfbhdmed.exe, wave e10):
   values: `MissionInfoDlgProc` (0x402000) puts the handle of a status
   window and later a slider position (`fildl` from the same slot) into
   one local. A second local for the slider gave the status window a
-  register.
+  register. In the same function one local holds the entries of three
+  file lists and the handles of three controls: with two locals VC6
+  puts the file entries into the slot of another local (no change came
+  from the order of the declarations or from block scopes).
 * (dfbhdmed, w03) `if (p) i = f(.., *p); else i = f(.., s);` gives the
   two pushes in the branches but an extra `mov %eax,%edx` for `i`.
   Retail's form came from the complete statements in each branch

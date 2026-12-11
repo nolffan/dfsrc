@@ -639,17 +639,14 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     (char)SendMessageA(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0)
 
 /* 0x402000: the general information of the mission (dialog 103) */
-/* near: only the stack slot of f in the loops of the .trn and .env files
-   (retail 0x10, with hCombo and k; ours 0x14, with i). Tried: the order of
-   the declarations, f in each block, other variables for the counters, the
-   loop of the hidden controls with another variable. */
+/* Retail uses one local (f here) for the entries of the file lists and
+   for the handles of three controls: else the stack slots differ. */
 BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     MEDMISSION *m = &g_38a25a0[g_849833c];
     MEDFILELIST *list;
     MEDFILE *f;
     int k;
-    HWND hCombo;
     char **p;
     int i, n, j;
     HWND hStatus;
@@ -778,14 +775,14 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             SendDlgItemMessageA(hDlg, 0xedc, CB_SETCURSEL, i, 0);
         }
 
-        hCombo = GetDlgItem(hDlg, 0xee4);
+        f = (MEDFILE *)GetDlgItem(hDlg, 0xee4);
         for (k = 0; g_4a7180[k].name; k++) {
-            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Characters", g_4a7180[k].name));
-            SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7180[k].id);
+            n = SendMessageA((HWND)f, CB_ADDSTRING, 0, (LPARAM)med_444c60("Characters", g_4a7180[k].name));
+            SendMessageA((HWND)f, CB_SETITEMDATA, n, g_4a7180[k].id);
         }
         if (!m->playerType)
             m->playerType = 1;
-        med_43eae0(hCombo, m->playerType);
+        med_43eae0((HWND)f, m->playerType);
 
         MI_FILLCONDS(0x496, "STRWINCOND%0.3i", "WinConditions", m->winConds[0]);
         MI_FILLCONDS(0x497, "STRWINCOND%0.3i", "WinConditions", m->winConds[1]);
@@ -912,17 +909,17 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SendDlgItemMessageA(hDlg, 0x484, CB_SETCURSEL, i, 0);
         SetDlgItemInt(hDlg, 0x4cf, m->wind[0], FALSE);
         SetDlgItemInt(hDlg, 0x4ce, m->wind[1], FALSE);
-        hCombo = GetDlgItem(hDlg, 0x438);
-        SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
+        f = (MEDFILE *)GetDlgItem(hDlg, 0x438);
+        SendMessageA((HWND)f, CB_RESETCONTENT, 0, 0);
         for (i = 0; i < 10; i++) {
             _itoa(i, buf, 10);
-            SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)buf);
+            SendMessageA((HWND)f, CB_ADDSTRING, 0, (LPARAM)buf);
         }
-        SendMessageA(hCombo, CB_SETCURSEL, m->maxSaves, 0);
-        hCombo = GetDlgItem(hDlg, 0x43a);
-        SendMessageA(hCombo, MI_TBM_SETRANGE, TRUE, MAKELONG(0, 100));
-        SendMessageA(hCombo, MI_TBM_SETTICFREQ, 10, 0);
-        SendMessageA(hCombo, MI_TBM_SETPOS, TRUE, (int)(m->mapZoom * 100.0f));
+        SendMessageA((HWND)f, CB_SETCURSEL, m->maxSaves, 0);
+        f = (MEDFILE *)GetDlgItem(hDlg, 0x43a);
+        SendMessageA((HWND)f, MI_TBM_SETRANGE, TRUE, MAKELONG(0, 100));
+        SendMessageA((HWND)f, MI_TBM_SETTICFREQ, 10, 0);
+        SendMessageA((HWND)f, MI_TBM_SETPOS, TRUE, (int)(m->mapZoom * 100.0f));
         SetDlgItemInt(hDlg, 0x449, m->bonusExpiration, FALSE);
         SetDlgItemTextA(hDlg, 0x512, med_444c60("Terrain", "TERRAIN_TYPE"));
         j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "DESERT"));
