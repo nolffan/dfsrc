@@ -61,8 +61,8 @@ typedef struct MEDITEM {
     int u88;                                    /* +0x088 */
     int u8c;                                    /* +0x08c */
     char unknown090[0xc9 - 0x90];
-    char uc9;                                   /* +0x0c9 */
-    char uca;                                   /* +0x0ca */
+    unsigned char uc9;                          /* +0x0c9 */
+    unsigned char uca;                          /* +0x0ca */
     char ucb;                                   /* +0x0cb */
     char ucc;                                   /* +0x0cc */
     char ucd;                                   /* +0x0cd */
@@ -214,6 +214,19 @@ int med_43ef50(MISSION *m);                                     /* 0x43ef50, 0 w
         for (i = 0; i < m->numsel; i++) \
             m->items[m->sel[i]].field = (v)
 
+/* The same, with the field first in the compare. */
+#define SETALLR(field, v) \
+    if (ITEM.field != (v)) \
+        for (i = 0; i < m->numsel; i++) \
+            m->items[m->sel[i]].field = (v)
+
+/* The same for a byte flag of a check box. */
+#define SETBYTE(field, id) \
+    n = IsDlgButtonChecked(hDlg, id) == BST_CHECKED; \
+    if (n != (ITEM.field != 0)) \
+        for (i = 0; i < m->numsel; i++) \
+            m->items[m->sel[i]].field = n
+
 /* The same for one bit of a field. */
 #define SETBIT(field, bit, shift, chk) \
     n = (chk) == BST_CHECKED; \
@@ -243,21 +256,30 @@ int med_43ef50(MISSION *m);                                     /* 0x43ef50, 0 w
 #define SETCOMBO(field, id) \
     n = SendMessage(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0); \
     SETALL(field, n)
+#define SETCOMBOR(field, id) \
+    n = SendMessage(GetDlgItem(hDlg, id), CB_GETCURSEL, 0, 0); \
+    SETALLR(field, n)
 
 /* The item that the dialog shows: the last selected one. */
-#define ITEM                (*item)
+#define ITEM                (((MISSION *)item)->items[0])
 
 /* 0x409280 */
-/* near: the structure is that of retail (20060 bytes, ours about 19600).
- * Retail keeps the item as m + index * 0x17c and adds the offset of the
- * items to each field; ours adds it in the prologue. The frame is 4 bytes
- * short (one scalar). The IDOK part after the flags (shine box, waypoint
- * numbers, area triggers) is written from a summary of the code and has
- * other register use and some other statement forms. */
+/* near: the frame (0x29c), the prologue and the statements are those of
+ * retail (20076 bytes, retail 20060; with the registers masked, 99% of
+ * the instructions agree). The item pointer is m + index * 0x17c (the
+ * offset of the items goes into each field access): only the cast below
+ * gave this. The BOOL of GetDlgItemInt is a block local in each branch of
+ * IDOK: retail has it at a different stack slot in each branch.
+ * What is different: the stack slots of the spilled values (ours: the
+ * item at 0x14 and fv at 0x10, retail the reverse; the declaration order
+ * and the scope of fv do not change this) and the register allocation
+ * that follows from it (retail keeps hDlg in ebp in IDOK and spills the
+ * particle name; ours keeps the name in ebp). In case 1246 retail does
+ * not join the two tails (other registers in each branch). */
 BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     MISSION *m = &CURMISSION;
-    MEDITEM *item = &m->items[m->sel[m->numsel - 1]];
+    MEDITEM *item = (MEDITEM *)((char *)m + m->sel[m->numsel - 1] * sizeof(MEDITEM));
     int i;
     int n;
     int count;
@@ -273,10 +295,11 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
     int x, y, z, heading, pitch;
     int a, b, c, d, v;
     float fv;
-    BOOL ok;
-    char text[312];
+    char text[300];
+    char link[12];
     char name[64];
     char key[256];
+    char *pfx;
 
     switch (msg) {
     case WM_INITDIALOG:
@@ -667,7 +690,9 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
                 free((void *)SendDlgItemMessage(hDlg, 1027, CB_GETITEMDATA, i, 0));
             EndDialog(hDlg, 0);
             return TRUE;
-        case IDOK:
+        case IDOK: {
+            BOOL ok;
+
             n = IsDlgButtonChecked(hDlg, 1065);
             SETALL(navwaypoint, n);
             n = GetDlgItemInt(hDlg, 1061, &ok, FALSE);
@@ -680,12 +705,12 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
             n = SendMessage(GetDlgItem(hDlg, 4045), CB_GETCURSEL, 0, 0);
             count = SendMessage(GetDlgItem(hDlg, 4045), CB_GETITEMDATA, n, 0);
             if (ITEM.type == 0x17c8) {
-                p = g_4afe68[count];
-                if (_stricmp(p, ITEM.particle)) {
+                pfx = g_4afe68[count];
+                if (_stricmp(pfx, ITEM.particle)) {
                     for (i = 0; i < m->numsel; i++) {
                         if (m->items[m->sel[i]].type == 0x17c8) {
                             if (count)
-                                strcpy(m->items[m->sel[i]].particle, p);
+                                strcpy(m->items[m->sel[i]].particle, pfx);
                             else
                                 m->items[m->sel[i]].particle[0] = 0;
                         }
@@ -743,24 +768,20 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
             }
             SETCOMBO(layer, 4044);
             SETCOMBO(u28, 4045);
-            SETCOMBO(waypoints, 4006);
-            SETCOMBO(group, 4008);
+            SETCOMBOR(waypoints, 4006);
+            SETCOMBOR(group, 4008);
             hwnd = GetDlgItem(hDlg, 4109);
             n = SendMessage(hwnd, CB_GETCURSEL, 0, 0);
             n = SendMessage(hwnd, CB_GETITEMDATA, n, 0);
-            SETALL(advtrigger, n);
+            SETALLR(advtrigger, n);
             SETBIT(flags, 0x400000, 22, IsDlgButtonChecked(hDlg, 1296));
-            n = IsDlgButtonChecked(hDlg, 1252) == BST_CHECKED;
-            SETALL(uce, (char)n);
-            n = IsDlgButtonChecked(hDlg, 1253) == BST_CHECKED;
-            SETALL(ucf, (char)n);
-            n = IsDlgButtonChecked(hDlg, 1254) == BST_CHECKED;
-            SETALL(ud0, (char)n);
-            n = IsDlgButtonChecked(hDlg, 1255) == BST_CHECKED;
-            SETALL(ud1, (char)n);
-            SETCOMBO(group2, 4009);
-            SETCOMBO(team, 4030);
-            SETCOMBO(alert, 4019);
+            SETBYTE(uce, 1252);
+            SETBYTE(ucf, 1253);
+            SETBYTE(ud0, 1254);
+            SETBYTE(ud1, 1255);
+            SETCOMBOR(group2, 4009);
+            SETCOMBOR(team, 4030);
+            SETCOMBOR(alert, 4019);
             n = GetDlgItemInt(hDlg, 1002, &ok, FALSE);
             SETALL(ssn2, n);
             changed = 1;
@@ -805,17 +826,14 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
                 med_42f620(med_425ae0(), x, y, z, heading, pitch, changed, g_8498300 & 0x800000);
             GetDlgItemText(hDlg, 4007, text, 35);
             n = atoi(text);
-            if (n > 32 && ITEM.type == 0x1775) {
-                sprintf(text, med_444c60("Dialog Message", "TOO_MANY_WAYPOINTS"), 32);
-                MessageBox(hDlg, text, med_444c60("Dialog Message", "MAX_NUM_WAYPOINTS"), MB_ICONHAND);
-                n = 32;
-            }
-            if (n > 100 && ITEM.type == 0x177d) {
-                sprintf(text, med_444c60("Dialog Message", "TOO_MANY_AREA_TRIGGERS"), 99);
-                MessageBox(hDlg, text, med_444c60("Dialog Message", "MAX_NUM_AREA_TRIGGERS"), MB_ICONHAND);
-                n = 99;
-            }
-            SETALL(wpnumber, n);
+            if (n >= 32 && ITEM.type == 0x1775) {
+                sprintf(key, med_444c60("Dialog Message", "TOO_MANY_WAYPOINTS"), 32);
+                MessageBox(hDlg, key, med_444c60("Dialog Message", "MAX_NUM_WAYPOINTS"), MB_ICONHAND);
+            } else if (n >= 100 && ITEM.type == 0x177d) {
+                sprintf(key, med_444c60("Dialog Message", "TOO_MANY_AREA_TRIGGERS"), 99);
+                MessageBox(hDlg, key, med_444c60("Dialog Message", "MAX_NUM_AREA_TRIGGERS"), MB_ICONHAND);
+            } else
+                SETALL(wpnumber, n);
             SETTEXT(lessthan, 4015);
             SETTEXT(morethan, 4017);
             SETFLOAT(accuracy1, 1287);
@@ -856,14 +874,17 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
             SETBIT(flags, 0x10000, 16, IsDlgButtonChecked(hDlg, 4052));
             SETBIT(flags, 0x20000, 17, IsDlgButtonChecked(hDlg, 4053));
             if (ITEM.itemclass == 101) {
+                BOOL ok;
+
                 a = GetDlgItemInt(hDlg, 1007, &ok, TRUE);
                 b = GetDlgItemInt(hDlg, 1018, &ok, TRUE);
-                a = (a << 16) + b;
                 for (i = 0; i < m->numsel; i++) {
                     m->items[m->sel[i]].itemclass = 101;
-                    m->items[m->sel[i]].shinelength = a;
+                    m->items[m->sel[i]].shinelength = (a << 16) + b;
                 }
             } else if (ITEM.itemclass == 4 && ITEM.type == 0x1776) {
+                BOOL ok;
+
                 a = GetDlgItemInt(hDlg, 1007, &ok, TRUE);
                 b = GetDlgItemInt(hDlg, 1018, &ok, TRUE);
                 c = GetDlgItemInt(hDlg, 1008, &ok, TRUE);
@@ -881,17 +902,17 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
                 v = 0x7fffffff;
                 n = GetDlgItemInt(hDlg, 4007, NULL, FALSE);
                 SETALL(wpnumber, n);
-                for (i = 0; i < m->numsel; i++) {
-                    MEDITEM *it = &m->items[m->sel[i]];
-                    if (it->waypoints == ITEM.waypoints && it->waypoints && !it->wpnumber && it->ssn < v)
-                        v = it->ssn;
-                }
-                for (i = 0; i < m->numsel; i++) {
-                    MEDITEM *it = &m->items[m->sel[i]];
-                    if (it->waypoints == ITEM.waypoints && it->waypoints && !it->wpnumber)
-                        it->wpnumber = it->ssn;
-                }
+                for (i = 0; i < m->numsel; i++)
+                    if (ITEM.waypoints == m->items[m->sel[i]].waypoints && m->items[m->sel[i]].waypoints
+                        && !m->items[m->sel[i]].wpnumber && m->items[m->sel[i]].ssn < v)
+                        v = m->items[m->sel[i]].ssn;
+                for (i = 0; i < m->numsel; i++)
+                    if (ITEM.waypoints == m->items[m->sel[i]].waypoints && m->items[m->sel[i]].waypoints
+                        && !m->items[m->sel[i]].wpnumber)
+                        m->items[m->sel[i]].wpnumber = m->items[m->sel[i]].ssn - v;
             } else if (ITEM.wpnumber && ITEM.itemclass == 4 && ITEM.type == 0x177d) {
+                BOOL ok;
+
                 GetDlgItemInt(hDlg, 1007, &ok, TRUE);
                 GetDlgItemInt(hDlg, 1018, &ok, TRUE);
                 GetDlgItemInt(hDlg, 1008, &ok, TRUE);
@@ -901,62 +922,77 @@ BOOL CALLBACK ItemAttribDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
                 c = GetDlgItemInt(hDlg, 1028, &ok, TRUE);
                 d = GetDlgItemInt(hDlg, 1025, &ok, TRUE);
                 v = GetDlgItemInt(hDlg, 1049, &ok, TRUE);
-                GetDlgItemText(hDlg, 1029, key, 9);
-                /* retail has the same loop in both branches */
+                GetDlgItemText(hDlg, 1029, link, 9);
+                /* the two loops are the same */
                 if (g_8498300 & 0x800000) {
                     for (i = 0; i < m->numitems; i++) {
-                        MEDITEM *it = &m->items[i];
-                        if (it->type == 0x177d && it->itemclass == 4 && it->wpnumber == ITEM.wpnumber) {
-                            it->healthrate = a;
-                            it->manarate = b;
-                            it->music3 = c;
-                            it->reverb = d;
-                            it->music4 = v;
-                            it->flags2 = 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1258) == BST_CHECKED ? 2 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1256) == BST_CHECKED ? 0 : ~3; /* retail bug */
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1031) == BST_CHECKED ? 0x20 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1024) == BST_CHECKED ? 0x10 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1023) == BST_CHECKED ? 8 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1051) == BST_CHECKED ? 0x40 : 0;
-                            strcpy(it->missionlink, key);
+                        if (m->items[i].type == 0x177d && m->items[i].itemclass == 4
+                            && m->items[i].wpnumber == ITEM.wpnumber) {
+                            m->items[i].healthrate = a;
+                            m->items[i].manarate = b;
+                            m->items[i].music3 = c;
+                            m->items[i].reverb = d;
+                            m->items[i].music4 = v;
+                            m->items[i].flags2 = 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1258) == BST_CHECKED ? 2 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1256) == BST_CHECKED ? 4 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1031) == BST_CHECKED ? 0x20 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1024) == BST_CHECKED ? 0x10 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1023) == BST_CHECKED ? 8 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1051) == BST_CHECKED ? 0x40 : 0;
+                            strcpy(m->items[i].missionlink, link);
                         }
                     }
                 } else {
                     for (i = 0; i < m->numitems; i++) {
-                        MEDITEM *it = &m->items[i];
-                        if (it->type == 0x177d && it->itemclass == 4 && it->wpnumber == ITEM.wpnumber) {
-                            it->healthrate = a;
-                            it->manarate = b;
-                            it->music3 = c;
-                            it->reverb = d;
-                            it->music4 = v;
-                            it->flags2 = 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1258) == BST_CHECKED ? 2 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1256) == BST_CHECKED ? 0 : ~3; /* retail bug */
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1031) == BST_CHECKED ? 0x20 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1024) == BST_CHECKED ? 0x10 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1023) == BST_CHECKED ? 8 : 0;
-                            it->flags2 |= IsDlgButtonChecked(hDlg, 1051) == BST_CHECKED ? 0x40 : 0;
-                            strcpy(it->missionlink, key);
+                        if (m->items[i].type == 0x177d && m->items[i].itemclass == 4
+                            && m->items[i].wpnumber == ITEM.wpnumber) {
+                            m->items[i].healthrate = a;
+                            m->items[i].manarate = b;
+                            m->items[i].music3 = c;
+                            m->items[i].reverb = d;
+                            m->items[i].music4 = v;
+                            m->items[i].flags2 = 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1258) == BST_CHECKED ? 2 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1256) == BST_CHECKED ? 4 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1031) == BST_CHECKED ? 0x20 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1024) == BST_CHECKED ? 0x10 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1023) == BST_CHECKED ? 8 : 0;
+                            m->items[i].flags2 |= IsDlgButtonChecked(hDlg, 1051) == BST_CHECKED ? 0x40 : 0;
+                            strcpy(m->items[i].missionlink, link);
                         }
                     }
                 }
             }
             n = GetDlgItemInt(hDlg, 1002, NULL, FALSE);
-            SETALL(ucb, (char)n);
+            if (n != ITEM.ucb) {
+                if (n > 127)
+                    n = 127;
+                for (i = 0; i < m->numsel; i++)
+                    m->items[m->sel[i]].ucb = n;
+            }
             n = GetDlgItemInt(hDlg, 1006, NULL, FALSE);
-            SETALL(ucc, (char)n);
+            if (n != ITEM.ucc) {
+                if (n > 127)
+                    n = 127;
+                for (i = 0; i < m->numsel; i++)
+                    m->items[m->sel[i]].ucc = n;
+            }
             SETBIT(uc9, 1, 0, IsDlgButtonChecked(hDlg, 1241));
             SETBIT(uca, 1, 0, IsDlgButtonChecked(hDlg, 1243));
             n = IsDlgButtonChecked(hDlg, 1247) == BST_CHECKED;
-            if (n != (ITEM.heightlock != 0))
-                for (i = 0; i < m->numsel; i++)
-                    m->items[m->sel[i]].heightlock = n ? 1 : 0;
+            if (n != ITEM.heightlock)
+                for (i = 0; i < m->numsel; i++) {
+                    if (n)
+                        m->items[m->sel[i]].heightlock = 1;
+                    else
+                        m->items[m->sel[i]].heightlock = 0;
+                }
             if (!med_43ef50(m))
                 MessageBox(hDlg, med_444c60("Dialog Message", "GEOM_ZERO"), med_444c60("Dialog Message", "WARNING"), MB_OK);
             EndDialog(hDlg, 1);
             return TRUE;
+        }
         case 1023:
             EnableWindow(GetDlgItem(hDlg, 1029), IsDlgButtonChecked(hDlg, 1023));
             break;
