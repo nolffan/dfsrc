@@ -128,7 +128,7 @@ typedef struct MEDIMAGE {
 typedef struct MED {
     char classname[0x18];       /* +0x00 0x8498380 */
     HINSTANCE hinst;            /* +0x18 0x8498398 */
-    int f1c;                    /* +0x1c */
+    char *cmdline;              /* +0x1c 0x849839c the command line */
     HWND hwnd;                  /* +0x20 0x84983a0 */
     char unknown24[0x60 - 0x24];
     HWND view3d;                /* +0x60 0x84983e0 */
@@ -143,7 +143,8 @@ typedef struct MED {
     HWND list;                  /* +0x7581a0 0x8bf0520 */
     char unknown7581a4[0x758670 - 0x7581a4];
     int changed[2];             /* +0x758670 0x8bf09f0 the page was changed */
-    char unknown758678[0x758680 - 0x758678];
+    int f758678;                /* +0x758678 */
+    int f75867c;                /* +0x75867c */
     int f758680;                /* +0x758680 */
     int f758684;                /* +0x758684 */
     int nrulers[2];             /* +0x758688 */
@@ -170,7 +171,9 @@ typedef struct MED {
     int f76cfc4;                /* +0x76cfc4 0x8c05344 */
     int f76cfc8;                /* +0x76cfc8 0x8c05348 */
     int f76cfcc;                /* +0x76cfcc 0x8c0534c */
-    char unknown76cfd0[0x76d0d8 - 0x76cfd0];
+    char unknown76cfd0[0x76d0d0 - 0x76cfd0];
+    int f76d0d0;                /* +0x76d0d0 */
+    int f76d0d4;                /* +0x76d0d4 */
     HWND f76d0d8;               /* +0x76d0d8 0x8c05458 */
     int f76d0dc;                /* +0x76d0dc */
     void *f76d0e0;              /* +0x76d0e0 the preferences */
@@ -288,6 +291,35 @@ int med_4250e0(const char *name);                          // 0x4250e0 loads the
 void med_4301b0(MED *med, const char *name);
 void med_425270(int tiles, const char *name);
 void med_425420(int tiles);
+void med_4843f0(void);                                     // 0x4843f0
+void med_484250(void *a, int b);                           // 0x484250
+extern char g_8498220[];    /* 0x8498220 */
+void med_420bd0(void);                                     // 0x420bd0
+extern int g_5fe730;        /* 0x5fe730 */
+extern HINSTANCE g_5fe740;  /* 0x5fe740 */
+void med_48f320(void);                                     // 0x48f320
+void med_48f400(void);                                     // 0x48f400
+void med_48f440(void);                                     // 0x48f440
+void med_48f9e0(void);                                     // 0x48f9e0
+void med_4903a0(void);                                     // 0x4903a0
+extern int g_8c0a274;       /* 0x8c0a274 */
+extern int g_568060;        /* 0x568060 the letter of the CD drive (from assets.cd) */
+extern char g_8c09700[];    /* 0x8c09700 the name of the PFF file of the mod */
+extern char g_4aaa08[8][16];/* 0x4aaa08 the names of the PFF files ("exp4.pff") */
+void *med_4904b0(const char *name);                        // 0x4904b0 opens a PFF file
+void med_490380(int i, void *pff);                         // 0x490380 sets a PFF file
+void *med_48f1f0(const char *name);                        // 0x48f1f0 loads a text file
+void med_444c50(void *text);                               // 0x444c50 sets the text file
+extern void *g_8beb8b8;     /* 0x8beb8b8 medtext.bin */
+extern void *g_8beb8bc;     /* 0x8beb8bc gametext.bin */
+extern void *g_8beb8c8;     /* 0x8beb8c8 meditems.bin */
+void med_42a290(HINSTANCE hinst, char *cmdline);           // 0x42a290 (e07) makes the main window
+void med_43b210(MEDPAGE *pg, const char *name);            // 0x43b210 loads a mission
+void *med_444310(void);                                    // 0x444310 makes a string list
+int med_444450(void *prefs, const char *name);             // 0x444450 loads the preferences
+void med_430a80(MED *med);                                 // 0x430a80 (e08) uses the preferences
+void *med_444cb0(void);                                    // 0x444cb0
+void med_443ee0(void);                                     // 0x443ee0
 int med_43eb50(MEDPAGE *pg, int x, int y);                 // 0x43eb50 the height of the ground
 void med_425070(void *tile);                               // 0x425070 turns a tile
 void med_424fe0(void *tile);                               // 0x424fe0 turns a tile
@@ -2060,4 +2092,146 @@ HWND __stdcall med_CreateFloater(RECT rc)
         return NULL;
     }
     return tab;
+}
+
+// 0x42c9d0
+void med_Init(MED *med, HINSTANCE hinst, HINSTANCE prev, char *cmdline, int show, char *name, int a7, int a8)
+{
+    char buf[256];
+    char path[256];
+    MEDLIST *l;
+    FILE *f;
+    void **pff;
+    char *n;
+    int i;
+
+    med_4843f0();
+    med_484250(g_8498220, 3);
+    med->f76d0d0 = 0;
+    med->f108 = 0;
+    med->tilestrip[0][0] = 0;
+    med->tilestrip[1][0] = 0;
+    med->tileinfo[0][0] = 0;
+    med->tileinfo[1][0] = 0;
+    med->nrulers[0] = 0;
+    med->nrulers[1] = 0;
+    med->changed[0] = 0;
+    med->changed[1] = 0;
+    med->nundosel = 0;
+    med->nsaved = 0;
+    med->f758678 = 0;
+    med->f75867c = 0;
+    med->f758680 = 1;
+    l = malloc(sizeof(MEDLIST));
+    med_444600(l);
+    med_444600(&med->undo[0]);
+    med_4446f0(&med->undo[0], l);
+    l = malloc(sizeof(MEDLIST));
+    med_444600(l);
+    med_444600(&med->undo[1]);
+    med_4446f0(&med->undo[1], l);
+    med->f758684 = 0;
+    g_8498380.hinst = hinst;
+    g_8498380.cmdline = cmdline;
+    med_420bd0();
+    g_5fe730 = 0x2800000;
+    g_5fe740 = hinst;
+    med_48f320();
+    med_48f400();
+    med_48f440();
+    med_48f9e0();
+    med_4903a0();
+    g_8c0a274 = 1;
+    g_568060 = 0;
+    f = fopen("assets.cd", "rb");
+    if (f) {
+        fread(&g_568060, 2, 1, f);
+        fclose(f);
+    }
+    strcpy(path, (char *)&g_568060);
+    memset(g_5fe6e0, 0, sizeof(g_5fe6e0));
+    if (g_8c09700[0]) {
+        g_5fe6e0[0] = med_4904b0(g_8c09700);
+        if (g_5fe6e0[0])
+            med_490380(0, g_5fe6e0[0]);
+    }
+    i = 1;
+    for (pff = &g_5fe6e0[1], n = g_4aaa08[0]; n < g_4aaa08[8]; n += 16, pff++) {
+        *pff = med_4904b0(n);
+        if (!*pff) {
+            sprintf(buf, "%s\\%s", path, n);
+            *pff = med_4904b0(buf);
+        }
+        if (*pff)
+            med_490380(i, *pff);
+        i++;
+    }
+    g_8beb8b8 = med_48f1f0("medtext.bin");
+    if (!g_8beb8b8)
+        MessageBoxA(g_84983a0, "Warning: Unable to load file med bin file", NULL, 0);
+    else
+        med_444c50(g_8beb8b8);
+    g_8beb8bc = med_48f1f0("gametext.bin");
+    if (!g_8beb8bc)
+        MessageBoxA(g_84983a0, "Warning: Unable to load file game bin file", NULL, 0);
+    g_8beb8c8 = med_48f1f0("meditems.bin");
+    if (!g_8beb8c8) {
+        MessageBoxA(g_84983a0, "Warning: Unable to load file items list bin file", NULL, 0);
+        return;
+    }
+    strcpy(med->rulers[0][med->nrulers[0]].name, med_444c60("Med Selection", "1RULER"));
+    med->rulers[0][med->nrulers[0]].scale = 0x10000;
+    med->nrulers[0]++;
+    strcpy(med->rulers[0][med->nrulers[0]].name, med_444c60("Med Selection", "2RULER"));
+    med->rulers[0][med->nrulers[0]].scale = 0xa0000;
+    med->nrulers[0]++;
+    strcpy(med->rulers[0][med->nrulers[0]].name, med_444c60("Med Selection", "3RULER"));
+    med->rulers[0][med->nrulers[0]].scale = 0x640000;
+    med->nrulers[0]++;
+    strcpy(med->rulers[1][med->nrulers[1]].name, med_444c60("Med Selection", "1RULER"));
+    med->rulers[1][med->nrulers[1]].scale = 0x10000;
+    med->nrulers[1]++;
+    strcpy(med->rulers[1][med->nrulers[1]].name, med_444c60("Med Selection", "2RULER"));
+    med->rulers[1][med->nrulers[1]].scale = 0xa0000;
+    med->nrulers[1]++;
+    strcpy(med->rulers[1][med->nrulers[1]].name, med_444c60("Med Selection", "3RULER"));
+    med->rulers[1][med->nrulers[1]].scale = 0x640000;
+    med->nrulers[1]++;
+    med_42a290(hinst, cmdline);
+    if (name && *name) {
+        med_43b210(&g_38a25a0[g_849833c], name);
+    } else {
+        strcpy(path, cmdline);
+        _strlwr(path);
+        while (path[0]) {
+            for (i = 0; i < (int)strlen(path); i++) {
+                if (path[i] == "/"[0])
+                    break;
+            }
+            if (i != 0)
+                strcpy(path, &path[i]);
+            strcpy(path, &path[1]);
+            if (!strncmp(path, "mission", 7)) {
+                if (path[0]) {
+                    strcpy(path, &path[8]);
+                    strtok(path, " ");
+                    strtok(path, ".");
+                    strcat(path, ".mis");
+                    med_43b210(&g_38a25a0[g_849833c], path);
+                }
+                break;
+            }
+        }
+    }
+    g_8c09894 = 0;
+    med->f76d0e0 = med_444310();
+    if (med_444450(med->f76d0e0, "prefs.med"))
+        med_430a80(med);
+    med->f76d0e4 = med_444cb0();
+    med->f76d0e8 = med_444cb0();
+    med_443ee0();
+    UpdateWindow(med->hwnd);
+    if (!SendMessageA(med->list, 0x132f, 0, 0))
+        InvalidateRect(med->view3d, NULL, TRUE);
+    InvalidateRect(med->hwnd, NULL, TRUE);
 }
