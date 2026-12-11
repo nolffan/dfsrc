@@ -23,6 +23,7 @@
 #include "netmsg.h"
 #include "sky.h"
 #include "player.h"
+#include "menustack.h"
 
 struct GImage;                                               // glib.h
 
@@ -843,7 +844,7 @@ int GameLoop(void)
         }
         if (!g_Replay) {
 menu:
-            SetGameMenu("Game Loop");
+            SetGameMenu(g_GameLoopRec.name);
             return 1;
         }
     }
@@ -853,7 +854,7 @@ menu:
     }
     if (!g_GameState)
         return 0;
-    SetGameMenu("Post Menu");
+    SetGameMenu(g_PostMenuRec.name);
     return 1;
 }
 
@@ -3348,7 +3349,7 @@ void StartMission(int restart)
                 n = ClientConnect();
                 if (n == 1) {
 loop:
-                    SetGameMenu("Game Loop");
+                    SetGameMenu(g_GameLoopRec.name);
                     goto done;
                 }
                 if (n == 2 || n == 3 || n == 4)
@@ -3358,7 +3359,7 @@ loop:
                 goto loaded;
 post:
                 g_GameState = 1;
-                SetGameMenu("Post Menu");
+                SetGameMenu(g_PostMenuRec.name);
                 goto done;
             }
         } else if (g_9f2f0d != 1)
@@ -3603,7 +3604,7 @@ loaded:
     ClientPoll();
     if (LoadAborted()) {
 abort:
-        SetGameMenu("Post Menu");
+        SetGameMenu(g_PostMenuRec.name);
         goto done;
     }
     if (!restore) {
@@ -3675,7 +3676,7 @@ abort:
             Sleep(500);
         }
         g_Unknown9fa938 = g_GameState = 1;
-        SetGameMenu("Post Menu");
+        SetGameMenu(g_PostMenuRec.name);
     } else {
 start:
         if (g_9f2194) {
@@ -4041,3 +4042,11 @@ int ByteSum(unsigned char *p, unsigned int size)
         sum += *p++;
     return sum;
 }
+
+// 0x63fc40: the record of the menu "Game Loop", the game itself, which
+// RunMenus (dbf.cpp) runs: its start, its frame, its end. SetGameMenu
+// takes its name, the first field: the address of the record.
+MENUREC g_GameLoopRec = {                                    // 0x63fc40
+    "Game Loop", (int)GameLoopInit, (int)GameLoop, (int)Unknown4b4960,
+    GameLoopRestart, (int)EndGame, "no menu"
+};

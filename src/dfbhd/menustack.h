@@ -28,5 +28,7 @@ struct MENUSTACK {
 
 extern MENUREC *g_CurMenu;                                   // 0xa02250 (dbf.cpp)
 extern MENUSTACK g_Menus;                                    // 0xa02258 (dbf.cpp)
+extern MENUREC g_GameLoopRec;                                // 0x63fc40 (gameloop.cpp)
+extern MENUREC g_PostMenuRec;                                // 0x648a78 (mnupost.cpp)
 
 #endif

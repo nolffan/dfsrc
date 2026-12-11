@@ -59,14 +59,36 @@ sleep 2
 ( cd "$game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
 gpid=$!
 t=0; n=0
-while [ $t -lt "$secs" ] && kill -0 $gpid 2>/dev/null; do
-  sleep 10; t=$((t + 10))
-  import -window root "$run/shot-$n.png" 2>/dev/null; n=$((n + 1))
-  # accept a dialog (the video card, the resolution test): KEYS=0 to not
-  [ "${KEYS:-1}" = 1 ] && xdotool key Return 2>/dev/null
-done
+if [ -n "${RUN_STEPS:-}" ]; then
+  # RUN_STEPS=<file>: the steps of the run, one a line, in place of the
+  # screenshots every 10 seconds (# starts a comment):
+  #   wait <seconds>     click <x> <y>     key <xdotool key name>
+  #   shot <name>        (out/run/shot-<name>.png)
+  # The run ends after the last step, or after <seconds> when the game
+  # stops first.
+  while read -r cmd a b; do
+    kill -0 $gpid 2>/dev/null || break
+    case "$cmd" in
+    wait)  sleep "$a"; t=$((t + ${a%.*})) ;;
+    click) xdotool mousemove "$a" "$b"; sleep 0.5
+           # the game reads the button: press and release apart
+           xdotool mousedown 1; sleep 0.3; xdotool mouseup 1 ;;
+    key)   xdotool key "$a" ;;
+    shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
+    ''|\#*) ;;
+    *)     echo "run.sh: unknown step: $cmd" >&2 ;;
+    esac
+  done < "$RUN_STEPS"
+else
+  while [ $t -lt "$secs" ] && kill -0 $gpid 2>/dev/null; do
+    sleep 10; t=$((t + 10))
+    import -window root "$run/shot-$n.png" 2>/dev/null; n=$((n + 1))
+    # accept a dialog (the video card, the resolution test): KEYS=0 to not
+    [ "${KEYS:-1}" = 1 ] && xdotool key Return 2>/dev/null
+  done
+fi
 if kill -0 $gpid 2>/dev/null; then
-  echo "still running after ${secs}s" > "$run/result.txt"
+  echo "still running after ${t}s" > "$run/result.txt"
   # RUN_DUMP=1: the loaded image (headers, code, data and bss) of the
   # running game in out/run/mem.bin, to compare the state of our build with
   # retail's (build/memdiff.py)
