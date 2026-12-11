@@ -42,11 +42,18 @@ typedef struct MedGroup {
 /* an item (an object) of a mission */
 typedef struct MedItem {
     int type;                           /* 0x177d: a marker */
-    char pad4[0x40];
+    char pad4[8];
+    int x;                              /* +0xc */
+    int z;                              /* +0x10 */
+    int pad14;
+    int angle;                          /* +0x18: degrees */
+    char pad1c[0x44 - 0x1c];
     int group;                          /* +0x44 */
     char pad48[4];
     int area;                           /* +0x4c: the area trigger of a marker */
-    char pad50[0x16c - 0x50];
+    char pad50[0xcb - 0x50];
+    signed char blink[2];               /* +0xcb: the blink groups */
+    char padcd[0x16c - 0xcd];
     int event;                          /* +0x16c: the event of an event item (0x1775) */
     char pad170[0x17c - 0x170];
 } MedItem;                              /* 0x17c */
@@ -90,10 +97,14 @@ typedef struct MedDoc {
     char pad0[0x4c4];
     unsigned int hiddenLayers;          /* +0x4c4: one bit for each layer */
     int defaultLayer;                   /* +0x4c8 */
-    char pad4cc[0x15c137c - 0x4cc];
+    char pad4cc[0x4d4 - 0x4cc];
+    int blueWaypoints[8];               /* +0x4d4: the WPN numbers of team blue */
+    int redWaypoints[8];                /* +0x4f4: the WPN numbers of team red */
+    char pad514[0x15c137c - 0x514];
     int numItems;                       /* +0x15c137c */
     MedItem items[8096];                /* +0x15c1380 */
-    char pad18b0500[0x18e8984 - 0x18b0500];
+    int numSelected;                    /* +0x18b0500 */
+    int selected[(0x18e8984 - 0x18b0504) / 4]; /* +0x18b0504: the selected items */
     MedGroup groups[64];                /* +0x18e8984 */
     int numEvents;                      /* +0x18ecd84 */
     MedEvent events[256];               /* +0x18ecd88 */
@@ -101,7 +112,9 @@ typedef struct MedDoc {
     MedWavList wavLists[32];            /* +0x194298c */
     MedLayer layers[32];                /* +0x1944e8c */
     MedArea areas[100];                 /* +0x1946f0c */
-    char pad194e8ec[0x1951ec8 - 0x194e8ec];
+    char pad194e8ec[0x194f928 - 0x194e8ec];
+    char briefing[0x100];               /* +0x194f928 */
+    char pad194fa28[0x1951ec8 - 0x194fa28];
 } MedDoc;                               /* 0x1951ec8 */
 
 extern MedDoc g_38a25a0[3];             /* 0x38a25a0: the documents */
@@ -1370,6 +1383,133 @@ BOOL CALLBACK VisibleLayersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
         CheckLayers(hDlg);
         g_4bd914 = 1;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The layer names (dialog LAYERNAMES) */
+
+/* a color of the editor */
+typedef struct MedColor {
+    COLORREF rgb;
+    char name[32];
+} MedColor;
+
+extern MedColor g_4a8640[23];           /* 0x4a8640: the colors (ORANGE, BLACK, ...) */
+
+#define IDC_LNAME_COLOR         0x4d6
+#define IDC_LNAME_LIST          0x1324
+#define IDC_LNAME_NAME          0x1326
+
+int g_4bd900;                           /* 0x4bd900: the layer of the dialog */
+int g_4bd908;                           /* 0x4bd908: 1 while the dialog sets its controls */
+
+/* 0x4139b0 */
+BOOL CALLBACK LayerNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char line[256];
+    int i;
+    int sel;
+    HWND hCombo;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDC_LNAME_COLOR:
+            if (HIWORD(wParam) == CBN_SELCHANGE && !g_4bd908) {
+                sel = SendDlgItemMessageA(hDlg, IDC_LNAME_COLOR, CB_GETCURSEL, 0, 0);
+                DOC.layers[g_4bd900].color = SendDlgItemMessageA(hDlg, IDC_LNAME_COLOR, CB_GETITEMDATA, sel, 0);
+                InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
+                UpdateWindow(med_425ae0()->hwndMap);
+            }
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            GetDlgItemTextA(hDlg, IDC_LNAME_NAME, DOC.layers[g_4bd900].name, 0x50);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_LNAME_LIST:
+            if (!g_4bd908)
+                GetDlgItemTextA(hDlg, IDC_LNAME_NAME, DOC.layers[g_4bd900].name, 0x50);
+            else
+                g_4bd908 = 0;
+            g_4bd900 = SendMessageA(GetDlgItem(hDlg, IDC_LNAME_LIST), LB_GETCURSEL, 0, 0);
+            SetWindowTextA(GetDlgItem(hDlg, IDC_LNAME_NAME), DOC.layers[g_4bd900].name);
+            med_43eae0(GetDlgItem(hDlg, IDC_LNAME_COLOR), DOC.layers[g_4bd900].color);
+            return TRUE;
+        case IDC_LNAME_NAME:
+            if (HIWORD(wParam) == EN_CHANGE && !g_4bd908) {
+                GetDlgItemTextA(hDlg, IDC_LNAME_NAME, DOC.layers[g_4bd900].name, 0x50);
+                SendDlgItemMessageA(hDlg, IDC_LNAME_LIST, LB_DELETESTRING, g_4bd900, 0);
+                sprintf(line, "%2i - %s", g_4bd900 + 1, DOC.layers[g_4bd900].name);
+                SendDlgItemMessageA(hDlg, IDC_LNAME_LIST, LB_INSERTSTRING, g_4bd900, (LPARAM)line);
+                SendDlgItemMessageA(hDlg, IDC_LNAME_LIST, LB_SETCURSEL, g_4bd900, 0);
+            }
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "LAYER_NAMES"));
+        SetDlgItemTextA(hDlg, 0x1325, med_444c60("Dialog Message", "NAME"));
+        SetDlgItemTextA(hDlg, 0x1327, med_444c60("Dialog Message", "Color"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        for (i = 0; i < 32; i++) {
+            sprintf(line, "%2i - %s", i + 1, DOC.layers[i].name);
+            SendMessageA(GetDlgItem(hDlg, IDC_LNAME_LIST), LB_ADDSTRING, 0, (LPARAM)line);
+        }
+        SendMessageA(GetDlgItem(hDlg, IDC_LNAME_LIST), LB_SETCURSEL, 0, 0);
+        g_4bd900 = 0;
+        g_4bd908 = 1;
+        hCombo = GetDlgItem(hDlg, IDC_LNAME_COLOR);
+        for (i = 0; i < 23; i++) {
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", g_4a8640[i].name));
+            SendMessageA(hCombo, CB_SETITEMDATA, sel, i);
+        }
+        med_43eae0(hCombo, DOC.layers[g_4bd900].color);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* ------------------------------------------------------------------ */
+/* The waypoint names (dialog WAYPOINTNAMES) */
+
+#define IDC_WPN_RED             0x1392  /* 8 edit boxes */
+#define IDC_WPN_BLUE            0x139c  /* 8 edit boxes */
+
+/* 0x413e40 */
+BOOL CALLBACK WaypointNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char text[100];
+    int i;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            for (i = 0; i < 8; i++) {
+                med_425ae0()->modified[g_849833c] = 1;
+                GetDlgItemTextA(hDlg, IDC_WPN_RED + i + 10, text, 32);
+                DOC.blueWaypoints[i] = atoi(text);
+                GetDlgItemTextA(hDlg, IDC_WPN_RED + i, text, 32);
+                DOC.redWaypoints[i] = atoi(text);
+            }
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        for (i = 0; i < 8; i++) {
+            sprintf(text, "%i", DOC.blueWaypoints[i]);
+            SetDlgItemTextA(hDlg, IDC_WPN_RED + i + 10, text);
+            sprintf(text, "%i", DOC.redWaypoints[i]);
+            SetDlgItemTextA(hDlg, IDC_WPN_RED + i, text);
+        }
         return TRUE;
     }
     return FALSE;
