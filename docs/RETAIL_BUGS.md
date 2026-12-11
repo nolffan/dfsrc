@@ -846,3 +846,27 @@ Source: `src/dfbhdmed/`.
   is checked and 0xfffffffc when it is not (0x40b54d, 0x40b6b0). The
   other boxes give their bit (2, 0x20, 0x10, 8, 0x40) or 0. Thus an
   unchecked box sets all the high bits of the flags of the area trigger.
+
+Source: `src/dfbhdmed/mission.c` (range e09).
+
+* `MedLoadMissionText` (0x43b210) and `MedSaveMissionText` (0x43bb10)
+  call `FindFirstFileA` to read the read-only flag of the file, but do
+  not call `FindClose` (a handle leak). When the file does not exist,
+  they read the attributes of an uninitialised `WIN32_FIND_DATA`.
+* `MedSaveMissionText` writes an area trigger when its id is not 0 or
+  when the DESCRIPTION OF THE WAYPOINT of the same number is not empty.
+  It does not examine the description of the area trigger.
+* `MedSaveMissionText` writes `commander` with the value of the color of
+  the group, not with the commander value.
+* `MedSaveMissionText`: in `weapon_availability`, a weapon with a value
+  other than 0, 1 or 2 gets the text of the previous weapon (the local
+  is not set).
+* `MedBuildWaypointLists` (0x43d690) accepts waypoint numbers 1..128.
+  The map has only 128 lists (0..127): number 128 writes past the end of
+  the lists, into the description of group 4. The function does not
+  clear or sort list 128.
+* `MedParseLine` (0x437ef0), the action lines: when a line has exactly 7
+  words, it reads the eighth word (a NULL pointer) with `atoi`.
+* `MedLoadMissionText`: when a map tile cannot be placed, it deletes the
+  item but does not decrement the loop index, thus it does not examine
+  the next item.

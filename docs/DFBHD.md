@@ -2976,6 +2976,31 @@ linkage has no unwind state for its own `new` expressions either
 * (P4) Three differences that are kept in a `VECTOR` local are at
   increasing addresses (x lowest); three `int` locals take the slots in
   the other order (`MakeRay` 0x468cb0).
+* (dfbhdmed, e09) In a chain of `if (!_stricmp(a, "x")) { ...; return 0; }`
+  tests, a test with an EMPTY result (`return 0` only) that retail jumps
+  to the shared end (`je` to the `return 0` after the `switch`) and that
+  is the last test before `return 1` must be `break`: `if (!F()) return 0;
+  return 1;` becomes `return F() != 0` (`neg; sbb; neg`) (`MedParseLine`
+  0x437ef0, the keyword "speed").
+* (dfbhdmed, e09) Two keywords with the same body: retail's `je body;
+  test; jne next; body:` (the body falls in) is two `if` statements with
+  the same body (cross-jumped), not `a || b`. With `a || b` VC6 puts the
+  body at the end of the function. Retail uses both forms in one function
+  (`MedParseLine`: "perception"/"perception2" are two `if`s,
+  "alignment"/"team" are `||`).
+* (dfbhdmed, e09) `if (!a) return 1; if (b) {...} if (c) {...} return 1;`
+  gives a second copy of the `return 1` epilogue. Retail's `jne` to the
+  shared `return 1` is `if (a) { if (b) {...} if (c) {...} } return 1;`.
+* (dfbhdmed, e09) When a struct field offset (array base plus field) is a
+  multiple of the element size, VC6 folds the base into the index:
+  `m->items[i].extra_val[0]` (0x15c1484 = 0xea7f * 0x17c) compiles to
+  `lea 0xea7f(%ebp),%eax; ... mov (%ebx,%edx,4)`. The natural source
+  gives it.
+* (dfbhdmed, e09) The files of the mission (mission.c) compile with /Ob2
+  and without /Oy-: retail expands external functions of the same file
+  (`MedClearSelection`, `MedSelectItem` into `MedLoadMissionText`,
+  `MedCountGroups` into `MedSaveMissionText`), and a function that retail
+  calls needs `#pragma auto_inline(off)` (`MedLoadMapJpg` 0x43b580).
 
 * (P5-P7) A CRC loop keeps the mask of its index (`xor %edx,%ecx; and
   $0xff,%ecx`) only when the index is a local that is set in two
