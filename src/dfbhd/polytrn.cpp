@@ -297,8 +297,10 @@ void LoadLods(char *name)
                 flag = g_TerrainBits.Get(1);
                 run = g_TerrainBits.Get(8);
                 g_TerrainBits.SetBits(bits);
-                for (j = nverts; j; j--)
+                for (j = nverts; j > 0; j--) {  // two values for each vertex
                     g_TerrainBits.Read();
+                    g_TerrainBits.Read();
+                }
                 g_TerrainBits.AlignDword();
                 s->offset2[i] = g_TerrainBits.Tell()->pos;
                 for (; levels; levels--) {
