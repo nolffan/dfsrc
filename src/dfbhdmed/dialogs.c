@@ -14,7 +14,9 @@ char *med_444c60(const char *section, const char *key); /* 0x444c60 */
 
 /* the main window of the editor (the value of med_425ae0) */
 typedef struct MedApp {
-    char pad0[0x20];
+    char pad0[0x18];
+    HINSTANCE hInstance;                /* +0x18 */
+    int pad1c;
     HWND hwndMap;                       /* +0x20: the 2D map */
     char pad24[0x758670 - 0x24];
     int modified[3];                    /* +0x758670: one for each document */
@@ -61,9 +63,9 @@ typedef struct MedCond {
 /* an event of a mission */
 typedef struct MedEvent {
     char name[0x40];
-    unsigned int flags;                 /* 1 pre mission, 2 post mission, 4 (0x1075) */
+    unsigned int flags;                 /* 1 reset after, 2 pre mission, 4 post mission */
     int delay;                          /* +0x44 */
-    int reset;                          /* +0x48: reset after */
+    int count;                          /* +0x48 */
     int numTriggers;                    /* +0x4c */
     int numActions;                     /* +0x50 */
     MedCond triggers[20];               /* +0x54 */
@@ -684,14 +686,28 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 char *med_4331e0(MedCond *trigger, int last); /* 0x4331e0: the text of a trigger */
 char *med_4343b0(MedCond *action);      /* 0x4343b0: the text of an action */
 
+#define IDC_EVENT_LIST          0x1068
 #define IDC_EVENT_NAME          0x1069
-#define IDC_EVENT_RESET         0x106a
-#define IDC_EVENT_PRE           0x106b
+#define IDC_EVENT_COUNT         0x106a
+#define IDC_EVENT_RESET         0x106b
 #define IDC_EVENT_DELAY         0x106c
 #define IDC_EVENT_TRIGGERS      0x106d
 #define IDC_EVENT_ACTIONS       0x106e
-#define IDC_EVENT_POST          0x1074
-#define IDC_EVENT_FLAG4         0x1075
+#define IDC_EVENT_DELETE        0x106f
+#define IDC_EVENT_PRINT         0x1070
+#define IDC_EVENT_PRINTALL      0x1071
+#define IDC_EVENT_TRIGDELETE    0x1072
+#define IDC_EVENT_ACTDELETE     0x1073
+#define IDC_EVENT_PRE           0x1074
+#define IDC_EVENT_POST          0x1075
+#define IDC_EVENT_COPY          0x1076
+#define IDC_EVENT_PASTE         0x1077
+#define IDC_EVENT_TRIGCOPY      0x1078
+#define IDC_EVENT_TRIGPASTE     0x1079
+#define IDC_EVENT_ACTCOPY       0x107a
+#define IDC_EVENT_ACTPASTE      0x107b
+#define IDC_EVENT_UP            0x3f5
+#define IDC_EVENT_DOWN          0x404
 
 /* 0x411450 */
 void ShowEvent(HWND hDlg, int ev)
@@ -701,13 +717,13 @@ void ShowEvent(HWND hDlg, int ev)
     int i;
     int last;
 
-    sprintf(text, "%i", event->reset);
-    SetDlgItemTextA(hDlg, IDC_EVENT_RESET, text);
+    sprintf(text, "%i", event->count);
+    SetDlgItemTextA(hDlg, IDC_EVENT_COUNT, text);
     sprintf(text, "%i", event->delay);
     SetDlgItemTextA(hDlg, IDC_EVENT_DELAY, text);
-    CheckDlgButton(hDlg, IDC_EVENT_PRE, event->flags & 1);
-    CheckDlgButton(hDlg, IDC_EVENT_POST, (event->flags >> 1) & 1);
-    CheckDlgButton(hDlg, IDC_EVENT_FLAG4, (event->flags >> 2) & 1);
+    CheckDlgButton(hDlg, IDC_EVENT_RESET, event->flags & 1);
+    CheckDlgButton(hDlg, IDC_EVENT_PRE, (event->flags >> 1) & 1);
+    CheckDlgButton(hDlg, IDC_EVENT_POST, (event->flags >> 2) & 1);
     SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_RESETCONTENT, 0, 0);
     for (i = 0; i < event->numTriggers; i++) {
         last = 0;
@@ -735,19 +751,19 @@ void SaveEvent(HWND hDlg, int ev)
     MedEvent *event = &DOC.events[ev];
 
     GetDlgItemTextA(hDlg, IDC_EVENT_NAME, event->name, 60);
-    GetDlgItemTextA(hDlg, IDC_EVENT_RESET, text, 60);
-    event->reset = atoi(text);
+    GetDlgItemTextA(hDlg, IDC_EVENT_COUNT, text, 60);
+    event->count = atoi(text);
     GetDlgItemTextA(hDlg, IDC_EVENT_DELAY, text, 60);
     event->delay = atoi(text);
-    if (IsDlgButtonChecked(hDlg, IDC_EVENT_PRE) == 1)
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_RESET) == 1)
         event->flags |= 1;
     else
         event->flags &= ~1;
-    if (IsDlgButtonChecked(hDlg, IDC_EVENT_POST) == 1)
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_PRE) == 1)
         event->flags |= 2;
     else
         event->flags &= ~2;
-    if (IsDlgButtonChecked(hDlg, IDC_EVENT_FLAG4) == 1)
+    if (IsDlgButtonChecked(hDlg, IDC_EVENT_POST) == 1)
         event->flags |= 4;
     else
         event->flags &= ~4;
@@ -838,6 +854,307 @@ int MoveEventDown(int ev)
         }
     }
     return 1;
+}
+
+extern int g_8c09c60;                   /* 0x8c09c60: 1 when g_8c09c64 holds an event */
+extern MedEvent g_8c09c64;              /* 0x8c09c64: the copied event */
+extern int g_8c0a1c0;                   /* 0x8c0a1c0: 1 when g_8c0a1c4 holds a trigger */
+extern MedCond g_8c0a1c4;               /* 0x8c0a1c4: the copied trigger */
+extern int g_8c0a1e4;                   /* 0x8c0a1e4: 1 when g_8c0a1e8 holds an action */
+extern MedCond g_8c0a1e8;               /* 0x8c0a1e8: the copied action */
+
+void med_43da70(MedDoc *doc, int ev);   /* 0x43da70: delete an event */
+void med_43dc70(MedDoc *doc, MedEvent *event, int ev); /* 0x43dc70: paste an event */
+void med_43ddb0(MedDoc *doc, int ev, int trigger); /* 0x43ddb0: delete a trigger */
+void med_43de90(MedDoc *doc, int ev, int trigger, MedCond *copy); /* 0x43de90: paste a trigger */
+void med_43df50(MedDoc *doc, int ev, int action); /* 0x43df50: delete an action */
+void med_43e030(MedDoc *doc, int ev, int action, MedCond *copy); /* 0x43e030: paste an action */
+void med_41cdf0(HWND hDlg, MedDoc *doc, int ev); /* 0x41cdf0: print an event */
+void med_41cf60(HWND hDlg, MedDoc *doc); /* 0x41cf60: print all events */
+
+int g_4bd8d4;                           /* 0x4bd8d4: the event of the dialog, -1 none */
+
+static void FillEventList(HWND hDlg)
+{
+    char text[128];
+    int i;
+
+    SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < DOC.numEvents; i++) {
+        sprintf(text, "(%i) %s", i, DOC.events[i].name);
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_ADDSTRING, 0, (LPARAM)text);
+    }
+    if (DOC.numEvents < 256)
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_EVENT"));
+}
+
+/* 0x411a60 */
+/* near: the order of the instructions around the three copies to the clipboards
+   (the shl and the rep movsl come before the pushes in retail). Tried: the flag
+   before the copy, memcpy. */
+BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char line[128];
+    int sel;
+    int n;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            med_425ae0()->modified[g_849833c] = 1;
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_EVENT_UP:
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (MoveEventUp(g_4bd8d4)) {
+                FillEventList(hDlg);
+                g_4bd8d4--;
+                SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
+                ShowEvent(hDlg, g_4bd8d4);
+            }
+            break;
+        case IDC_EVENT_DOWN:
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (MoveEventDown(g_4bd8d4)) {
+                FillEventList(hDlg);
+                g_4bd8d4++;
+                SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
+                ShowEvent(hDlg, g_4bd8d4);
+            }
+            break;
+        case IDC_EVENT_LIST:
+            if (HIWORD(wParam) != LBN_SELCHANGE)
+                return TRUE;
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (g_4bd8d4 == DOC.numEvents) {
+                n = DOC.numEvents;
+                DOC.numEvents = n + 1;
+                memset(&DOC.events[n], 0, sizeof(MedEvent));
+                sprintf(DOC.events[n].name, med_444c60("Triggers", "EVENT_NUM"), n);
+                FillEventList(hDlg);
+                SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
+            }
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_NAME:
+            if (HIWORD(wParam) != EN_CHANGE)
+                return TRUE;
+            if (g_4bd8d4 >= DOC.numEvents)
+                return TRUE;
+            SaveEvent(hDlg, g_4bd8d4);
+            SendDlgItemMessageA(hDlg, IDC_EVENT_LIST, LB_DELETESTRING, g_4bd8d4, 0);
+            sprintf(line, "(%i) %s", g_4bd8d4, DOC.events[g_4bd8d4].name);
+            SendDlgItemMessageA(hDlg, IDC_EVENT_LIST, LB_INSERTSTRING, g_4bd8d4, (LPARAM)line);
+            SendDlgItemMessageA(hDlg, IDC_EVENT_LIST, LB_SETCURSEL, g_4bd8d4, 0);
+            return TRUE;
+        case IDC_EVENT_TRIGGERS:
+            if (HIWORD(wParam) != LBN_DBLCLK)
+                return TRUE;
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_GETCURSEL, 0, 0);
+            g_8c0a208 = &DOC.events[g_4bd8d4].triggers[sel];
+            DialogBoxParamA(med_425ae0()->hInstance, "EVENTTRIGGERS", med_425ae0()->hwndMap, EventTriggerDlgProc, 0);
+            if (!g_8c0a20c && sel == DOC.events[g_4bd8d4].numTriggers)
+                DOC.events[g_4bd8d4].numTriggers++;
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_ACTIONS:
+            if (HIWORD(wParam) != LBN_DBLCLK)
+                return TRUE;
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_GETCURSEL, 0, 0);
+            g_8c09c58 = &DOC.events[g_4bd8d4].actions[sel];
+            DialogBoxParamA(med_425ae0()->hInstance, "EVENTACTIONS", med_425ae0()->hwndMap, EventActionDlgProc, 0);
+            if (!g_8c09c5c && sel == DOC.events[g_4bd8d4].numActions)
+                DOC.events[g_4bd8d4].numActions++;
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_DELETE:
+            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_EVENT_?"),
+                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+                return TRUE;
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            med_43da70(&DOC, g_4bd8d4);
+            if (DOC.numEvents == 0) {
+                DOC.numEvents = 1;
+                memset(&DOC.events[0], 0, sizeof(MedEvent));
+                sprintf(DOC.events[0].name, med_444c60("Triggers", "EVENT_NUM"), 0);
+                g_4bd8d4 = 0;
+            }
+            FillEventList(hDlg);
+            SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_PRINT:
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            med_41cdf0(hDlg, &DOC, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_TRIGDELETE:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel >= DOC.events[g_4bd8d4].numTriggers)
+                return TRUE;
+            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_TRIGGER_?"),
+                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+                return TRUE;
+            med_43ddb0(&DOC, g_4bd8d4, sel);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_TRIGCOPY:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel >= DOC.events[g_4bd8d4].numTriggers)
+                return TRUE;
+            g_8c0a1c4 = DOC.events[g_4bd8d4].triggers[sel];
+            g_8c0a1c0 = 1;
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_TRIGPASTE), TRUE);
+            return TRUE;
+        case IDC_EVENT_TRIGPASTE:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            if (!g_8c0a1c0)
+                return TRUE;
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel > DOC.events[g_4bd8d4].numTriggers)
+                return TRUE;
+            med_43de90(&DOC, g_4bd8d4, sel, &g_8c0a1c4);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_ACTDELETE:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel >= DOC.events[g_4bd8d4].numActions)
+                return TRUE;
+            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_ACTION_?"),
+                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+                return TRUE;
+            med_43df50(&DOC, g_4bd8d4, sel);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_ACTCOPY:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel >= DOC.events[g_4bd8d4].numActions)
+                return TRUE;
+            g_8c0a1e8 = DOC.events[g_4bd8d4].actions[sel];
+            g_8c0a1e4 = 1;
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_ACTPASTE), TRUE);
+            return TRUE;
+        case IDC_EVENT_ACTPASTE:
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            if (!g_8c0a1e4)
+                return TRUE;
+            sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_GETCURSEL, 0, 0);
+            if (sel == -1)
+                return TRUE;
+            if (sel > DOC.events[g_4bd8d4].numActions)
+                return TRUE;
+            med_43e030(&DOC, g_4bd8d4, sel, &g_8c0a1e8);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_COPY:
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (g_4bd8d4 >= DOC.numEvents)
+                return TRUE;
+            g_8c09c64 = DOC.events[g_4bd8d4];
+            g_8c09c60 = 1;
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_PASTE), TRUE);
+            return TRUE;
+        case IDC_EVENT_PASTE:
+            if (!g_8c09c60)
+                return TRUE;
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            med_43dc70(&DOC, &g_8c09c64, g_4bd8d4);
+            FillEventList(hDlg);
+            SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
+            ShowEvent(hDlg, g_4bd8d4);
+            return TRUE;
+        case IDC_EVENT_PRINTALL:
+            g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
+            if (g_4bd8d4 != -1)
+                SaveEvent(hDlg, g_4bd8d4);
+            med_41cf60(hDlg, &DOC);
+            return TRUE;
+        }
+        break;
+    case WM_INITDIALOG:
+        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENTS"));
+        SetDlgItemTextA(hDlg, 0x4a6, med_444c60("Dialog Message", "NAME"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRE, med_444c60("Dialog Message", "PRE_MISSION_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_POST, med_444c60("Dialog Message", "POST_MISSION_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_RESET, med_444c60("Dialog Message", "RESET_AFTER"));
+        SetDlgItemTextA(hDlg, 0x4a7, med_444c60("Dialog Message", "DELAY_SEC"));
+        SetDlgItemTextA(hDlg, 0x3e8, med_444c60("Dialog Message", "IF_TRIGGERS"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGDELETE, med_444c60("Dialog Message", "DELETE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGCOPY, med_444c60("Dialog Message", "COPY"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGPASTE, med_444c60("Dialog Message", "PASTE"));
+        SetDlgItemTextA(hDlg, 0x4a8, med_444c60("Dialog Message", "THEN_ACTIONS"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTDELETE, med_444c60("Dialog Message", "DELETE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTCOPY, med_444c60("Dialog Message", "COPY"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTPASTE, med_444c60("Dialog Message", "PASTE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_DELETE, med_444c60("Dialog Message", "DELETE_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_COPY, med_444c60("Dialog Message", "COPY_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PASTE, med_444c60("Dialog Message", "PASTE_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRINT, med_444c60("Dialog Message", "PRINT_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRINTALL, med_444c60("Dialog Message", "PRINT_ALL"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_UP, med_444c60("Dialog Message", "EVENT_UP"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_DOWN, med_444c60("Dialog Message", "EVENT_DOWN"));
+        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_PRE), GWL_STYLE,
+            GetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_PRE), GWL_STYLE) & ~WS_VISIBLE);
+        SetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_POST), GWL_STYLE,
+            GetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_POST), GWL_STYLE) & ~WS_VISIBLE);
+        if (DOC.numEvents == 0) {
+            DOC.numEvents = 1;
+            memset(&DOC.events[0], 0, sizeof(MedEvent));
+            sprintf(DOC.events[0].name, med_444c60("Triggers", "EVENT_NUM"), 0);
+        }
+        if (g_8c09c60)
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_PASTE), TRUE);
+        else
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_PASTE), FALSE);
+        if (g_8c0a1c0)
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_TRIGPASTE), TRUE);
+        else
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_TRIGPASTE), FALSE);
+        if (g_8c0a1e4)
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_ACTPASTE), TRUE);
+        else
+            EnableWindow(GetDlgItem(hDlg, IDC_EVENT_ACTPASTE), FALSE);
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, 0, 0);
+        g_4bd8d4 = 0;
+        FillEventList(hDlg);
+        ShowEvent(hDlg, 0);
+        return TRUE;
+    }
+    return FALSE;
 }
 
 /* 0x413fd0 */
