@@ -80,7 +80,7 @@ void med_419ba0(char *doc);
 void med_419e40(char *doc);
 void med_419f70(char *doc);
 int IsItemVisible(char *doc, int i);
-void med_418ef0(char *doc, int i, int sel);
+void DrawItem(char *doc, int i, int sel);
 void med_4196f0(char *doc, int a, int b, int c, int d, int e);
 void BlitMap(void);
 void DrawTile(void *list, int i);
@@ -241,7 +241,7 @@ void DrawMap(char *doc)
         item = doc + 0x15c1380 + i * 0x17c;
         if (*(int *)(item + 8) != 0x65 || *(int *)item < 3) {
             if (IsItemVisible(doc, i))
-                med_418ef0(doc, i, 0);
+                DrawItem(doc, i, 0);
         }
     }
     med_4196f0(doc, 1, 0, 0, 0, 1);
@@ -723,8 +723,57 @@ void DrawIconDashed(int x, int y, int angle, float size, int color)
     DrawDashedLine3(&out[4].x, &out[5].x, color, 0xff0000);
 }
 
+/* 0x418600 */
+/* near: scheduling only (retail does the fcos before the store of pts[1].y,
+ * and sets a and i after the second out[0]); the order of the statements
+ * does not change it */
+void DrawIconCircleDir(int x, int y, int angle, float size, int color)
+{
+    int a;
+    float fy, c, fx, s;
+    MedVec out[45], pts[45];
+    double r;
+    int i;
+
+    r = (90 - angle) * (3.14159 / 180.0);
+    c = (float)cos(r);
+    s = (float)sin(r);
+    size = (float)(size * 256.0);
+    pts[0].x = 0.0f;
+    pts[0].y = 0.0f;
+    pts[1].x = (float)(size * 1.3);
+    pts[1].y = 0.0f;
+    out[0].x = c * pts[0].x - s * pts[0].y + x;
+    out[0].y = s * pts[0].x + c * pts[0].y + y;
+    out[1].x = c * pts[1].x - s * pts[1].y + x;
+    out[1].y = s * pts[1].x + c * pts[1].y + y;
+    DrawLine3(&out[0].x, &out[1].x, color);
+
+    size *= 0.8f;
+    pts[0].y = pts[0].x = size;
+    r = 0 * (3.14159 / 180.0);
+    c = (float)cos(r);
+    s = (float)sin(r);
+    out[0].x = c * pts[0].x - s * pts[0].y + x;
+    out[0].y = s * pts[0].x + c * pts[0].y + y;
+    for (i = 1, a = 10; i < 36; i++) {
+        pts[i].x = size;
+        r = a * (3.14159 / 180.0);
+        c = (float)cos(r);
+        s = (float)sin(r);
+        pts[i].y = size;
+        out[i].x = c * pts[i].x - s * pts[i].y + x;
+        out[i].y = s * pts[i].x + c * pts[i].y + y;
+        DrawLine3(&out[i - 1].x, &out[i].x, color);
+        a += 10;
+    }
+    DrawLine3(&out[35].x, &out[0].x, color);
+}
+
 /* 0x418810 */
-/* near: FP store scheduling, the store of size and of fx */
+/* near: scheduling only: retail loads color into edi and sets a and i
+ * before the store of size. (float)x and (float)y are common terms, not
+ * locals: VC6 keeps them in stack slots */
 void DrawIconCircle(int x, int y, int angle, float size, int color)
 {
     float fy;
@@ -734,24 +783,21 @@ void DrawIconCircle(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    a = 10;
     size = (float)(size * 256.0);
     pts[0].y = pts[0].x = size;
     r = 0 * (3.14159 / 180.0);
     c = (float)cos(r);
     s = (float)sin(r);
-    fx = (float)x;
-    out[0].x = c * pts[0].x - s * pts[0].y + fx;
-    fy = (float)y;
-    out[0].y = s * pts[0].x + c * pts[0].y + fy;
-    for (i = 1; i < 36; i++) {
+    out[0].x = c * pts[0].x - s * pts[0].y + x;
+    out[0].y = s * pts[0].x + c * pts[0].y + y;
+    for (i = 1, a = 10; i < 36; i++) {
         r = a * (3.14159 / 180.0);
         pts[i].x = size;
-        pts[i].y = size;
         c = (float)cos(r);
         s = (float)sin(r);
-        out[i].x = c * pts[i].x - s * pts[i].y + fx;
-        out[i].y = s * pts[i].x + c * pts[i].y + fy;
+        pts[i].y = size;
+        out[i].x = c * pts[i].x - s * pts[i].y + x;
+        out[i].y = s * pts[i].x + c * pts[i].y + y;
         DrawLine3(&out[i - 1].x, &out[i].x, color);
         a += 10;
     }
@@ -760,7 +806,7 @@ void DrawIconCircle(int x, int y, int angle, float size, int color)
 
 /* 0x418960 */
 /* near: the arc loop computes cos late (retail stores cos before sin) */
-void DrawIconSquareCone(int x, int y, int angle, float size, int color, int fov)
+void DrawIconSquareCone(int x, int y, int angle, float size, int fov, int color)
 {
     float c, s, fx, fy;
     MedVec pts[45], out[45];
@@ -824,7 +870,7 @@ void DrawIconSquareCone(int x, int y, int angle, float size, int color, int fov)
 
 /* 0x418c30 */
 /* near: the arc loop computes cos late (retail stores cos before sin) */
-void DrawIconCone(int x, int y, int angle, float size, int color, int fov)
+void DrawIconCone(int x, int y, int angle, float size, int fov, int color)
 {
     float c, s, fx, fy;
     MedVec pts[45], out[45];
@@ -890,16 +936,23 @@ typedef struct MedItem {
     int unk4;
     int type;               /* 0x8 */
     int x, y, z;            /* 0xc: 24.8 fixed point */
-    int unk18[3];
-    int sub;                /* 0x24 */
+    int angle;              /* 0x18: the heading, in degrees */
+    int pitch;              /* 0x1c */
+    int unk20;
+    int sub;                /* 0x24: the team */
     char pad28[0x50 - 0x28];
-    int unk50;              /* 0x50: the size of the arrow of a path */
-    char pad54[0xd8 - 0x54];
-    int def;                /* 0xd8 */
+    int unk50;              /* 0x50: the size of the arrow of a path, the range */
+    int fov;                /* 0x54 */
+    char pad58[0xd8 - 0x58];
+    int def;                /* 0xd8: the index of the definition */
     int hidden;             /* 0xdc */
     int layer;              /* 0xe0 */
     int flags;              /* 0xe4 */
-    char pade8[0x170 - 0xe8];
+    char pade8[0x108 - 0xe8];
+    int tile;               /* 0x108: the tile list of a tile item */
+    char pad10c[0x128 - 0x10c];
+    int length;             /* 0x128: the length of a line item (16.16) */
+    char pad12c[0x170 - 0x12c];
     int link;               /* 0x170 */
     char pad174[0x17c - 0x174];
 } MedItem;
@@ -967,6 +1020,237 @@ MedColor g_Colors[23] = {
 void med_43d690(char *doc); // 0x43d690 (e07)
 void med_43d870(char *doc); // 0x43d870 (e07)
 
+/* A model of an item definition, as much as this file uses */
+typedef struct MedModelVert {
+    float x, y, z;
+    char pad[0x2c - 0xc];
+} MedModelVert;
+
+/* A primitive of a model: a list of triangles or a strip */
+typedef struct MedPrim {
+    char pad0[8];
+    unsigned short count;   /* 0x8: the number of indices */
+    short padA;
+    int mode;               /* 0xc: 0 triangles, 1 a strip */
+    int first;              /* 0x10: the first vertex */
+    char pad14[0x28 - 0x14];
+    unsigned short idx[1];  /* 0x28 */
+} MedPrim;
+
+/* A primitive of the second form (the indices at 0x30) */
+typedef struct MedPrim2 {
+    char pad0[8];
+    unsigned short count;   /* 0x8 */
+    short padA;
+    int mode;               /* 0xc */
+    int first;              /* 0x10 */
+    char pad14[0x30 - 0x14];
+    unsigned short idx[1];  /* 0x30 */
+} MedPrim2;
+
+/* Two lists of primitives (0x20 bytes) */
+typedef struct MedPrimList {
+    MedPrim *prims0;
+    int n0;
+    MedPrim *prims1;
+    int n1;
+    char pad10[0x20 - 0x10];
+} MedPrimList;
+
+/* A part of a level of detail (0x48 bytes) */
+typedef struct MedPart {
+    MedPrimList *lists;
+    char pad4[0x48 - 4];
+} MedPart;
+
+/* A level of detail of a model */
+typedef struct MedLod {
+    char pad0[0x10];
+    int nparts;             /* 0x10 */
+    MedPart *parts;         /* 0x14 */
+    char pad18[0x54 - 0x18];
+    MedPrimList **lists;    /* 0x54 */
+} MedLod;
+
+typedef struct MedModel {
+    char magic[4];          /* "GPM", "GPS" or "GPP" */
+    char pad4[0x1c - 4];
+    int nlods;              /* 0x1c */
+    char pad20[0x64 - 0x20];
+    int radius;             /* 0x64: 24.8 fixed point */
+    char pad68[0x84 - 0x68];
+    void *parts;            /* 0x84 */
+    char pad88[0x8c - 0x88];
+    MedModelVert *verts;    /* 0x8c */
+    MedLod *lod[3];         /* 0x90 */
+} MedModel;
+
+/* An item definition (0x358 bytes) */
+typedef struct MedDef {
+    char name[0x9c];
+    MedModel *model;        /* 0x9c */
+    char pada0[0x144 - 0xa0];
+    int unk144;             /* 0x144 */
+    char pad148[0x358 - 0x148];
+} MedDef;
+
+extern MedDef *g_8c082c0;   // 0x8c082c0: the item definitions
+extern int g_849832c;       // 0x849832c: the color mode (0 by type, 1 by team, 2 by layer)
+int med_423a70(int id);     // 0x423a70 (e05): the index of the definition of an id
+
+#define DOC_LAYERCOLOR(doc, l) (*(int *)((doc) + 0x1944f8c + (l) * 0x104))
+
+static __inline int GetColor(int i)
+{
+    int c;
+
+    if (i >= 0 && i < 23)
+        c = g_Colors[i].rgb;
+    else
+        c = 0xffffff;
+    return c;
+}
+
+void DrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale);
+void DrawModelParts(int x, int y, int angle, int pitch, MedModel *m, void *parts, int color, int flags);
+
+/* 0x418ef0 */
+void DrawItem(char *doc, int i, int sel)
+{
+    MedDef *def;
+    MedModel *model;
+    int x, y, color, k, n;
+    float r, rr, sx, sy;
+    MedLod *lod;
+    char name[256];
+
+    x = DOC_ITEMS(doc)[i].x >> 8;
+    y = DOC_ITEMS(doc)[i].y >> 8;
+    def = &g_8c082c0[DOC_ITEMS(doc)[i].def];
+    model = def->model;
+    if (sel) {
+        color = 0xffff00;
+    } else if (DOC_ITEMS(doc)[i].flags & 2) {
+        color = 0x8f8fff;
+    } else if (g_849832c == 2) {
+        color = GetColor(DOC_LAYERCOLOR(doc, DOC_ITEMS(doc)[i].layer));
+    } else if (g_849832c == 1) {
+        switch (DOC_ITEMS(doc)[i].sub) {
+        case 0: color = 0xff00; break;
+        case 1: color = 0xff; break;
+        case 2: color = 0xff0000; break;
+        case 3: color = 0xa07b00; break;
+        case 4: color = 0x8f8fff; break;
+        }
+    } else if (g_849832c == 0) {
+        switch (DOC_ITEMS(doc)[i].type) {
+        case 1: color = 0xff0000; break;
+        case 3: color = 0xff00; break;
+        case 10: color = 0x8f008f; break;
+        case 4: case 6: color = 0xffff; break;
+        case 7: color = 0x9186; break;
+        case 0: case 2: case 5: case 8: case 9: color = 0x8f8f8f; break;
+        }
+    }
+    if (DOC_ITEMS(doc)[i].type == 0x65) {
+        if (DOC_ITEMS(doc)[i].level >= 3)
+            r = 4096.0f;
+    } else if (DOC_ITEMS(doc)[i].type == 3 || DOC_ITEMS(doc)[i].type == 4 || !model) {
+        r = 512.0f;
+    } else {
+        r = (float)(model->radius >> 8);
+    }
+    rr = g_ViewZoom * r;
+    sx = (x - g_ViewPos[0]) * g_ViewZoom + g_CenterX;
+    sy = g_CenterY - (y - g_ViewPos[1]) * g_ViewZoom;
+    if (sx + rr < 0.0f || sx - rr > 1200.0f || sy + rr < 0.0f || sy - rr > 1024.0f)
+        return;
+    if (DOC_ITEMS(doc)[i].type == 4) {
+        if (DOC_ITEMS(doc)[i].level == 0x1775 || DOC_ITEMS(doc)[i].level == 0x178a
+            || DOC_ITEMS(doc)[i].level == 0x178c || DOC_ITEMS(doc)[i].level == 0x178b
+            || DOC_ITEMS(doc)[i].level == 0x17cc || DOC_ITEMS(doc)[i].level == 0x17cd) {
+            if (g_8498300 & 0x2000)
+                DrawIconCircle(x, y, DOC_ITEMS(doc)[i].angle, (float)DOC_ITEMS(doc)[i].unk50,
+                               sel ? 0xffff00 : 0xff8f00);
+            DrawIconSquareCone(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, 0, sel ? 0xffff00 : 0xff);
+        } else if (DOC_ITEMS(doc)[i].level == 0x1776) {
+            DrawIconCone(x, y, DOC_ITEMS(doc)[i].angle, (float)DOC_ITEMS(doc)[i].unk50, 360, color);
+        } else {
+        strcpy(name, def->name);
+        n = strlen(name) - 1;
+        if (name[0] == 's') {
+            if (name[1] == 'n') {
+                if (name[2] == 'd') {
+                    DrawIconArrow(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff8f00);
+                    return;
+                }
+            } else if (name[1] == 't' && name[2] == 'a' && name[3] == 'r' && name[4] == 't') {
+                DrawIconTriangle(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0x9186);
+                return;
+            }
+        } else if (name[0] == 'n' && name[1] == 'u' && name[2] == 'l' && name[3] == 'l') {
+            DrawIconCircleDir(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff0000);
+            return;
+        }
+        if (name[n] == 'e' && name[n - 1] == 's' && name[n - 2] == 'a' && name[n - 3] == 'b') {
+            DrawIconSquareDir(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff);
+            return;
+        }
+        DrawIconSquareCone(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, 0, sel ? 0xffff00 : 0xff);
+        }
+    } else if (DOC_ITEMS(doc)[i].type == 3) {
+        if (g_8498300 & 0x800)
+            DrawIconSquareCone(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, DOC_ITEMS(doc)[i].fov, color);
+        else
+            DrawIconSquareCone(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, 0, color);
+    } else if (DOC_ITEMS(doc)[i].type == 0x65) {
+        if (DOC_ITEMS(doc)[i].level < 3) {
+            DrawIconDashed(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].length * 1.52587890625e-05f,
+                           sel ? 0xffff00 : 0xffffff);
+            return;
+        }
+        if (DOC_ITEMS(doc)[i].tile < 0)
+            return;
+        if (!(g_8498300 & 0x1000))
+            return;
+        DrawTile(*(void **)(med_425ae0() + 0x76cb78 + g_849833c * 4), DOC_ITEMS(doc)[i].tile);
+        if (color == 0xffff00)
+            DrawIconSquare(x, y, 0, 7.6f, 0xffff00);
+        else
+            DrawIconSquare(x, y, 0, 7.6f, 0);
+    } else if (!model) {
+        DrawIconCross(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff0000);
+    } else {
+    k = med_423a70(DOC_ITEMS(doc)[i].level);
+    if (rr > 150.0) {
+        lod = model->lod[0];
+    } else if (rr > 80.0f) {
+        if (model->nlods >= 2)
+            lod = model->lod[1];
+        else
+            lod = model->lod[0];
+    } else {
+        if (model->nlods >= 3)
+            lod = model->lod[2];
+        else if (model->nlods >= 2)
+            lod = model->lod[1];
+        else
+            lod = model->lod[0];
+    }
+    if (*(int *)(med_425ae0() + 0x75867c)) {
+        DrawModelParts(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].pitch, model, model->parts,
+                       color, g_8c082c0[k].unk144);
+        return;
+    }
+    if (lod) {
+        DrawModel(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].pitch, model, lod, color,
+                  g_8c082c0[k].unk144);
+        return;
+    }
+    DrawIconCross(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff8f00);
+    }
+}
+
 /* 0x4196f0 */
 void DrawSelection(char *doc, int unused, int dx, int dy, int dz, int snap)
 {
@@ -987,7 +1271,7 @@ void DrawSelection(char *doc, int unused, int dx, int dy, int dz, int snap)
     }
     for (i = 0; i < DOC_NSEL(doc); i++) {
         if (IsItemVisible(doc, DOC_SEL(doc)[i]))
-            med_418ef0(doc, DOC_SEL(doc)[i], 1);
+            DrawItem(doc, DOC_SEL(doc)[i], 1);
     }
     g_ViewPos[0] = (float)ox;
     g_ViewPos[1] = (float)oy;
@@ -1193,6 +1477,165 @@ int FindColor(char *name)
             return i;
     }
     return 0;
+}
+
+void DrawModelGpm(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale);
+void DrawModelGps(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale);
+void DrawModelGpp(int x, int y, float c1, float s1, float c2, float s2, MedModel *m,
+                  unsigned short *idx, int count, int mode, int first, int color, int scale);
+void DrawModelLists(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale);
+
+/* 0x41b060 */
+void DrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale)
+{
+    float c2, s1, c1, s2;
+    double r;
+    MedPart *e;
+    MedPrimList *g;
+    MedPrim *p;
+    unsigned short *idx;
+    int kind, k;
+
+    if (!scale)
+        scale = 0x10000;
+    r = -angle * (3.14159 / 180.0);
+    c1 = (float)cos(r);
+    s1 = (float)sin(r);
+    pitch = 90 - pitch;
+    r = pitch * (3.14159 / 180.0);
+    c2 = (float)cos(r);
+    s2 = (float)sin(r);
+    if (!lod->parts[0].lists || !lod->parts[0].lists->n0)
+        lod = m->lod[0];
+    if (!lod) {
+        DrawIconCross(x, y, angle, 10.0f, 0xff8f00);
+        return;
+    }
+    if (!lod->parts[0].lists) {
+        DrawModelLists(x, y, angle, pitch, m, lod, color, scale);
+        return;
+    }
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'M')
+        kind = 1;
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'S')
+        kind = 2;
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'P')
+        kind = 3;
+    for (e = lod->parts; e < lod->parts + lod->nparts; e++) {
+        for (g = e->lists; g < e->lists + 1; g++) {
+            p = g->prims0;
+            idx = p->idx;
+            for (k = 0; k < g->n0; k++) {
+                switch (kind) {
+                case 1:
+                    DrawModelGpm(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                case 2:
+                    DrawModelGps(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                case 3:
+                    DrawModelGpp(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                }
+                p = (MedPrim *)(idx + p->count);
+                idx = p->idx;
+            }
+            p = g->prims1;
+            idx = p->idx;
+            for (k = 0; k < g->n1; k++) {
+                switch (kind) {
+                case 1:
+                    DrawModelGpm(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                case 2:
+                    DrawModelGps(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                case 3:
+                    DrawModelGpp(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                    break;
+                }
+                p = (MedPrim *)(idx + p->count);
+                idx = p->idx;
+            }
+        }
+    }
+}
+
+/* 0x41b420 */
+void DrawModelLists(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod, int color, int scale)
+{
+    float s1, c1, c2, s2;
+    double r;
+    MedPrimList **lists;
+    MedPrimList *g;
+    MedPrim2 *p;
+    unsigned short *idx;
+    int kind, k;
+
+    kind = 0;
+    if (!scale)
+        scale = 0x10000;
+    angle += 180;
+    r = -angle * (3.14159 / 180.0);
+    c1 = (float)cos(r);
+    s1 = (float)sin(r);
+    r = (90 - pitch) * (3.14159 / 180.0);
+    c2 = (float)cos(r);
+    s2 = (float)sin(r);
+    if (!lod->parts[0].lists || !lod->parts[0].lists->n0)
+        lod = m->lod[0];
+    if (!lod) {
+        DrawIconCross(x, y, angle, 10.0f, 0xff8f00);
+        return;
+    }
+    lists = lod->lists;
+    if (!*lists) {
+        DrawIconCross(x, y, angle, 10.0f, 0xff8f00);
+        return;
+    }
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'M')
+        kind = 1;
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'S')
+        kind = 2;
+    if (m->magic[0] == 'G' && m->magic[1] == 'P' && m->magic[2] == 'P')
+        kind = 3;
+    for (g = *lists; g < *lists + 1; g++) {
+        p = (MedPrim2 *)g->prims0;
+        idx = p->idx;
+        for (k = 0; k < g->n0; k++) {
+            switch (kind) {
+            case 1:
+                DrawModelGpm(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            case 2:
+                DrawModelGps(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            case 3:
+                DrawModelGpp(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            }
+            p = (MedPrim2 *)(idx + p->count);
+            idx = p->idx;
+        }
+        idx = ((MedPrim2 *)g->prims1)->idx;
+        for (k = 0; k < g->n1; k++) {
+            p = (MedPrim2 *)g->prims0;
+            switch (kind) {
+            case 1:
+                DrawModelGpm(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            case 2:
+                DrawModelGps(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            case 3:
+                DrawModelGpp(x, y, c1, s1, c2, s2, m, idx, p->count, p->mode, p->first, color, scale);
+                break;
+            }
+            idx = ((MedPrim2 *)(idx + p->count))->idx;
+        }
+    }
 }
 
 /* A tile of the tile manager (12 bytes) */
