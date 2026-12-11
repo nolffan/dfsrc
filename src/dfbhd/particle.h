@@ -353,7 +353,9 @@ public:
     int unknown04;
     char name[0x40];                            // +0x08
 
-    char *Name() { return name; }                               // 0x5534d0
+    // Name stays pure here: retail's vtable of this class (0x6120e4) has
+    // _purecall in each slot. Each derived class has its own copy, which
+    // the link folds into one (0x5534d0).
 };
 
 // A definition of an effect (effectdef, vtable 0x61204c).
@@ -376,6 +378,7 @@ public:
         numdefs = 0;
     }
     ~_PtlEffectDef() {}
+    char *Name() { return name; }                               // 0x5534d0
     void SetClass(char *s) { strcpy(classname, s); }            // 0x5533e0
     char *GetClass() { return classname; }                      // 0x553410
     void SetName(char *s) { strcpy(name, s); }                  // 0x553440
@@ -404,6 +407,7 @@ public:
     ~_PtlParticleDef() {}
     void SetClass(char *s) { strcpy(classname, s); }            // 0x553480
     char *GetClass() { return classname; }                      // 0x5534c0
+    char *Name() { return name; }                               // 0x5534d0 (folded with _PtlEffectDef::Name)
     void SetName(char *s) { strcpy(name, s); }                  // 0x5534e0
     char *TypeName() { return "ParticleDef"; }                  // 0x553510
     int Vf08();                                                 // 0x551c90
