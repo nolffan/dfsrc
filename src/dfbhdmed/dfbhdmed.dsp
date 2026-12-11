@@ -362,6 +362,56 @@ SOURCE=.\mission.c
 # Begin Group "e10"
 
 # PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\gpm.cpp
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\list.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\strlist.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\prefs.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\effects.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\filelist.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\pcxsave.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\surface.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\misdef.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\misedit.c
+# SUBTRACT CPP /Oy-
+# End Source File
 # End Group
 # Begin Group "e11"
 

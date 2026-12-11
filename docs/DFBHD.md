@@ -2578,6 +2578,34 @@ file.
   `IDCANCEL`, the colour combo box before the "no loop" check box).
 * An unsigned field (`flags >> 1`) gives `shr`; an `int` gives `sar`.
 
+Facts from the mission editor (dfbhdmed.exe, wave e10):
+
+- The files of the editor have no frame pointers (`# SUBTRACT CPP /Oy-`),
+  also the editor's copy of gpm.cpp (the game's gpm.cpp has /Oy-).
+- `new CModel(file)` with an inline constructor that takes parameters
+  gives retail's `t ? init : 0` form (`LoadGpmModel` 0x4439b0).
+- Each inlined copy of an inline function gets its own stack slot for
+  its locals (`pcx_Put` in `pcx_WriteLine` 0x443d90).
+- `memset(p, color, n)` with an `int` color gives `mov al,[esp+8]`; a
+  `char` gives `movsbl` and an `unsigned char` gives `movzbl`
+  (`surf_Clear` 0x444900).
+- An `unsigned` count gives `jae` in place of `jge` (`effect_Parse`).
+- A `static __inline` helper with its own `if (e)` keeps a redundant
+  `je` after the loop test (`strlist_Free` 0x444a80).
+- For an array of large structures at a large offset (the items of a
+  mission, 0x17c bytes each), `m->a[i].f = ...` in each statement gives
+  retail's `imul` once and disp32 addressing. A local pointer to the
+  element gives different code (`InsertRec1` 0x43de90,
+  `SetMissionDefaults` 0x444be0).
+- `strcpy(dst, "")` gives `mov dl,[""]; mov [dst],dl` (a byte load from
+  the literal); `char buf[256] = ""` gives the same byte load and a `rep
+  stos` of the rest (`LoadEnvName` 0x43eeb0, `ReportBlinkGroups`
+  0x43ec80).
+- `y = it->y; y += f(...);` loads `it->y` before the call (`y = it->y +
+  f(...)` loads it after) (`SelectionAboveZero` 0x43ef50).
+- VC6 keeps the order of the `fild` of two common terms of two float
+  compares (an int local and a structure field) for all orders of the
+  source terms (`SelectionAboveZero` 0x43ef50, not solved).
 
 ## The translation units
 
