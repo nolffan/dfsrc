@@ -165,6 +165,8 @@ static int s_MenuMode = -1;             /* the mode of the last frame */
 static int s_MenuDown[6];               /* A, B, up, down, left, right, Start in the menus */
 static DWORD s_LastPoll;
 static float s_CurX, s_CurY;            /* parts of a pixel */
+static int s_PadMoving;                 /* the stick moves the cursor */
+static int s_PadX, s_PadY;              /* the place of the cursor while it moves */
 static float s_LookX, s_LookY;          /* parts of a count */
 
 void pad_Init(void)
@@ -401,12 +403,21 @@ void pad_Poll(int ingame, int steps)
     if (!ingame) {
         POINT c;
         RECT r;
-        int mx = g_Mouse.x, my = g_Mouse.y;
+        int mx, my;
 
         /* the cursor of the game is g_Mouse.x, y (the client area): a
          * WM_MOUSEMOVE gives it the new place (Wine does not send one for
-         * SetCursorPos), and the cursor of Windows follows */
+         * SetCursorPos), and the cursor of Windows follows. While the
+         * stick moves the cursor, its place is s_PadX, s_PadY: a late
+         * WM_MOUSEMOVE of the warp does not move it back. */
         Stick(p.sThumbLX, p.sThumbLY, s_MoveDead, &x, &y);
+        if (!s_PadMoving) {
+            s_PadX = g_Mouse.x;
+            s_PadY = g_Mouse.y;
+        }
+        s_PadMoving = x != 0.0f || y != 0.0f;
+        mx = s_PadX;
+        my = s_PadY;
         if (x != 0.0f || y != 0.0f) {
             s_CurX += x * s_CursorSpeed * dt;
             s_CurY -= y * s_CursorSpeed * dt;
@@ -420,6 +431,8 @@ void pad_Poll(int ingame, int steps)
                 if (mx >= r.right) mx = r.right - 1;
                 if (my < 0) my = 0;
                 if (my >= r.bottom) my = r.bottom - 1;
+                s_PadX = mx;
+                s_PadY = my;
                 c.x = mx;
                 c.y = my;
                 ClientToScreen(g_Sys.hWnd, &c);
