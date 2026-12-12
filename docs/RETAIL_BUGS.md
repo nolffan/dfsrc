@@ -321,8 +321,13 @@ Sources: `src/dfbhd/`.
   of the used or free list (`next`), not with the link by address
   (`anext`, `memmap.c`). Thus it counts the wrong blocks, and the "wasted"
   bytes between two blocks of a list are not the gaps of the heap.
-  Fixed in the modern build (`fastmem.c`): the function goes to the next
-  block with `anext`.
+  Kept: `HEAP::first` is the head of the used list (`memmap.c`), not the
+  first block by address. The function thus counts the used blocks and
+  their bytes correctly. Only the "wasted" value is not the gaps of the
+  heap, and no code makes a decision with it. A walk with `anext` also
+  counts the free blocks: `StartMission` (0x4b9460) then finds too little
+  free memory and stops the load ("Mission is too large"). A run of the
+  modern build showed this.
 * `screen_Parse` (`screen.c`, 0x56fe70) reads the default button of a
   GROUP from the key "GROUP_DEFAULT_BUTTON", but it skips the key
   "GROUP_DEF_BUTTON" as a companion key. Thus each "GROUP_DEFAULT_BUTTON"

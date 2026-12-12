@@ -178,21 +178,10 @@ void fmem_Stats(int *count, unsigned int *used, unsigned int *wasted)
     *count = 0;
     *used = 0;
     *wasted = 0;
-#ifdef DFSRC_MODERN
-    /* the blocks by address (retail follows the link of the used or free
-     * list: RETAIL_BUGS.md) */
-    for (b = g_CurHeap->first; b; b = b->anext) {
-        (*count)++;
-        *used += b->size;
-        if (b->anext)
-            *wasted += (char *)b->anext - b->size - (char *)b - 32;
-    }
-#else
     for (b = g_CurHeap->first; b; b = b->next) {
         (*count)++;
         *used += b->size;
         if (b->next)
             *wasted += (char *)b->next - b->size - (char *)b - 32;
     }
-#endif
 }
