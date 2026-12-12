@@ -161,9 +161,9 @@ TARGETS = [
     dict(label="pack.exe", what="the PFF archive packer", kind="image",
          shipped=REFERENCE + "/pack.exe", stem="pack",
          built="src/built/Release/pack/pack.exe", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # chkstk.obj (0x403f90)
-         app=[(0x00401000, 0x00403f90)]),
+         # libc.lib (msvc-7.00-9466) from printf.obj (0x403f58); the
+         # four WSOCK32 import thunks before it (0x403f40) are the link's
+         app=[(0x00401000, 0x00403f40)]),
     # ---- the mod tools (the Team Sabre disc's MODTools folder) -----------
     dict(label="df4oed.exe", what="the object editor (mod tool)", kind="image",
          shipped=REFERENCE + "/df4oed.exe", stem="df4oed",

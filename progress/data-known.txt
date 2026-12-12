@@ -9,6 +9,12 @@ TrnGen.exe	retail	ELL32.dll
 TrnGen.exe	retail	WINMM.dll
 TrnGen.exe	retail	texfmt.txt
 
+# pack.exe: the retail import names have USER32.dll between KERNEL32.dll
+# and WSOCK32.dll, but no USER32 import: the retail link discarded all its
+# references (/OPT:REF, as LNK4089 tells). The function that called USER32
+# is not in the image, so our source does not have it.
+pack.exe	retail	ER32.dll
+
 # dfbhd.exe is scored from its link (build/link.sh) since step 6: the text of the functions that are not written yet (stubs) is only in retail; the import tables of our import libraries (src/dfbhd/implib) and of dsound.lib/wsock32.lib (by ordinal) differ; the MN2 parse messages (Starting/Ending MN2 Parse, the parse errors) are only in ours: to examine (docs/DFBHD.md)
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15

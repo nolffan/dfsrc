@@ -800,6 +800,28 @@ Source: `src/TextTool/texttool.c`.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
 
+### `pack.exe`
+
+Source: `src/pack/`.
+
+* `WriteUpdateList` (0x403700), `WriteUpdateBatch` (0x403820) and
+  `DumpTable` (0x4038f0) compare the handle from `CreateFileA` with 0, not
+  with `INVALID_HANDLE_VALUE`. When the file cannot be made, they write to
+  the handle -1.
+* `Merge` (0x4033c0) gives the head of the list to `MergeDeadSpace`.
+  `MergeDeadSpace` goes from its argument to the previous entries, thus it
+  examines only the head entry. `OpenDestination` gives the tail.
+* `RemoveFiles` (0x402860) writes "Removing file '%s'." to the log after
+  it changes the name to "<DEAD SPACE>". The log thus never shows the name
+  of the removed file.
+* `Optimize` (0x403480): after a seek or write error, the code goes to the
+  previous entry but stays in the copy loop of the entry that failed. It
+  thus continues to copy the remaining size of the failed entry from its
+  offsets.
+* `LogRun` (0x401e60) writes `g_msg` to `pack.dk` also when `localtime`
+  fails. `g_msg` then holds the last message, not the record.
+* Spelling mistakes in messages: "corupt", "occured".
+
 ### `TrnGen.exe`
 
 Source: `src/TrnGen/`.
