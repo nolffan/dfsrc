@@ -1284,16 +1284,16 @@ void DrawButtons(VIEWPORT *v)
             y += 2;
             DrawButtonImage(b->image, x, y, frame, 0xff7f7f7f);
             left = b->image->width + 2 + x;
-            w = TextWidth(b->text, &g_GameFonts[3]);
+            w = TextWidth(b->text, &g_GameFonts[1]);
             if (b->flags & 0x40)
                 x = b->x2 - g_ButtonRight - w;
             else if (b->flags & 0x20)
                 x = (b->x2 - w + left) >> 1;
             else
                 x = left;
-            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
+            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[1], color, 0);
         } else if ((flags & 5) == 1) {
-            w = TextWidth(b->text, &g_GameFonts[3]);
+            w = TextWidth(b->text, &g_GameFonts[1]);
             if (b->flags & 0x40)
                 x = b->x2 - g_ButtonRight - w;
             else if (b->flags & 0x20)
@@ -1301,7 +1301,7 @@ void DrawButtons(VIEWPORT *v)
             else
                 x = b->x1 + g_ButtonLeft;
             y += 2;
-            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
+            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[1], color, 0);
         }
         b->flags &= ~0x1000;
         if (!(b->flags & 0x80))
