@@ -1305,3 +1305,48 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `EditFuncPresetDlgProc` (0x437440), the OK button: `GetDlgItemText`
   reads up to 64 characters of the control register into a buffer of 32
   characters. A long name writes past the end of the preset.
+
+### The functions of a model (`oedmodel.cpp`)
+
+* `model_AddMaterial` (0x420a00) adds a material and then increments the
+  count of the materials. After that, it sets the defaults (the rate of
+  `rgbgen` and `alphagen` is 1, the reflect color is white) on the
+  material at the new count. Thus the defaults go to the next empty
+  material, not to the material that it added. The new material keeps
+  the rate 0 and the reflect color black.
+* `TexFrame` (0x41fb40) does not set the u and v gradients of an axis
+  when the triangle has no area in that axis. These values are then not
+  initialized.
+
+### The .3da file (`oed3da.cpp`)
+
+* `Read3da` (0x425730) closes the file, and then, if all the sections
+  end, it closes the file a second time.
+* `Read3da` (0x425730) writes 0 at the end of line of each line that it
+  reads (`*strchr(line, '\n') = 0`). A line without an end of line (the
+  last line of the file, or a line of more than 699 characters) makes
+  `strchr` give 0, and the reader writes to address 0.
+* `Read3da` (0x425730) reads the keys `default_texture` and
+  `alpha_texture` into the same field (the alpha texture).
+* `Write3da` (0x421120) writes the number of the part animations as the
+  number of the `ambientlight` and `directlight` sections. The reader
+  does not use the number.
+
+### The mesh files (`oedase.cpp`)
+
+* `ReadAsc` (0x428640) does not close the file when the file has no
+  mesh object (it returns 3).
+* `AscReadObject` (0x427dd0), the `Smoothing:` line of a face: for each
+  smoothing group, the reader uses token 1. Thus a face gets only the
+  first group of its list.
+* `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
+  (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
+  line writes to address 0.
+
+### The start of the editor (`oedstart.cpp`)
+
+* `InitEditor` (0x4365d0) gets the DC of the main window with `GetDC`,
+  but it frees the DC with `DeleteDC`, not with `ReleaseDC`.
+* `InitEditor` (0x4365d0) makes the folder of the settings in the
+  application data of the user (`Novalogic\OED`). The modern build must
+  keep the settings next to the program.

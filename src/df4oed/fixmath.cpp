@@ -558,3 +558,17 @@ struct QUAT {
 #define FSINCOS(a, s, c) __asm fld a __asm fsincos __asm fstp c __asm fstp s
 // The rotation of the pair (u, v) by the angle of c and s.
 #define ROT(u, v) { float u0 = u, v0 = v; u = u0 * c - v0 * s; v = u0 * s + v0 * c; }
+
+// 0x41d420 (apart from the other functions, after eyes.cpp)
+// dfbhd.exe 0x55e350: the sine of 1024 steps of a turn and the first quarter
+// again (for the cosine), 2.22 fixed point.
+void InitSinTable(void)
+{
+    double a = 0.0;
+    int i;
+
+    for (i = 0; i < 1281; i++) {
+        g_SinTable[i] = (int)(sin(a) * 4194304.0);
+        a += 2.0 * 3.141592653589793 / 1024.0;
+    }
+}

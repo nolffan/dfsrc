@@ -6,6 +6,15 @@
 
 #include <windows.h>
 
+// A point or a direction (oedcad.cpp). The methods copy the vector to
+// the stack (vmag takes it by value), as retail does.
+class VEC3 {
+public:
+    float x, y, z;
+    void Normalize();                           // 0x40cba0
+    float Length();                             // 0x40cc40
+};
+
 // A function of time of a material ("mapfunc_u", "mapfunc_v", "alphagen";
 // the names are those of the .3da file).
 typedef struct FUNCGEN {
@@ -156,38 +165,122 @@ BOOL ComboSelectFlags(HWND hDlg, int id, DWORD flags); // 0x41ef30
 
 // An object of the model ("Objects (%i)").
 typedef struct OEDVERT {
-    char unknown00[0x0c];
+    VEC3 pos;                   // +0x00
     int bone0;                  // +0x0c, the objects the vertex is bound to
     int bone1;                  // +0x10
-    char unknown14[0x30 - 0x14];
+    char unknown14[0x2c - 0x14];
+    int bound;                  // +0x2c, 1: in a bone box (BindVerts)
 } OEDVERT;                      // 0x30 bytes
 
 typedef struct OEDOBJECT {
     char name[32];              // +0x00
-    char unknown20[0x30 - 0x20];
+    DWORD flags;                // +0x20, 1: bound to the bone boxes
+    char unknown24[4];
+    int parent;                 // +0x28, the parent object (from the attach point)
+    char unknown2c[4];
     int nverts;                 // +0x30
     OEDVERT *verts;             // +0x34
-    char unknown38[0x40 - 0x38];
+    int nuvs;                   // +0x38
+    float (*uvs)[2];            // +0x3c
     int npolys;                 // +0x40
-    char unknown44[0x54 - 0x44];
+    struct OEDPOLY *polys;      // +0x44
+    int nuvs2;                  // +0x48
+    float (*uvs2)[2];           // +0x4c, of the second pass
+    char unknown50[4];
 } OEDOBJECT;                    // 0x54 bytes
+
+// A triangle of an object.
+typedef struct OEDPOLY {
+    int mat;                    // +0x00, the material
+    char unknown04[4];
+    int selected;               // +0x08
+    int v[3];                   // +0x0c, the vertices
+    char unknown18[4];
+    int t[3];                   // +0x1c, the texture coordinates (uvs)
+    char unknown28[4];
+    int edge[3];                // +0x2c, 1: the edge v[i]-v[i+1] is shown
+    char unknown38[4];
+    VEC3 normal;                // +0x3c
+    VEC3 uaxis;                 // +0x48, the texture axes
+    VEC3 vaxis;                 // +0x54
+    char unknown60[0x6c - 0x60];
+} OEDPOLY;                      // 0x6c bytes
+
+// The texture frame of a triangle (the model functions): the u and v
+// axes, the normal and the origin.
+typedef struct FRAME4 {
+    VEC3 x;  float xw;          // +0x00
+    VEC3 y;  float yw;          // +0x10
+    VEC3 z;  float zw;          // +0x20
+    VEC3 o;  float w;           // +0x30, w 0: no frame
+} FRAME4;
+FRAME4 *PolyFrame(struct OEDOBJECT *o, int poly);       // 0x41fef0
+void RotateFrame(FRAME4 *f, int yaw, int pitch);        // 0x41fa60
 
 // An attachment point or a center point of the model.
 typedef struct OEDPOINT {
     char name[32];              // +0x00
-    char unknown20[0x5c - 0x20];
+    VEC3 pos;                   // +0x20
+    VEC3 axis[3];               // +0x2c, of a center point
+    char unknown50[0x5c - 0x50];
 } OEDPOINT;                     // 0x5c bytes
+
+// An "up" point of the model ("UP", "UPL", "UPG", "UPS").
+typedef struct OEDUP {
+    char name[32];              // +0x00
+    VEC3 pos;                   // +0x20
+    char unknown2c[4];
+    int kind;                   // +0x30, 'L', 'G', 'S' or other
+    VEC3 axis[3];               // +0x34
+    char unknown58[0x64 - 0x58];
+} OEDUP;                        // 0x64 bytes
+
+// A light of the model ("begin light").
+typedef struct OEDLIGHT {
+    char name[32];              // +0x00
+    VEC3 pos;                   // +0x20
+    char unknown2c[0x3c - 0x2c];
+    float radius1;              // +0x3c, the inner and the outer sphere
+    float radius2;              // +0x40
+    RGBGEN color;               // +0x44, colorgen
+    char unknowna8[0xac - 0xa8];
+} OEDLIGHT;                     // 0xac bytes
+
+// The animation of a part (an object) of the model ("begin
+// part_animation").
+typedef struct PARTANIM {
+    int rotatetype;             // +0x000, rotate_type
+    int scaletype;              // +0x004, scale_type
+    int transformas;            // +0x008, transform_as
+    float yawrate;              // +0x00c
+    float pitchrate;            // +0x010
+    float rollrate;             // +0x014
+    FUNCGEN yaw;                // +0x018
+    FUNCGEN pitch;              // +0x06c
+    FUNCGEN roll;               // +0x0c0
+    int reverserotate;          // +0x114
+    FUNCGEN scale;              // +0x118
+    FUNCGEN scalex;             // +0x16c
+    FUNCGEN scaley;             // +0x1c0
+    FUNCGEN scalez;             // +0x214
+} PARTANIM;                     // 0x268 bytes
 
 // A part of the model (the third kind of layer).
 typedef struct OEDPART {
     char name[32];              // +0x00
     DWORD flags;                // +0x20, 1: shown as "!name"
-    char unknown24[0x284 - 0x24];
+    int type;                   // +0x24, 0: none
+    int object;                 // +0x28, the object of the part
+    char unknown2c[0x74 - 0x2c];
+    OEDVERT *verts;             // +0x74
+    int npolys;                 // +0x78
+    struct OEDPOLY *polys;      // +0x7c
+    char unknown80[0x284 - 0x80];
 } OEDPART;                      // 0x284 bytes
 
 // A model of the editor (one of g_Models).
 typedef struct MODEL {
-    char unknown00[4];
+    int version;                // +0x00, 3di_version
     char name[32];              // +0x04
     DWORD attributes;           // +0x24
     char renderfunc[32];        // +0x28, render_function
@@ -204,20 +297,27 @@ typedef struct MODEL {
     char unknown1e17ac[4];
     int nparts;                 // +0x1e17b0
     OEDPART *parts;             // +0x1e17b4
-    char unknown1e17b8[0x1e17d0 - 0x1e17b8];
+    int nups;                   // +0x1e17b8
+    OEDUP *ups;                 // +0x1e17bc
+    int nlights;                // +0x1e17c0
+    OEDLIGHT *lights;           // +0x1e17c4
+    int nasemats;               // +0x1e17c8
+    struct ASEMAT *asemats;     // +0x1e17cc, the materials of the .ase file
     int pmenable;               // +0x1e17d0, pm_enable
     int pmpolythresh;           // +0x1e17d4, pm_polythresh
     int fakeskinz;              // +0x1e17d8, fakeskin_z
     int polycollision;          // +0x1e17dc
-    char unknown1e17e0[0x1e18a8 - 0x1e17e0];
+    RGBGEN ambient;             // +0x1e17e0, ambientlight
+    RGBGEN direct;              // +0x1e1844, directlight
     int partanimenable;         // +0x1e18a8, part_anim_enable
-    char unknown1e18ac[0x1eb2ac - 0x1e18ac];
+    PARTANIM partanims[64];     // +0x1e18ac
 } MODEL;                        // 0x1eb2ac bytes
 typedef char MODEL_SIZE_CHECK[sizeof(MODEL) == 0x1eb2ac ? 1 : -1];
 
 extern int g_CurModel;                          // 0x14d5cc8
 extern MODEL g_Models[];                        // 0x14d5cd8
 extern HWND g_hViewWnd;                         // 0x10fe2ec
+
 
 // oedlayer.cpp
 #define LAYER_OBJECTS   0
@@ -263,10 +363,67 @@ void ChangeExt(char *file, char *ext);                          // 0x43fd50
 void LoadH3da(HWND hwnd, char *path, char *title);
 void LoadAse(HWND hwnd, char *path, char *title, MODEL *m);
 
+// A material of a .ase file (0xc8 bytes); [0] of the first pass, [1] of
+// the second.
+typedef struct ASEMAT {
+    char unknown00[4];
+    char name[64];              // +0x04
+    char subname[32];           // +0x44, the material of the second pass
+    char alpha[2][32];          // +0x64, the alpha bitmaps
+    float uoffset[2];           // +0xa4
+    float voffset[2];           // +0xac
+    float utiling[2];           // +0xb4
+    float vtiling[2];           // +0xbc
+    DWORD render;               // +0xc4
+} ASEMAT;
+
+// A face of a .ase file.
+typedef struct ASEFACE {
+    char unknown00[4];
+    int mat;                    // +0x04, of MODEL.asemats
+} ASEFACE;
+
+// A face of an object of a .ase or .asc file.
+typedef struct ASEOBJFACE {
+    char unknown00[8];
+    DWORD smooth;               // +0x08, the smoothing groups
+    int v[4];                   // +0x0c, the vertices (v[3] = v[0])
+    BYTE edge[4];               // +0x1c, AB, BC, CA, AB
+    int t[4];                   // +0x20, the texture vertices
+    char unknown30[0x44 - 0x30];
+} ASEOBJFACE;                   // 0x44 bytes
+
+// An object of a .ase or .asc file.
+typedef struct ASEOBJ {
+    char name[0x48];            // +0x00
+    int trimesh;                // +0x48
+    char unknown4c[0x90 - 0x4c];
+    int nverts;                 // +0x90
+    VEC3 *verts;                // +0x94
+    char unknown98[0xa0 - 0x98];
+    int ntverts;                // +0xa0
+    VEC3 *tverts;               // +0xa4
+    int nfaces;                 // +0xa8
+    ASEOBJFACE *faces;          // +0xac
+    char unknownb0[0xec - 0xb0];
+    DWORD flags;                // +0xec
+} ASEOBJ;                       // 0xf0 bytes
+
+// A material of a .ase file as it is read (0x64 bytes).
+typedef struct ASEMATDEF {
+    char unknown00[0x64];
+} ASEMATDEF;
+
 // A scene read from a .ase or .asc file.
 typedef struct ASESCENE {
-    char name[96];              // +0x00
-} ASESCENE;                     // 0x60 bytes (a guess from the stack)
+    char name[64];              // +0x00, the file without its extension
+    int nobjects;               // +0x40
+    char unknown44[0x50 - 0x44];
+    ASEOBJ *objects;            // +0x50
+    void *mats;                 // +0x54
+    void *unknown58;            // +0x58
+    DWORD flags;                // +0x5c, the flags of the objects
+} ASESCENE;                     // 0x60 bytes
 void AseInit(ASESCENE *s);                                      // 0x427a40
 void AseFree(ASESCENE *s);                                      // 0x427a50
 int ReadAsc(ASESCENE *s, char *file);                           // 0x428640
@@ -275,7 +432,7 @@ void ModelClear(MODEL *m);                                      // 0x420180
 void AseToModel(MODEL *m, ASESCENE *s, float scale);            // 0x422600
 void ModelFixup(MODEL *m);                                      // 0x420980
 BOOL Export3di(char *file, MODEL *h, MODEL *m, MODEL *l, MODEL *t, int flags); // 0x4488f0
-void Write3da(MODEL *m, char *file, float scale);               // 0x421120
+int Write3da(MODEL *m, char *file, float scale);                // 0x421120
 void AddRecentFile(char *file, int type);                       // 0x433260
 
 // oeddestroy.cpp
