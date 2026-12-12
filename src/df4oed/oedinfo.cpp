@@ -200,7 +200,7 @@ LRESULT CALLBACK ItemInfoWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 }
 
 // 0x413970
-void CreateCenterInfo(int left, int top, int right, int bottom)
+HWND CreateCenterInfo(int left, int top, int right, int bottom)
 {
     RECT rc;
     WNDCLASSEX wc;
@@ -219,7 +219,7 @@ void CreateCenterInfo(int left, int top, int right, int bottom)
     wc.hIconSm = NULL;
     RegisterClassEx(&wc);
     GetClientRect(g_hFrameWnd, &rc);
-    CreateWindowEx(WS_EX_CLIENTEDGE, "CenterInfoWindow", NULL, WS_CHILD | WS_VISIBLE, left, top,
+    return CreateWindowEx(WS_EX_CLIENTEDGE, "CenterInfoWindow", NULL, WS_CHILD | WS_VISIBLE, left, top,
         right - left + 1, bottom - top + 1, g_hFrameWnd, NULL, g_hInstance, NULL);
 }
 
@@ -321,7 +321,7 @@ LRESULT CALLBACK PageWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 }
 
 // 0x413d40
-void CreatePage(int left, int top, int right, int bottom)
+HWND CreatePage(int left, int top, int right, int bottom)
 {
     RECT rc;
     WNDCLASSEX wc;
@@ -340,6 +340,6 @@ void CreatePage(int left, int top, int right, int bottom)
     wc.hIconSm = NULL;
     RegisterClassEx(&wc);
     GetClientRect(g_hFrameWnd, &rc);
-    CreateWindowEx(WS_EX_CLIENTEDGE, "PageWindow", NULL, WS_CHILD | WS_VISIBLE, left, top,
+    return CreateWindowEx(WS_EX_CLIENTEDGE, "PageWindow", NULL, WS_CHILD | WS_VISIBLE, left, top,
         right - left + 1, bottom - top + 1, g_hFrameWnd, NULL, g_hInstance, NULL);
 }

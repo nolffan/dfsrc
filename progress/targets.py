@@ -282,7 +282,10 @@ TARGETS = [
          # nomemory.obj), libcmt.lib from fpinit.obj (0x48832d) and
          # atof.obj (0x48837c): ext/tools/libscan.py --min=4. The image's
          # own code ends with pff.c's last function (0x488130..0x488193).
-         app=[(0x00401000, 0x004881a0)],
+         # The static initializers of the editor's own objects and their
+         # atexit destructors follow the runtime, from 0x49a490 to 0x49a850
+         # (the first one of libcpmt.lib).
+         app=[(0x00401000, 0x004881a0), (0x0049a490, 0x0049a850)],
          # D3DX: d3dxmath.obj's WithinEpsilon (0x44bfc0) to the end of
          # inflate_fast (0x47b6cd, 693 bytes, as in dfbhdmed.exe); GLib2
          # follows at 0x47b990

@@ -45,6 +45,361 @@ void AddCtrlRegName(char *name)
     g_CtrlRegCount++;
 }
 
+#define IDC_GEN_STYLE           1093
+#define IDC_GEN_START           1094
+#define IDC_GEN_END             1095
+#define IDC_GEN_RATE            1096
+#define IDC_GEN_PHASE           1097
+#define IDC_GEN_CTRLREG         1098
+#define IDC_GEN_GRAPH           1110
+
+int WaveSample(int wave, int i);                // 0x417060
+int g_DlgX, g_DlgY;                             // 0x4bef00, the screen place of the next dialog
+FUNCGEN g_EditGen;                              // 0x4bf0c0
+int g_EditGenAlpha;                             // 0x4bf22c, 1: the alpha styles
+int g_EditGenInt;                               // 0x4bf29c, 1: start and end are integers
+
+// 0x406060: the dialog EditScalarGen: a function of time of a material
+// (g_EditGen).
+// near: retail puts the bodies of the second switch after WM_INITDIALOG.
+// Tried: all orders of the cases, the busy test after the switch (as in
+// EditFuncPresetDlgProc), and as the default case (the nearest).
+BOOL CALLBACK EditScalarGenDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    BOOL ret = FALSE;
+    BOOL update = FALSE;
+    static RECT prc;                            // 0x4d11ac
+    static RECT rc;                             // 0x4d11bc
+    static int busy;                            // 0x4d11cc
+    static FUNCGEN edit;                        // 0x4d11d0
+    BOOL found, on;
+    LOGBRUSH lb;
+    char text[256];
+    DRAWITEMSTRUCT *dis;
+    HGDIOBJ oldpen, oldbrush;
+    int i, x, y, w, h;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDC_GEN_STYLE:
+            if (HIWORD(wParam) == CBN_SELCHANGE) {
+                edit.style = ComboGetDataDlg(hDlg, IDC_GEN_STYLE);
+                update = TRUE;
+                InvalidateRect(GetDlgItem(hDlg, IDC_GEN_GRAPH), NULL, TRUE);
+            }
+            ret = TRUE;
+            break;
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            GetDlgItemText(hDlg, IDC_GEN_CTRLREG, edit.ctrlreg, 64);
+            AddCtrlRegName(edit.ctrlreg);
+            g_EditGen = edit;
+            EndDialog(hDlg, 1);
+            return TRUE;
+        }
+    default:
+        if (!busy && msg == WM_COMMAND) {
+            switch (LOWORD(wParam)) {
+            case IDC_GEN_START:
+                GetDlgItemText(hDlg, IDC_GEN_START, text, 16);
+                edit.start = (float)atof(text);
+                break;
+            case IDC_GEN_END:
+                GetDlgItemText(hDlg, IDC_GEN_END, text, 16);
+                edit.end = (float)atof(text);
+                break;
+            case IDC_GEN_RATE:
+                GetDlgItemText(hDlg, IDC_GEN_RATE, text, 16);
+                edit.rate = (float)atof(text);
+                break;
+            case IDC_GEN_PHASE:
+                GetDlgItemText(hDlg, IDC_GEN_PHASE, text, 16);
+                edit.phase = (float)atof(text);
+                break;
+            }
+        }
+        break;
+    case WM_INITDIALOG:
+        GetWindowRect(hDlg, &rc);
+        GetWindowRect(GetParent(hDlg), &prc);
+        MoveWindow(hDlg, g_DlgX - prc.left, g_DlgY - prc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+        edit = g_EditGen;
+        busy = 1;
+        if (g_EditGenInt)
+            ComboFillDlg(hDlg, IDC_GEN_STYLE, g_AlphaGenStyles);
+        else if (g_EditGenAlpha)
+            ComboFillDlg(hDlg, IDC_GEN_STYLE, g_AlphaGenStyles);
+        else
+            ComboFillDlg(hDlg, IDC_GEN_STYLE, g_MapFuncStyles);
+        ComboSelectData(hDlg, IDC_GEN_STYLE, g_EditGen.style);
+        SendMessage(GetDlgItem(hDlg, IDC_GEN_CTRLREG), CB_RESETCONTENT, 0, 0);
+        for (i = 0; i < g_CtrlRegCount; i++)
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_CTRLREG), CB_ADDSTRING, 0, (LPARAM)g_CtrlRegList[i]);
+        found = FALSE;
+        for (i = 0; i < g_CtrlRegCount; i++) {
+            if (!_stricmp(edit.ctrlreg, g_CtrlRegList[i])) {
+                SendMessage(GetDlgItem(hDlg, IDC_GEN_CTRLREG), CB_SETCURSEL, i, 0);
+                found = TRUE;
+            }
+        }
+        if (!found && edit.ctrlreg[0]) {
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_CTRLREG), CB_ADDSTRING, 0, (LPARAM)edit.ctrlreg);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_CTRLREG), CB_SETCURSEL, g_CtrlRegCount, 0);
+        }
+        if (g_EditGenInt)
+            sprintf(text, "%i", (int)edit.start);
+        else
+            sprintf(text, "%1.2f", edit.start);
+        SetDlgItemText(hDlg, IDC_GEN_START, text);
+        if (g_EditGenInt)
+            sprintf(text, "%i", (int)edit.end);
+        else
+            sprintf(text, "%1.2f", edit.end);
+        SetDlgItemText(hDlg, IDC_GEN_END, text);
+        sprintf(text, "%1.2f", edit.rate);
+        SetDlgItemText(hDlg, IDC_GEN_RATE, text);
+        sprintf(text, "%1.2f", edit.phase);
+        SetDlgItemText(hDlg, IDC_GEN_PHASE, text);
+        update = TRUE;
+        ret = TRUE;
+        break;
+    case WM_DRAWITEM:
+        lb.lbStyle = BS_SOLID;
+        lb.lbColor = RGB(208, 208, 208);
+        lb.lbHatch = 0;
+        if (wParam == IDC_GEN_GRAPH) {
+            dis = (DRAWITEMSTRUCT *)lParam;
+            oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+            oldbrush = SelectObject(dis->hDC, CreateBrushIndirect(&lb));
+            Rectangle(dis->hDC, dis->rcItem.left, dis->rcItem.top, dis->rcItem.right, dis->rcItem.bottom);
+            DeleteObject(SelectObject(dis->hDC, oldpen));
+            DeleteObject(SelectObject(dis->hDC, SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(96, 96, 96)))));
+            oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+            MoveToEx(dis->hDC, dis->rcItem.left + 1, (dis->rcItem.top + dis->rcItem.bottom) / 2, NULL);
+            LineTo(dis->hDC, dis->rcItem.right + 1, (dis->rcItem.top + dis->rcItem.bottom) / 2);
+            w = dis->rcItem.right - dis->rcItem.left - 4;
+            h = dis->rcItem.top - dis->rcItem.bottom + 4;
+            for (i = 0; i < 767; i++) {
+                x = i * w / 768 + 2 + dis->rcItem.left;
+                y = (WaveSample(edit.style, i & 0xff) * h >> 8) - 2 + dis->rcItem.bottom;
+                if (i == 0)
+                    MoveToEx(dis->hDC, x, y, NULL);
+                else
+                    LineTo(dis->hDC, x, y);
+            }
+            DeleteObject(SelectObject(dis->hDC, oldpen));
+            DeleteObject(SelectObject(dis->hDC, oldbrush));
+        }
+        return TRUE;
+    }
+    busy = 1;
+    if (update) {
+        on = edit.style != 0;
+        EnableWindow(GetDlgItem(hDlg, IDC_GEN_START), on);
+        on = edit.style != 24 ? on : FALSE;
+        EnableWindow(GetDlgItem(hDlg, IDC_GEN_END), on);
+        EnableWindow(GetDlgItem(hDlg, IDC_GEN_CTRLREG), edit.style > 112 ? on : FALSE);
+        on = edit.style < 112 ? on : FALSE;
+        EnableWindow(GetDlgItem(hDlg, IDC_GEN_PHASE), on);
+        EnableWindow(GetDlgItem(hDlg, IDC_GEN_RATE), on);
+    }
+    busy = 0;
+    return ret;
+}
+
+#define IDC_RGB_STYLE           1101
+#define IDC_RGB_CTRLREG         1102
+#define IDC_RGB_START           1103
+#define IDC_RGB_END             1104
+#define IDC_RGB_STARTCOLOR      1105
+#define IDC_RGB_ENDCOLOR        1106
+#define IDC_RGB_RATE            1107
+#define IDC_RGB_PHASE           1108
+#define IDC_RGB_GRAPH           1110
+
+int g_RgbDlgX, g_RgbDlgY;                       // 0x4bf0b4, the screen place of the dialog
+RGBGEN g_EditRgbGen;                            // 0x4bf230
+
+// A colour from the colour dialog into c; TRUE (the dialog is done) if it is
+// cancelled.
+#define RGB_CHOOSE(c) \
+    memset(&cc, 0, sizeof(cc)); \
+    cc.rgbResult = RGB((c)[0], (c)[1], (c)[2]); \
+    cc.lStructSize = sizeof(cc); \
+    cc.hwndOwner = NULL; \
+    cc.Flags = CC_RGBINIT | CC_FULLOPEN | CC_ENABLETEMPLATE | CC_ANYCOLOR; \
+    cc.lpCustColors = cust; \
+    cc.hInstance = (HWND)g_hInstance; \
+    cc.lpTemplateName = "MYCHOOSECOLOR"; \
+    if (!ChooseColor(&cc)) \
+        return TRUE; \
+    (c)[0] = GetRValue(cc.rgbResult); \
+    (c)[1] = GetGValue(cc.rgbResult); \
+    (c)[2] = GetBValue(cc.rgbResult)
+
+// 0x406790: the dialog EditRgbGen: a function of time of a colour
+// (g_EditRgbGen).
+// near: the same layout of the second switch as EditScalarGenDlgProc, and
+// the order of some loads.
+BOOL CALLBACK EditRgbGenDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    BOOL ret = FALSE;
+    BOOL update = FALSE;
+    static RECT prc;                            // 0x4d1224
+    static RECT rc;                             // 0x4d1234
+    static CHOOSECOLOR cc;                      // 0x4d1244
+    static int busy;                            // 0x4d1268
+    static RGBGEN edit;                         // 0x4d1270
+    BOOL found, on;
+    LOGBRUSH lb;
+    char text[256];
+    COLORREF cust[16];
+    DRAWITEMSTRUCT *dis;
+    HGDIOBJ oldpen, oldbrush;
+    int i, x, y, w, h;
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            SendDlgItemMessage(hDlg, IDC_RGB_CTRLREG, WM_GETTEXT, 64, (LPARAM)edit.ctrlreg);
+            AddCtrlRegName(edit.ctrlreg);
+            g_EditRgbGen = edit;
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDC_RGB_STYLE:
+            if (HIWORD(wParam) == CBN_SELCHANGE) {
+                edit.style = ComboGetDataDlg(hDlg, IDC_RGB_STYLE);
+                update = TRUE;
+                InvalidateRect(GetDlgItem(hDlg, IDC_RGB_GRAPH), NULL, TRUE);
+            }
+            ret = TRUE;
+            break;
+        case IDC_RGB_STARTCOLOR:
+            RGB_CHOOSE(edit.start);
+            sprintf(text, "%i,%i,%i", edit.start[0], edit.start[1], edit.start[2]);
+            SetDlgItemText(hDlg, IDC_RGB_START, text);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RGB_STARTCOLOR), NULL, TRUE);
+            return TRUE;
+        case IDC_RGB_ENDCOLOR:
+            RGB_CHOOSE(edit.end);
+            sprintf(text, "%i,%i,%i", edit.end[0], edit.end[1], edit.end[2]);
+            SetDlgItemText(hDlg, IDC_RGB_END, text);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RGB_ENDCOLOR), NULL, TRUE);
+            return TRUE;
+        }
+    default:
+        if (!busy && msg == WM_COMMAND) {
+            switch (LOWORD(wParam)) {
+            case IDC_RGB_RATE:
+                GetDlgItemText(hDlg, IDC_RGB_RATE, text, 16);
+                edit.rate = (float)atof(text);
+                break;
+            case IDC_RGB_PHASE:
+                GetDlgItemText(hDlg, IDC_RGB_PHASE, text, 16);
+                edit.phase = (float)atof(text);
+                break;
+            }
+        }
+        break;
+    case WM_INITDIALOG:
+        GetWindowRect(hDlg, &rc);
+        GetWindowRect(GetParent(hDlg), &prc);
+        MoveWindow(hDlg, g_RgbDlgX - prc.left, g_RgbDlgY - prc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+        edit = g_EditRgbGen;
+        busy = 1;
+        ComboFillDlg(hDlg, IDC_RGB_STYLE, g_RgbGenStyles);
+        ComboSelectData(hDlg, IDC_RGB_STYLE, g_EditRgbGen.style);
+        SendMessage(GetDlgItem(hDlg, IDC_RGB_CTRLREG), CB_RESETCONTENT, 0, 0);
+        for (i = 0; i < g_CtrlRegCount; i++)
+            SendMessage(GetDlgItem(hDlg, IDC_RGB_CTRLREG), CB_ADDSTRING, 0, (LPARAM)g_CtrlRegList[i]);
+        found = FALSE;
+        for (i = 0; i < g_CtrlRegCount; i++) {
+            if (!_stricmp(edit.ctrlreg, g_CtrlRegList[i])) {
+                SendMessage(GetDlgItem(hDlg, IDC_RGB_CTRLREG), CB_SETCURSEL, i, 0);
+                found = TRUE;
+            }
+        }
+        if (!found && edit.ctrlreg[0]) {
+            SendMessage(GetDlgItem(hDlg, IDC_RGB_CTRLREG), CB_ADDSTRING, 0, (LPARAM)edit.ctrlreg);
+            SendMessage(GetDlgItem(hDlg, IDC_RGB_CTRLREG), CB_SETCURSEL, g_CtrlRegCount, 0);
+        }
+        sprintf(text, "%i,%i,%i", edit.start[0], edit.start[1], edit.start[2]);
+        SetDlgItemText(hDlg, IDC_RGB_START, text);
+        sprintf(text, "%i,%i,%i", edit.end[0], edit.end[1], edit.end[2]);
+        SetDlgItemText(hDlg, IDC_RGB_END, text);
+        sprintf(text, "%1.2f", edit.rate);
+        SetDlgItemText(hDlg, IDC_RGB_RATE, text);
+        sprintf(text, "%1.2f", edit.phase);
+        SetDlgItemText(hDlg, IDC_RGB_PHASE, text);
+        update = TRUE;
+        ret = TRUE;
+        break;
+    case WM_DRAWITEM:
+        lb.lbStyle = BS_SOLID;
+        lb.lbColor = RGB(208, 208, 208);
+        lb.lbHatch = 0;
+        dis = (DRAWITEMSTRUCT *)lParam;
+        if (wParam == IDC_RGB_GRAPH) {
+            oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+            oldbrush = SelectObject(dis->hDC, CreateBrushIndirect(&lb));
+            Rectangle(dis->hDC, dis->rcItem.left, dis->rcItem.top, dis->rcItem.right, dis->rcItem.bottom);
+            DeleteObject(SelectObject(dis->hDC, oldpen));
+            DeleteObject(SelectObject(dis->hDC, SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(96, 96, 96)))));
+            oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+            MoveToEx(dis->hDC, dis->rcItem.left + 1, (dis->rcItem.top + dis->rcItem.bottom) / 2, NULL);
+            LineTo(dis->hDC, dis->rcItem.right + 1, (dis->rcItem.top + dis->rcItem.bottom) / 2);
+            w = dis->rcItem.right - dis->rcItem.left - 4;
+            h = dis->rcItem.top - dis->rcItem.bottom + 4;
+            for (i = 0; i < 767; i++) {
+                x = i * w / 768 + 2 + dis->rcItem.left;
+                y = (WaveSample(edit.style, i & 0xff) * h >> 8) - 2 + dis->rcItem.bottom;
+                if (i == 0)
+                    MoveToEx(dis->hDC, x, y, NULL);
+                else
+                    LineTo(dis->hDC, x, y);
+            }
+            DeleteObject(SelectObject(dis->hDC, oldpen));
+            DeleteObject(SelectObject(dis->hDC, oldbrush));
+            return TRUE;
+        }
+        if (wParam == IDC_RGB_STARTCOLOR) {
+            if (edit.style == 0)
+                return TRUE;
+            lb.lbColor = RGB(edit.start[0], edit.start[1], edit.start[2]);
+        } else if (wParam == IDC_RGB_ENDCOLOR) {
+            if (edit.style == 0 || edit.style == 24)
+                return TRUE;
+            lb.lbColor = RGB(edit.end[0], edit.end[1], edit.end[2]);
+        }
+        oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+        oldbrush = SelectObject(dis->hDC, CreateBrushIndirect(&lb));
+        Rectangle(dis->hDC, dis->rcItem.left, dis->rcItem.top, dis->rcItem.right, dis->rcItem.bottom);
+        DeleteObject(SelectObject(dis->hDC, oldpen));
+        DeleteObject(SelectObject(dis->hDC, oldbrush));
+        return TRUE;
+    }
+    busy = 1;
+    if (update) {
+        on = edit.style != 0;
+        EnableWindow(GetDlgItem(hDlg, IDC_RGB_STARTCOLOR), on);
+        on = edit.style != 24 ? on : FALSE;
+        EnableWindow(GetDlgItem(hDlg, IDC_RGB_ENDCOLOR), on);
+        EnableWindow(GetDlgItem(hDlg, IDC_RGB_CTRLREG), edit.style > 112 ? on : FALSE);
+        on = edit.style < 112 ? on : FALSE;
+        EnableWindow(GetDlgItem(hDlg, IDC_RGB_PHASE), on);
+        EnableWindow(GetDlgItem(hDlg, IDC_RGB_RATE), on);
+    }
+    busy = 0;
+    return ret;
+}
+
 #define IDC_NEWMAT_NAME         4000
 #define IDC_NEWMAT_REPEAT       4001
 #define IDC_NEWMAT_NUMBERS      4002

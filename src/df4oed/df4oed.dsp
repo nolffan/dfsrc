@@ -113,7 +113,43 @@ SOURCE=.\oedctrl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oedfuncs.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oedmain.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedpmesh.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedgame.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedprev.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedcad.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedmodel.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oed3da.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedase.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedstart.cpp
 # End Source File
 # Begin Source File
 
@@ -170,6 +206,10 @@ SOURCE=.\rstream1.cpp
 # Begin Source File
 
 SOURCE=.\glib.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gsysinfo.cpp
 # End Source File
 # Begin Source File
 

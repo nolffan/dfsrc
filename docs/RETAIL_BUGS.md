@@ -1274,8 +1274,79 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
   position, the letter goes after the end of the name and has no effect.
 
 
+### The material dialog (`oedmatdlg.cpp`)
+
+* `MaterialPreview` (0x403750) makes the path of the texture with
+  `"%s\\%s"`, but the path of the alpha texture with `"%s%s"`. The
+  alpha path thus has no backslash between the texture folder and the
+  name, and the alpha texture does not load if the folder does not end
+  with a backslash.
+* `RenderValuesDlgProc` (0x4051f0): after you select the ground colour,
+  the dialog redraws the button of the sky colour, not the button of the
+  ground colour. The ground button shows the old colour until the dialog
+  draws it again.
+
 ### The settings (`oedmain.cpp`)
 
 * `IniLine` (0x433b80) does not examine the index of a `PREVFILE` line of
   `oed.ini`. An index that is not 0..3 writes outside the list of the
   recent files.
+
+### The presets of the functions (`oedfuncs.cpp`)
+
+* `CFuncPreset::Write` (0x437030) writes the `firstused` time as the low
+  part, then the high part. `CFuncPreset::Parse` (0x436d40) reads the
+  first number into the high part and the second number into the low
+  part. Thus each load and save of `funcs.pre` swaps the two parts.
+* `DeletePreset` (0x4373f0) moves the presets after the removed one down
+  by one, but it copies one entry too many. It reads the entry after the
+  last preset. When the list is full (1024 presets), this entry is
+  outside the list.
+* `EditFuncPresetDlgProc` (0x437440), the OK button: `GetDlgItemText`
+  reads up to 64 characters of the control register into a buffer of 32
+  characters. A long name writes past the end of the preset.
+
+### The functions of a model (`oedmodel.cpp`)
+
+* `model_AddMaterial` (0x420a00) adds a material and then increments the
+  count of the materials. After that, it sets the defaults (the rate of
+  `rgbgen` and `alphagen` is 1, the reflect color is white) on the
+  material at the new count. Thus the defaults go to the next empty
+  material, not to the material that it added. The new material keeps
+  the rate 0 and the reflect color black.
+* `TexFrame` (0x41fb40) does not set the u and v gradients of an axis
+  when the triangle has no area in that axis. These values are then not
+  initialized.
+
+### The .3da file (`oed3da.cpp`)
+
+* `Read3da` (0x425730) closes the file, and then, if all the sections
+  end, it closes the file a second time.
+* `Read3da` (0x425730) writes 0 at the end of line of each line that it
+  reads (`*strchr(line, '\n') = 0`). A line without an end of line (the
+  last line of the file, or a line of more than 699 characters) makes
+  `strchr` give 0, and the reader writes to address 0.
+* `Read3da` (0x425730) reads the keys `default_texture` and
+  `alpha_texture` into the same field (the alpha texture).
+* `Write3da` (0x421120) writes the number of the part animations as the
+  number of the `ambientlight` and `directlight` sections. The reader
+  does not use the number.
+
+### The mesh files (`oedase.cpp`)
+
+* `ReadAsc` (0x428640) does not close the file when the file has no
+  mesh object (it returns 3).
+* `AscReadObject` (0x427dd0), the `Smoothing:` line of a face: for each
+  smoothing group, the reader uses token 1. Thus a face gets only the
+  first group of its list.
+* `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
+  (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
+  line writes to address 0.
+
+### The start of the editor (`oedstart.cpp`)
+
+* `InitEditor` (0x4365d0) gets the DC of the main window with `GetDC`,
+  but it frees the DC with `DeleteDC`, not with `ReleaseDC`.
+* `InitEditor` (0x4365d0) makes the folder of the settings in the
+  application data of the user (`Novalogic\OED`). The modern build must
+  keep the settings next to the program.
