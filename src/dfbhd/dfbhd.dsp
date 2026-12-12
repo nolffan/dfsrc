@@ -308,6 +308,10 @@ SOURCE=.\blocks.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\netcfg.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\novaworld.cpp
 # End Source File
 # Begin Source File
@@ -879,6 +883,10 @@ SOURCE=.\connect.cpp
 
 SOURCE=.\que.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\mixc.c
 # End Source File
 # Begin Source File
 

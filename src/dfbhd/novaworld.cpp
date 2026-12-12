@@ -11,6 +11,7 @@
 #include <string.h>
 #include "world.h"
 #include "gateapi.h"
+#include "dfsrc_net.h"
 
 extern "C" {
 void ReverseBytes(char *p, int n);
@@ -71,7 +72,17 @@ struct NWGATE {
     char metlabel[0x20];                        // +0x170, "METLABEL"
     unsigned long addr;                         // +0x190, the address of metaddr
 };
+#ifdef DFSRC_MODERN
+// One structure, as in retail: serverlog.cpp's g_StatusLobby .. g_StatusAddr
+// are its fields (dfsrc_net.h).
+NWGATE g_NwGate;                                             // 0x9ddb10
+extern "C" char *DfsrcNwGate(void)
+{
+    return (char *)&g_NwGate;
+}
+#else
 extern NWGATE g_NwGate;                                      // 0x9ddb10 (not defined yet)
+#endif
 struct OPTIONS;
 extern "C++" OPTIONS g_Options;
 #define g_HostPassword ((char *)((char *)&g_Options + 0x1e8)) // g_Options+0x1e8; 0xa343a0
@@ -390,6 +401,10 @@ void LoadNwConfig(void)
     char out[0x800];
     char buf[0x2000];
 
+#ifdef DFSRC_MODERN
+    // network.cfg can give the NovaWorld gate (else the master server)
+    DfsrcNetLoad(g_NwCfgServer, sizeof(g_NwCfgServer), &g_NwCfgPort);
+#endif
     src = g_FileSource;
     g_MultiPlayer = 0;
     file_SetDiskFirst(1);

@@ -38,6 +38,12 @@ for name in "$@"; do
     echo "=== $name"
     git merge --no-ff --no-commit "$b" > "$log" 2>&1
     u=$(git diff --name-only --diff-filter=U)
+    # the evidence and the hashes of the score are made again below
+    # (make progress-update): keep master's copy
+    for f in $(echo "$u" | grep -E '^progress/(evidence\.json|hashes/)'); do
+        git checkout --ours -- "$f" && git add -- "$f"
+    done
+    u=$(git diff --name-only --diff-filter=U)
     if [ -n "$u" ]; then
         if [ -n "$(echo "$u" | grep -v '^docs/')" ]; then
             echo "STOP: $name: conflicts outside docs/: $(echo $u)"; git merge --abort; exit 1

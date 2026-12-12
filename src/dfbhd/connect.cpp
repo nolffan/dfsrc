@@ -8,6 +8,7 @@
 #include <string.h>
 #include <windows.h>
 #include "netlib.h"
+#include "dfsrc_net.h"
 
 void *g_ConnectData;                                         // 0xee0458
 int g_ConnectDataSize;                                       // 0xee045c
@@ -590,9 +591,19 @@ void connect_EnumThread(void *arg)
     connect_SendEnum(g_NetSock.localaddr);
     for (h = g_NetHosts; h; h = h->next)
         connect_SendEnum(h->addr);
+#ifdef DFSRC_MODERN
+    // the search for "LAN IP" games (the broadcast) also asks the servers
+    // of network.cfg and of the list of the master server
+    if (g_NetSock.direct)
+        DfsrcNetEnum(1);
+#endif
     while (!g_NetSock.stopenum) {
         while (socket_Pending()) {
             socket_Receive(g_NetSock.sysbuffer, g_NetSock.buffersize, &from, (unsigned short *)&port, &size);
+#ifdef DFSRC_MODERN
+            if (from && DfsrcNetHandle(g_NetSock.sysbuffer, size, from, port))
+                continue;
+#endif
             if (from)
                 connect_HandleEnumReply(from, port);
         }
@@ -602,6 +613,10 @@ void connect_EnumThread(void *arg)
             connect_SendEnum(g_NetSock.localaddr);
             for (h = g_NetHosts; h; h = h->next)
                 connect_SendEnum(h->addr);
+#ifdef DFSRC_MODERN
+            if (g_NetSock.direct)
+                DfsrcNetEnum(0);
+#endif
         }
         Sleep(20);
         connect_ListSessions();

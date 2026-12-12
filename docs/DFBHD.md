@@ -100,6 +100,19 @@ into `g_MnuScaleY`, the next common in our link, and each image of the
 menus had a height of 0: the screen stayed black. With 0x21 ints the
 main menu is the same as retail's, pixel for pixel.
 
+A second fix: the table of the material colours (`matcolor.h`). The
+stages of the models name the colours 0..10 by index (`SetStageLight`,
+`mdtcache.cpp`), but our `g_MatColorTab` had only the colours 0..4. In
+retail the entries 5..10 are the next globals: 0xb80810, the ambient
+colour 0xb80820 and `g_Material` 0xb80830. `MakeStageDesc` (`gpm.cpp`)
+gives the colour 10 (the emissive colour of `g_Material`) to
+`D3DRS_AMBIENT`, and the colour 6 to the emissive colour. Our link read
+other globals there, thus the ambient light of the models was black: the
+houses, the vehicles and the weapon of the player were too dark. Now
+`g_MatColorBlock` holds the 11 colours in retail's order. To find this,
+a trace of the Direct3D calls (`WINEDEBUG=trace+d3d8`) of retail and of
+our build was compared: retail set `D3DRS_AMBIENT` to 0xffffff, ours to 0.
+
 ## Facts of VC6 that decide the layout
 
 These were proven on this project's binaries. Use them when you write a
@@ -4626,6 +4639,14 @@ New headers, one owner each:
 | `nlib.h` (C, `extern "C"` guards) | P12 | the C library: memory, files, PFF, text, config, input, window, audio, menu primitives, tokens |
 | `glib.h`, `netlib.h`, `gateapi.h` | P13 | GLib2, the network library, the browser interface |
 
+## Multiplayer
+
+`docs/MULTIPLAYER.md` gives how the network play works: the UDP socket of
+the network library, its datagrams and messages, the session types "LAN
+IP" and "NovaWorld" (the gate, the reports, the lobby of the in-game
+browser), and what the modern build adds (`network.cfg`,
+`tools/dfmaster.py`).
+
 ## The libraries after D3DX (0x5a89a0..0x5c1c1f)
 
 The link put three groups of code after `d3dx8.lib`:
@@ -4718,7 +4739,8 @@ retail address.
 
 ### How the mixer works
 
-These are the facts for the C replacement of the modern build.
+These are the facts for the C replacement of the modern build
+(`src/dfbhd/mixc.c`, docs/MODERN.md, "The sound mixer").
 
 * The mixer has 24 channels. It mixes at 22050 Hz: the byte at 0x60d9f8
   is a shift of 1, and `g_DsRate` is 44100 >> 1. `g_DsBlockAlign` is
