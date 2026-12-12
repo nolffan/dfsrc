@@ -327,6 +327,22 @@ file.
   functions of the same file that do almost the same thing: their source
   form is often the answer (`farp.cpp` `FarpBays`, 0x447f20, has the form
   of `FarpBays1` and `FarpBays5`).
+  The twin can be in another file. To find it, compare the mnemonics of
+  the retail near function with those of all identical retail functions
+  of about the same size (a ratio of 0.8 or more). This found the forms
+  of `str_Hex` 0x567c70 (`sysinfo.cpp` `HexNumber`: `return v` in the
+  loop, then VC6 pushes ebx at the entry), `net_StrCopy` 0x5bfb40
+  (`mutex.cpp` `StrCopy`: `if (!src) { *dst = 0; return; }`) and
+  `SpawnPointEffectsN` 0x55d020 (`SpawnPointEffects`).
+* A pointer that retail makes after the test of a loop and keeps in a
+  dead parameter slot (`mov 0x18(%ebp),%ecx; mov %ecx,0x14(%ebp)` after
+  the `jle` of the loop) is the strength-reduced form of an index: the
+  source writes `out[count] = e`, not a pointer local `o = out; *o = e;
+  o++` (`ptlfiles.cpp` `SpawnPointEffectsN` 0x55d020).
+* `for (more = A && B; more; more = A && B) { }` with a flag also made
+  `cfg_CountKeys` 0x565320 and `cfg_ReadKeys` 0x565470 identical: `if (A
+  && B) do { } while (A && B);` gives the same code, but pushes esi and
+  edi after the first tests.
 
 * The order of the cases in the source sets the order of the code of a
   `switch`, not the order of the jump table: retail's order (cases 2, 3,

@@ -4524,6 +4524,7 @@ C	dfbhd.exe	0055cea0	11	ptlfiles.obj:_ParticlesLost	2+4,7+4	387c8760b6ee1ccc27fc
 C	dfbhd.exe	0055ceb0	11	ptlfiles.obj:_FreeParticleTextures	2+4,7+4	387c8760b6ee1ccc27fcefa19c8c3b1e47bacc4d84a661019f7591d6e9668a74
 C	dfbhd.exe	0055cec0	11	ptlfiles.obj:_ParticlesRestore	2+4,7+4	387c8760b6ee1ccc27fcefa19c8c3b1e47bacc4d84a661019f7591d6e9668a74
 C	dfbhd.exe	0055ced0	330	ptlfiles.obj:_SpawnPointEffects	70+4,117+4,156+4,177+4,217+4,249+4,270+4	ed2a1ac924a63668f25fa4f0b5465a43125b0f45bd22e42538dbc56528dc73c1
+C	dfbhd.exe	0055d020	360	ptlfiles.obj:_SpawnPointEffectsN	76+4,123+4,162+4,183+4,223+4,255+4,276+4	c8f4b1c724df2c002f6b671e6464c880c8a8815e95859c11e826ef1ce73ca86a
 C	dfbhd.exe	0055d190	13	ptlfiles.obj:_StopEffect2	7+4	335eabc521ee75e310b387b9a3c8f286b54701b327955b0befef345664a706f6
 C	dfbhd.exe	0055d1a0	13	ptlfiles.obj:_FreeEffect	7+4	335eabc521ee75e310b387b9a3c8f286b54701b327955b0befef345664a706f6
 C	dfbhd.exe	0055d1b0	96	ptlfiles.obj:_StopNamedEffects	5+4,13+4,28+4,34+4,57+4,71+4,77+4,83+4	a6faff9c5f2e029d95bdf5efab6d40fcc8f2da848251438e0fb166f16ba0dd2f
@@ -4748,6 +4749,8 @@ C	dfbhd.exe	005650b0	30	textmgr.obj:_text_Entry	-	be9523c7f2ea86869d33eb160809b5
 C	dfbhd.exe	005650d0	61	textmgr.obj:_text_LabelName	-	dffb592b5f05e60c6ee55624559665a7c38bf9a600f9bf9286ed4676fda0730f
 C	dfbhd.exe	00565110	13	textmgr.obj:_text_Count	-	1eddacad1afa35284eb49ce1261e02003e47f66c075e5448b1ca792dc06c3be6
 C	dfbhd.exe	00565120	218	textmgr.obj:_text_Find	47+4,137+4	1de7864ced2e9db9dc4016a8f9969fb01fc21fbd611e759a0f20e8f34d289582
+C	dfbhd.exe	00565320	332	config.obj:_cfg_CountKeys	52+4,58+4,93+4,99+4,301+4,307+4	3d934311bd8c7d6222854d256ea365b7925c7aea205c12e5aa61b33fcf8c7419
+C	dfbhd.exe	00565470	388	config.obj:_cfg_ReadKeys	56+4,62+4,97+4,103+4,356+4,362+4	7cae680ab6a5c51efd9850192ae0d750c279ea517cc3b39c7a44a6b75580599d
 C	dfbhd.exe	00565600	63	config.obj:_cfg_CompareLabels	-	a4e4fba5392f55e80c5965f712ec8e93bf992e0fcd7af75fb564be4f16388cbb
 C	dfbhd.exe	00565640	417	config.obj:_cfg_ReadLabels	45+4,51+4,126+4,132+4,210+4,216+4,293+4,375+4,391+4,400+4	1e05c686fa47cec3bda4be5b9ed471d6752287da26bfe6181a14ceb6997c14cb
 C	dfbhd.exe	005657f0	362	config.obj:_cfg_CountValues	69+4,75+4,114+4,125+4,151+4,171+4,227+4,252+4,265+4	c4c07cf4a1c474f251e172299fd67d2c908733cc8083c8c160fd3a39028986dd
@@ -4783,6 +4786,7 @@ C	dfbhd.exe	005679c0	180	sysmgr.obj:_map_LoadText	12+4,31+4,52+4,77+4,92+4,108+4
 C	dfbhd.exe	00567a80	202	sysmgr.obj:_str_Set	120+4,185+4	03be1f0dbf0b824f4133966c42f89a4a591c9fa992bc40b538b4994ef764a31b
 C	dfbhd.exe	00567b50	133	sysmgr.obj:_str_ReadLine	-	c5967df66ebd39363e2871766cafe530f6d5ac831462f9ea803401236bd169a9
 C	dfbhd.exe	00567be0	141	sysmgr.obj:_str_Split	-	5d49c4fcb221a25ee1c5f483789397ad8af4d8e2d0b845e4402ec843288e868e
+C	dfbhd.exe	00567c70	240	sysmgr.obj:_str_Hex	28+4,41+4,55+4,99+4,112+4,126+4,160+4,172+4,187+4	e44eeb96c803d1d5c9c5cb43cd64a37be418168df93387415aa7ee7a98c721d8
 C	dfbhd.exe	005681a0	190	sysmgr.obj:_map_SetFile	116+4,173+4	69a3312cf2549d58fea4a08c08281ed8acdedc1b289e6fbd4511adcf0e42fdba
 C	dfbhd.exe	00568260	197	sysmgr.obj:_map_SetModule	123+4,180+4	fbb0e4cd7c761dc9e9c88a3ac52e40e583d0c27821d88fb4555c57a178d148e2
 C	dfbhd.exe	00568520	133	sysmgr.obj:_map_Remove	73+4,108+4,123+4	6ef900f89f759f3d5197b3724dba6105261c405d90e8d5b6cb37c22b0c6674ee
@@ -5524,6 +5528,7 @@ C	dfbhd.exe	005bfa70	31	netsock.obj:_netsock_FreeQueues	1+4,6+4,11+4,16+4,25+4	d
 C	dfbhd.exe	005bfa90	24	netsock.obj:_netsock_StopQueues	1+4,7+4,17+4	f12771c55337f22c6777ee408e50bb09fa00d6519b3860b872df759e4f4ff190
 C	dfbhd.exe	005bfab0	53	netsock.obj:_netsock_InitQueues	1+4,8+4,13+4,18+4,23+4,28+4,33+4,41+4,46+4	4ecc0e9e442a0e3a004904a1ee9896d6a7d412dc3cd9ae281887482fdf129fac
 C	dfbhd.exe	005bfaf0	79	netsock.obj:_netsock_ServicePlayers	2+4,7+4,14+4,60+4	1d4a9fd81b73cb6e8f5566c40ce37d555ad75cb8d927c11d0465dd84bc59c73b
+C	dfbhd.exe	005bfb40	52	socket.obj:_net_StrCopy	-	4029ae34641b6016a068e7879c5bb23fb95c6cbcf529dfb3bcfc8c43925403db
 C	dfbhd.exe	005bfb80	58	socket.obj:_socket_GetSendBuf	5+4,39+4	be1ffe26ff8ebcf27c1921a2f893b89e2630fc67c1b4f5cfc07fef01544bfd41
 C	dfbhd.exe	005bfbc0	91	socket.obj:_socket_SetSendBuf	3+4,34+4,44+4,51+4,71+4,81+4	66240bb17995a540a756411db3d375bdf65aadfb1a760c32500f0cb66701b95f
 C	dfbhd.exe	005bfc20	58	socket.obj:_socket_GetRecvBuf	5+4,39+4	8ee3ca5bf066a3c81748af178d34379b85a548c36a99f599a14105c97d689272
@@ -8652,6 +8657,7 @@ C	dfbhdlc.exe	00558f80	11	ptlfiles.obj:_ParticlesLost	2+4,7+4	387c8760b6ee1ccc27
 C	dfbhdlc.exe	00558f90	11	ptlfiles.obj:_FreeParticleTextures	2+4,7+4	387c8760b6ee1ccc27fcefa19c8c3b1e47bacc4d84a661019f7591d6e9668a74
 C	dfbhdlc.exe	00558fa0	11	ptlfiles.obj:_ParticlesRestore	2+4,7+4	387c8760b6ee1ccc27fcefa19c8c3b1e47bacc4d84a661019f7591d6e9668a74
 C	dfbhdlc.exe	00558fb0	330	ptlfiles.obj:_SpawnPointEffects	70+4,117+4,156+4,177+4,217+4,249+4,270+4	ed2a1ac924a63668f25fa4f0b5465a43125b0f45bd22e42538dbc56528dc73c1
+C	dfbhdlc.exe	00559100	360	ptlfiles.obj:_SpawnPointEffectsN	76+4,123+4,162+4,183+4,223+4,255+4,276+4	c8f4b1c724df2c002f6b671e6464c880c8a8815e95859c11e826ef1ce73ca86a
 C	dfbhdlc.exe	00559270	13	ptlfiles.obj:_StopEffect2	7+4	335eabc521ee75e310b387b9a3c8f286b54701b327955b0befef345664a706f6
 C	dfbhdlc.exe	00559280	13	ptlfiles.obj:_FreeEffect	7+4	335eabc521ee75e310b387b9a3c8f286b54701b327955b0befef345664a706f6
 C	dfbhdlc.exe	00559290	96	ptlfiles.obj:_StopNamedEffects	5+4,13+4,28+4,34+4,57+4,71+4,77+4,83+4	a6faff9c5f2e029d95bdf5efab6d40fcc8f2da848251438e0fb166f16ba0dd2f
@@ -8876,6 +8882,8 @@ C	dfbhdlc.exe	00561190	30	textmgr.obj:_text_Entry	-	be9523c7f2ea86869d33eb160809
 C	dfbhdlc.exe	005611b0	61	textmgr.obj:_text_LabelName	-	dffb592b5f05e60c6ee55624559665a7c38bf9a600f9bf9286ed4676fda0730f
 C	dfbhdlc.exe	005611f0	13	textmgr.obj:_text_Count	-	1eddacad1afa35284eb49ce1261e02003e47f66c075e5448b1ca792dc06c3be6
 C	dfbhdlc.exe	00561200	218	textmgr.obj:_text_Find	47+4,137+4	1de7864ced2e9db9dc4016a8f9969fb01fc21fbd611e759a0f20e8f34d289582
+C	dfbhdlc.exe	00561400	332	config.obj:_cfg_CountKeys	52+4,58+4,93+4,99+4,301+4,307+4	3d934311bd8c7d6222854d256ea365b7925c7aea205c12e5aa61b33fcf8c7419
+C	dfbhdlc.exe	00561550	388	config.obj:_cfg_ReadKeys	56+4,62+4,97+4,103+4,356+4,362+4	7cae680ab6a5c51efd9850192ae0d750c279ea517cc3b39c7a44a6b75580599d
 C	dfbhdlc.exe	005616e0	63	config.obj:_cfg_CompareLabels	-	a4e4fba5392f55e80c5965f712ec8e93bf992e0fcd7af75fb564be4f16388cbb
 C	dfbhdlc.exe	00561720	417	config.obj:_cfg_ReadLabels	45+4,51+4,126+4,132+4,210+4,216+4,293+4,375+4,391+4,400+4	1e05c686fa47cec3bda4be5b9ed471d6752287da26bfe6181a14ceb6997c14cb
 C	dfbhdlc.exe	005618d0	362	config.obj:_cfg_CountValues	69+4,75+4,114+4,125+4,151+4,171+4,227+4,252+4,265+4	c4c07cf4a1c474f251e172299fd67d2c908733cc8083c8c160fd3a39028986dd
@@ -8911,6 +8919,7 @@ C	dfbhdlc.exe	00563aa0	180	sysmgr.obj:_map_LoadText	12+4,31+4,52+4,77+4,92+4,108
 C	dfbhdlc.exe	00563b60	202	sysmgr.obj:_str_Set	120+4,185+4	03be1f0dbf0b824f4133966c42f89a4a591c9fa992bc40b538b4994ef764a31b
 C	dfbhdlc.exe	00563c30	133	sysmgr.obj:_str_ReadLine	-	c5967df66ebd39363e2871766cafe530f6d5ac831462f9ea803401236bd169a9
 C	dfbhdlc.exe	00563cc0	141	sysmgr.obj:_str_Split	-	5d49c4fcb221a25ee1c5f483789397ad8af4d8e2d0b845e4402ec843288e868e
+C	dfbhdlc.exe	00563d50	240	sysmgr.obj:_str_Hex	28+4,41+4,55+4,99+4,112+4,126+4,160+4,172+4,187+4	e44eeb96c803d1d5c9c5cb43cd64a37be418168df93387415aa7ee7a98c721d8
 C	dfbhdlc.exe	00564280	190	sysmgr.obj:_map_SetFile	116+4,173+4	69a3312cf2549d58fea4a08c08281ed8acdedc1b289e6fbd4511adcf0e42fdba
 C	dfbhdlc.exe	00564340	197	sysmgr.obj:_map_SetModule	123+4,180+4	fbb0e4cd7c761dc9e9c88a3ac52e40e583d0c27821d88fb4555c57a178d148e2
 C	dfbhdlc.exe	00564600	133	sysmgr.obj:_map_Remove	73+4,108+4,123+4	6ef900f89f759f3d5197b3724dba6105261c405d90e8d5b6cb37c22b0c6674ee
@@ -9601,6 +9610,7 @@ C	dfbhdlc.exe	005b9b70	31	netsock.obj:_netsock_FreeQueues	1+4,6+4,11+4,16+4,25+4
 C	dfbhdlc.exe	005b9b90	24	netsock.obj:_netsock_StopQueues	1+4,7+4,17+4	f12771c55337f22c6777ee408e50bb09fa00d6519b3860b872df759e4f4ff190
 C	dfbhdlc.exe	005b9bb0	53	netsock.obj:_netsock_InitQueues	1+4,8+4,13+4,18+4,23+4,28+4,33+4,41+4,46+4	4ecc0e9e442a0e3a004904a1ee9896d6a7d412dc3cd9ae281887482fdf129fac
 C	dfbhdlc.exe	005b9bf0	79	netsock.obj:_netsock_ServicePlayers	2+4,7+4,14+4,60+4	1d4a9fd81b73cb6e8f5566c40ce37d555ad75cb8d927c11d0465dd84bc59c73b
+C	dfbhdlc.exe	005b9c40	52	socket.obj:_net_StrCopy	-	4029ae34641b6016a068e7879c5bb23fb95c6cbcf529dfb3bcfc8c43925403db
 C	dfbhdlc.exe	005b9c80	91	socket.obj:_gate_StrEqual	35+4,46+4	03a0c10901a1e22cfba635d5f2d6658acd358d2ca195c543dfcd439a579aa12e
 C	dfbhdlc.exe	005b9ce0	58	socket.obj:_socket_GetSendBuf	5+4,39+4	be1ffe26ff8ebcf27c1921a2f893b89e2630fc67c1b4f5cfc07fef01544bfd41
 C	dfbhdlc.exe	005b9d20	91	socket.obj:_socket_SetSendBuf	3+4,34+4,44+4,51+4,71+4,81+4	66240bb17995a540a756411db3d375bdf65aadfb1a760c32500f0cb66701b95f

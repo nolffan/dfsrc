@@ -107,19 +107,20 @@ unsigned long g_CrcTable[256] = {                            // 0x65e748
     0xbcb4666d, 0xb8757bda, 0xb5365d03, 0xb1f740b4,
 };
 
-// 0x5bfb40 (near: register allocation; retail pushes esi before the first
-// test and keeps dst in ecx, size in edx; tried: one guard around the body,
-// two returns, a for loop, /G6, /G5, /Ox and cl 8799): copies at most
-// size - 1 characters and a 0.
+// 0x5bfb40: copies at most size - 1 characters and a 0. The form of
+// StrCopy (mutex.cpp): a NULL src has its own store and return (one test
+// of src around the loop gives other registers and a late push of esi).
 void net_StrCopy(char *dst, const char *src, int size)
 {
     if (!dst || size < 1)
         return;
-    if (src) {
-        while (size > 1 && *src) {
-            *dst++ = *src++;
-            size--;
-        }
+    if (!src) {
+        *dst = 0;
+        return;
+    }
+    while (size > 1 && *src) {
+        *dst++ = *src++;
+        size--;
     }
     *dst = 0;
 }

@@ -205,14 +205,10 @@ int str_Split(char *s, char *out, char **argv)
     return n;
 }
 
-/* near: retail pushes ebx at the start, before the early return (ours
- * pushes it after the return). The read of the character as a short gives
- * retail's loads of *s from memory. A plain while loop pushes ebx first but
- * has no separate `return 0` (238 bytes: retail is that code with a copy of
- * the epilogue for an empty string). Tried: while with s++, s[0],
- * strlen(s) == 0, the early return before a while or a for loop, v = 0
- * after the test, `return v`, a goto to the end, if/else around the loop,
- * the test in an inline function. */
+/* The exit from the loop is `return v`, not `break`: then VC6 pushes ebx
+ * (the constant 1 of the ctype tests) at the entry, as retail does (the
+ * same as sysinfo.cpp HexNumber). The read of the character as a short
+ * gives retail's loads of *s from memory. */
 #pragma auto_inline(on)
 
 /* 0x567c70: the value of a hexadecimal number. */
@@ -225,7 +221,7 @@ unsigned int str_Hex(char *s)
         return 0;
     do {
         if (!isdigit(*s) && !(*s >= 'A' && *s <= 'F') && !(*s >= 'a' && *s <= 'f'))
-            break;
+            return v;
         if (isdigit(*s))
             v = v * 16 + *s - '0';
         else if (isupper(*s))
