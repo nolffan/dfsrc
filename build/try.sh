@@ -31,12 +31,16 @@ cd "$REPO"
 f=${1:?usage: build/try.sh [dfbhdmed/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
-proj=dfbhd; image=dfbhd.exe
+# dfbhdlc/<file>: the file of dfbhd compiled /D DFSRC_LC, against dfbhdlc.exe
+# (the game without the in-game browser; its addresses are not the ones of
+# the comments, so the fndiff lines are left out)
+proj=dfbhd; image=dfbhd.exe; lc=""
 case "$f" in *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe ;; esac
+case "$f" in *dfbhdlc/*) image=dfbhdlc.exe; lc=1 ;; esac
 f=${f##*/}
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
-out=out/try/$tag
+out=out/try/$tag${lc:+-lc}
 mkdir -p "$out"
 rule=$(grep -F ",src/$proj,.\\$f," .build/$proj.mk 2>/dev/null | head -1)
 [ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/$proj.mk (add it to src/$proj/$proj.dsp and run a build once, or check the name)" >&2; exit 2; }
@@ -50,6 +54,7 @@ m = re.search(r"\$\(CL\)\),(.*),wine-drives\)\)", r)
 fl = m.group(1) if m else ""
 fl = re.sub(r"\s/(YX|Yu\S*|Yc\S*|Fp\S+|Fo\S+)", "", " " + fl).strip()
 print(fl)' "$rule")
+[ -z "$lc" ] || flags="$flags /D DFSRC_LC"
 rm -f "$out/$base.obj"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "
@@ -60,6 +65,7 @@ cd /repo/src/$proj && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" 
 python3 -I ext/tools/exematch.py out/reference/$image "$out/$base.obj" > "$out/$base.match" 2>&1 || true
 grep -E '^ *MATCH' "$out/$base.match" | wc -l | xargs echo "identical:"
 grep -E '^ *(----|MISS|NOMATCH)' "$out/$base.match" | sed 's/^ *//' > "$out/$base.miss" || true
+if [ -n "$lc" ]; then cat "$out/$base.miss"; exit 0; fi
 # one fndiff line for each function that does not match and has an address
 TRY_PROJ=$proj TRY_IMAGE=$image python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
 import os, re, subprocess, sys

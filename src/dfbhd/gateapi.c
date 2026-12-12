@@ -43,6 +43,9 @@ int g_GateOptions[11];                  /* 0xf664e0 */
 
 #define GATE_ERR(e) { e, #e }
 
+/* DFSRC_LC: dfbhdlc.exe has the data of this file (the tables below), but
+   none of its code: socket.cpp has its copy of gate_StrEqual. */
+#ifndef DFSRC_LC
 /* 0x5b8cd0: the loop is while (1) with the test of size as the first
  * break (retail does not rotate it):
  * copies the first line of s (at most size - 1 characters) to
@@ -758,6 +761,7 @@ int gate_GetVar(char *reply, char *name, int type, void *out, int size)
     }
     return -1;
 }
+#endif /* DFSRC_LC */
 
 /* The CRC-32 (polynomial 0x04c11db7, MSB first) of the datagrams, as
    socket.cpp has it. */
@@ -889,6 +893,7 @@ char *g_GateUnknown = "???";            /* 0x65d9a0 (not used) */
 /* The multiplier of the generator of gate_Encode. */
 int g_GateMul = 0x4b05731;              /* 0x65dcac */
 
+#ifndef DFSRC_LC
 /* 0x5b9fa0: puts the name of the last Winsock error in g_szError. */
 void gate_SockError(void)
 {
@@ -1464,3 +1469,4 @@ void gate_Unlock(HANDLE h)
     if (h)
         ReleaseMutex(h);
 }
+#endif /* DFSRC_LC */

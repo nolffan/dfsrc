@@ -63,6 +63,7 @@ WORKSPACES := \
     src/TextTool/TextTool.dsw:TextTool \
     src/TrnGen/TrnGen.dsw:TrnGen \
     src/dfbhd/dfbhd.dsw:dfbhd \
+    src/dfbhdlc/dfbhdlc.dsw:dfbhdlc \
     src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
 
 # ---------------------------------------------------------------------------

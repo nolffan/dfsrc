@@ -1276,9 +1276,9 @@ void CheckCD(void)
     FILE *f;
     int size;
 
-#ifdef DFSRC_MODERN
+#if defined(DFSRC_MODERN) || defined(DFSRC_LC)
     /* No CD check: the files of the disc are in dfbhd\ beside the game
-     * (docs/MODERN.md). */
+     * (docs/MODERN.md). dfbhdlc.exe has no CD check either. */
     g_HaveCD = 1;
     return;
 #endif
