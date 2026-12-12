@@ -79,6 +79,7 @@ these files are ours. `oed.h` holds the shared types (`MATERIAL`,
 | `oedpmesh.cpp` | the reduction of a mesh by edge collapse (the lower levels of detail) |
 | `oedgame.cpp` | the link to the 3D code of the game: the start and the end of the renderer, the load of a `.3di` model, the draw of the primitives of the lights |
 | `oedprev.cpp` | the material of the preview in the material dialog: the textures and the blend mode for the renderer of the game |
+| `oedcad.cpp` | the CAD views: the projection of the front, top, side and perspective views, the clip and the draw of the lines, the grid, the objects, the points and the parts |
 | `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
 
 Rules for these files (cl 13.00, `/O2`):

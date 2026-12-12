@@ -6,6 +6,15 @@
 
 #include <windows.h>
 
+// A point or a direction (oedcad.cpp). The methods copy the vector to
+// the stack (vmag takes it by value), as retail does.
+class VEC3 {
+public:
+    float x, y, z;
+    void Normalize();                           // 0x40cba0
+    float Length();                             // 0x40cc40
+};
+
 // A function of time of a material ("mapfunc_u", "mapfunc_v", "alphagen";
 // the names are those of the .3da file).
 typedef struct FUNCGEN {
@@ -156,7 +165,7 @@ BOOL ComboSelectFlags(HWND hDlg, int id, DWORD flags); // 0x41ef30
 
 // An object of the model ("Objects (%i)").
 typedef struct OEDVERT {
-    char unknown00[0x0c];
+    VEC3 pos;                   // +0x00
     int bone0;                  // +0x0c, the objects the vertex is bound to
     int bone1;                  // +0x10
     char unknown14[0x30 - 0x14];
@@ -169,20 +178,71 @@ typedef struct OEDOBJECT {
     OEDVERT *verts;             // +0x34
     char unknown38[0x40 - 0x38];
     int npolys;                 // +0x40
-    char unknown44[0x54 - 0x44];
+    struct OEDPOLY *polys;      // +0x44
+    char unknown48[0x54 - 0x48];
 } OEDOBJECT;                    // 0x54 bytes
+
+// A triangle of an object.
+typedef struct OEDPOLY {
+    int mat;                    // +0x00, the material
+    char unknown04[4];
+    int selected;               // +0x08
+    int v[3];                   // +0x0c, the vertices
+    char unknown18[0x2c - 0x18];
+    int edge[3];                // +0x2c, 1: the edge v[i]-v[i+1] is shown
+    char unknown38[0x6c - 0x38];
+} OEDPOLY;                      // 0x6c bytes
+
+// The texture frame of a triangle (the model functions): the u and v
+// axes, the normal and the origin.
+typedef struct FRAME4 {
+    VEC3 x;  float xw;          // +0x00
+    VEC3 y;  float yw;          // +0x10
+    VEC3 z;  float zw;          // +0x20
+    VEC3 o;  float w;           // +0x30, w 0: no frame
+} FRAME4;
+FRAME4 *PolyFrame(struct OEDOBJECT *o, int poly);       // 0x41fef0
+void RotateFrame(FRAME4 *f, int yaw, int pitch);        // 0x41fa60
 
 // An attachment point or a center point of the model.
 typedef struct OEDPOINT {
     char name[32];              // +0x00
-    char unknown20[0x5c - 0x20];
+    VEC3 pos;                   // +0x20
+    VEC3 axis[3];               // +0x2c, of a center point
+    char unknown50[0x5c - 0x50];
 } OEDPOINT;                     // 0x5c bytes
+
+// An "up" point of the model ("UP", "UPL", "UPG", "UPS").
+typedef struct OEDUP {
+    char name[32];              // +0x00
+    VEC3 pos;                   // +0x20
+    char unknown2c[4];
+    int kind;                   // +0x30, 'L', 'G', 'S' or other
+    VEC3 axis[3];               // +0x34
+    char unknown58[0x64 - 0x58];
+} OEDUP;                        // 0x64 bytes
+
+// A sphere of the model (two radii).
+typedef struct OEDSPHERE {
+    char name[32];              // +0x00
+    VEC3 pos;                   // +0x20
+    char unknown2c[0x3c - 0x2c];
+    float radius1;              // +0x3c
+    float radius2;              // +0x40
+    char unknown44[0xac - 0x44];
+} OEDSPHERE;                    // 0xac bytes
 
 // A part of the model (the third kind of layer).
 typedef struct OEDPART {
     char name[32];              // +0x00
     DWORD flags;                // +0x20, 1: shown as "!name"
-    char unknown24[0x284 - 0x24];
+    int type;                   // +0x24, 0: none
+    int object;                 // +0x28, the object of the part
+    char unknown2c[0x74 - 0x2c];
+    OEDVERT *verts;             // +0x74
+    int npolys;                 // +0x78
+    struct OEDPOLY *polys;      // +0x7c
+    char unknown80[0x284 - 0x80];
 } OEDPART;                      // 0x284 bytes
 
 // A model of the editor (one of g_Models).
@@ -204,7 +264,11 @@ typedef struct MODEL {
     char unknown1e17ac[4];
     int nparts;                 // +0x1e17b0
     OEDPART *parts;             // +0x1e17b4
-    char unknown1e17b8[0x1e17d0 - 0x1e17b8];
+    int nups;                   // +0x1e17b8
+    OEDUP *ups;                 // +0x1e17bc
+    int nspheres;               // +0x1e17c0
+    OEDSPHERE *spheres;         // +0x1e17c4
+    char unknown1e17c8[0x1e17d0 - 0x1e17c8];
     int pmenable;               // +0x1e17d0, pm_enable
     int pmpolythresh;           // +0x1e17d4, pm_polythresh
     int fakeskinz;              // +0x1e17d8, fakeskin_z
@@ -218,6 +282,7 @@ typedef char MODEL_SIZE_CHECK[sizeof(MODEL) == 0x1eb2ac ? 1 : -1];
 extern int g_CurModel;                          // 0x14d5cc8
 extern MODEL g_Models[];                        // 0x14d5cd8
 extern HWND g_hViewWnd;                         // 0x10fe2ec
+
 
 // oedlayer.cpp
 #define LAYER_OBJECTS   0
