@@ -50,6 +50,8 @@ extern "C" void MatrixColumn0(MATRIX *m, VECTOR *v);               // 0x41f150 (
 extern "C" void MatrixColumn2(MATRIX *m, VECTOR *v);               // 0x41f180 (fixmath.cpp)
 extern "C" void MatrixColumn1(MATRIX *m, VECTOR *v);               // 0x41f1b0 (fixmath.cpp)
 
+PLACE g_RenderPlace;                            // 0x4de51c, the place of the model in the view
+void *g_RenderPlaceObj;                         // 0x4de534
 int g_PickA;                                    // 0x4de538, the drag of the mouse (1..4)
 int g_MouseX;                                   // 0x4de53c
 int g_MouseY;                                   // 0x4de540
@@ -586,3 +588,257 @@ HWND CreatePage(int left, int top, int right, int bottom)
     return CreateWindowEx(WS_EX_CLIENTEDGE, "PageWindow", NULL, WS_CHILD | WS_VISIBLE, left, top,
         right - left + 1, bottom - top + 1, g_hFrameWnd, NULL, g_hInstance, NULL);
 }
+
+// The camera of the rendered view (0x4df5c0; 0x414500 sets it up).
+struct RCAMERA {
+    char unknown000[0x24];
+    int x0, y0, x1, y1;         // +0x024, the viewport
+    char unknown034[0x10c - 0x34];
+    MATRIX world;               // +0x10c
+    float view[16];             // +0x14c, a D3DXMATRIX
+    int unknown18c;             // +0x18c
+    int size;                   // +0x190, 16.16: the size of the model on the screen
+};
+
+// The definition of the view that 0x414500 takes.
+struct RVIEW {
+    int unknown00;
+    PLACE eye;                  // +0x04
+    int width, height;          // +0x1c
+    int x0, y0, x1, y1;         // +0x24
+    int unknown34[2];
+    int fov;                    // +0x3c, 16.16 degrees
+};
+
+// The model of the 3DI file that the view shows (RenderLoad3di).
+struct ROBJ3DI {
+    char unknown00[0x20];
+    int loddist[4];             // +0x20, the sizes of the levels of detail
+    char unknown30[0x30];
+    int radius;                 // +0x60, 16.16
+    char unknown64[0x2c];
+    void *lods[4];              // +0x90
+};
+
+#pragma auto_inline(on)
+
+// The direction of the sun of the view (with a constructor).
+struct SUNDIR {
+    float x, y, z;
+    SUNDIR(float a, float b, float c) { x = a; y = b; z = c; }
+};
+
+extern RCAMERA g_RenderCam;                     // 0x4df5c0 (oedinfo.cpp)
+extern float g_RenderSpin;                      // 0x4df5a0
+extern int g_RenderFps;                         // 0x4df5a4
+extern DWORD g_RenderFpsTime;                   // 0x4df5a8
+extern int g_RenderFrames;                      // 0x4df5ac
+extern int g_RenderNoStats;                     // 0x4df74c
+extern void *g_RenderObj;                       // 0x4de408 (oedrender.cpp)
+extern int g_BgColor[3];                        // 0x4bef10 (oedmain.cpp)
+extern int g_FogEnable;                         // 0x4bef54 (oedmain.cpp)
+extern int g_LoadTime;                          // 0x1cc3bfc (oedgame.cpp), here the texture memory
+extern BITMAPINFOHEADER g_DibInfo;              // 0x10fe3bc (oedstart.cpp)
+extern RGBQUAD g_DibColors[256];                // 0x10fe3e4 (oedstart.cpp)
+int CamSetView(RCAMERA *c, RVIEW *v);           // 0x414500
+int CamClip(RCAMERA *c, VECTOR *p, int radius); // 0x414950
+void PlaceToMatrix(MATRIX *m, PLACE *p);        // 0x416d90
+void DrawModelLod(void *lod, MATRIX *m);        // 0x412020 (oedrender.cpp)
+void SetRenderLights(void);                     // 0x411eb0 (oedrender.cpp)
+void RenderText(int x, int y, const char *text);        // 0x4120c0 (oedrender.cpp)
+void RenderTextRight(int x, int y, const char *text);   // 0x412140 (oedrender.cpp)
+void RenderHookA(void);                         // 0x411c20 (oeddlg.cpp, empty)
+void RenderHookB(void);                         // 0x411c20 (oeddlg.cpp, empty)
+void RenderHalos(void);                         // 0x439b90 (oedgame.cpp)
+int GetShaderLevel(void);                       // 0x42ce50 (gpm.cpp)
+struct GColor {
+    unsigned long color;
+    GColor(unsigned long c) { color = c; }
+};
+void Ghw_SetClearColor(GColor c);               // 0x47bf10 (glib.cpp)
+void Ghw_SetBackColor(GColor c);                // 0x47bf00 (glib.cpp)
+void Ghw_Clear(RECT *r, int flags);             // 0x47bfc0 (glib.cpp)
+int Ghw_BeginScene();                           // 0x47c690 (glib.cpp)
+int Ghw_EndScene();                             // 0x47baa0 (glib.cpp)
+int Ghw_Present();                              // 0x47c6e0 (glib.cpp)
+extern "C" {
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);           // 0x41f900 (fixmath.cpp)
+void SetGameFog(float start, float end, int mode);                 // 0x4174a0 (texcache.cpp)
+void ResetBlendMode(void);                                         // 0x417360 (gsys.cpp)
+void Unknown4fd330(void);                                          // 0x417ee0 (mdtcache.cpp)
+void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);            // 0x417420 (texcache.cpp)
+void SetViewMatrix(void *m, float fov);                            // 0x41a9c0 (texcache.cpp)
+void SetAllLights(void);                                           // 0x41e180 (lights.cpp)
+void SetBoxLights(VECTOR *min, VECTOR *max);                       // 0x41e1d0 (lights.cpp)
+void SetUnknownb7a03c(int v);                                      // 0x417fe0 (mdtcache.cpp)
+void SaveGClip(void);                                              // 0x417380 (gsys.cpp)
+void GetGClip(int *x, int *y, int *z);                             // 0x4173d0 (gsys.cpp)
+}
+
+float g_RenderSpin;                             // 0x4df5a0, the angle of the sun
+int g_RenderFps;                                // 0x4df5a4
+DWORD g_RenderFpsTime;                          // 0x4df5a8
+int g_RenderFrames;                             // 0x4df5ac
+RCAMERA g_RenderCam;                            // 0x4df5c0
+int g_RenderNoStats;                            // 0x4df74c, 1: no counts in the view
+
+#pragma optimize("p", on)
+
+// 0x413e00: draws the rendered view: the camera from the angles and the
+// zoom of the view (or the light), the level of detail of the size on
+// the screen, the floor, the model, and the counts.
+void RenderFrame(HWND hwnd)
+{
+    static SUNDIR s_Sun(-0.7071068f, -0.7071068f, -0.7071068f);
+    struct {
+        float floor[6];         // the plane of the floor (not used)
+        RVIEW view;
+    } v;
+    VECTOR p, lo, hi;
+    MATRIX m;
+    union {
+        DWORD d;
+        BYTE b[4];
+    } col;
+    char text[80];
+    ROBJ3DI *obj;
+    void *lod;
+    float dist, fx, fy, fz;
+    int polys, verts, strips;
+    DWORD t;
+
+    g_RenderFrames++;
+    if (g_RenderFrames >= 40) {
+        t = GetTickCount();
+        if ((int)(t - g_RenderFpsTime) > 500) {
+            g_RenderFps = g_RenderFrames * 1000 / (int)(t - g_RenderFpsTime);
+            g_RenderFrames = 0;
+            g_RenderFpsTime = GetTickCount();
+        }
+    }
+    v.floor[0] = 0;
+    v.floor[1] = 1.0f;
+    v.floor[2] = 0;
+    v.floor[3] = 0;
+    v.floor[4] = (float)-((ROBJ3DI *)g_RenderObj)->radius * (1.0f / 65536.0f);
+    v.floor[5] = 0;
+    if (g_LightStyle == 3) {
+        v.view.eye = *(PLACE *)g_LightVec;
+    } else {
+        dist = (100.0f / g_ViewZoom + 0.1f) * 65536.0f;
+        fx = (float)(cos(g_ViewPitch) * cos(g_ViewYaw));
+        fy = (float)(cos(g_ViewPitch) * sin(g_ViewYaw));
+        fz = (float)sin(g_ViewPitch);
+        v.view.eye.pos.x = (int)(fx * dist);
+        v.view.eye.pos.y = (int)(fy * dist);
+        v.view.eye.pos.z = (int)(fz * dist);
+        v.view.eye.angle.x = (int)((g_ViewYaw + 3.14159265) * 0.5 / 3.1415926539 * 65535.0) << 16;
+        v.view.eye.angle.y = (int)(-g_ViewPitch * 0.5 / 3.1415926539 * 65535.0) << 16;
+        v.view.eye.angle.z = 0;
+    }
+    v.view.width = g_DibInfo.biWidth;
+    v.view.height = abs(g_DibInfo.biHeight);
+    v.view.x0 = 16;
+    v.view.y0 = 16;
+    v.view.x1 = v.view.width - 16;
+    v.view.y1 = v.view.height - 16;
+    v.view.fov = 90 << 16;
+    CamSetView(&g_RenderCam, &v.view);
+    g_RenderSpin += 0.002f;
+    s_Sun.x = (float)sin(g_RenderSpin);
+    s_Sun.z = (float)cos(g_RenderSpin);
+    g_RenderPlace.pos.x = (int)(g_Center[0] * -65536.0f);
+    g_RenderPlace.pos.y = (int)(g_Center[1] * 65536.0f);
+    g_RenderPlace.pos.z = (int)(g_Center[2] * -65536.0f);
+    g_RenderPlace.angle.x = (int)(g_Render14d57b4 * 0.5 / 3.1415926539 * 65535.0) << 16;
+    g_RenderPlace.angle.y = (int)(g_Render14d57b8 * 0.5 / 3.1415926539 * 65535.0) << 16;
+    g_RenderPlace.angle.z = 0;
+    g_RenderPlaceObj = g_RenderObj;
+    TransformPoint(&g_RenderCam.world, &g_RenderPlace.pos, &p);
+    CamClip(&g_RenderCam, &p, ((ROBJ3DI *)g_RenderObj)->radius);
+    obj = (ROBJ3DI *)g_RenderObj;
+    if (g_RenderCam.size > obj->loddist[0])
+        lod = obj->lods[0];
+    else if (g_RenderCam.size > obj->loddist[1])
+        lod = obj->lods[1];
+    else if (g_RenderCam.size > obj->loddist[2])
+        lod = obj->lods[2];
+    else if (g_RenderCam.size > obj->loddist[3])
+        lod = obj->lods[3];
+    else
+        lod = obj->lods[0];
+    if (!lod)
+        return;
+    RenderHookA();
+    col.b[2] = (BYTE)g_BgColor[0];
+    col.b[1] = (BYTE)g_BgColor[1];
+    col.b[0] = (BYTE)g_BgColor[2];
+    Ghw_SetClearColor(GColor(col.d));
+    Ghw_SetBackColor(GColor(col.d));
+    if (g_FogEnable)
+        SetGameFog(0.2f, 500.0f, 0);
+    else
+        SetGameFog(1023.0f, 1024.0f, 0);
+    Ghw_Clear(NULL, 3);
+    Ghw_BeginScene();
+    ResetBlendMode();
+    Unknown4fd330();
+    SetViewport3D(g_RenderCam.x0, g_RenderCam.y0, g_RenderCam.x1 - g_RenderCam.x0,
+                  g_RenderCam.y1 - g_RenderCam.y0);
+    SetViewMatrix(g_RenderCam.view, 65.0f);
+    SetRenderLights();
+    SetAllLights();
+    lo.x = lo.y = lo.z = -100 << 16;
+    hi.x = hi.y = hi.z = 100 << 16;
+    SetBoxLights(&lo, &hi);
+    SetViewMatrix(g_RenderCam.view, 65.0f);
+    SetUnknownb7a03c(0);
+    SetRenderLights();
+    PlaceToMatrix(&m, &g_RenderPlace);
+    RenderHookA();
+    DrawModelLod(lod, &m);
+    RenderHookB();
+    RenderHalos();
+    SaveGClip();
+    if (g_RenderNoStats != 1) {
+        // the text of the memory is lost: the size replaces it (retail)
+        sprintf(text, "Texture Mem: %ld k", g_LoadTime >> 10);
+        sprintf(text, "Size: %i", ((short *)&g_RenderCam.size)[1]);
+        RenderText(0x20, 0x30, text);
+        GetGClip(&polys, &verts, &strips);
+        sprintf(text, "Polys: %i", polys);
+        RenderText(0x20, 0x40, text);
+        sprintf(text, "Verts: %i", verts);
+        RenderText(0x20, 0x50, text);
+        sprintf(text, "Strips: %i", strips);
+        RenderText(0x20, 0x60, text);
+    }
+    sprintf(text, "FPS: %i", g_RenderFps);
+    RenderText(0x20, 0x78, text);
+    sprintf(text, "%ix%i", abs(g_DibInfo.biWidth), abs(g_DibInfo.biHeight));
+    RenderTextRight(g_RenderCam.x1 - 0x20, 0x20, text);
+    switch (GetShaderLevel()) {
+    case -1:
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x40, "Err");
+        break;
+    case 0:
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x40, "HW T&L : NO");
+        break;
+    case 1:
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x40, "HW T&L : YES");
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x50, "Shaders : NO");
+        break;
+    case 2:
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x40, "HW T&L : YES");
+        RenderTextRight(g_RenderCam.x1 - 0x20, 0x50, "Shaders : YES");
+        break;
+    }
+    g_DibColors[0].rgbRed = (BYTE)g_BgColor[0];
+    g_DibColors[0].rgbGreen = (BYTE)g_BgColor[1];
+    g_DibColors[0].rgbBlue = (BYTE)g_BgColor[2];
+    Ghw_EndScene();
+    Ghw_Present();
+}
+
+#pragma auto_inline(off)
+#pragma optimize("", on)

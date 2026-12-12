@@ -698,6 +698,14 @@ void SetSceneLights(SCENELIGHTS *l)
                                 g_SkyConst[2] - g_SceneLights.ambient.b);
 }
 
+// 0x41bb10: SetSceneLights after the device is got (the device is not
+// used).
+extern "C" void SetSceneLightsDev(SCENELIGHTS *l)
+{
+    Ghw_GetDevice();
+    SetSceneLights(l);
+}
+
 extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8, the inverse of the view
 extern "C" {

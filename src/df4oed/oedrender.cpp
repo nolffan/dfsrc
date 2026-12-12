@@ -1,7 +1,7 @@
 // oedrender.cpp -- the object editor: the rendered view. The editor
 // writes the models to temprend.3di and loads that file with the 3D
 // code of the game.
-// Reconstructed for dfsrc from df4oed.exe (0x4120c0..). The name of the
+// Reconstructed for dfsrc from df4oed.exe (0x411eb0..). The name of the
 // file is ours.
 
 #include <stdio.h>
@@ -9,6 +9,7 @@
 #include <string.h>
 #include <windows.h>
 #include "oed.h"
+#include "vecmath.h"
 
 #pragma auto_inline(off)
 
@@ -48,6 +49,95 @@ void *g_RenderFont;                             // 0x4de40c
 GMaterial *g_RenderMat;                         // 0x4de410
 char g_Render3diName[256];                      // 0x4de418
 GMaterial *g_RenderFloorMat;                    // 0x4de518, the two floors
+
+// The lights of the scene (SCENELIGHTS of texcache.cpp, 0x60 bytes).
+struct RLIGHTS {
+    int sun;                    // +0x00
+    float suncolor[4];          // +0x04
+    int light2;                 // +0x14
+    float color2[4];            // +0x18
+    float ambient[4];           // +0x28
+    float sky[4];               // +0x38
+    float ground[4];            // +0x48
+    float hemi;                 // +0x58
+    int nolight;                // +0x5c
+};
+
+extern int g_SkyColor[3];                       // 0x4bef1c (oedmain.cpp)
+extern int g_GroundColor[3];                    // 0x4bef28 (oedmain.cpp)
+extern int g_Dir1Enable;                        // 0x4bef34 (oedmain.cpp)
+extern int g_Dir1Color[3];                      // 0x4bef38 (oedmain.cpp)
+extern int g_Dir2Enable;                        // 0x4bef44 (oedmain.cpp)
+extern int g_Dir2Color[3];                      // 0x4bef48 (oedmain.cpp)
+extern "C" void SetEmissive(DWORD color);               // 0x41ac10 (mdtcache.cpp)
+extern "C" void SetSceneLightsDev(RLIGHTS *l);          // 0x41bb10 (texcache.cpp)
+
+#pragma optimize("p", on)
+
+// 0x411eb0: the lights of the view from the colours of the light
+// dialog: the two directional lights, the sky and the ground.
+void SetRenderLights(void)
+{
+    RLIGHTS l;
+
+    SetEmissive(0x404040);
+    memset(&l, 0, sizeof(l));
+    l.suncolor[0] = (float)g_Dir1Color[0] * (1.0f / 255.0f);
+    l.sun = g_Dir1Enable;
+    l.light2 = g_Dir2Enable;
+    l.suncolor[1] = (float)g_Dir1Color[1] * (1.0f / 255.0f);
+    l.hemi = 0.5f;
+    l.suncolor[2] = (float)g_Dir1Color[2] * (1.0f / 255.0f);
+    l.color2[0] = (float)g_Dir2Color[0] * (1.0f / 255.0f);
+    l.color2[1] = (float)g_Dir2Color[1] * (1.0f / 255.0f);
+    l.color2[2] = (float)g_Dir2Color[2] * (1.0f / 255.0f);
+    l.sky[0] = (float)g_SkyColor[0] * (1.0f / 255.0f);
+    l.sky[1] = (float)g_SkyColor[1] * (1.0f / 255.0f);
+    l.sky[2] = (float)g_SkyColor[2] * (1.0f / 255.0f);
+    l.ground[0] = (float)g_GroundColor[0] * (1.0f / 255.0f);
+    l.ground[1] = (float)g_GroundColor[1] * (1.0f / 255.0f);
+    l.ground[2] = (float)g_GroundColor[2] * (1.0f / 255.0f);
+    SetSceneLightsDev(&l);
+}
+
+#pragma optimize("", on)
+
+// A level of detail of the model of the view (the 3D code of the game).
+struct RLOD {
+    char unknown00[0x10];
+    int nparts;                 // +0x10
+    char unknown14[0x50 - 0x14];
+    DWORD flags;                // +0x50, 1: skinned
+};
+
+extern "C" void DrawModels(int a, int b);       // 0x41c6c0 (mdtcache.cpp)
+extern "C" void DrawModels2(int a, int b);      // 0x41d380 (mdtcache.cpp)
+void FlushDraws(void);                          // 0x41d370 (mdtcache.cpp)
+
+MATRIX g_RenderMats[64];                        // 0x4de5a0, the matrices of the parts
+
+// 0x412020: draws the level of detail lod with the matrix m for each
+// part. In the objects mode, the parts of the objects that are not shown
+// get no matrix (the last element 0).
+void DrawModelLod(void *lod, MATRIX *m)
+{
+    RLOD *l = (RLOD *)lod;
+    int i;
+
+    for (i = 0; i < l->nparts + 1; i++)
+        g_RenderMats[i] = *m;
+    if (l->flags & 1) {
+        DrawModels2((int)l, (int)g_RenderMats);
+        FlushDraws();
+        return;
+    }
+    for (i = 0; i < l->nparts; i++) {
+        if (!g_LayerMode && !g_LayerVisible[0][i])
+            g_RenderMats[i].m[15] = 0;
+    }
+    DrawModels((int)l, (int)g_RenderMats);
+    FlushDraws();
+}
 
 // 0x4120c0: draws text at x, y in the font of the view, with a shadow.
 void RenderText(int x, int y, const char *text)
