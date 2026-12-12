@@ -122,18 +122,6 @@ int ibc_ToText(unsigned char *buf, int len, int size)
     return 0;
 }
 
-class CIbRsa
-{
-public:
-    __int64 m_mod;
-    __int64 m_exp;
-
-    CIbRsa();
-    int Encrypt(const unsigned char *in, int len, unsigned *out, int outsize, int *outlen);
-    int ParseKey(const char *text, __int64 *exp, __int64 *mod, char *key, int keysize);
-    int EncryptText(int exp, int mod, const char *key, const char *text, char *out, int outsize);
-    int EncryptWithKey(const char *text, const char *keytext, char *out, int outsize);
-};
 
 /* 0x10016930 */
 int CIbRsa::Encrypt(const unsigned char *in, int len, unsigned *out, int outsize, int *outlen)
@@ -227,10 +215,15 @@ int CIbRsa::ParseKey(const char *text, __int64 *exp, __int64 *mod, char *key, in
 }
 
 /* 0x10016ba0 */
-CIbRsa::CIbRsa()
+void CIbRsa::Init()
 {
     m_mod = 0;
     m_exp = 0;
+}
+
+/* (empty: folded with the other empty functions) */
+CIbRsa::~CIbRsa()
+{
 }
 
 /* 0x10016bb0 */

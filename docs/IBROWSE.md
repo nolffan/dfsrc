@@ -189,5 +189,33 @@ written are in these files:
 | `ibcfg.cpp` | `.\ibrowse.cfg`. |
 | `url.cpp` | The URL parser. |
 | `ibdll.cpp` | The list of the page plug-ins (`ibdll_MsgHandler`). |
+| `control.cpp` | The form controls and the scroll bars. |
+| `fonts.cpp` | The font manager. |
+| `view.cpp` | `CHtmlView`: the keys, the mouse, the drawing, the frames, the forms and the loads of a page. |
+| `layout.cpp`, `parse.cpp` | The document, the HTML parser and the layout of the lines. |
+| `image.cpp`, `pcx.cpp`, `quant.cpp` | The pictures, the PCX decoder and the colour quantizer. |
+| `object.cpp` | The objects that a NovaX plug-in draws. |
+| `http.cpp`, `socket.cpp` | The HTTP client and its sockets. |
+| `table.cpp` | The tables. |
+| `textrun.cpp`, `timer.cpp`, `draw.cpp` | The runs of text, the timer and the drawing primitives. |
+| `cookie.cpp`, `cache.cpp` | The requests, the cookies and the cache. |
+| `sysdump.cpp` | The crash report. |
+
+These functions are written but they are not byte-identical:
+
+* `CHtmlView::OnMouse` (0x10006940): the compiler of this build makes a
+  copy of the `return 1` exit for each path. The retail code has one
+  exit. A catch block of a function that is not identical has no place
+  in the retail image, thus the source has no `try` block until the
+  function agrees (retail: `try { } catch (...) { return 0; }`).
+* `CHtmlView::Command` (0x10006f90): the registers and the stack slots
+  are different.
+* `CHtmlView::OnKey`, `Reset`, `GetMetaValue`, `OnLoad`, `Open`, `Post`:
+  small differences of the registers or of the order of the instructions.
+* `CIbLayout::WrapText` (0x1000a350): the stack slots are different. The
+  unwind block of `new CIbText` is at -0x30(%ebp) in retail and at -0x40
+  in our build, thus it has no place in the retail image. Until the
+  slots agree, the source calls `operator new` and the constructor
+  separately (no unwind block).
 
 The retail bugs are in docs/RETAIL_BUGS.md.

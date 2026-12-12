@@ -2238,6 +2238,13 @@ dfbhdmed.exe	view3dwnd.obj	_View3DProc@16	879	4	d388666e2351caf97e32db79dd5efdff
 dfbhdmed.exe	view3dwnd.obj	_View3DProc@16	895	4	e7d9a957c3c942d3551b291f30acbb11064e373eb6adcf4dc54671f8a64f965f
 dfbhdmed.exe	gversion.obj	?Ghw_SetGammaRamp@@YAXM@Z	142	4	5bd7a8186a831b11273227a383429269feeb7f624315c92f1bcc4c011879334a
 dfbhdmed.exe	gdevice.obj	?SetWorkarounds@GHW@@QAEHXZ	44	4	634e4cd78858b08c0b45ebd46c403f758c6cc096ba0897a7c7151b443d895253
+IBrowse.dll	layout.obj	?ibtag_H1@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	86	8	76ac2cde7665454a2feeeb3ff8bf3c4b85272509b98228dbc1e8f7a8c979a647
+IBrowse.dll	layout.obj	?ibtag_H2@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	86	8	785532c46fac2acf9272cc7399f550747206622e1d56fc7379f34628e071c80a
+IBrowse.dll	layout.obj	?ibtag_H3@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	86	8	ec361add5afbcdb8b62bf8daef0ed186d18714095ea66df0b460266669a7c753
+IBrowse.dll	layout.obj	?ibtag_H6@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	86	8	45d2b662d9d490ae9b932759c910b26b9a874065de620f4ac0a3a23a65e40b8c
+IBrowse.dll	layout.obj	?ibtag_Sub@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	106	8	b396b5829704b6747f7976cbb613b952c9a7c21e2b1a476e2b3cd4cdd4ce720b
+IBrowse.dll	layout.obj	?ibtag_Sup@@YAHPAVCIbLayout@@PAPADPAUIBTAG@@2@Z	98	8	b396b5829704b6747f7976cbb613b952c9a7c21e2b1a476e2b3cd4cdd4ce720b
+IBrowse.dll	image.obj	?PngReadInfo@CIbImage@@QAEJPAUIBPNGIO@@PAH1PAGPAE@Z	176	8	6c3c396ed6b5c36dcae172271f462051b1266b851e92df3deea8ac65478fd712
 IBrowse.dll	libpng(pngrtran.obj)	_png_set_gamma	13	8	6c3c396ed6b5c36dcae172271f462051b1266b851e92df3deea8ac65478fd712
 IBrowse.dll	libpng(pngrtran.obj)	_png_set_gamma	27	8	7f925b2036e92fe2f1f0697c3aedfff74d719c1ee2cb6b739d7c30484e75972c
 IBrowse.dll	libpng(pngrtran.obj)	_png_init_read_transformations	384	8	6c3c396ed6b5c36dcae172271f462051b1266b851e92df3deea8ac65478fd712

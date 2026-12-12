@@ -89,6 +89,66 @@ SOURCE=.\browser.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\control.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\fonts.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\view.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\layout.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\parse.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\image.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\object.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\http.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\socket.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\table.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\textrun.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\draw.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\cookie.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\cache.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\timer.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibrowse.cpp
 # End Source File
 # Begin Source File
@@ -105,7 +165,19 @@ SOURCE=.\novax.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\pcx.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\quant.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibwake.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\sysdump.cpp
 # End Source File
 # Begin Source File
 

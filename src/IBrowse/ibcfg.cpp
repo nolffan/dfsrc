@@ -14,43 +14,6 @@ HANDLE g_hEvent2;                       /* 0x10048630 */
 IBDLLMGR *g_IbDll;                        /* 0x10048634 */
 int g_Utf8;                             /* 0x10048648 */
 
-/* the font manager (0x10048670) */
-class CIbFonts
-{
-public:
-    void Init();                                                /* 0x10004750 */
-    const char *GetFont(int block);                             /* 0x10004110 */
-    void Release();                                             /* 0x10004830 */
-    char m_body[0x14];
-};
-extern CIbFonts g_Fonts;                /* 0x10048670 */
-
-/* the fonts that the pages name (0x10048684) */
-typedef struct IBFONTMAP
-{
-    int font;
-    char *name;
-    struct IBFONTMAP *next;
-} IBFONTMAP;
-
-class CIbFontMap
-{
-public:
-    IBFONTMAP *m_head;
-    void Clear();                                               /* 0x1000bbc0 */
-};
-extern CIbFontMap g_FontMap;            /* 0x10048684 */
-
-/* a block of Unicode with its two fonts (0x10042758) */
-typedef struct IBBLOCK
-{
-    const char *name;
-    int first;
-    int font;
-    char fixed[0x20];
-    char prop[0x20];
-} IBBLOCK;
-extern IBBLOCK g_Blocks[];              /* 0x10042758 */
 
 
 /* 0x1001b300 */
@@ -98,10 +61,10 @@ int ibcfg_Load(void)
 /* 0x1001b480: the font of a name of the pages */
 int ibcfg_FindFont(const char *name)
 {
-    for (IBFONTMAP *m = g_FontMap.m_head; m; m = m->next)
+    for (IBNode<IBFONTNAME> *m = g_FontMap.m_head; m; m = m->next)
     {
-        if (!_mbscmp((const unsigned char *)m->name, (const unsigned char *)name))
-            return m->font;
+        if (!_mbscmp((const unsigned char *)m->data.name, (const unsigned char *)name))
+            return m->data.font;
     }
     return 0;
 }
@@ -122,12 +85,12 @@ void ibcfg_Save(void)
     SetEvent(g_hWakeEvent);
     if (g_Browser)
         g_Browser->Clear();
-    for (IBFONTMAP *m = g_FontMap.m_head; m; m = m->next)
+    for (IBNode<IBFONTNAME> *m = g_FontMap.m_head; m; m = m->next)
     {
-        if (m->name)
+        if (m->data.name)
         {
-            delete m->name;
-            m->name = 0;
+            delete m->data.name;
+            m->data.name = 0;
         }
     }
     g_FontMap.Clear();

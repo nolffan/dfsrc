@@ -857,6 +857,117 @@ Sources: `src/IBrowse/`.
   an index less than 0.
 * `ibcfg_Save` (0x1001cc30), the end of the browser: the function closes
   the wake event, then sets it (`SetEvent` with a closed handle).
+* `ib_ResolveUrl` (0x1001b830): for a path that starts with `/`, the
+  function keeps the path of the base and adds the new path. For a
+  relative path, the function does not keep the folder of the base page.
+  Links that are not full URLs thus go to the wrong place.
+* `ib_StrIStr` (0x1001c5b0): the test of the first letter makes the
+  difference of the two letters positive, then compares it with -32.
+  Thus only a letter of the same case starts a match.
+* `ib_ParseDate` (0x1001c750): for the `asctime` form
+  (`Sun Nov  6 08:49:37 1994`) the function reads the month as the day
+  and the day as the month. For the RFC 850 form the year has two digits
+  (`06-Nov-94`), and the function counts the years from 1970 to 94: the
+  date is thus in 1970.
+* `CIbFonts::FindFace` (0x100042a0): the face is a list of names with
+  commas between them. The next name starts at the comma, thus its length
+  is 0, and `ib_StrNICmp` with a length of 0 agrees with the first font
+  or face. When the first name is not found, the browser thus uses a
+  font that the page did not ask for. When `CreateFontIndirectA` fails,
+  the function does not delete the information context.
+* The cookie table (0x10048058) has 255 entries, but the index is
+  `hash & 0xff`. A host with the index 255 thus uses the word after the
+  table. `ibcookie_Init` and `ibcache_Shutdown` clear and free only the
+  first 255 entries.
+* `ib_ReadFile` (0x100139d0): when the memory is full, the function
+  closes the file two times.
+* `ibcookie_GetAll` (0x10014330): with no buffer, the function clears
+  `*size` bytes at address 0 (`memset(buf, 0, *size)`), after it sets
+  `*size` to 1.
+* `ibcache_Flush` (0x10014f40): the sort of the cache by age moves a node
+  in front of its previous node, but it does not change the `next` link
+  of the node before them, the `prev` link of the node after them, or
+  the tail of the list. After the sort, the list can lose nodes.
+* `ibcache_Get` (0x10015130): when the memory is full while the function
+  reads a file that did not change (HTTP 304), the function closes the
+  file two times.
+* `CIbHttp::ParseCookie` (0x1000ee70): for the `expires` attribute, the
+  function copies 29 characters from the start of the attribute name
+  (`expires=...`), not from the value. Then it moves 29 characters past
+  the end of the value, and can read past the end of the header.
+* `CIbHttp::Fetch` (0x1000fe00): for a redirect (301 or 302), the function
+  does not free the header of the answer.
+* `CIbSocket::Recv` (0x10010500): on a socket error, and when the memory
+  is full, the function does not free its receive buffer (16 KB).
+* `CIbTable::Layout` (0x10011300): when the memory is full, the function
+  does not set the width and the height that it uses for the table
+  rectangle, and it can free a pointer that it did not set.
+* `CIbTable::Layout` (0x10011300): when the table is too wide, the
+  function gives each cell the width of the column that has the index of
+  the cell in its row. With COLSPAN, this is not the column of the cell.
+* `CIbTable::Layout` (0x10011300): for a cell with COLSPAN, the function
+  adds `colspan - 1 + spacing` to the width, not
+  `(colspan - 1) * spacing`.
+* `CIbTable::Align` (0x10011b70): for a table in a cell, the function moves
+  the rectangle of the table two times, but the cells of the table only
+  one time.
+* `CIbImage::SetBitmap` (0x1000e010): when the second
+  `CreateCompatibleDC` fails, the function does not delete the first DC.
+* `CIbImage::Load` (0x1000ea20): on a PNG error, and when the function
+  cannot make a DC, it does not free the bitmap header.
+* `CIbImage::Load` (0x1000ea20): for a JPEG or a GIF picture, the function
+  does not set the width and the height of the picture.
+* `CIbImage::PngReadRows` (0x1000e640): the function does not destroy the
+  PNG read structures.
+* `ibq_InvMap` (0x10018700), used by `ib_Quantize` (0x100188a0): the
+  inverse colour map uses byte 2 of each palette colour as its first
+  axis. `ib_Quantize` reads the map with byte 2 of each pixel, and byte 2
+  of a pixel goes into byte 0 of the palette colour. Thus the red and the
+  blue are interchanged when the function finds the nearest colour, and
+  the 8-bit picture can have wrong colours.
+* `ibtag_Sup` (0x10009110), the handler of `<sup>`: the opening tag does
+  not increment the superscript count, but the closing tag decrements
+  it. Thus the page never shows superscript text.
+* `ib_ListMarker` (0x100082a0): for `<ol type=A>` and `<ol type=a>`
+  above 26, the second letter is `'A' + n % 26`. Thus item 27 is "AB"
+  and not "AA", and item 52 is "BA".
+* `ib_ListMarker` (0x100082a0): for `<ol type=I>` and `<ol type=i>`, the
+  function adds one "M" less than the thousands. Thus 1000 gives an empty
+  number and 2000 gives "M".
+* `ibtag_Frame` (0x1000b270), the handler of `<frame>`: without a
+  SCROLLING attribute, the function does not set the scroll mode of the
+  frame. The view gets the value that is on the stack.
+* `ibtag_Frameset` (0x1000b390), the handler of `<frameset>`: the array
+  of the sizes has one entry for each comma, but the function writes one
+  entry for each value (one more). Thus it writes past the end of the
+  array.
+* `ibtag_Meta` (0x1000b620), the handler of `<meta>`: the function
+  compares only the first 4 characters of `CHARSET=`, and the value
+  starts 4 characters after the start of the match. Thus a charset
+  "utf-8" is read as "SET=utf-8". Without `URL=` or `CHARSET=` in the
+  content, the function gives a buffer that it did not initialize.
+* `CIbLayout::Layout` (0x1000c9e0): for `<img>`, a HEIGHT in percent
+  stops the read of WIDTH, and a WIDTH in percent clears the HEIGHT.
+* `CHtmlView::SetCharset` (0x100050e0): the function compares the
+  charset with the three UTF-8 names, but it does not use the results.
+  The charset of the page thus has no effect.
+* `CHtmlView::Render` (0x10005180): for an element of type 7, the
+  function calls `CIbObject::Draw` with the pixels and the surface in
+  the wrong order.
+* `CHtmlView::SetBackground` (0x10005830): when `ibfetch_Get` fails, the
+  function does not free its copy of the URL.
+* `CHtmlView::GetMetaValue` (0x10005940): the function does not examine
+  the size of the buffer before it copies the value. Thus a long value
+  writes past the end of the buffer. Without a buffer, the function
+  writes the length through `size`, but the export
+  `ibrowse_GetMetaValue` (0x10016240) gives the address of its own
+  argument. The caller thus cannot get the length.
+* `CHtmlView::AddFrame` (0x10006e50): for a frameset of columns
+  (`COLS`), the function does not set the rectangle of the new frame.
+  The frame gets the values that are on the stack.
+* `CHtmlView::Command` (0x10006f90), the submit of a form: when the page
+  has no form with the name, the function gives a return value that it
+  did not set.
 
 ### `UPDATE.EXE`
 

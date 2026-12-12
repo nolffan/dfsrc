@@ -231,6 +231,47 @@ TARGETS = [
          built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
          # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0)
          app=[(0x10001000, 0x100280b0)],
+         # .text$x, $yc, $yd: the exception funclets, the initializers
+         # and the terminators of our objects
+         compiler_output=[(0x10038380, 0x100387aa)],
+         # the functions of libpng 1.2.1 and zlib 1.1.3 (/O1, so /Gy) that
+         # nothing in the DLL calls: the retail link's /OPT:REF removed
+         # them (the shipped image has none of them), ours keeps them
+         # (/OPT:NOREF) until the DLL is complete
+         discarded=r"^(libpng|zlib)\(\w+\.obj\):_(png_("
+                   r"build_grayscale_palette|get_PLTE|get_asm_flagmask|"
+                   r"get_asm_flags|get_bit_depth|get_cHRM|get_cHRM_fixed|"
+                   r"get_channels|get_color_type|get_compression_buffer_size|"
+                   r"get_compression_type|get_error_ptr|get_filter_type|"
+                   r"get_gAMA_fixed|get_hIST|get_iCCP|get_image_height|"
+                   r"get_image_width|get_interlace_type|get_mem_ptr|"
+                   r"get_mmx_bitdepth_threshold|get_mmx_flagmask|"
+                   r"get_mmx_rowbytes_threshold|get_oFFs|get_pCAL|get_pHYs|"
+                   r"get_pixel_aspect_ratio|get_pixels_per_meter|"
+                   r"get_rgb_to_gray_status|get_rowbytes|get_rows|get_sBIT|"
+                   r"get_sCAL|get_sPLT|get_signature|get_tIME|get_tRNS|get_text|"
+                   r"get_unknown_chunks|get_user_chunk_ptr|"
+                   r"get_user_transform_ptr|get_valid|get_x_offset_microns|"
+                   r"get_x_offset_pixels|get_x_pixels_per_meter|"
+                   r"get_y_offset_microns|get_y_offset_pixels|"
+                   r"get_y_pixels_per_meter|permit_empty_plte|"
+                   r"permit_mng_features|read_init|read_init_2|read_init_3|"
+                   r"read_png|read_rows|set_asm_flags|"
+                   r"set_compression_buffer_size|set_crc_action|set_dither|"
+                   r"set_filler|set_invalid|set_invert_alpha|set_invert_mono|"
+                   r"set_keep_unknown_chunks|set_mmx_thresholds|set_packing|"
+                   r"set_packswap|set_read_status_fn|set_read_user_chunk_fn|"
+                   r"set_read_user_transform_fn|set_rgb_to_gray|"
+                   r"set_rgb_to_gray_fixed|set_rows|set_shift|"
+                   r"set_strip_error_numbers|set_swap|set_swap_alpha|"
+                   r"set_unknown_chunk_location|set_user_transform_info|"
+                   r"start_read_image|"
+                   r"convert_to_rfc1123|data_freer|destroy_info_struct|"
+                   r"info_init|reset_zstream|set_sig_bytes"
+                   r")|get_crc_table|inflateSetDictionary|inflateSync|"
+                   r"inflateSyncPoint|"
+                   r"inflate_blocks_sync_point|inflate_set_dictionary|zError|"
+                   r"zlibVersion)$",
          own_symbols=_addr_comments("src/IBrowse"),
          own_names=_addr_comments("src/IBrowse", cpp=True)),
     dict(label="IBGL.dll", what="the in-game browser's network library",
