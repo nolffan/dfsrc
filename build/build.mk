@@ -139,6 +139,10 @@ endef
 # The toolchain of each project that is not the default (progress/COMPILERS.md)
 $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
+# ... and RunProcess (process.c), the Rich header's object without a
+# @comp.id: Visual C++ 5.0, as UPDATE.EXE's novaftp.c (below)
+CL_REVUPDAT__process  = $(VC50)/BIN/cl.exe
+ENV_REVUPDAT__process = $(call ENV_VC6,$(VC50))
 # pack.exe: Visual C++ .NET 2002 (cl 13.00.9466, link 7.00.9466)
 $(eval $(call toolchain,pack,7.00))
 # UPDATE.EXE: Visual C++ .NET 2002, and its three C files of the Rich

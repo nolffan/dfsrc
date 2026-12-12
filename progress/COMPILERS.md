@@ -18,7 +18,7 @@ library's.
 | `dfbhdlc.exe` | cl 12.00.**8966** C++ ×167, C ×39 | link 6.00.8447 | `msvc-6.00-8966` | Provisional |
 | `dfbhdmed.exe` | cl 12.00.**8966** C++ ×20, C ×52; C 8168 ×2 | link 6.00 (no row) | `msvc-6.00-8966` | Provisional |
 | `CMPRSSH1.DLL` | cl 12.00.**8168** C ×24, C++ ×1 | link 6.00.8168 | `msvc-6.00-8168` | **Proven**: 7 / 7 functions |
-| `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | **Proven**: 4 / 5 functions |
+| `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1; one object without a row | (no row) | `msvc-6.00-8168`; `msvc-5.00-7303` for `process.c` | **Proven**: 4 / 5 functions |
 | `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8966` for libpng and zlib | **Proven** for cl 13.10: 499 / 632 functions (`src/IBrowse/`) |
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8; C 8799 ×13 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8799` for the xn library | **Proven** for both compilers (identical functions of each) |
 | `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2; C 8168 ×3; one object without a row | link 7.00 | `msvc-7.00-9466`; `msvc-6.00-8168` for three C files, `msvc-5.00-7303` for `novaftp.c` | **Proven** for the three compilers (identical functions of each) |
@@ -103,8 +103,11 @@ The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
   hold (8447, 8966) give the same code for these sources, so the Rich
   header decides. `CMPRSSH1.DLL` links to the retail file except for the
   link time and two `KERNEL32` imports in each other's IAT slots (as
-  nolfsrc's `ltmsg.dll`, with the same linker). `REVUPDAT.EXE`'s
-  `RunProcess` stays near (its source tells why).
+  nolfsrc's `ltmsg.dll`, with the same linker). `REVUPDAT.EXE`'s Rich
+  header also has one object without a `@comp.id`: `RunProcess`
+  (`src/REVUPDAT/process.c`), compiled with Visual C++ 5.0
+  (`msvc-5.00-7303`), as `UPDATE.EXE`'s `novaftp.c`. It stays near by
+  one instruction (its source tells why).
 * `IBrowse.dll` (17 December 2003) and `IBGL.dll` (15 January 2004):
   Visual C++ .NET 2003 (`msvc-7.10-3077`) with its static CRT. Each also
   has VC6 C objects (8966 ×19 in `IBrowse.dll`, 8799 ×13 in `IBGL.dll`):
