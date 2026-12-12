@@ -593,4 +593,34 @@ boat and does not move. The AI fights on its own.
   turns the view (54 frames of the game at a full push turn 155.4
   degrees; 180 degrees each second gives 155.5); the right trigger fires
   (30 rounds to 27, a burst); X reloads; Start opens "End Mission?
-  (Y/N/R)", as Escape does; the left stick moves the player.
+  (Y/N/R)", as Escape does. In Radio Aidid (on foot) the left stick
+  pushed forward for 3 s moves the player 14.3 m.
+* **The pad in the menus** (`MenuCursorSpeed=200`, `FrameLimit=144`: 143
+  to 145 drawn frames each second): the left stick takes the cursor to
+  OPTIONS of the main menu (the text becomes orange), and A opens the
+  page Options. B (Escape) does not close the page Options; the keyboard
+  Escape does not close it too.
+
+### Open items
+
+* No interpolation of the draw. Above 62.5 frames each second the
+  picture shows a new state of the game 62.5 times each second (the
+  camera and the objects); the other draws show the same state again.
+  An interpolation of the camera and of the places of the objects
+  between the last two frames of the game would make the motion
+  smoother, with a delay of one frame of the game (16 ms). It needs a
+  test on a display with a real frame rate above 62.5.
+* No menu item for the settings of `modern.ini`.
+* VSync was not tested on a display. In a window with antialiasing it
+  has no effect (Direct3D 8).
+* The raw mouse and the XInput pad were tested only under Wine (the
+  test pad, and `xdotool` for the mouse), not on Windows or with a real
+  pad.
+* The DirectInput joystick of retail stays. Under Wine an XInput pad can
+  also be a DirectInput joystick: if the pilot sets the joystick on
+  (Options), the pad gives the commands two times.
+* The pad has no rumble (the game has force feedback only for a
+  DirectInput joystick, `reverb.c`), no analog movement, and the texts
+  of the game name keys, not the buttons of the pad.
+* After 200 s run a differs from runs b and c (above). The cause is not
+  the frame rate; it was not found.
