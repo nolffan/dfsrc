@@ -24,12 +24,10 @@ remove the behaviour; record the decision here.
   our link puts the globals in retail's order. The modern build must make
   each group one structure. `ext/tools/structscan.py` lists them
   (`out/gen/structscan-dfbhd.txt`).
-* `g_NwGate` (0x9ddb10, `novaworld.cpp`) is one structure of 0x194
-  bytes in retail. `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel` and
-  `g_StatusAddr` (0x9ddc10..0x9ddca0) are its fields at +0x100..+0x190, but
-  our source declares them as separate globals. Thus what the code writes
-  through one name, the other name does not see. The modern build must
-  make them fields of `g_NwGate` (multiplayer).
+* `g_NwGate` (0x9ddb10) is one structure of 0x194 bytes in retail.
+  `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel` and `g_StatusAddr`
+  (0x9ddc10..0x9ddca0) are its fields at +0x100..+0x190 (done: `nwgate.h`
+  makes them names of the fields, in all builds).
 * The server always gives a slot to one address (`netsock.cpp`,
   `netsock_HandleJoin` 0x5befe0 and `netsock_ReuseConn` 0x5bef00): when
   the server is full, a join request from the address 65.211.238.x with
