@@ -15,6 +15,9 @@
  *   MenuLimit   the limit in the menus when FrameLimit is 0; default 240
  * DFSRC_TIMING_LOG=<file> (environment): one line each second (the frames,
  * the steps of the simulation and the time), for the tests.
+ * DFSRC_TEST_DRAWS=<n> (environment, a test): n draws of the mission in
+ * each frame, thus draws without a frame of the game between them, as at
+ * a frame rate above 62.5.
  */
 
 #ifdef DFSRC_MODERN
@@ -26,6 +29,8 @@
 
 int g_FrameLimit;
 int g_VSync;
+int g_DrawTicks;
+int g_TestDraws = 1;
 static int s_MenuLimit;
 
 static LARGE_INTEGER s_Freq;            /* counts each second */
@@ -72,12 +77,15 @@ void timing_Init(void)
         s_MenuLimit = 0;
     if (s_MenuLimit > 0 && s_MenuLimit < 20)
         s_MenuLimit = 20;
+    log = getenv("DFSRC_TEST_DRAWS");
+    if (log && atoi(log) > 1)
+        g_TestDraws = atoi(log);
     log = getenv("DFSRC_TIMING_LOG");
     if (log && *log) {
         s_Log = fopen(log, "w");
         if (s_Log)
-            fprintf(s_Log, "# limit %d vsync %d menulimit %d freq %ld\n", g_FrameLimit,
-                    g_VSync, s_MenuLimit, (long)s_Freq.QuadPart);
+            fprintf(s_Log, "# limit %d vsync %d menulimit %d freq %ld draws %d\n", g_FrameLimit,
+                    g_VSync, s_MenuLimit, (long)s_Freq.QuadPart, g_TestDraws);
     }
     timing_Reset();
     s_LogStart = s_LogLast = s_Last;
@@ -173,9 +181,10 @@ void timing_Frame(int steps, int ticks)
     s_LogTicks += ticks;
     now = Count();
     if ((now - s_LogLast) >= Freq()) {
-        fprintf(s_Log, "t %.3f frames %u steps %u ticks %u total %u %u %u\n",
+        fprintf(s_Log, "t %.3f frames %u steps %u ticks %u total %u %u %u mouse %d %d raw %d %d\n",
                 (double)(now - s_LogStart) / (double)Freq(), s_LogFrames, s_LogSteps,
-                s_LogTicks, s_TotalFrames, s_TotalSteps, s_TotalTicks);
+                s_LogTicks, s_TotalFrames, s_TotalSteps, s_TotalTicks, g_MouseSum[0],
+                g_MouseSum[1], g_MouseSum[2], g_MouseSum[3]);
         fflush(s_Log);
         s_LogLast = now;
         s_LogFrames = 0;

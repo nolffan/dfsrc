@@ -28,6 +28,8 @@ void timing_Limit(int menus);           /* waits for the next frame */
 int timing_VSync(void);
 void timing_Frame(int steps, int ticks); /* statistics: one drawn frame */
 extern int g_FrameLimit;                /* 0: no limit */
+extern int g_DrawTicks;                 /* frames of the game since the last draw */
+extern int g_TestDraws;                 /* DFSRC_TEST_DRAWS: draws in each frame (a test) */
 extern int g_VSync;
 
 /* rawmouse.c */
@@ -35,6 +37,7 @@ void rawmouse_Init(void *hwnd);
 int rawmouse_Message(void *hwnd, unsigned int msg, unsigned int wParam, long lParam);
 int rawmouse_Read(int *dx, int *dy);    /* 1: dx, dy are the raw movement */
 void rawmouse_Flush(void);
+extern int g_MouseSum[4];               /* the sums of the cursor dx, dy and of the raw dx, dy */
 
 /* xinput.c */
 void pad_Init(void);

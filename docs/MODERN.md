@@ -314,3 +314,191 @@ show.
   (`ServerReport` 0x4ad230) and answers its echo request (the NAT help).
   `tools/dfmaster.py` is the master server. `network.cfg` replaces the
   gate of `_devnova.txt`.
+
+## Timing and input
+
+This section tells how the game sets its time, and what the modern build
+changes for the frame rate, the mouse and the controller. The code of
+the modern build is in new files (`timing.c`, `rawmouse.c`, `xinput.c`,
+`modcfg.c`, `modern.h` in `src/dfbhd/`) and in small hooks under
+`#ifdef DFSRC_MODERN` in the game files. The scored build does not
+change: `make link` and `make progress` pass.
+
+### How retail sets its time
+
+* `WinMain` (`sysmgr.c`, 0x569e60) starts a multimedia timer of 33 ms
+  (`sys_TimerProc`, 0x568f60). The timer adds 1 to `g_Timer.ticks`
+  (30 Hz) and fills the DirectSound buffer. Only the menus (cursor
+  animation, `screen.c`) and some statistics read `g_Timer.ticks`.
+* `RunMenus` (`dbf.cpp`, 0x4beca0) is the main loop of the game, for
+  the menus and for the missions. Each record of a menu has a start, a
+  frame function, a step function, a draw function and an end. For a
+  mission the record is `g_GameLoopRec`: `GameLoop` (0x4b4970) is the
+  frame function, `UpdateObjectsLate` (0x480340, through 0x4b4960) the
+  step function, `GameLoopRestart` (0x4b5c30) the draw.
+* `RunMenus` measures the time with `GetTickCount`, in units of 1/16 ms.
+  It adds the time of each loop to an accumulator, and smooths the
+  accumulator with a mean of 1/8 (`t = (7 * t_old + 4 + t) >> 3`). Then
+  it removes steps of 4 ms (0x40 units) from the accumulator. At each
+  step it calls the step function. At each fourth step it calls the
+  frame function. Thus the game runs at a fixed rate: one frame of the
+  game each 16 ms (62.5 Hz), one step each 4 ms (250 Hz). Then it draws
+  one time, and it starts again. The accumulator keeps at most 500 ms.
+* The simulation of a mission (the AI, the physics, the weapons, the
+  animations, the network messages, the script) is in `GameLoop` and in
+  the step function. It counts in frames of the game (`g_Frame`), not in
+  drawn frames. The mouse is read one time for each draw, and its
+  movement is divided between the frames of the game of that draw.
+* Retail does not set a limit of the frame rate in a mission. In full
+  screen the present does not wait for the vertical blank
+  (`D3DPRESENT_INTERVAL_IMMEDIATE`, `gdevice.cpp`). In the menus, and on
+  a host of a multiplayer game, each loop waits until 16 ms have gone
+  (`Sleep(1)`): at most 62.5 frames each second.
+
+Thus the simulation of the game is not frame-based. A frame rate above
+62.5 draws the same state of the game again until the next frame of the
+game. The modern build keeps this design. It does not interpolate the
+draw between two frames of the game (an open item, below).
+
+### The faults of the retail clock
+
+* `GetTickCount` has a resolution of 10 ms to 16 ms on Windows. At a
+  frame rate above approximately 60, most loops see no time, and some
+  loops see 15 ms or 16 ms. The mean of 1/8 makes this smoother, but the
+  count of frames of the game in each draw is not regular.
+* The mean of 1/8 rounds at each loop. A model of the loop (a Python copy
+  of the retail arithmetic, with a clock of 1 ms and of 15.625 ms, at 30
+  to 4000 frames each second) gives a speed of the game of 0.9987 to
+  0.9999 of the real time. Thus the speed error of retail is small.
+* `CEditFade` of the cinematics (`cinema.cpp`) multiplies the smoothed
+  time by 1.66 at its start and divides it at its end. This adds time to
+  the game at the start of a fade and removes it at the end.
+* The draw changes some states at each draw, not at each frame of the
+  game: the shake of the camera and the move of the chase camera
+  (`UpdateCamera`, `rotor.cpp`, 0x43b5e0, means of 1/8). Thus they
+  change with the frame rate.
+
+### The modern clock and the frame limit
+
+* `RunMenus` of the modern build (`dbf.cpp`, under `#ifdef`) is the same
+  loop, with these changes:
+  * The time comes from `QueryPerformanceCounter` (`timing_Elapsed16`),
+    in the same units (1/16 ms). The rest of each division goes into the
+    next loop: no time is lost or added. There is no mean. Thus the
+    steps of 4 ms are the real time at each frame rate.
+    `ScaleUnknowna033a0` (the fades) has no effect.
+  * Before each loop, `timing_Limit` waits for the start of the next
+    frame of the frame limit: `Sleep(1)` while more than 2 ms stay, then
+    `Sleep(0)`. The timer of the game sets a period of 1 ms
+    (`timeBeginPeriod`). After a late frame the cadence starts again
+    from that time.
+  * The limit replaces the wait of 16 ms of retail in the menus and on a
+    host that plays. A dedicated server (no local player) keeps the wait
+    of 16 ms of retail.
+  * In the menus, when the limit is 0 (no limit), the limit is
+    `MenuLimit` (240): the menus need no more.
+  * The step function, the frame function, the count of frames of the
+    game for the mouse, and the statistics of the frame rate are the
+    same as in retail.
+* `UpdateCamera` does the means of the shake and of the chase camera one
+  time for each frame of the game since the last draw (`g_DrawTicks`),
+  not one time for each draw. Thus the camera moves as retail at 62.5
+  frames each second, at each frame rate.
+* VSync (`gdevice.cpp`, before `CreateDevice`): in full screen
+  `D3DPRESENT_INTERVAL_ONE`; in a window the swap effect
+  `D3DSWAPEFFECT_COPY_VSYNC`. A window with antialiasing has the swap
+  effect `DISCARD`; Direct3D 8 cannot wait for the vertical blank with
+  it. The display code of the gfx work (resolutions, borderless window)
+  must keep these lines.
+
+### The raw mouse
+
+* Retail (`mouse_Read`, `input.c`, 0x5678f0) reads the position of the
+  cursor of Windows and puts the cursor back at (320, 240) of the window
+  for each draw. Thus the movement has the acceleration of Windows
+  ("Enhance pointer precision") and the speed of the pointer, and it
+  stops at the edge of the screen in a window. The game does not use
+  DirectInput for the mouse (only for the joystick, `joystick.c`).
+* The modern build registers the mouse for raw input
+  (`RegisterRawInputDevices`, `rawmouse.c`, after the window is made in
+  `WinMain`). `sys_WndProc` gives each `WM_INPUT` to `rawmouse_Message`,
+  which adds the counts of the mouse (a device with absolute positions,
+  as a remote desktop, gives the change of its position). Then the
+  message goes to `DefWindowProc`.
+* `mouse_Read` still reads the cursor and puts it back at the centre (the
+  cursor stays in the window, and the buttons stay correct), but it uses
+  the raw counts for the movement. The buttons and the wheel still come
+  from the messages of the window.
+* The speed does not change by default: with the default speed of the
+  pointer of Windows (6 of 11) and without acceleration, one count is one
+  pixel of the cursor. The speed of the mouse of Options (`g_MouseSpeed`)
+  and the zoom of the scope apply as before.
+* A movement older than 500 ms (in the menus, or during a load) is not
+  given to the game: the view does not jump at the start of a mission.
+* If Windows gives no `WM_INPUT` (raw input not available), the game uses
+  the cursor, as retail. `RawInput=0` in `modern.ini` also gives the
+  cursor of retail.
+
+### The controller (XInput)
+
+* Retail reads one DirectInput joystick (`joystick.c`). Options > Remap
+  binds its axes and its buttons to the commands. Some commands have a
+  default button (`g_KeyCmdDefs`: fire on button 1). An Xbox pad through
+  DirectInput has its two triggers on one axis, and no dead zone that is
+  correct for a pad. The modern build keeps this path without change.
+* `xinput.c` reads an XInput pad. It loads `xinput1_4.dll`,
+  `xinput1_3.dll` or `xinput9_1_0.dll` at run time (the first that
+  loads). Without XInput or without a pad, nothing changes. The pad is
+  the first of the 4 slots that answers; the empty slots are examined
+  again one time each second.
+* The game sees the pad as its keyboard and its mouse. Thus the game
+  code, the commands, the help screens and the network do not change:
+  * Each button and each trigger has the name of a command of the game
+    (the field `name` of `g_KeyCmdDefs`, for example `attack_1`). A
+    press of the button is a press of the key that the pilot has for
+    that command (`key_Down`, `key_Up`, as `WM_KEYDOWN` and `WM_KEYUP`).
+    Thus a change of the keys in Remap also changes the pad. A command
+    that has no key, but has a mouse button, gets that mouse button.
+  * The left stick is the four keys of the movement (forward, back,
+    strafe left, strafe right), when it is pushed more than 40 % past
+    its dead zone. The game has no analog movement for a soldier.
+  * The right stick is a movement of the mouse (`pad_Look`, in
+    `GameLoop` after `mouse_Read`). It is added for each frame of the
+    game of the draw (16 ms each), thus the speed of the turn is the same
+    at each frame rate. A full push is 1200 counts each second at
+    `LookSpeed=100`. The response is the square of the push past the
+    dead zone (small aims are easier). The speed of the mouse of
+    Options, the inversion of the mouse and the zoom of the scope apply.
+  * In the menus (and when a menu is open in a mission) the left stick
+    moves the cursor, A is the left button of the mouse, B is Escape and
+    the D-pad is the arrow keys.
+* When the game goes from a mission to the menus (or back), the pad
+  releases all the keys that it holds.
+* The pad is read one time for each draw (`pad_Poll`, in `RunMenus`
+  before the frames of the game), and only when the window is active.
+* A test pad: `DFSRC_PADTEST=<file>` (environment) replaces XInput with
+  the line of the file: `<buttons> <lx> <ly> <rx> <ry> <lt> <rt>`
+  (`wButtons` of XInput, the sticks -32768..32767, the triggers 0..255).
+  The step `pad` of `build/run.sh` writes the file.
+
+The default layout:
+
+| Input | Command (name) | What it does |
+|---|---|---|
+| Right trigger | `attack_1` | fire |
+| Left trigger | `scope` | the scope (zoom) |
+| A | `move_jump` | jump |
+| B | `Crouch` | crouch |
+| X | `magazine` | reload |
+| Y | `useitem` | use (vehicles, doors) |
+| Left bumper | `cycleweaponP` | the previous weapon |
+| Right bumper | `cycleweaponN` | the next weapon |
+| Back | `map_toggle` | the map |
+| Start | `escape` | the menu |
+| Left stick click | `Prone` | prone |
+| Right stick click | `NVG` | the night vision |
+| D-pad up | `Stand` | stand |
+| D-pad down | `binoculars` | the binoculars |
+| D-pad left, right | `LeanRoll_left`, `LeanRoll_right` | lean |
+| Left stick | `move_forward`, `move_back`, `strafe_left`, `strafe_right` | move |
+| Right stick | (the mouse) | look |

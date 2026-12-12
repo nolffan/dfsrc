@@ -1806,10 +1806,17 @@ void RunMenus(MENUREC *rec)
                     timing_Reset();
                 }
             }
+            g_DrawTicks += ticks;
             if (!g_a02254) {
                 if (!done && g_CurMenu->unknown2c) {
                     g_a033bc = 0;
                     g_CurMenu->unknown2c();
+                    g_DrawTicks = 0;
+                    // a test (timing.c, DFSRC_TEST_DRAWS): more draws
+                    // without a frame of the game between them, as at a
+                    // high frame rate
+                    for (i = 1; i < g_TestDraws && g_CurMenu == &g_GameLoopRec; i++)
+                        g_CurMenu->unknown2c();
                     if (g_a033bc)
                         timing_Reset();
                 }

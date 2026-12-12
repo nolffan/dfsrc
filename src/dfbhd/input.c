@@ -196,6 +196,10 @@ void mouse_Read(void)
 
         /* raw input (rawmouse.c): the counts of the mouse */
         if (rawmouse_Read(&dx, &dy)) {
+            g_MouseSum[0] += g_Mouse.dx;
+            g_MouseSum[1] += g_Mouse.dy;
+            g_MouseSum[2] += dx;
+            g_MouseSum[3] += dy;
             g_Mouse.dx = dx;
             g_Mouse.dy = dy;
         }

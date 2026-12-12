@@ -70,6 +70,7 @@ typedef struct {
 typedef BOOL (WINAPI *REGRAWFN)(const DFRAWINPUTDEVICE *, UINT, UINT);
 typedef UINT (WINAPI *GETRAWFN)(HANDLE, UINT, LPVOID, PUINT, UINT);
 
+int g_MouseSum[4];
 static GETRAWFN s_GetRawInputData;
 static int s_On;                        /* registered */
 static int s_Seen;                      /* a WM_INPUT of the mouse came */
