@@ -209,6 +209,10 @@ SOURCE=.\glib.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\gsysinfo.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gfont.cpp
 # End Source File
 # Begin Source File
