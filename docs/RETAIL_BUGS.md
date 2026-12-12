@@ -845,6 +845,22 @@ Sources: `src/IBrowse/`.
   or face. When the first name is not found, the browser thus uses a
   font that the page did not ask for. When `CreateFontIndirectA` fails,
   the function does not delete the information context.
+* The cookie table (0x10048058) has 255 entries, but the index is
+  `hash & 0xff`. A host with the index 255 thus uses the word after the
+  table. `ibcookie_Init` and `ibcache_Shutdown` clear and free only the
+  first 255 entries.
+* `ib_ReadFile` (0x100139d0): when the memory is full, the function
+  closes the file two times.
+* `ibcookie_GetAll` (0x10014330): with no buffer, the function clears
+  `*size` bytes at address 0 (`memset(buf, 0, *size)`), after it sets
+  `*size` to 1.
+* `ibcache_Flush` (0x10014f40): the sort of the cache by age moves a node
+  in front of its previous node, but it does not change the `next` link
+  of the node before them, the `prev` link of the node after them, or
+  the tail of the list. After the sort, the list can lose nodes.
+* `ibcache_Get` (0x10015130): when the memory is full while the function
+  reads a file that did not change (HTTP 304), the function closes the
+  file two times.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

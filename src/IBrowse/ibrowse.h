@@ -397,6 +397,7 @@ public:
 
     __declspec(noinline) IBNode<T> *Add(IBNode<T> *after, T *v);
     __declspec(noinline) void Clear();
+    __declspec(noinline) IBNode<T> *Remove(IBNode<T> *n);
 };
 
 /* 0x100096d0 (8-byte value) */
@@ -437,6 +438,30 @@ template <class T> void IBList<T>::Clear()
     }
     m_tail = 0;
     m_head = 0;
+}
+
+/* 0x10014c80 (0x14-byte value): remove a node; the next node */
+template <class T> IBNode<T> *IBList<T>::Remove(IBNode<T> *n)
+{
+    if (n == m_head)
+    {
+        m_head = m_head->next;
+        if (!m_head)
+            m_tail = 0;
+    }
+    else if (n == m_tail)
+    {
+        m_tail = m_tail->prev;
+        if (!m_tail)
+            m_head = 0;
+    }
+    IBNode<T> *next = n->next;
+    if (next)
+        next->prev = n->prev;
+    if (n->prev)
+        n->prev->next = n->next;
+    delete n;
+    return next;
 }
 
 /* A list that frees its nodes when it is destroyed (the lists of the
@@ -702,9 +727,101 @@ IBDLL *ibdll_Get(IBDLLMGR *m, const char *name, int setcurrent); /* 0x10015c50 *
 int ibdll_Send(IBDLL *d, void *msg);                            /* 0x10015a20 */
 void ib_WriteProfileInt(const char *section, const char *key, int value, const char *file); /* 0x100158a0 */
 
+/* the parts of a URL (ib_ParseUrl) */
+typedef struct IBURL
+{
+    char *scheme;       /* "http" */
+    char *host;         /* "www.novaworld.net" (with the port) */
+    char *path;         /* "/dir/page.html" */
+    char *params;       /* ";..." */
+    char *query;        /* "?..." */
+    char *fragment;     /* "#..." */
+    int relative;       /* the path does not start with '/' */
+} IBURL;
+void ib_ParseUrl(const char *url, IBURL *u);                    /* 0x1001b4c0 */
+
+/* the answer to a request */
+typedef struct IBRESPONSE
+{
+    int a;
+    int b;
+    char *data;
+    unsigned len;
+    int status;                         /* the HTTP status (200) */
+} IBRESPONSE;
+
+/* a cookie (0x18 bytes) */
+typedef struct IBCOOKIE
+{
+    char *name;
+    char *value;
+    char *domain;
+    char *path;
+    char *expires;
+    int unused;
+} IBCOOKIE;
+
+/* the cookies of one host */
+typedef struct IBCOOKIEHOST
+{
+    unsigned hash;                      /* ib_Hash of the host name */
+    IBCOOKIE *list;
+    unsigned count;
+    struct IBCOOKIEHOST *next;
+} IBCOOKIEHOST;
+
+/* an asynchronous request (ib_FetchProc) */
+typedef struct IBFETCH
+{
+    char *url;
+    char *base;
+    void (*done)(long hr, const char *url, void *ctx, char *data, unsigned len);
+    void *ctx;
+    char *post;
+} IBFETCH;
+
+extern IBDLLMGR *g_IbDll;               /* 0x10048634 */
+
+/* a file of the page cache (0x14 bytes) */
+typedef struct IBCACHE
+{
+    HANDLE done;                        /* set when the download stops */
+    char *name;                         /* "cache\\" + the URL */
+    int age;                            /* the MRU count, low is new */
+    int busy;                           /* 1 while a download runs */
+    long mtime;                         /* the time of the file */
+} IBCACHE;
+
+/* a request thread */
+typedef struct IBTHREAD
+{
+    HANDLE thread;
+    unsigned id;
+} IBTHREAD;
+
+char *ib_ResolveUrl(const char *base, const char *url);         /* 0x1001b830 */
+long ib_ReadFile(const char *name, char **data, unsigned *len); /* 0x100139d0 */
+long ibcmd_GetData(const char *cmd, char **data, unsigned *len); /* 0x10013a60 */
+unsigned long WINAPI ib_FetchProc(void *p);                     /* 0x10013c40 */
+
+/* the HTTP client */
+class CIbHttp
+{
+public:
+    long Get(const char *url, long mtime, IBRESPONSE *r);       /* 0x1000f950 */
+    long Request(const char *url, const char *post, unsigned postlen, IBRESPONSE *r); /* 0x1000fba0 */
+};
+extern CIbHttp g_Http;                  /* 0x10048468 */
+extern IBList<IBTHREAD> g_Threads;      /* 0x10048458 */
+extern IBList<IBCACHE> g_Cache;         /* 0x10048460 */
+extern IBCOOKIEHOST *g_Cookies[255];    /* 0x10048058 */
+
 /* the functions of other source files */
 unsigned ib_strlen(const char *s);                              /* 0x1001b2e0 */
 void ibdl_StopAll(void);                                        /* 0x10014d10 */
+int ibcache_Init(void);                                         /* 0x10014940 */
+void ibcache_Flush(void);                                       /* 0x10014f40 */
+void ibcache_Shutdown(void);                                    /* 0x10014e30 */
 void ib_Quantize(unsigned long *src, void *dst, int w, int h, void *pal, int palsize); /* 0x100188a0 */
 int ibrowse_IsAsleep(void);                                     /* 0x100189e0 */
 int ibrowse_SetCallbackFn(int which, void (*fn)(void));         /* 0x10018a00 */

@@ -20,9 +20,6 @@ void ibmem_Init(void);
 void ibmem_Dump(const char *file);
 void ibmem_Shutdown(void);
 
-void ibcache_Init(void);                /* 0x10014940 */
-void ibcache_Flush(void);               /* 0x10014f40 */
-void ibcache_Shutdown(void);            /* 0x10014e30 */
 void ibcookie_Init(void);               /* 0x10013860 */
 int ibcfg_Load(void);                   /* 0x1001b300 */
 void ibcfg_Save(void);                  /* 0x1001cc30 */

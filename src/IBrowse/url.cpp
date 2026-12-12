@@ -7,16 +7,6 @@
 #include <mbstring.h>
 #include "ibrowse.h"
 
-typedef struct IBURL
-{
-    char *scheme;       /* "http" */
-    char *host;         /* "www.novaworld.net" (with the port) */
-    char *path;         /* "/dir/page.html" */
-    char *params;       /* ";..." */
-    char *query;        /* "?..." */
-    char *fragment;     /* "#..." */
-    int relative;       /* the path does not start with '/' */
-} IBURL;
 
 
 /* 0x1001b4c0 */
