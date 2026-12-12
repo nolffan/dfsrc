@@ -3036,7 +3036,12 @@ GMaterial *Ghw_CreateMaterial(GTexture *t, DWORD blend);         // 0x5a9ad0 (gl
 struct SVRSTATUS {
     void SetState(int s);                                    // 0x498510
 };
-extern SVRSTATUS g_SvrStatus;                                // (serverlog.cpp)
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+// Before, this file named it g_SvrStatus, a name that no file defines: the
+// link gave it a stub, and g_ServerStatus never went to the state 3
+// (playing). Then ServerFireMsg (0x499db0) refused the shots of the
+// clients (docs/TOUR.md, the second tour).
+#define g_SvrStatus g_ServerStatus
 extern int g_GameVersion;                                    // 0x63b618 (main.cpp)
 extern int g_ScreenH;                                        // 0x95b8b0 (main.cpp)
 extern int g_95b9e0;                                         // 0x95b9e0

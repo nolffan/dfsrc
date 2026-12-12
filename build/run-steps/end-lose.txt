@@ -1,0 +1,98 @@
+# The end of a mission (docs/TOUR.md, the second tour): "Bandit's Crossing", lost at once by a hack (build/cmp/memhack.py).
+# The pilot must be "Vendela" (build/cmp/unlock.py): then all missions are
+# in that list. The arrow under the list moves it by one line; the
+# mission is line 12 of the list (0 is the first). 15 s after the start
+# then the hack ends the mission (the pictures end01..end12).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 175 180
+wait 5
+shot single
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 120 411
+wait 3
+shot mission
+click 940 738
+wait 5
+shot loadout
+click 511 660
+wait 10
+shot load1
+wait 20
+shot brief
+click 511 741
+wait 15
+shot game1
+# The hack: ServerCheckGameOver (0x4a2ba0) calls ServerGameOver(2) when the
+# player is dead. The patch removes the test and keeps 2: the player loses (the player is alive).
+patch f64020040f84????????6a02e8 f64020049090909090906a02e8
+wait 2
+shot end01
+wait 2
+shot end02
+wait 2
+shot end03
+wait 2
+shot end04
+wait 2
+shot end05
+wait 2
+shot end06
+wait 2
+shot end07
+wait 2
+shot end08
+wait 5
+shot end09
+wait 5
+shot end10
+wait 5
+shot end11
+wait 5
+shot end12
+# the screen of the statistics: Enter continues
+key Return
+wait 5
+shot next1
+wait 10
+shot next2
+key Return
+wait 10
+shot next3
+wait 10
+shot next4
+copy dfvplr.sav dfvplr-end.sav

@@ -1,0 +1,73 @@
+# Multiplayer (docs/TOUR.md, the second tour; a copy of mp-face-host.txt with another map, and a respawn before the second fire): the host of a "LAN IP"
+# Deathmatch (dfv.cfg: mp_eula_accepted 1, mp_service 2) on the first map
+# of the list. Then (mp-face) the host goes in front of the client
+# (setpos: the client writes its place in out/mp/pos-b.txt); the client
+# fires at the host, then the host fires at the client. The client starts 20 s after the host.
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 175 243
+wait 5
+click 940 738
+wait 8
+shot mp2
+click 558 686
+wait 8
+shot host1
+click 950 329
+wait 2
+click 772 448
+wait 2
+shot host2
+click 775 731
+wait 30
+wait 20
+shot play1
+wait 20
+setpos out/mp/pos-b.txt 5
+wait 1
+shot face1
+wait 4
+shot face2
+wait 4
+shot face3
+wait 4
+shot face4
+down
+wait 3
+up
+wait 1
+shot face5
+kdown F10
+wait 1
+shot score1
+kup F10
+wait 10
+shot face6
+key space
+wait 6
+shot respawn
+setpos out/mp/pos-b.txt 5
+wait 1
+down
+wait 3
+up
+shot face7
+wait 15
+shot face8
+kdown F10
+wait 1
+shot score2
+kup F10
+wait 20
+shot end1

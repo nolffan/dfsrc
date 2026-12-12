@@ -228,7 +228,11 @@ struct MSGBUF;
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server.cpp)
 #define g_LinkMsg (*(LINKMSG *)&g_ServerMsg)                   // as this file sees it
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
-extern "C" unsigned int g_Unknown9f22a8;                     // 0x9f22a8: the frames of a capture (not defined yet)
+// 0x9f22a8: the frames of a capture (not defined yet). menus.cpp sets it
+// (g_9f22a8, the option teamchange_time); before, this file had a C name of
+// its own for it, and the capture time was always 0 in our link.
+extern int g_9f22a8;                                         // 0x9f22a8
+#define g_Unknown9f22a8 (*(unsigned int *)&g_9f22a8)
 
 // 0x4c5890: the frame of the zones of the flags (the server): the second
 // list holds the objects that a side captures (key, side, count to

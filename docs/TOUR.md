@@ -166,5 +166,189 @@ differences stay, and they are not errors of the decompilation:
   examines the near functions; the tour did not find an effect of them
   on the screen.
 
-The tour does not examine these items: the multiplayer, the cinematics
-in the missions, the end of the missions, and the sound.
+The first tour did not examine these items: the multiplayer, the
+cinematics in the missions, the end of the missions, and the sound. The
+second tour (below) examines them.
+
+# The second tour: the end of the missions, the sound, the multiplayer
+
+The second tour compares retail, legacy and modern in the areas that the
+first tour did not examine. The tools are in `build/cmp` (README.md):
+`tour-run.sh` runs one build with a steps file, `memhack.py` changes the
+memory of the running game, `audio.py` measures the captured sound, and
+`build/run-mp.sh` runs two games on one Docker network (`MP_GAME_A/B`,
+`MP_EXE_A/B`, `MP_CD_A/B`, `MP_PLR_A/B` select the build and the pilot
+of each side).
+
+## The end of the missions and the cinematics
+
+Steps files: `end-win.txt`, `end-lose.txt` (Bandit's Crossing, the pilot
+of `unlock.py`) and `end-campaign.txt` (the first mission of the
+campaign, a new pilot).
+
+To end a mission at a known time, the step `patch` changes the test of
+the end of the game in `ServerCheckGameOver` (0x4a2ba0) in the memory of
+the game. The win replaces the jump with NOPs and pushes 1; the loss
+pushes 2. The pattern is unique in the three exes.
+
+Results:
+
+* The sequence is the same in the three builds: a camera move or the
+  cinematic of the end (with the black bars), then the screen of the
+  statistics ("Press ENTER to continue, or R to restart mission"; for a
+  loss, "Game Over. Mission Incomplete."), then the screen Single Player.
+* The pictures are the same, except the first frames of the camera move
+  (timing).
+* The pilot file after the mission (`dfvplr.sav`) has the same MD5 in
+  the three builds, for the win, the loss and the campaign.
+* In the campaign, the win opens the next mission (Kharq Island Oil
+  Terminal) in the three builds.
+* The movies of Options > Credits (`movies.txt`: "Irene", the movie of
+  the end, and the credits). Legacy has the same pixels as retail in
+  each picture, except one picture of the credits that scroll (the text
+  is 1 line lower: timing). Modern plays our open-source Bink player
+  (docs/MODERN.md): the pictures show the same frames of the movies, but
+  some frames later than retail (for example the tank of the movie of
+  the end is a few pixels to the left). The pages of the options before
+  and after each movie have the same pixels.
+
+## The sound
+
+Steps file: `sound.txt`. It marks the times in `steps.log` (the step
+`mark`): the music of the menu, the briefing, the start of Bandit's
+Crossing, and gunfire (3 bursts of 3 s).
+
+The capture: `RUN_AUDIO=pulse` (the image `dfsrc-audio`, docker/audio)
+plays the sound of Wine into a PulseAudio null sink, and `parec` records
+it in real time. Do not use the ALSA null device (`RUN_AUDIO=1`) for a
+comparison: it has no clock, and Wine plays about 3.5 times too fast.
+
+Results after the fix below (`audio.py --seg`, RMS of the 16-bit
+samples):
+
+| Part | Retail | Legacy | Modern |
+|------|--------|--------|--------|
+| Music of the menu (40 s) | 1213 | 1214 | 1213 |
+| Start of the mission (15 s) | 4053 | 4079 | 3985 |
+| Gunfire (18 s) | 4647 | 4673 | 4700 |
+
+The energy in the octave bands agrees in the three builds (the music:
+70 % below 125 Hz in each build). The peaks are the same (5918, and
+32767 for the gunfire). The RMS of each second changes with the timing
+of the speech and the shots. Modern starts its sound 3 s later (its
+start-up is slower); this is not a difference of the game.
+
+### The fix: the speech of the missions
+
+Before the fix, the start of the mission in legacy and modern had less
+energy between 500 Hz and 4000 Hz than retail: the radio speech did not
+play. The samples of the mixer channels (`memhack.py --chan`) were the
+same; the dump of the globals (`build/memdiff.py`) showed `g_RadioCount`
+= 0x9d and `g_RadioB` = 0x10000 in retail, and 0 in our link.
+
+Cause (`missiondlg.cpp`): retail has one structure, `g_DlgSay`
+(0x7fab58), of 0x24 bytes. The callback of the dialog volume writes its
+fields +0x18, +0x1c and +0x20. Our source had a structure of 0x18 bytes
+and three other globals (`g_RadioA`, `g_RadioCount`, `g_RadioB`) at
+0x7fab70..0x7fab78. Thus the callback wrote into the structure, and
+the radio code read the other globals. Now the three names are macros
+to the fields of `g_DlgSay`. After the fix the bands of legacy and
+modern agree with retail.
+
+## The multiplayer
+
+Steps files: `mp-host.txt`, `mp-join.txt` (find, join, play) and
+`mp-face-host.txt`, `mp-face-join.txt` (combat). In the combat test the
+client writes its place to a shared file (`getpos`) each 2 s. The host
+goes 5 m in front of it and turns to it (`setpos`). The client fires
+first; then the host fires. F10 shows the scores. The game is a "LAN
+IP" Deathmatch (`dfv.cfg`: `mp_eula_accepted 1`, `mp_service 2`).
+
+The tests (host + client):
+
+| Test | Map, game type | Result |
+|------|----------------|--------|
+| retail + retail | Crude City Conflict, DM | the reference |
+| legacy + retail | Crude City Conflict, DM | as the reference |
+| retail + legacy | Crude City Conflict, DM | as the reference |
+| modern + retail | Crude City Conflict, DM | as the reference |
+| retail + modern | Crude City Conflict, DM | as the reference |
+| legacy + retail | Tequila Sunset, DM | the client kills the host |
+| modern + legacy | Tequila Sunset A, TDM | both see each other; teams Blue and Red |
+
+In each test:
+
+* The client finds the game ("Games Found: Untitled") and joins.
+* Both sides show "Number of players: 2" and the names.
+* Each side sees the soldier of the other side, and its moves.
+* The shots of the client kill the host ("Mongoose killed Vendela with a
+  shot to the head."). The scores agree on both sides.
+* An earlier test (retail host, legacy client) showed that the shots of
+  the host kill the client.
+* The screens Multiplayer, Host Game and the search of Join Game have
+  the same pixels in the three builds (0 different pixels).
+
+The host menu has these game types: Deathmatch, Team Deathmatch, Team
+King Of The Hill, Search and Destroy, Attack and Defend, Capture The
+Flag and Flag Ball. It has no co-operative game type; the tour did not
+test co-op.
+
+### The fix: the state of the server and three other globals
+
+`build/memdiff.py` and the data stubs of the link
+(`src/built/Release/dfbhd-link/stubs.txt`) showed names that no file
+defines, for objects that another name holds. The link gave each one a
+stub of zeros: two objects in our link, one in retail.
+
+* `gameloop.cpp` `g_SvrStatus` is `g_ServerStatus` (0x9e4748,
+  serverlog.cpp). With the stub, the state of the server did not go to
+  3 (playing). `ServerFireMsg` (0x499db0) returns when the state is not
+  3: thus (by the code) a legacy or modern server did not accept the
+  shots of its clients. After the fix, a retail client kills the legacy
+  and the modern host.
+* `links.cpp` `g_Unknown9f22a8` is `g_9f22a8` of menus.cpp (0x9f22a8,
+  the capture time of the flags; retail 0xf in the dump, our link 0).
+* `overlay.cpp` `g_ChatMacros` is `g_9f22d8` of menus.cpp (0x9f22d8, the
+  chat macros F1..F10 of the pilot). With the stub the macros were
+  empty.
+* `script.cpp` `g_b63e34` is `GRMINST::all` + 0x24 (the faces of the
+  soldiers). With the stub the script variables "face" and "nearface"
+  were 0 (retail 8).
+
+`build/addrdups.py` (in `make progress`) now also examines an `extern`
+with a retail address that no file defines: it finds this class of
+error.
+
+### A fault of the test tool
+
+The first combat tests showed "Connection Interrupted" and then "WE LOST
+THE SERVER!" on the client, also with two retail games. The cause was
+`memhack.py`: it read all the image of the game through
+`/proc/<pid>/mem`, and this stopped the game for some seconds. Now it
+reads the addresses from the exe file, and the fault does not occur.
+
+## Other screens
+
+* Options (General, Audio, Remap, Credits), Player Info, the EULA of the
+  multiplayer and the screen Multiplayer: 0 different pixels in legacy
+  and modern (`screens.txt`).
+* The views (`views.txt`, Marka Breakdown, on the .50 cal of a Humvee):
+  the night vision, the small map and the full map (cmap), the chase
+  view, the view from the vehicle and the first person view. The
+  pictures show the same objects, colours and texts in the three builds.
+  The Humvee moves, thus the pictures are different by the time (as in
+  the first tour).
+* On foot (`scope.txt`, Bandit's Crossing, on the boat): the keys of the
+  scope, the zoom of the scope, the night vision and the two maps. The
+  three builds show the same pictures (the boat moves: the pixels are
+  different by the time). The M16 of this mission has no optical sight.
+
+## Open differences of the second tour
+
+* None that the tests found in the game. The differences of the pictures
+  and of the RMS of each second come from the timing.
+* The movies in modern show some frames later than retail
+  (docs/MODERN.md, "To review").
+* The tour did not test: co-op (the game has no co-op type in the host
+  menu), the vehicle views in multiplayer, and the optical sight of a
+  sniper rifle.
