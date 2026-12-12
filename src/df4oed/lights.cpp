@@ -13,7 +13,7 @@
 #include <d3dx8core.h>
 #include "trace.h"
 
-extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+extern int g_CtrlRegs[256];                                  // 0x4df758 (lod.cpp)
 #define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
 
 int g_LightBase = 6;                                         // 0x64c0b8, the first light of Direct3D

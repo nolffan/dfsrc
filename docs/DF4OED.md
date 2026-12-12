@@ -59,6 +59,35 @@ The old address stays as `dfbhd.exe 0x...`. Each copy keeps only the
 functions that the editor links. Where the version of the editor is
 different, the copy is changed and its header tells how.
 
+The code of the editor itself is in the `oed*.cpp` files. The names of
+these files are ours. `oed.h` holds the shared types (`MATERIAL`,
+`MODEL`, `OEDOBJECT`, ...) and the globals.
+
+| File | What it holds |
+|---|---|
+| `oedskin.cpp` | the skin groups and the bones of the vertices |
+| `oeddestroy.cpp` | the destroy dialog and the results dialog |
+| `oedreg.cpp` | the registers of a dialog (copy and paste of values) |
+| `oeddlg.cpp` | the small dialogs (center point, status) |
+| `oedmatdlg.cpp` | the material dialog and the layer dialog |
+| `oedmodeless.cpp` | the modeless dialogs, New Material(s), the model information |
+| `oedfile.cpp` | the file dialogs; open and save of `.3da`, `.ase` and `.3di` |
+| `oedinfo.cpp` | the information windows and the page window (the plane views) |
+| `oedrender.cpp` | the rendered view (`temprend.3di`) |
+| `oedctrl.cpp` | the helpers of the combo boxes and the name tables |
+| `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
+
+Rules for these files (cl 13.00, `/O2`):
+
+* Put `#pragma auto_inline(off)` at the top. The retail code calls the
+  small functions; it does not inline them.
+* Do not make functions or globals `static`. cl gives a static function a
+  register calling convention, and it moves loads and stores of a static
+  global.
+* cl removes a call to an empty function of the same file. Thus the empty
+  functions at 0x411c20 (the retail link folds three into one) are in
+  `oeddlg.cpp`.
+
 `DFSRC_OED` is the switch of the project. `src/dfbhd/nlib.h` renames
 its `JOYCAPS2` under cl 13.00, because the SDK of Visual C++ .NET has one.
 

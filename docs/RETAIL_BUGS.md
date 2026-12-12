@@ -1261,3 +1261,21 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `jpg_JPGToRGB` does not skip the segment of an APP0 marker that is not
   "JFIF": it stops with an error. A second APP0 (for example a JFXX
   thumbnail) thus stops the decoder.
+
+## The object editor (`df4oed.exe`)
+
+### The file commands (`oedfile.cpp`)
+
+* `Load3da` (0x4103f0) and `LoadAse` (0x410ba0) set the wait cursor, but
+  they do not set the arrow cursor again when the file does not load.
+* `LoadH3da` (0x410640) truncates the name at the first `.`. Then it
+  writes the letter of the next level of detail into the name, 5
+  characters before the old end. If the name had a `.` before that
+  position, the letter goes after the end of the name and has no effect.
+
+
+### The settings (`oedmain.cpp`)
+
+* `IniLine` (0x433b80) does not examine the index of a `PREVFILE` line of
+  `oed.ini`. An index that is not 0..3 writes outside the list of the
+  recent files.

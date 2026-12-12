@@ -54,7 +54,7 @@ char g_CtrlRegNames[][0x20] = {
     "OBJECT_DESTROY", "OBJECT_DESTROY01", "OBJECT_DESTROY02",
     "OBJECT_DESTROY03", "OBJECT_DESTROY04", "OBJECT_DESTROY05",
     "VEHICLE_SPECIAL1", "VEHICLE_SPECIAL2", "",
-};                                                           // 0x64a598
+};                                                           // 0x4b78b0
 
 // 0x416770
 // dfbhd.exe 0x4f3770: the number of the register; 0 if there is none.
@@ -69,8 +69,8 @@ int FindCtrlReg(char *name)
     return 0;
 }
 
-// The values of the control registers (0xb5baf4).
-int g_CtrlRegs[256];                                       // 0xb5baf4
+// The values of the control registers (0x4df758).
+int g_CtrlRegs[256];                                       // 0x4df758
 
 // The names as 0x21 bytes each, as the clear has them.
 struct CTRLNAME {
