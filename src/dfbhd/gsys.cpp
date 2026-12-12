@@ -144,7 +144,7 @@ extern float g_Float64b4f0;                                  // 0x64b4f0 (texcac
 extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
 #define g_Unknownb7fefc (g_Unknownb7fe60[0x27])              // 0xb7fefc
 GSTATE g_GStateDefault;                                      // 0xbea7a8
-D3DCOLORVALUE g_MatColorTab[5];                              // 0xb807c0 (render1.h)
+MATCOLORS g_MatColorBlock;                                   // 0xb807c0 (matcolor.h)
 float g_MatAlphaTab[4];                                      // 0xb79ffc (render1.h)
 
 // 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the

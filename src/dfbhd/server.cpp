@@ -259,11 +259,16 @@ void ServerJoinMsg(SVRPLAYER *pl, int *msg)
     else if (pl->id < 0 || pl->id >= g_Server->count || !(q = &g_Server->players[pl->id]) || !q->used)
         r = -7;
     else {
-        if (g_9e0644)
+        // Retail compares the code of the name only when the names are
+        // coded (g_9e0644); before, our code compared a code that was not
+        // set, and each join of a LAN game failed with -7 ("incorrect team
+        // password").
+        if (g_9e0644) {
             NameCode(q->name, code);
-        if (strcmp(code, q->joinname))
-            r = -7;
-        else if ((g_9f218c == 2 || g_9f218c == 4 || g_9f218c == 1) && r == 1) {
+            if (strcmp(code, q->joinname))
+                r = -7;
+        }
+        if ((g_9f218c == 2 || g_9f218c == 4 || g_9f218c == 1) && r == 1) {
             addr = 0;
             port = 0;
             g_NetAPI.GetPlayerAddrPort(pl->netid, (int *)&addr, &port);
