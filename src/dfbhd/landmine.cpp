@@ -199,7 +199,7 @@ void LndmUpdate(OBJECT *obj, int event, int arg)
         FreeObject(obj);
         return;
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         obj->delay = 0x3e;
         return;
     }

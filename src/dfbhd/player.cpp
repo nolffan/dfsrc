@@ -143,7 +143,7 @@ extern char g_PlayerName[];                                  // 0x9f1f28
 extern int g_Player9f1f38;                                   // 0x9f1f38
 extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; read as an int here)
 extern int g_9f2168;                                         // 0x9f2168 (not defined yet)
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern char g_9f2f0d;                                        // 0x9f2f0d (gameloop.cpp)
 extern char g_9f2f11[];                                      // 0x9f2f11 (not defined yet)
 extern char g_SoundBank[];                                   // 0x9fb900
@@ -218,7 +218,7 @@ int StartPlayer(void)
     FIELD(g_PlayerState.player, 0x3c, int) = 0;
     FIELD(g_PlayerState.player, 0x40, int) = 0;
     FIELD(g_PlayerState.player, 0x44, int) = 0xb333;
-    if (!g_Replay || (g_PlayerState.weapons = PlayerWeapons(g_PlayerState.player)) == 0) {
+    if (!g_IsHost || (g_PlayerState.weapons = PlayerWeapons(g_PlayerState.player)) == 0) {
         g_PlayerState.weapons = g_SavedWeapons;
         Error("player_initPlayer: not using net weapon slots");
     }

@@ -39,7 +39,7 @@ extern int g_9dda30;                                         // 0x9dda30
 extern int g_9dda34;                                         // 0x9dda34
 extern int g_9dda38;                                         // 0x9dda38
 int g_ReportOn;                                              // 0x9e064c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
@@ -325,7 +325,7 @@ void UpdateStrikes(void)
             p.pos.z = GroundHeight(p.pos.x, p.pos.y) + 0x1999;
             if (p.pos.z < g_Sky.water)
                 p.pos.z = g_Sky.water + 0x4000;
-            if (g_9f2194 && g_ArtyText && g_Replay) {
+            if (g_9f2194 && g_ArtyText && g_IsHost) {
                 g_SendFlags = SEND_STATE89;
                 g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, g_ArtyText->text, (int *)&p);
                 ServerSend(0x31, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
@@ -341,7 +341,7 @@ void UpdateStrikes(void)
             if (p.pos.z < g_Sky.water)
                 p.pos.z = g_Sky.water + 0x4000;
             obj = g_Strikes[i].obj;
-            if (g_Replay) {
+            if (g_IsHost) {
                 g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
                 g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 2, 200, obj, (int *)&p, 0x3333);
                 ServerSend(0x1d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
@@ -617,7 +617,7 @@ void ServerDrown(void);
 // The warning of a soldier that drowns at pos (message 0x31).
 static inline void DrownWarning(VECTOR *pos)
 {
-    if (g_a0213c && g_Replay) {
+    if (g_a0213c && g_IsHost) {
         g_SendFlags = SEND_STATE89;
         g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, g_a0213c + 4, (int *)pos);
         ServerSend(0x31, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
@@ -682,7 +682,7 @@ void ServerNextDoor(void)
     int i;
     int kind;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     n = 0;
     for (i = 0, obj = g_ObjectsB; i < g_71573c; i++, obj++) {

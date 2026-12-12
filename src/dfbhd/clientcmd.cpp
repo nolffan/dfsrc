@@ -30,7 +30,7 @@ void Unknown427a10(void);
 #include "blk_colors.h"
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
 extern int g_GameState;                                      // 0x9f3704
@@ -150,7 +150,7 @@ int ClientCommand(char *cmd)
     }
     if (SameWord(argv[0], "BAN")) {
         if (g_Multiplayer && g_9f218c == 1) {
-            if (g_Replay) {
+            if (g_IsHost) {
                 SendText(cmd);
                 return 1;
             }
@@ -188,7 +188,7 @@ int ClientCommand(char *cmd)
     }
     if (SameWord(argv[0], "UNBAN")) {
         if (g_Multiplayer && g_9f218c == 1) {
-            if (g_Replay) {
+            if (g_IsHost) {
                 SendText(cmd);
                 return 1;
             }

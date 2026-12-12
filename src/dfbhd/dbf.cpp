@@ -1588,7 +1588,7 @@ void RunMenus(MENUREC *rec)
             rate = t;
             if (g_95b9e4 && (g_ShotFlags & 2))
                 rate = g_ShotRate << 8;
-            if (g_MenusInit || g_Replay && g_Multiplayer)
+            if (g_MenusInit || g_IsHost && g_Multiplayer)
                 g_a033a4 = 1;
             else
                 g_a033a4 = 0;
@@ -1734,11 +1734,11 @@ void RunMenus(MENUREC *rec)
         timing_Reset();
         do {
             tick = GetTickCount();
-            if (g_MenusInit || g_Replay && g_Multiplayer)
+            if (g_MenusInit || g_IsHost && g_Multiplayer)
                 g_a033a4 = 1;
             else
                 g_a033a4 = 0;
-            server = g_Replay && g_Multiplayer && !g_9f2194 && !g_MenusInit;
+            server = g_IsHost && g_Multiplayer && !g_9f2194 && !g_MenusInit;
             if (!g_Unknowna033c0 && !server)
                 timing_Limit(g_MenusInit != 0);
             t += timing_Elapsed16();

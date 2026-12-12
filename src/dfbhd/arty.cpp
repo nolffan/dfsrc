@@ -173,7 +173,7 @@ void StngInit(OBJECT *obj, int event, int arg)
     int *p;
 
     p = &OBJFIELD(obj, 0x1ac);
-    if (g_Multiplayer && !g_Replay)
+    if (g_Multiplayer && !g_IsHost)
         *p = -1;
     else
         *p = 15;
@@ -274,11 +274,11 @@ void StngUpdate(OBJECT *obj, int event, int arg)
             return;
         }
         StngInit(obj, 0, 0);
-        if (g_Multiplayer && g_Replay)
+        if (g_Multiplayer && g_IsHost)
             OBJFIELD(obj, 0x1ac) = -1;
         return;
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         if ((*flags & 2) && OBJPTR(obj, 0x1a8)->health <= 0) {
             *flags &= ~2;
             OBJFIELD(obj, 0x1ac) = 0;
@@ -313,7 +313,7 @@ void StngUpdate(OBJECT *obj, int event, int arg)
     t[1] = b.yaw;
     t[3] = b.range;
     t[2] = b.x;
-    if (!g_Multiplayer || g_Replay) {
+    if (!g_Multiplayer || g_IsHost) {
         if (abs(b.pitch) > 0x16c16c0 || abs(b.yaw) > 0x16c16c0)
             OBJFIELD(obj, 0x1ac) = 15;
         if (*flags & 2) {
@@ -328,14 +328,14 @@ void StngUpdate(OBJECT *obj, int event, int arg)
         if (abs(t[0]) > 0x3fffffc0 || abs(t[1]) > 0x3fffffc0) {
             *flags |= 1;
             FIELD(obj, 0xd8, unsigned int) |= 0x4000;
-            if (g_Multiplayer && g_Replay)
+            if (g_Multiplayer && g_IsHost)
                 SendRound(obj, 4, 0x20);
         }
         OBJFIELD(obj, 0x1c4) = t[3];
         if (t[3] < 0x8000) {
             *flags |= 1;
             FIELD(obj, 0xd8, unsigned int) |= 0x4000;
-            if (g_Multiplayer && g_Replay)
+            if (g_Multiplayer && g_IsHost)
                 SendRound(obj, 4, 0x20);
             return;
         }
@@ -413,7 +413,7 @@ void HlfrUpdate(OBJECT *obj, int event, int arg)
         return;
     if (((OBJECT *)obj->unknown134)->func224 != (OBJFN)UpdateHeliView)
         return;
-    retries = g_Replay ? 0x50 : -1;
+    retries = g_IsHost ? 0x50 : -1;
     stage = &g_HlfrStages[OBJWORD(obj, 0x18e)];
     switch (OBJWORD(obj, 0x18e)) {
     case 0:
@@ -444,7 +444,7 @@ void HlfrUpdate(OBJECT *obj, int event, int arg)
             if (!t[2]) {
                 *flags |= 1;
                 OBJFIELD(obj, 0xd8) |= 0x4000;
-                if (g_Multiplayer && g_Replay)
+                if (g_Multiplayer && g_IsHost)
                     SendRound(obj, 4, 0x20);
                 return;
             }
@@ -532,7 +532,7 @@ void HlfrUpdate(OBJECT *obj, int event, int arg)
         if ((abs(t[0]) > 0x471c7180 || abs(t[1]) > 0x471c7180) && OBJFIELD(obj, 0x1c4) < t[3]) {
             *flags |= 1;
             OBJFIELD(obj, 0xd8) |= 0x4000;
-            if (g_Multiplayer && g_Replay)
+            if (g_Multiplayer && g_IsHost)
                 SendRound(obj, 4, 0x20);
         }
     }
@@ -566,7 +566,7 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
     obj->vel.x = 0;
     obj->vel.y = 0;
     obj->vel.z = 0;
-    retries = g_Replay ? 0x50 : -1;
+    retries = g_IsHost ? 0x50 : -1;
     st = ARTY(obj);
     if (st->time && st->count && (n = g_Frame - st->time) > st->unknown10
         && (int)(((unsigned int)obj->roll >> 16) & 0x1f) == (n & 0x1f)) {
@@ -777,7 +777,7 @@ int RoktIO(OBJIO *io)
         }
         break;
     case 2:
-        if (g_Replay)
+        if (g_IsHost)
             return 0;
         switch (io->kind) {
         case 4:
@@ -842,7 +842,7 @@ int RoktIO(OBJIO *io)
         }
         break;
     case 4:
-        if (g_Replay)
+        if (g_IsHost)
             return 0;
         switch (io->kind) {
         case 4:
@@ -997,7 +997,7 @@ int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force)
     ok = 0;
     if (force)
         ok = 1;
-    if (g_Replay && (!OBJPTR(veh, 0x134) || OBJPTR(veh, 0x134) == obj))
+    if (g_IsHost && (!OBJPTR(veh, 0x134) || OBJPTR(veh, 0x134) == obj))
         ok = 1;
     else if (!ok)
         goto end;
@@ -1350,7 +1350,7 @@ void EwepUpdate(OBJECT *obj, int event, int arg)
         w->yaw = (unsigned int)(obj->yaw - OBJPTR(obj, 0x134)->yaw) >> 16;
         obj->delay = 1;
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (event != 4)
             return;
         obj->flags |= 0xc;

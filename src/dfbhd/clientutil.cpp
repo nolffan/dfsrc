@@ -58,7 +58,7 @@ extern int g_a021c4;                                         // 0xa021c4
 extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_95b8c4;                                         // 0x95b8c4
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 // 0x41cb60: the score list of the server: the players (a player that the
 // client does not know is asked for with the message 0x22), then the
@@ -308,7 +308,7 @@ void MsgSoldier(int from, char *msg)
 // 0x41d120
 void MsgUnknown41d120(int from, int *msg)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         g_95b8c4 = *msg;
 }
 
@@ -375,7 +375,7 @@ void MsgPlayerState(int from, char *msg)
                 TakeObject(g_PlayerState.player, obj);
         }
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (t < 0)
             g_ReplayTime = -1;
         else
@@ -388,7 +388,7 @@ void MsgGameOver(int from, char *msg)
 {
     char *p;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         g_9f3710 = 1;
     p = msg;
     g_GameOver.winner = MSGREAD(p, char);

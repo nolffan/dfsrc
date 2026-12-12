@@ -186,7 +186,7 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188 (links.cpp)
-extern int g_Replay;                                         // 0x9f2190 (links.cpp)
+extern int g_IsHost;                                         // 0x9f2190 (links.cpp)
 extern int g_9fb3d8;                                         // 0x9fb3d8 (gameloop.cpp), a mission is loading
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
 extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
@@ -212,7 +212,7 @@ void UpdateServerMI(void)
     float r;
     SVRPLAYER *pl;
 
-    if (!g_Multiplayer || !g_Replay)
+    if (!g_Multiplayer || !g_IsHost)
         return;
     if (g_9fb3d8 || g_9f3710 || g_9dae04) {
         g_9e0660 = 0;

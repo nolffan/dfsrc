@@ -11,6 +11,9 @@
 #include "sky.h"
 #include "trace.h"
 #include "display.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 // The records of the menus that the game runs (mnumain.cpp, mnupost.cpp).
 extern MENUREC g_MainMenuRec;                                // 0x647cf0
@@ -606,7 +609,7 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
     void *snd;
 
     GetEvent();
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (event == 4) {
             RemoveObject(obj);
             if ((snd = (void *)obj->def->deathsound) != 0)
@@ -1215,7 +1218,15 @@ int GameInit(void)
     g_Sys.sysMemSize = 0x100000;
     g_Sys.timerRate = 50;
     g_Sys.title = g_95bb8c;
+#ifdef DFSRC_MODERN
+    // Retail has 96 MB (128 MB with the flag 1): a large mission stops with
+    // "Mission is too large". The modern build has 512 MB (MissionMemoryMB
+    // of [Game] in modern.ini) and the exe is large address aware.
+    cfg_ReadGame();
+    g_Sys.memSize = (g_PoolMB << 20) + (g_ShotFlags & 1 ? 0x2000000 : 0);
+#else
     g_Sys.memSize = g_ShotFlags & 1 ? 0x8000000 : 0x6000000;
+#endif
     g_Sys.mapName = g_95bb24;
     g_Sys.version = g_95d3f8;
     g_Sys.unknown0c = 1;

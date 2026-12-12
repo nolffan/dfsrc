@@ -1620,7 +1620,7 @@ extern int g_MissionsOver;                                   // 0x9f52bc
 extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 extern struct SERVERINFO g_ServerInfo;                       // 0x71e4c8 (client.h)
 #define g_AirCfg5 ((unsigned char *)&g_ServerInfo + 0x28)    // 0x71e4f0, SERVERINFO.aircfg
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern "C" {
 void LoadoutAvail(int *out, int *def, char *names);          // 0x45f6e0
 int ibrowse_GetCookieValue(char *name, char *buf, int size); // IBrowse.dll
@@ -1827,7 +1827,7 @@ skip:
         g_9f214c = PILOTF(g_Pilot, int, 0x23c0);
         g_9f21c8 = PILOTF(g_Pilot, int, 0x23c8);
         g_9f217c = g_Pilot->unknown23cc;
-    } else if (!g_Replay) {
+    } else if (!g_IsHost) {
         g_OptionNoFlags = g_Options.mp_NoCharAbilities;
         g_OptionNoRecoil = g_Options.mp_NoWeaponRecoil;
         g_OptionNoXhair = g_Options.mp_NoCrossHairSpread;

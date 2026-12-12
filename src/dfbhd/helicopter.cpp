@@ -59,7 +59,7 @@ extern MSGBUF g_Msg;                                         // 0x71e0b8
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 extern int g_Frame;                                          // 0x9f374c
@@ -824,7 +824,7 @@ extern "C++" OBJECT *g_Objects;                              // 0x715900
     HIOPUT(io, short, (short)(a >> 16)); \
     HIOPUT(io, short, (short)(b >> 16)); \
     HIOPUT(io, short, (short)(c >> 16)); \
-    if (g_Replay) \
+    if (g_IsHost) \
         return 0; \
     HIOPUT(io, short, g_96c770); \
     g_96c770 = 0; \
@@ -866,7 +866,7 @@ inline int HeliGetState(HELIIO *io, OBJECT *obj)
     a = HIOGET(io, unsigned short);
     b = HIOGET(io, short);
     c = HIOGET(io, unsigned short);
-    if (g_Replay)
+    if (g_IsHost)
         d = HIOGET(io, short);
     else
         d = 0;
@@ -885,7 +885,7 @@ inline int HeliGetState(HELIIO *io, OBJECT *obj)
     OBJ_FIELD(obj, unsigned int, 0x1e0) = (unsigned int)a << 16;
     OBJ_FIELD(obj, int, 0x1e4) = b << 16;
     OBJ_FIELD(obj, unsigned int, 0x1e8) = (unsigned int)c << 16;
-    if (!g_Replay)
+    if (!g_IsHost)
         return 0;
     if (OBJ_FIELD(obj, int, 0xf8))
         return 0;
@@ -949,7 +949,7 @@ int HeliIO(HELIIO *io)
                 else
                     obj->info->target = &g_Objects[v];
             }
-            if (!g_Replay || !from)
+            if (!g_IsHost || !from)
                 return 0;
             g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
             if (g_ServerMsg.len < 1)
@@ -965,7 +965,7 @@ int HeliIO(HELIIO *io)
                 memcpy((char *)obj + 0x1d2, io->p, 14);
             io->p += 14;
             LimitLoadout(obj);
-            if (!g_Replay || !from)
+            if (!g_IsHost || !from)
                 return 0;
             g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 2);
             break;
@@ -974,7 +974,7 @@ int HeliIO(HELIIO *io)
             s = HIOGET(io, short);
             obj->health = h;
             OBJ_FIELD(obj, short, 0x1ee) = s;
-            if (!g_Replay || !from)
+            if (!g_IsHost || !from)
                 return 0;
             g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 3);
             break;
@@ -1016,7 +1016,7 @@ int HeliIO(HELIIO *io)
             s = HIOGET(io, short);
             obj->health = h;
             OBJ_FIELD(obj, short, 0x1ee) = s;
-            if (!g_Replay || !from)
+            if (!g_IsHost || !from)
                 return 0;
             g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 3);
             break;
@@ -1051,7 +1051,7 @@ void MoveHeliParts(OBJECT *obj)
 
         *m -= 0x100000;
         HELIOF(obj)->flags &= ~0x10;
-    } else if (g_Replay && obj->health <= 0)
+    } else if (g_IsHost && obj->health <= 0)
         HeliCrash(obj);
     a = HELIOF(obj)->gauges[0];
     b = HELIOF(obj)->gauges[1];
@@ -1303,7 +1303,7 @@ inline int FixedMulRound(int a, int b)
 // The damage d to the helicopter obj: on the server to its health, on a
 // client to the damage of the frame (g_96c770, which the client sends).
 #define HELIHURT(obj, d) { \
-    if (g_Replay) { \
+    if (g_IsHost) { \
         (obj)->health -= (d); \
         if ((obj)->health < 0) \
             (obj)->health = 0; \
@@ -2382,7 +2382,7 @@ void HeliNextTarget(OBJECT *obj)
     OBJECT *t;
     SCAN scan;
 
-    if (!(g_Replay ? g_SvrAirCfg[6] : g_AirCfg[6]))
+    if (!(g_IsHost ? g_SvrAirCfg[6] : g_AirCfg[6]))
         return;
     obj = g_PlayerState.player->info->target;
     g_LastTargets[g_LastTarget] = obj;
@@ -2424,7 +2424,7 @@ void HeliNextTarget(OBJECT *obj)
         return;
     if (obj == g_PlayerState.player->info->target)
         return;
-    if (g_Replay) {
+    if (g_IsHost) {
         g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, self, 1);
         if (g_ServerMsg.len > 0) {
             g_SendFlags = 0xc;
@@ -2451,7 +2451,7 @@ void ClearKills(OBJECT *obj)
     if (obj == g_PlayerState.player)
         memset((char *)&g_PlayerState + 0x48c, 0, sizeof(g_LastTargets));
     if (g_Multiplayer && old != obj->info->target) {
-        if (g_Replay) {
+        if (g_IsHost) {
             if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
                 g_SendFlags = 0xc;
                 ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
@@ -2809,7 +2809,7 @@ void HeliCrash(OBJECT *obj)
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
-        if (g_Replay) {
+        if (g_IsHost) {
             Destroyed(obj, 0);
             if (!obj->deathtime)
                 obj->deathtime = g_Frame;

@@ -141,7 +141,7 @@ extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f25a4;                                         // 0x9f25a4
 extern char g_9f1f62[];                                      // 0x9f1f62
 // A field of g_Stats (0x9eaa30, a GAMESTATS of srvgame.cpp: 0x84 bytes).
@@ -820,7 +820,7 @@ void AddMarker(int x, int y, int z, int r, int kind, int flags, int perm, int va
     p.x = x;
     p.y = y;
     p.z = z;
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     if (flags & 4) {
         AddTimedMark(&p, r, kind, flags, perm, value, 0x1f);
@@ -852,7 +852,7 @@ void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, int value, in
     REPLAYMARK *m;
     int i;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     for (m = g_TimedMarks, i = 0; i < 0xff; m++, i++) {
         if (!m->time) {
@@ -891,7 +891,7 @@ void TakeObject(OBJECT *holder, OBJECT *obj)
         obj->func224 = (OBJFN)OBJ_INT(obj->def, 0x12c);
         OBJ_INT(obj, 0x228) = OBJ_INT(obj->def, 0x130);
         FlagTaken(holder, obj);
-        if (g_Replay && g_Multiplayer) {
+        if (g_IsHost && g_Multiplayer) {
             if (g_FlagReturn >= 5) {
                 obj->anim = g_FlagReturn;
                 ServerDoor(obj);
@@ -906,7 +906,7 @@ void TakeObject(OBJECT *holder, OBJECT *obj)
 // 0x43d3e0
 void TryTakeObject(OBJECT *holder, OBJECT *obj)
 {
-    if (obj->def && (!g_Multiplayer || g_Replay) && !obj->unknown134)
+    if (obj->def && (!g_Multiplayer || g_IsHost) && !obj->unknown134)
         TakeObject(holder, obj);
 }
 
@@ -948,7 +948,7 @@ void DropObject(OBJECT *holder)
             name = (char *)o->def + 0x5c9;
             if (name)
                 PlaySoundDelayed(FindSoundSet(name, g_SoundBank), &holder->pos, holder);
-            if (g_Replay && g_Multiplayer)
+            if (g_IsHost && g_Multiplayer)
                 ServerDoor(o);
         }
     }

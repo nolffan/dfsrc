@@ -78,6 +78,9 @@ LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlw
 # _text is writable, as in the retail image (the modern build has no _text)
 FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86"
 [ -n "$MODERN" ] || FLAGS="$FLAGS /SECTION:_text,ERW"
+# the modern build: 512 MB of mission memory (src/dfbhd/main.cpp) and more
+# address space on 64-bit Windows (the community LAA patch)
+[ -z "$MODERN" ] || FLAGS="$FLAGS /LARGEADDRESSAWARE"
 FLAGS="$FLAGS /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
 
 # the functions that nothing calls yet stay in the image (build/mkincludes.py).

@@ -60,7 +60,7 @@ int PowerupReset(OBJECT *obj, int event, int arg);
 typedef int (*POWERUPFN)(ACTION *action, OBJECT *obj, OBJECT *taker);
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_a021a8;                                      // 0xa021a8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_NumObjectsB;                                    // 0x70dddc
@@ -178,7 +178,7 @@ void PowerupPickup(OBJECT *taker, OBJECT *obj)
 
 // 0x48b580: the update of a powerup (OBJDEF+0x12c): in a network game
 // it comes back after its time.
-// The pointer to the timer, set before the test of g_Replay, makes VC6
+// The pointer to the timer, set before the test of g_IsHost, makes VC6
 // load obj (esi) before the jump of that test, as retail. The volatile
 // store of -1 puts the load of the action after it.
 void PowerupUpdate(OBJECT *obj)
@@ -186,7 +186,7 @@ void PowerupUpdate(OBJECT *obj)
     ACTION *a;
     int *t = &obj->unknown18c;
 
-    if (g_Replay && obj->rank) {
+    if (g_IsHost && obj->rank) {
         if (*t > 0)
             (*t)--;
         else if (*t == 0) {
@@ -227,7 +227,7 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         obj->weapondef = p->weapon;
         if (g_PlayerState.player == taker)
             GiveWeapon(g_PlayerState.weapons, taker, (char *)obj);
-        if (g_Replay)
+        if (g_IsHost)
             TakeWeapon(taker, obj);
     }
     if (p->unknown38 == 1)

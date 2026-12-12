@@ -173,7 +173,7 @@ extern int g_7f2c28;                                         // 0x7f2c28
 extern char g_95bb00[];                                      // 0x95bb00
 extern char g_95d3f8[];                                      // 0x95d3f8
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_SessionLost;                                    // 0x9f369c
@@ -233,7 +233,7 @@ void InitClient(void)
     g_ClientTime1 = t;
     g_ClientTime2 = t;
     g_LoopQueue.Reset();
-    if (g_Replay)
+    if (g_IsHost)
         g_NetSession.Open(6);
     else
         g_NetSession.Open(2);
@@ -249,7 +249,7 @@ void ClientReplayLevel(void)
 {
     int n;
 
-    if (g_Replay && g_9f2194) {
+    if (g_IsHost && g_9f2194) {
         n = g_MaxPlayers;
         if (n > 0x33)
             n = 0x33;
@@ -559,7 +559,7 @@ int PlayBells(char *text)
 // 0x4261c0
 void ClientPoll(void)
 {
-    if (!g_Multiplayer || g_Replay)
+    if (!g_Multiplayer || g_IsHost)
         return;
     sys_Pump();
     ClientNetFrame();

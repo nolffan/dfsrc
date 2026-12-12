@@ -78,7 +78,7 @@ struct ROUNDDATA {
 };
 
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern OBJECT *g_Objects;                                    // 0x715900
 extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
 extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
@@ -515,7 +515,7 @@ int BuildRoundData(OBJECT *o, char *msg, int size, int n, int *len)
 
     if (len)
         *len = 0;
-    if (!g_Replay)
+    if (!g_IsHost)
         return -1;
     if (!o->def)
         return -1;
@@ -553,7 +553,7 @@ void ServerRoundData(char *pl, char *msg, int len)
     char *data;
     ROUNDDATA d;
 
-    if (!(g_Replay && pl))
+    if (!(g_IsHost && pl))
         return;
     data = msg + 5;
     int n = len - 5;
@@ -582,7 +582,7 @@ int BuildCarriedData(OBJECT *o, char *msg, int size, int n, int *len)
 
     if (len)
         *len = 0;
-    if (!g_Replay)
+    if (!g_IsHost)
         return -1;
     if (!o->def)
         return -1;

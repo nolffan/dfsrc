@@ -1064,7 +1064,7 @@ extern "C" int Unknown467290(int a)
 // 0x467440: the update of an "ele0" object.
 void Ele0Update(OBJECT *obj, int event, int arg)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         obj->delay = 15;
     else
         obj->delay = 62;

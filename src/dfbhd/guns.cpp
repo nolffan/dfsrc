@@ -53,7 +53,7 @@ void VehicleHit(OBJECT *obj)
     if (_stricmp(a->name, "20mm")
         && !(obj->flags & 8) && Unknown44d360(obj, 0) < obj->pos.z) {
         Unknown458090(obj, 1, 0);
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             Destroyed(obj, 0);
     }
     obj->info->unknown108 = 2;
@@ -107,7 +107,7 @@ void VehicleDestroyed(OBJECT *obj)
         return;
     if (!(obj->flags & 8)) {
         Unknown458090(obj, 0, 0);
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             Destroyed(obj, 0);
     }
     obj->info->unknown108 = 2;
@@ -1651,7 +1651,7 @@ void VehicleSink(OBJECT *obj)
 
     if (!(obj->flags & 8)) {
         KillObjectBy(obj, 0);
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             Destroyed(obj, 0);
     }
     ai = VEHAI_OF(obj);
@@ -1719,7 +1719,7 @@ void VehicleKilled(OBJECT *obj)
     AlertVehicles(obj, 0x640000);
     if (!(obj->flags & 8)) {
         KillObjectBy(obj, 0);
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             Destroyed(obj, 0);
     }
     if (!obj->deathtime)

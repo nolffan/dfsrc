@@ -66,7 +66,7 @@ extern OBJECT *g_LastCamera;                                 // 0x96d0d8
 extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_RangeSound;                                     // 0xa02024
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
@@ -568,7 +568,7 @@ void PlayerAmmoPowerup(OBJECT *obj)
 {
     char *rec;
 
-    if (g_Replay) {
+    if (g_IsHost) {
         rec = FindPlayer(obj);
         if (rec) {
             EmptyWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);

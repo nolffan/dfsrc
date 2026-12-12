@@ -1221,6 +1221,35 @@ Sources: `src/dfbhd/`.
   Fixed in the modern build (`gameloop.cpp`): the buffer has the size of a
   full `MAPHEADER` (0x268 bytes).
 
+* The ordered packets of the network (the client: `ClientReceive`,
+  0x423f90, `clientmsg.cpp`; the server: `ServerReceive`, 0x4aa9e0,
+  `srvgame.cpp`) are used in the order of their sequence numbers. A packet
+  that comes too early waits in a list. When a packet is lost and it does
+  not come again, the loop stops at the hole for all time: the player
+  stays frozen until he leaves and joins again. A higher send rate makes
+  this more frequent (the community patches, `docs/MODERN.md`).
+  Fixed in the modern build (`netmsg.cpp`, `NextOrderedFile`): when 6 or
+  more packets wait and the hole is more than 32 packets old, the loop
+  continues from the lowest packet that waits.
+* `SoldierUpdate2` (0x477350, `bms.cpp`) calls `MoveState` (0x475f60)
+  also on a client of a multiplayer game. The client then moves an NPC
+  along its path itself, and the snapshots of the host move it back. Thus
+  in a coop game the NPCs jump between two places and two animations on
+  the client (found by JakeHunter, NovaHQ forum).
+  Fixed in the modern build: a client does not call `MoveState` there
+  (`[Game] ClientNpcFix`).
+* The memory of a mission is 96 MB (`main.cpp`, `g_Sys.memSize`; 128 MB
+  with the start-up flag 1). `StartMission` (0x4b9460, `gameloop.cpp`)
+  stops a mission with "Mission is too large" when less than 12 MB stay
+  free. Large missions of the community do not load.
+  Fixed in the modern build: 512 MB (`[Game] MissionMemoryMB`), and the
+  exe is large address aware.
+* `NetRateOfGame` (0x431950, `netmsg.cpp`): a server on the Internet sends
+  an update to each player only after 12 ticks; on a LAN `lanmode` gives
+  1 to 12. The movement of the other players is then not smooth.
+  Fixed in the modern build: 2 ticks for each type of game (the community
+  "64 Hz server patch", `[Network] ServerSendTicks`).
+
 ### Calls with other arguments than the function takes
 
 The link of our build shows calls whose callers and callee disagree; each

@@ -494,7 +494,7 @@ extern int g_CheckTurn;                                      // 0x9ed62c (units.
 extern "C" int RandomB(void);                                // 0x55e780 (fixmath.cpp)
 extern "C" WEAPONDEF *WeaponDef(int i);                      // 0x4cab90 (weapon.cpp)
 extern "C" CSCORE g_Score;                                       // 0xa033c8
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9dae04;                                         // 0x9dae04
 
 // An artillery strike that a player called (0x10 bytes).
@@ -625,7 +625,7 @@ void ServerFireMsg(SVRPLAYER *pl, char *msg)
         limit = 150;
     }
     pl->unknownade00 = extra + seq;
-    if (limit < pct && g_Multiplayer && g_Replay && !g_9f2194 && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+    if (limit < pct && g_Multiplayer && g_IsHost && !g_9f2194 && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
         sprintf(tmp, "Speedhack fire %ld%%/%ld%%", pct, limit);
         PuntLog(pl, "SHF", g_NoText);
         sprintf(line, "Speedhack...fire.  Player:%s Percent:%ld%% > %ld%% serverDelta:%ld ClientDelta:%ld",
@@ -1033,7 +1033,7 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
     OBJDEF *def;
     OBJECT o;
 
-    if (!g_Replay || g_9f21c8)
+    if (!g_IsHost || g_9f21c8)
         return;
     type = MSGREAD(msg, short);
     weapon = MSGREAD(msg, short);
@@ -1167,7 +1167,7 @@ void ServerPlayerAnim(SVRPLAYER *pl, char *msg)
     short *p;
     short anim;
 
-    if (!g_Replay || !pl->obj)
+    if (!g_IsHost || !pl->obj)
         return;
     anim = *(short *)msg;
     g_SendFlags = SEND_STATE89;
@@ -1192,7 +1192,7 @@ void ServerSetChar(SVRPLAYER *pl, char *msg)
     int id;
     OBJECT *obj;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     id = MSGREAD(p, int);
     MSGTRACE(p);
@@ -1234,12 +1234,12 @@ void ServerPickupRequest(SVRPLAYER *pl, int *msg)
 {
     OBJECT *obj;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     obj = &g_Objects[*msg];
     if (!g_Multiplayer)
         ServerTakeObject(obj);
-    if (g_Replay && pl->obj == g_PlayerState.player) {
+    if (g_IsHost && pl->obj == g_PlayerState.player) {
         ServerTakeObject(obj);
         return;
     }
@@ -1427,7 +1427,7 @@ void ServerWeaponMsg(SVRPLAYER *pl, char *msg, int len)
         return;
     g_SendFlags = SEND_STATE89;
     ServerSend(0x46, 1, -1, &m, len);
-    if (g_Replay && g_PlayerState.player != pl->obj)
+    if (g_IsHost && g_PlayerState.player != pl->obj)
         ReloadWeapon(obj, m.weapon);
 }
 
@@ -1764,7 +1764,7 @@ void ServerMedicRequest(SVRPLAYER *pl)
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
     pl->unknown68c9 = 1;
     pos = (int *)&pl->obj->pos;
-    if (g_a02220 && g_Replay) {
+    if (g_a02220 && g_IsHost) {
         g_SendFlags = SEND_STATE89;
         g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, g_a02220->text, pos);
         ServerSend(0x31, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
@@ -3034,7 +3034,7 @@ extern BANLIST *g_BanList;                                   // 0x9ed5d4 (server
 // A text of the kind 3 to the player pl (message 0xf), through the text
 // buffer b of the caller.
 #define TEXTTOPLAYER(pl, text) \
-    if (g_Replay && (text) && strlen(text)) { \
+    if (g_IsHost && (text) && strlen(text)) { \
         g_SendFlags = SEND_PLAYER; \
         g_SendPlayer = pl; \
         ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data)); \
@@ -3048,7 +3048,7 @@ extern BANLIST *g_BanList;                                   // 0x9ed5d4 (server
 // The answer to a command: a text of the kind 3 to the player pl, or a
 // report of the host when pl is 0.
 #define COMMANDREPLY(pl, text) \
-    if (g_Replay && (text) && strlen(text)) { \
+    if (g_IsHost && (text) && strlen(text)) { \
         if (pl) { \
             g_SendFlags = SEND_PLAYER; \
             g_SendPlayer = pl; \
@@ -3074,7 +3074,7 @@ static inline void CharTextTo(SVRPLAYER *pl, char kind, char *text)
 // A text of the kind 3 to the player pl, if there is a text.
 static inline void BanReply(SVRPLAYER *pl, char *text)
 {
-    if (g_Replay && text && strlen(text))
+    if (g_IsHost && text && strlen(text))
         CharTextTo(pl, 3, text);
 }
 
@@ -3385,14 +3385,14 @@ void ReaderInit(MSGREADER *r, char *data, int len)
 
 // 0x4a1920: a ping to the player pl (message 0x40: its number); a ping
 // that has no answer yet is sent again with the same number.
-// near: retail pushes esi and edi before the test of g_Replay (ours after
+// near: retail pushes esi and edi before the test of g_IsHost (ours after
 // it: shrink-wrapping); an early return, a goto to the end and an
 // initialiser of p do not change it.
 void ServerPing(SVRPLAYER *pl)
 {
     int *p;
 
-    if (g_Replay) {
+    if (g_IsHost) {
         if (!pl->pingfirst)
             pl->pingfirst = GetTickCount();
         if (!pl->pingsent) {
@@ -3419,7 +3419,7 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
     char *p;
     char *end;
 
-    if (g_Replay && text && strlen(text)) {
+    if (g_IsHost && text && strlen(text)) {
         g_SendPlayer = pl;
         g_SendFlags = SEND_PLAYER;
         p = g_ServerMsg.data + 1;
@@ -3498,7 +3498,7 @@ void ServerBan(int i)
     int port;
     char buf[0x40];
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     if (g_9f218c != 1 && g_9f218c != 2 && g_9f218c != 4)
         return;
@@ -3530,7 +3530,7 @@ void ServerBan(int i)
 // players in the states 8, 9 that are not bots).
 void ExplodeAt(int type, PLACE *place, int size)
 {
-    if (g_Replay) {
+    if (g_IsHost) {
         g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
         g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0, size,
                                       (OBJECT *)type, (int *)place, 0);
@@ -4321,7 +4321,7 @@ void ServerJoin(SVRPLAYER *pl, char *name, int hmcrc, int cmcrc, int v)
     if (pl->unknown98) {
         sprintf(num, "%i", pl->unknownada7c[3]);
         strcpy(text, ExpandText(MenuText("Client", "STRCLI02"), num, 0, 0));
-        if (g_Replay && text && strlen(text))
+        if (g_IsHost && text && strlen(text))
             SendKindText(pl, 3, text);
         pl->unknown98 = 0;
     }

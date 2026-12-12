@@ -251,7 +251,7 @@ void GroundVehicleUpdate(OBJECT *obj)
     if (ai->laststate == 0x18)
         return;
     VehicleBob(obj);
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -557,7 +557,7 @@ void SetVehicleTarget(OBJECT *obj, OBJECT *target)
             obj->info->target = target;
             if (ai->target)
                 OBJ_FIELD(ai->target, short, 0x282)++;
-            if (g_Replay && g_Multiplayer) {
+            if (g_IsHost && g_Multiplayer) {
                 g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
                 if (g_ServerMsg.len > 0) {
                     g_9e4798 = 0xc;
@@ -906,7 +906,7 @@ void BreakVehicle(OBJECT *obj, int a, int b)
     color.c = 0xffffc080;
     light = ((ADDLIGHTFN)AddLight)(&lp, rad, color, 2, 0x1f);
     SetLightFlags(light, 0x200, 0);
-    if (g_Replay) {
+    if (g_IsHost) {
         hp.x = OBJ_FIELD(obj, int, 0x268) + obj->pos.x;
         hp.y = OBJ_FIELD(obj, int, 0x26c) + obj->pos.y;
         hp.z = OBJ_FIELD(obj, int, 0x270) + obj->pos.z;
@@ -1151,7 +1151,7 @@ void FallMove(OBJECT *obj, int event, int arg)
         obj->motion[4] = pitch;
         SpawnEffect(0, 0, &obj->pos, g_e91e70);
         MapCrater(obj->pos.x, obj->pos.y, 7);
-        if (g_Replay) {
+        if (g_IsHost) {
             AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
             AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
         }
@@ -1178,7 +1178,7 @@ void Unknown458090(OBJECT *obj, int fall, int b)
     if (!obj)
         return;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
-    if (g_Replay) {
+    if (g_IsHost) {
         AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
         AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
@@ -1274,7 +1274,7 @@ int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
         PointAhead(&pos, &obj->place, obj->radius / 2);
         PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, 0x10000, 0xffff, obj->motion);
     }
-    if (g_Replay && OBJ_FIELD(obj, unsigned int, 0x18c) < 0xcccccc0) {
+    if (g_IsHost && OBJ_FIELD(obj, unsigned int, 0x18c) < 0xcccccc0) {
         obj->pos.z = Unknown44d360(obj, 0);
         return 0;
     }
@@ -1524,7 +1524,7 @@ void VehFallObject(OBJECT *obj)
         if (!hit)
             MapCrater(obj->pos.x, obj->pos.y, 7);
         PlaySoundDelayed(g_a02088, &obj->pos, obj);
-        if (g_Replay)
+        if (g_IsHost)
             AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
     obj->pos = to;
@@ -1878,7 +1878,7 @@ void ShipBurnSink(OBJECT *obj)
                     PlaySoundDelayed(g_a020a0, &obj->pos, 0);
                     SpawnNamedEffect(0, 0, obj->pos.x + v.x, v.y + obj->pos.y, v.z + obj->pos.z,
                                      "Effect_FireballOnly");
-                    if (g_Replay) {
+                    if (g_IsHost) {
                         hole.x = obj->pos.x + v.x;
                         hole.y = v.y + obj->pos.y;
                         hole.z = v.z + obj->pos.z;
@@ -2048,7 +2048,7 @@ void ShipBurnSink(OBJECT *obj)
             SpawnEffect(0, 0, &q, g_Effect_Boatexp_Lastbubm);
             OBJ_FIELD(obj, int, 0x244) = 0;
             RemoveHullSounds(obj);
-            if (g_Replay)
+            if (g_IsHost)
                 FinishObject(obj);
         }
     } else if (obj->pos.z < h) {
@@ -2120,7 +2120,7 @@ void ShipBurnObject(OBJECT *obj)
             if (i < 4 && !(rand() % 20000)) {
                 PlaySoundDelayed(g_a020a0, &obj->pos, 0);
                 SpawnNamedEffect(0, 0, obj->pos.x + v.x, v.y + obj->pos.y, obj->pos.z + v.z, "Effect_FireballOnly");
-                if (g_Replay) {
+                if (g_IsHost) {
                     hole.x = obj->pos.x + v.x;
                     hole.y = v.y + obj->pos.y;
                     hole.z = obj->pos.z + v.z;
@@ -2835,7 +2835,7 @@ void BoatUpdate(OBJECT *obj)
             ai->unknown21c = 0;
         VehicleBob(obj);
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -2962,7 +2962,7 @@ void RotorBoatUpdate(OBJECT *obj)
         VehicleBob(obj);
         SpinRotor(obj, (OBJECT *)ai, 0x17, 0);
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -3088,7 +3088,7 @@ void JetBoatUpdate(OBJECT *obj)
             ai->unknown21c = 0;
         VehicleBob(obj);
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -3209,7 +3209,7 @@ void FlyUpdate(OBJECT *obj)
             return;
         r = obj;
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -3379,7 +3379,7 @@ void HeliUpdate(OBJECT *obj)
     if (!(t & 3) && obj->health == 1)
         SpawnEffect(obj, 0, &obj->pos, g_Effect_DebrisSmokes);
     r = (OBJECT *)SpinRotor(obj, (OBJECT *)ai, 0xe, 1);
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (obj->flags & 4)
             return;
         ai->place.pos.x += obj->motion[0];
@@ -3526,7 +3526,7 @@ void HeliUpdate(OBJECT *obj)
 
 }
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 // 0x45b600: the death of a bridge: the marks "KZ" in a network game and a
 // shock wave on the water at each user point "DEAD" of its model.
@@ -3551,7 +3551,7 @@ void DeathBridge(OBJECT *obj, int a, int b)
         model = (MODEL *)obj->unknown2c;
     if (!model)
         return;
-    if (g_Replay)
+    if (g_IsHost)
         AddPointHoles(g_a0534c, obj, model, "KZ", 0, 0, 0, 0);
     pt = model->points;
     memset(&p, 0, sizeof(p));

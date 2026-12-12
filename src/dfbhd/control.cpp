@@ -138,7 +138,7 @@ union NEXTLINK {
 };
 
 #include "blk_client.h"
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 extern OBJECT *g_Objects;                                    // 0x715900
 #define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
@@ -547,7 +547,7 @@ void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
         m.veh = OBJINDEX(veh);
         m.seat = seat;
         m.kind = 2;
-        if (g_Replay) {
+        if (g_IsHost) {
             FindPlayer(obj);
             AnswerControl(0, &m);
         } else {
@@ -559,7 +559,7 @@ void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
         m.veh = OBJINDEX(veh);
         m.seat = seat;
         m.kind = 1;
-        if (g_Replay) {
+        if (g_IsHost) {
             FindPlayer(obj);
             AnswerControl(0, &m);
         } else {
@@ -571,12 +571,12 @@ void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
         m.veh = OBJINDEX(veh);
         m.seat = seat;
         m.kind = 0;
-        if (g_Replay) {
+        if (g_IsHost) {
             FindPlayer(obj);
             AnswerControl(0, &m);
         } else {
             NetSend(0x26, 1, -1, &m, sizeof(m));
-            if (g_Replay)
+            if (g_IsHost)
                 TakeSeat(obj, veh, m.seat);
         }
         break;
@@ -627,7 +627,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         if (g_PlayerState.player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
         EwepLeave(obj, veh);
-        if (g_Replay) {
+        if (g_IsHost) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
         }
@@ -637,7 +637,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.veh = OBJINDEX(veh);
         m.kind = 1;
         DetachObject(obj, veh);
-        if (g_Replay) {
+        if (g_IsHost) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
         }
@@ -647,7 +647,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.veh = OBJINDEX(veh);
         m.kind = 0;
         DropCarried(obj, veh);
-        if (g_Replay) {
+        if (g_IsHost) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
         }

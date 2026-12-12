@@ -2835,7 +2835,7 @@ GHWCAPS g_TerrainCaps;                                       // 0xe75258
 class GHW;
 extern "C++" GHW g_Ghw;
 #define g_e9e5a0 (*(int *)((char *)&g_Ghw + 0x40)) // g_Ghw+0x40; 0xe9e5a0, 'P' or 'I'
-extern int g_Replay;                                         // 0x9f2190 (links.cpp)
+extern int g_IsHost;                                         // 0x9f2190 (links.cpp)
 extern SECTORDATA *g_SectorData;                             // 0xe6f274
 extern SECTOR *g_Sectors;                                    // 0xe6f300
 extern int g_NumSectors;                                     // 0xe722cc
@@ -2950,7 +2950,7 @@ extern "C" void InitPolytrn(POLYTRN *pt)
     g_QuadTree = new QUADNODE(0x400, 0x40, 0, 0);
     LoadProgressNow();
     LoadShadowMap();
-    if (g_Replay && !LoadSectors(pt->til2))
+    if (g_IsHost && !LoadSectors(pt->til2))
         LoadSectors(pt->til);
 }
 

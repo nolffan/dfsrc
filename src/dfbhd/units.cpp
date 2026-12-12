@@ -495,7 +495,7 @@ extern "C" {
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 }
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
 extern CLINKS g_ServerLinks;                                 // 0x9e4728
@@ -575,7 +575,7 @@ void ServerSortPlayers(SERVER *s)
 // 0x4b18f0: adds a link to the server's list.
 void ServerAddLink(int a, int b, int c)
 {
-    if (g_Replay)
+    if (g_IsHost)
         g_ServerLinks.Add(a, b, c);
 }
 
@@ -934,7 +934,7 @@ extern "C" char g_NoText[];                                  // 0x71e014, an emp
 // 8): the checks of the cheats (the time of the places SPOS1, SPOS2, the
 // answers to the pings ATT1, ATT2, the CRC checks), the pings, the keys
 // of the checks, the CRCs to ask, and the icons of the map in turn.
-// near: in the block of g_Replay ours keeps 0 in esi (and 1 in edi) for
+// near: in the block of g_IsHost ours keeps 0 in esi (and 1 in edi) for
 // the two sends; retail keeps only 1 in esi and has 4 and 2 as constants
 // in eax. The zero comes from the two lengths `p - g_ServerMsg.data`
 // together with the two 0 arguments: with one length as `sizeof` there is
@@ -1018,7 +1018,7 @@ void ServerUpdatePlayers(void)
                 if (--pl->unknownad9f4 <= 0) {
                     pl->unknownad9f4 = 0x26c;
                     pl->unknownad9f8++;
-                    if (g_Replay) {
+                    if (g_IsHost) {
                         if (!pl->charcrc)
                             pl->charcrc = RandomB();
                         g_SendFlags = SEND_PLAYER;
@@ -1201,7 +1201,7 @@ void ServerSetSide(OBJECT *obj, int side)
     SVRPLAYER *pl;
     char *p;
 
-    if (!g_Replay || obj->side == side)
+    if (!g_IsHost || obj->side == side)
         return;
     obj->side = side;
     if (obj->flags & 1) {

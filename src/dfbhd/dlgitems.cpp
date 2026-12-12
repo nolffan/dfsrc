@@ -535,7 +535,7 @@ int ReturnFlag(OBJECT *obj)
     if (Distance(abs(dx), abs(obj->pos.y - info->home.y), 0) < 0x20000
         && abs(obj->pos.z - obj->info->home.z) < 0x20000) {
         FindObjectPlane(obj);
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             ServerDoor(obj);
         return 0;
     }
@@ -561,7 +561,7 @@ int ReturnFlag(OBJECT *obj)
     to.z = z - 0xa0000;
     obj->carrier = RayHit0(obj, &from, &to);
     FindObjectPlane(obj);
-    if (g_Replay && g_Multiplayer)
+    if (g_IsHost && g_Multiplayer)
         ServerDoor(obj);
     return 1;
 }
@@ -915,7 +915,7 @@ void FinishGroup(int group)
     OBJECT *o;
     int i;
 
-    if (group == 0 || !g_Replay)
+    if (group == 0 || !g_IsHost)
         return;
     for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++)
         if (o->group == group)
@@ -1187,7 +1187,7 @@ void SquibUpdate(OBJECT *obj, int event, int arg)
     if (event == 4) {
         s = (SQUIB *)&obj->doormask;
         s->target = 0;
-        if (g_Multiplayer && g_Replay)
+        if (g_Multiplayer && g_IsHost)
             Destroyed(obj, 0);
         id = OBJ_FIELD(obj, int, 0x164);
         if (id) {
@@ -1704,7 +1704,7 @@ void FinishObjectId(int id)
     OBJECT *o;
     int i;
 
-    if (id == 0 || !g_Replay)
+    if (id == 0 || !g_IsHost)
         return;
     for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
         if (o->pathid == id) {

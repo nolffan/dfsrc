@@ -434,7 +434,7 @@ extern int g_Frame;                                          // 0x9f374c
 extern int g_Multiplayer;                                    // 0x9f2188
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 // The matrix of an object from its place (and its scale), unless the
 // flag 0x80000 keeps the matrix that it has.

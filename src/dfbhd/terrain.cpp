@@ -163,7 +163,7 @@ struct DAMAGEFX {
     float level;                                // +0x34, it starts below this fade
 };
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_a021e0;                                         // 0xa021e0, a sound set (dbf.cpp; not defined yet)
 extern int g_TextColor;                                      // 0x9f3690 (pilot.h)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
@@ -819,7 +819,7 @@ void ObjectEffects(OBJECT *obj, int event, int arg)
 
     if (obj && (obj->flags & 8)) {
         fade = SetFadeRegs(obj);
-        if (g_Multiplayer && g_Replay && !(FIELD(obj, 0x284, char) & 0x20)) {
+        if (g_Multiplayer && g_IsHost && !(FIELD(obj, 0x284, char) & 0x20)) {
             Destroyed(obj, 0);
             FIELD(obj, 0x284, char) |= 0x20;
         }
@@ -831,7 +831,7 @@ void ObjectEffects(OBJECT *obj, int event, int arg)
                     FIELD(obj, 0x284, char) |= 1 << i;
                 }
             }
-        } else if (g_Replay && !(FIELD(obj, 0x284, char) & 0x80) && obj->def->category == 5) {
+        } else if (g_IsHost && !(FIELD(obj, 0x284, char) & 0x80) && obj->def->category == 5) {
             FIELD(obj, 0x284, char) |= 0x80;
             AddHole(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
             AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
@@ -1498,7 +1498,7 @@ void UpdateDoorAnim(DOORANIM *d)
         if (d->pos >= 0x10000) {
             d->pos = 0x10000;
             d->state = 2;
-            if (g_Replay)
+            if (g_IsHost)
                 ServerDoorState(d->obj, d->door);
         }
     } else if (d->state == 3) {
@@ -1506,7 +1506,7 @@ void UpdateDoorAnim(DOORANIM *d)
         if (d->pos <= 0) {
             d->pos = 0;
             d->state = 0;
-            if (g_Replay)
+            if (g_IsHost)
                 ServerDoorState(d->obj, d->door);
         }
     }
@@ -1520,7 +1520,7 @@ void Unknown46d670(OBJECT *obj)
 
     target = obj->info->target;
     if (!(obj->flags & 4)) {
-        if (!g_Replay) {
+        if (!g_IsHost) {
             TurnToTarget(obj);
             return;
         }

@@ -65,7 +65,7 @@ int g_9f217c;                                                // 0x9f217c, -1: ea
 int g_AutoReload;                                            // 0x9f2184 (weapon.cpp)
 int g_Multiplayer;                                           // 0x9f2188
 int g_9f218c;                                                // 0x9f218c, 1: the server
-int g_Replay;                                                // 0x9f2190
+int g_IsHost;                                                // 0x9f2190
 int g_9f2194;                                                // 0x9f2194, 0: a dedicated server; also the sounds are on
 int g_MaxPlayers;                                            // 0x9f2198
 int g_9f219c;                                                // 0x9f219c, the kind of the session

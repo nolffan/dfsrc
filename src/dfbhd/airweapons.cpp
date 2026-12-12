@@ -155,7 +155,7 @@ void LimitLoadout(OBJECT *obj)
     int gun, hellfire, hydra, stinger, wings;
     int i;
 
-    if (g_Replay) {
+    if (g_IsHost) {
         hydra = g_SvrAirCfg[2];
         stinger = g_SvrAirCfg[3];
         gun = g_SvrAirCfg[0];
@@ -212,7 +212,7 @@ void FillLoadout(OBJECT *obj)
     int hellfire, hydra, stinger, wings;
     int i;
 
-    if (g_Replay) {
+    if (g_IsHost) {
         hellfire = g_SvrAirCfg[1];
         hydra = g_SvrAirCfg[2];
         stinger = g_SvrAirCfg[3];
@@ -599,7 +599,7 @@ void HeliEvent(OBJECT *obj, int event)
             obj->info->target = 0;
             INFO_INT(obj->info, 0x38) &= ~1;
             if (g_Multiplayer) {
-                if (g_Replay) {
+                if (g_IsHost) {
                     if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
                         g_SendFlags = 0xc;
                         ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
@@ -1720,7 +1720,7 @@ void HeliInit(OBJECT *obj)
     LimitLoadout(obj);
     FarpRearmPlayer(obj);
     LimitLoadout(obj);
-    if (obj == g_PlayerState.player && !g_Replay && g_Multiplayer && g_9f2194) {
+    if (obj == g_PlayerState.player && !g_IsHost && g_Multiplayer && g_9f2194) {
         if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2)) > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
     }
@@ -1771,7 +1771,7 @@ void HeliInit(OBJECT *obj)
     }
     HealObject(obj);
     HELIOF(obj)->unknown62 = 0;
-    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+    if (g_Multiplayer && !g_IsHost && g_9f2194 && obj == g_PlayerState.player) {
         if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 3)) > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
     }

@@ -22,7 +22,7 @@ void PointEffects(OBJECT *obj, MODEL *model, char *name, int particle); // 0x454
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 }
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_Multiplayer;                                    // 0x9f2188
 
 extern int g_8176d8;                                         // 0x8176d8, "SIDEWINDER" (aiplane.cpp)
@@ -166,7 +166,7 @@ void RocketVehicleEvent(OBJECT *obj, int kind, int b)
     ai->unknownc0 = c;
     switch (kind) {
     case 0:
-        if (g_Replay)
+        if (g_IsHost)
             g_VehStates[ai->laststate].update(obj);
         ai->updates++;
         obj->delay = ai->mode;
@@ -180,7 +180,7 @@ void RocketVehicleEvent(OBJECT *obj, int kind, int b)
         AddVehMsg(&m);
         break;
     case 4:
-        if (!g_Replay && g_Multiplayer) {
+        if (!g_IsHost && g_Multiplayer) {
             obj->health = 0;
             g_VehStates[ai->laststate].update(obj);
             m.type = 0x14;
@@ -192,7 +192,7 @@ void RocketVehicleEvent(OBJECT *obj, int kind, int b)
         }
         break;
     }
-    if (g_Replay || Falling(ai)) {
+    if (g_IsHost || Falling(ai)) {
         if (ai->state != ai->laststate) {
             g_VehStates[ai->laststate].leave(obj);
             g_VehStates[ai->state].enter(obj);
@@ -308,7 +308,7 @@ void RocketVehicleEvent2(OBJECT *obj, int kind, int b)
     ai->unknownc0 = c;
     switch (kind) {
     case 0:
-        if (g_Replay)
+        if (g_IsHost)
             g_VehStates[ai->laststate].update(obj);
         ai->updates++;
         obj->delay = ai->mode;
@@ -322,7 +322,7 @@ void RocketVehicleEvent2(OBJECT *obj, int kind, int b)
         AddVehMsg(&m);
         break;
     case 4:
-        if (!g_Replay && g_Multiplayer) {
+        if (!g_IsHost && g_Multiplayer) {
             obj->health = 0;
             g_VehStates[ai->laststate].update(obj);
             m.type = 0x14;
@@ -334,7 +334,7 @@ void RocketVehicleEvent2(OBJECT *obj, int kind, int b)
         }
         break;
     }
-    if (g_Replay || Dead(ai)) {
+    if (g_IsHost || Dead(ai)) {
         if (ai->state != ai->laststate) {
             g_VehStates[ai->laststate].leave(obj);
             g_VehStates[ai->state].enter(obj);

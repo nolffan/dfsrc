@@ -15,6 +15,9 @@
 #include "game.h"
 #include "netlib.h"
 #include "netmsg.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 
 // 0x432f40
@@ -66,9 +69,9 @@ void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fon
 
 extern int g_9e0660;                                         // 0x9e0660
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern struct OPTIONS g_Options;                             // 0xa341b8 (menu.h)
-#define g_ReplayMode (*(int *)((char *)&g_Options + 0x3a8))  // 0xa34560: g_Options.lanmode
+#define g_LanMode (*(int *)((char *)&g_Options + 0x3a8))  // 0xa34560: g_Options.lanmode
 extern int g_LossIn;                                         // 0x9ed624, the percentage of the lost messages
 extern int g_LossOut;                                        // 0x9ed628
 extern int g_ClientLossIn;                                   // 0x7c7288
@@ -145,6 +148,16 @@ int NetRateOfGame(int type, int *kind)
 {
     int rate;
 
+#ifdef DFSRC_MODERN
+    // The community "64 Hz server patch": every type of game sends after
+    // g_SendTicks ticks (retail: 12 on the internet, 1..12 on a LAN).
+    // ServerSendTicks of [Network] in modern.ini; 0 keeps retail's rates.
+    if (g_SendTicks) {
+        if (kind)
+            *kind = 1;
+        return g_SendTicks;
+    }
+#endif
     switch (type) {
     case 0:
         rate = 1;
@@ -152,16 +165,16 @@ int NetRateOfGame(int type, int *kind)
             *kind = 0;
         break;
     case 2:
-        if (g_Replay) {
-            if (g_ReplayMode == 1) {
+        if (g_IsHost) {
+            if (g_LanMode == 1) {
                 rate = 12;
                 if (kind)
                     *kind = 1;
-            } else if (g_ReplayMode == 2) {
+            } else if (g_LanMode == 2) {
                 rate = 6;
                 if (kind)
                     *kind = 2;
-            } else if (g_ReplayMode == 4) {
+            } else if (g_LanMode == 4) {
                 rate = 3;
                 if (kind)
                     *kind = 4;
@@ -525,7 +538,7 @@ int NetRecv(void *buf, int size, int *len, int *from, int *source)
         *len = 0;
     if (from)
         *from = -1;
-    if (!g_Replay && g_Multiplayer) {
+    if (!g_IsHost && g_Multiplayer) {
         g_RecvData = g_NetAPI.Receive();
         if (!g_RecvData) {
             g_RecvFrom = 0;
@@ -576,7 +589,7 @@ int NetRecv(void *buf, int size, int *len, int *from, int *source)
 // Put jump to the second "return -1".
 int SendToHost(void *data, int size)
 {
-    if (g_Replay) {
+    if (g_IsHost) {
         if (g_ReplayQueue.Put(data, size))
             return -1;
         return 0;
@@ -1199,6 +1212,33 @@ FILEENTRY *FindFile(CFileList *l, int seq)
     }
     return 0;
 }
+
+#ifdef DFSRC_MODERN
+// The next packet in order (cursor + 1) of the queue of the packets that
+// came too early. Retail stops when that packet does not come again: the
+// player then stays frozen until he joins again (docs/RETAIL_BUGS.md).
+// The modern build skips the hole when 6 or more packets wait and the
+// hole is more than 32 packets old: it continues from the lowest packet
+// in the queue (the "hole skip" of the community patches; HoleSkip of
+// [Network] in modern.ini). Late packets of the hole are then old
+// (seq <= cursor) and are dropped.
+FILEENTRY *NextOrderedFile(CFileList *l, unsigned int *cursor, unsigned int highest)
+{
+    FILEENTRY *f, *low;
+
+    f = FindFile(l, *cursor + 1);
+    if (f || !g_HoleSkip)
+        return f;
+    if (l->files.count < 6 || highest - *cursor <= 32 || !l->files.head)
+        return 0;
+    low = l->files.head;
+    for (f = low->next; f; f = f->next)
+        if ((unsigned int)f->seq < (unsigned int)low->seq)
+            low = f;
+    *cursor = low->seq - 1;
+    return low;
+}
+#endif
 
 }
 

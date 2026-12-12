@@ -569,7 +569,7 @@ struct SERVER {
 extern MSGBUF g_Msg;                                         // 0x71e0b8 (clientmsg.cpp)
 extern SERVER *g_Server;                                     // 0x9ed600 (server.cpp)
 extern int g_9f2194;                                         // 0x9f2194 (links.cpp)
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_Frame;                                          // 0x9f374c
 
 extern "C" {
@@ -614,7 +614,7 @@ extern "C" void TypedCommand(char *text)
     if (g_9f2194) {
         if (ClientCommand(text))
             return;
-    } else if (g_Replay && g_Server && g_Server->players) {
+    } else if (g_IsHost && g_Server && g_Server->players) {
         if (ServerCommand(g_Server->players, text))
             return;
     }

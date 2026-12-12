@@ -83,7 +83,7 @@ extern CLock g_ServerLock;                                   // 0x9eaad0
 extern BANLIST *g_BanList;                                   // 0x9ed5d4
 extern void *g_9ed5fc;                                       // 0x9ed5fc
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, 1: the server
 extern int g_9f21f8;                                         // 0x9f21f8, the PUBPCID check is on
 extern "C" int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
@@ -333,13 +333,13 @@ int ServerFiredRound(SHOTINFO *shot)
                 shot->place = shot->place2;
         }
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         if ((shot->flags04 & 1) && pl && pl->obj == obj) {
             OBJ_FIELD(pl->obj, short, 0xf4) = shot->unknown4c;
             if (!direct)
                 OBJ_FIELD(pl->obj, int, 0x178) = shot->weapon;
         }
-        if (g_Replay && obj != g_PlayerState.player)
+        if (g_IsHost && obj != g_PlayerState.player)
             shot->bar = g_9ed5ec;
     }
     low = shot->bar & 0x3f;
@@ -365,7 +365,7 @@ int ServerFiredRound(SHOTINFO *shot)
         return RecordShot(&a) ? 0 : -4;
     }
     if (!pl) {
-        if (g_Replay && !g_Multiplayer) {
+        if (g_IsHost && !g_Multiplayer) {
             g_RoundId = shot->round;
             a.place = &shot->place;
             a.obj = obj;
@@ -410,7 +410,7 @@ int ServerFiredRound(SHOTINFO *shot)
         return -0xf;
     }
     if (shot->flags04 & 1) {
-        if (!g_Replay || pl->obj != g_PlayerState.player) {
+        if (!g_IsHost || pl->obj != g_PlayerState.player) {
             if (!pl->obj->attach)
                 w = &pl->weapons[0][t];
             else
@@ -467,7 +467,7 @@ int ServerFiredRound(SHOTINFO *shot)
     ScoreEvent(g_GameType, obj, 4, 0, 0);
     if ((shot->flags & 2) && (wd = WeaponDef(shot->weapon)) != 0)
         stat = wd->id;
-    if (g_Multiplayer && g_Replay && pl->obj && OBJ_FIELD(pl->obj, int, 0xf8) && OBJ_FIELD(pl->obj, short, 0xf4) != 9)
+    if (g_Multiplayer && g_IsHost && pl->obj && OBJ_FIELD(pl->obj, int, 0xf8) && OBJ_FIELD(pl->obj, short, 0xf4) != 9)
         OBJ_FIELD(pl->obj, int, 0xf8) = 0;
     g_RoundId = shot->round;
     memset(&a, 0, sizeof(a));
@@ -518,7 +518,7 @@ void ServerEffect(VECTOR *pos, int effect, int soundset)
 // states 8, 9; in the game kind 7 the item is finished).
 void ServerPickup(OBJECT *obj, OBJECT *item)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     FindPlayerIn(obj);
     ScoreEvent(g_GameType, obj, 1, item, 0);
@@ -1622,7 +1622,7 @@ void InitStats(void)
 // 0x4a5ab0: the points of a score (the difficulty changes them).
 void CountScore(int unused, int points)
 {
-    if (!g_Replay || g_Multiplayer)
+    if (!g_IsHost || g_Multiplayer)
         return;
     g_StatScores++;
     if (g_9f217c == -1) {
@@ -1861,7 +1861,7 @@ int RecordShot(SHOTARGS *a)
 // 0x4a5f90: the object obj killed other.
 void Killed(OBJECT *obj, OBJECT *other, float how)
 {
-    if (!obj || !other || !g_Replay || !other->def || !OBJ_FIELD(other->def, short, 0x164))
+    if (!obj || !other || !g_IsHost || !other->def || !OBJ_FIELD(other->def, short, 0x164))
         return;
     ScoreEvent(g_GameType, obj, 9, other, 0);
     if (g_Multiplayer)
@@ -1906,7 +1906,7 @@ static inline int IsPlayerObj(OBJECT *obj)
 // 0x4a60a0: a player killed a player (nothing is done with them).
 void PlayerKilledPlayer(int unused, OBJECT *killer, OBJECT *victim)
 {
-    if (!g_Multiplayer || !g_Replay || !victim)
+    if (!g_Multiplayer || !g_IsHost || !victim)
         return;
     if (!IsPlayerObj(killer))
         return;
@@ -1948,7 +1948,7 @@ void ServerRemoveObject(OBJECT *obj)
 
     conn = 0;
     how = 0;
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     att = obj->attached;
     kn = 0;
@@ -2141,7 +2141,7 @@ void FlagTaken(OBJECT *obj, OBJECT *flag)
 {
     int kind;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     g_SendFlags = SEND_STATE89;
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x14,
@@ -2164,7 +2164,7 @@ void TakeWeapon(OBJECT *obj, OBJECT *from)
     int *p;
     int a, b;
 
-    if (!(!(!((0 == ((!(!((!g_Replay))))))))))
+    if (!(!(!((0 == ((!(!((!g_IsHost))))))))))
         return;
     {
     GiveWeapon(FindPlayerIn(obj)->weapons, obj, from);
@@ -2188,7 +2188,7 @@ void ServerText(char *text, short v)
     char *p;
     char *end;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     p = g_ServerMsg.data;
@@ -2238,7 +2238,7 @@ void ServerJoinCB(void)
     int len;
 
     memset(&req, 0, sizeof(req));
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     u = (char *)g_NetJoinUserData;
     if (!u)
@@ -2271,7 +2271,7 @@ void PlayerRemovedCB(void)
     int id;
     int i;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     id = g_NetFromId;
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
@@ -2297,7 +2297,7 @@ void JoinWaiting(void)
 // 9 (message 0x31).
 void ServerTextPlace(char *rec, int *v)
 {
-    if (!rec || !g_Replay)
+    if (!rec || !g_IsHost)
         return;
     g_SendFlags = SEND_STATE89;
     g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, rec + 4, v);
@@ -2311,7 +2311,7 @@ void ServerKick(int id)
     char text[64];
     char *p;
 
-    if (!g_Replay || id < 0 || id >= g_Server->count)
+    if (!g_IsHost || id < 0 || id >= g_Server->count)
         return;
     pl = &g_Server->players[id];
     if (!pl || !pl->used || pl->bot || pl->unknownade09)
@@ -2456,7 +2456,7 @@ void ServerRespawn(SVRPLAYER *pl, int target)
     pl->obj->func224 = OBJ_FIELD(pl->obj->def, OBJFN, 0x12c);
     pl->obj->model = OBJ_FIELD(pl->obj->def, MODEL *, 0xbc);
     pl->obj->unknown2c = OBJ_FIELD(pl->obj->def, int, 0xc0);
-    if (g_Replay && g_9f2194) {
+    if (g_IsHost && g_9f2194) {
         OBJ_FIELD(pl->obj->def, OBJFN1, 0x11c)(pl->obj);
         if (g_PlayerState.player == pl->obj)
             ResetCamera();
@@ -2554,7 +2554,7 @@ int GetPlayerStat(int id, unsigned char n)
 // that are not bots).
 void ServerSmoke(OBJECT *obj, int *pos)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 2, 200, obj, pos, 0x3333);
@@ -2568,7 +2568,7 @@ void ServerHit(OBJECT *obj, OBJECT *other, int x, int z)
 {
     int kind;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     g_SendFlags = SEND_STATE89;
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x15, OBJINDEX(obj), 0, x, z);
@@ -2586,7 +2586,7 @@ void ServerHit(OBJECT *obj, OBJECT *other, int x, int z)
 // 0x4aa990: (nothing is done with the player of obj.)
 void ServerPlayerUnused(OBJECT *obj)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     FindPlayerIn(obj);
 }
@@ -2709,7 +2709,7 @@ void ServerFrame(void)
         UpdateBots();
         g_9dadf4 = 3;
     }
-    if (g_Multiplayer && !g_Replay)
+    if (g_Multiplayer && !g_IsHost)
         return;
     ServerUpdatePlayers();
     ServerReceive();
@@ -2779,7 +2779,7 @@ void ServerFrame(void)
             g_9dae04 = 0;
             g_9dae08 = 0;
         } else {
-            if (g_9dae04 && !--g_9dae04 && g_Replay) {
+            if (g_9dae04 && !--g_9dae04 && g_IsHost) {
                 g_ServerStatus.SetState(3);
                 if (g_Server)
                     for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
@@ -2799,7 +2799,7 @@ void ServerFrame(void)
                 q->unknownadde4 = 0;
                 q->unknownadde8 = 0;
             }
-        if (g_Replay && g_GameType == 2) {
+        if (g_IsHost && g_GameType == 2) {
             g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
             p = g_ServerMsg.data;
             *p++ = (char)g_StrikesLeft;
@@ -2970,7 +2970,7 @@ void ServerSetDelay(int delay)
     char *p;
     char *end;
 
-    if (!g_Multiplayer || !g_Replay || delay < 0 || delay > 100)
+    if (!g_Multiplayer || !g_IsHost || delay < 0 || delay > 100)
         return;
     g_95b8c4 = delay;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
@@ -3267,7 +3267,7 @@ void ServerRespawnAll(void)
     int i;
     SVRPLAYER *pl;
 
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
         if (!pl->used)
@@ -3311,7 +3311,7 @@ void ServerGameOver(int winner)
     g_GameStatsWinner = winner;
     g_MissionsOver++;
     MakeGameStats(1, winner);
-    if (g_Replay)
+    if (g_IsHost)
         g_ServerStatus.SetState(4);
     if (g_Multiplayer)
         g_9dae00 = 0xae6;
@@ -3353,7 +3353,7 @@ void ServerGameOver(int winner)
     g_PlayerState.unknown221 = 0;
     g_Unknown9f36c0 = 0;
     g_PlayerState.unknown150 = 0;
-    if (g_Replay && g_9f2194)
+    if (g_IsHost && g_9f2194)
         g_GameOverTime = GetTickCount();
     if (g_Multiplayer && g_9f218c == 1)
         g_NetAPI.Service();
@@ -3383,7 +3383,7 @@ void ServerRemovePlayer(SVRPLAYER *pl)
     int n;
     SVRPLAYER *o;
 
-    if (!pl || !g_Replay || !pl->used)
+    if (!pl || !g_IsHost || !pl->used)
         return;
     PuntLog(pl, "REM", g_NoText);
     pl->status.SetState(0);
@@ -3492,7 +3492,7 @@ void UpdateBots(void)
 // the kill).
 void ServerObjectKilled(OBJECT *killer, OBJECT *obj)
 {
-    if (!g_Multiplayer || !g_Replay || !obj || !obj->def)
+    if (!g_Multiplayer || !g_IsHost || !obj || !obj->def)
         return;
     Destroyed(obj, 0);
     if (!(obj->def->flags & 0x8000))
@@ -3584,7 +3584,7 @@ int ServerSendAll(void)
     QUEUED *next;
     int i;
 
-    if (!g_Replay || !g_Multiplayer)
+    if (!g_IsHost || !g_Multiplayer)
         return 0;
     ServerReceive();
     pl = g_Server->players;
@@ -3626,12 +3626,21 @@ void ServerReceive(void)
     for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++) {
         if (!pl->used)
             continue;
+#ifdef DFSRC_MODERN
+        f = NextOrderedFile((CFileList *)pl->files, (unsigned int *)&pl->net.unknown20, pl->net.unknown24);
+        while (f) {
+            ServerPacket(pl, (char *)f->data, f->len, 0x24);
+            FreeFile(&f);
+            f = NextOrderedFile((CFileList *)pl->files, (unsigned int *)&pl->net.unknown20, pl->net.unknown24);
+        }
+#else
         f = FindFile((CFileList *)pl->files, pl->net.unknown20 + 1);
         while (f) {
             ServerPacket(pl, (char *)f->data, f->len, 0x24);
             FreeFile(&f);
             f = FindFile((CFileList *)pl->files, pl->net.unknown20 + 1);
         }
+#endif
     }
     now = GetTickCount();
     for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++) {
@@ -3732,7 +3741,7 @@ void CheckPcid(SVRPLAYER *pl, char *buf, int len)
     unsigned int crc;
 
     pl->pcid[0] = 0;
-    if (!g_Replay || !g_Multiplayer || g_9f218c != 1 || !g_9f21f8)
+    if (!g_IsHost || !g_Multiplayer || g_9f218c != 1 || !g_9f21f8)
         return;
     if (!buf) {
         pl->joincheck = 1;
@@ -3846,7 +3855,7 @@ SVRPLAYER *ServerJoinPlayer(JOINREQ *req)
     char rob[0x20];
 
     force = 0;
-    if (!req || !g_Replay)
+    if (!req || !g_IsHost)
         return 0;
     if (g_a3447c == 1 && (force = g_a343f5 || g_a343e4 || g_a343d3, g_a34406))
         force = 1;
@@ -4014,7 +4023,7 @@ void StartStats(void)
     g_9dade8 = 0;
     g_Unknown9dae0c = 0;
     g_9dae10 = 0;
-    if (g_Multiplayer && g_Replay) {
+    if (g_Multiplayer && g_IsHost) {
         g_9dae04 = g_9f21d0 * 60;
         g_9dae08 = g_9dae04 + 30;
     }
@@ -4281,7 +4290,7 @@ void ServerInit(void)
             g_Server = 0;
         }
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         n = g_OptMaxPlayers;
         if (g_OptDedicated)
             n++;
@@ -4371,9 +4380,9 @@ void ServerInit(void)
 #ifdef DFSRC_MODERN
     // the echo (the NAT help of the master server) also for the other
     // session types when network.cfg gives a master server
-    if (g_Replay && g_Multiplayer && (g_9f218c == 1 || DfsrcNetMasterSet()))
+    if (g_IsHost && g_Multiplayer && (g_9f218c == 1 || DfsrcNetMasterSet()))
 #else
-    if (g_Replay && g_Multiplayer && g_9f218c == 1)
+    if (g_IsHost && g_Multiplayer && g_9f218c == 1)
 #endif
         g_NetAPI.echoon = 1;
     else

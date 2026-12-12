@@ -101,7 +101,7 @@ void InitPolytrn(POLYTRN *pt);                               // 0x53f1b0 (polytr
 void InitTerrain(int water, int b);
 }
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern char g_9f1f62[];                                      // 0x9f1f62
 // 0xe9191c, in the .bss of this file (not g_TerrainFlag 0x961634 of
@@ -116,7 +116,7 @@ extern "C" int g_TerrainE907f8[0x84];                        // 0xe907f8
 // last 0 as an immediate.
 void InitTerrain(int water, int b)
 {
-    int replay = g_Multiplayer && g_Replay && !g_9f2194 ? 1 : 0;
+    int replay = g_Multiplayer && g_IsHost && !g_9f2194 ? 1 : 0;
     int mode;
     GHWCAPS caps;
 

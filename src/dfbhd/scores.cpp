@@ -209,7 +209,7 @@ extern char g_9f1f62[];                                      // 0x9f1f62, the na
 extern int g_ShowHelp, g_ShowLegend, g_ShowMap, g_Unknown9f36c4, g_Unknown9f36cc;
 extern int g_9f25a4;                                         // 0x9f25a4
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 // The colours of the texts (blk_colors.h). The file includes the header
 // after DrawEndGame: with the macros of the header here, VC6 swaps two
 // registers in DrawEndGame.
@@ -1186,7 +1186,7 @@ void DrawQuitBox(VIEWPORT *view)
 
     DrawTextBox3(view, 0x118, 0x154, 0x2e8, 0x1ac, 0, 0xff);
     if (g_Multiplayer) {
-        if (g_Replay)
+        if (g_IsHost)
             DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITSERVER"), color, 1);
         else
             DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITCLIENT"), color, 1);
@@ -1834,7 +1834,7 @@ void DrawGameOverlays(VIEWPORT *view)
         DrawTimeBar(view, 0x200, g_9f36f4 + 0x50);
     DrawZoneMeter(view, 0x26e, 0x294);
     y = g_9f36f4 + 0x46;
-    if (g_Multiplayer && !g_Replay && !g_9f3710) {
+    if (g_Multiplayer && !g_IsHost && !g_9f3710) {
         char line[0x40];
 
         t = GetPing16();
@@ -1899,7 +1899,7 @@ void DrawGameOverlays(VIEWPORT *view)
 
         DrawTextBox3(view, 0x118, 0x154, 0x2e8, 0x1ac, 0, 0xff);
         if (g_Multiplayer) {
-            if (g_Replay)
+            if (g_IsHost)
                 DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITSERVER"), c, 1);
             else
                 DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITCLIENT"), c, 1);

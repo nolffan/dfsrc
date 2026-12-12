@@ -67,7 +67,7 @@ extern int g_AmmoType;                                       // 0x683ef4
 extern int g_RoundIndex;                                     // 0x9d7a84
 extern int g_NumTracks;                                      // 0x9d7a80
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f21fc;                                         // 0x9f21fc (not defined yet)
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
@@ -1271,11 +1271,11 @@ int RoundDamage(OBJECT *r, OBJECT *obj, char *hit)
     if (!def)
         return 0;
     s = SHOOTER(r);
-    if (g_Multiplayer && !g_Replay)
+    if (g_Multiplayer && !g_IsHost)
         dmg = 0;
     else if (s && OBJINDEX(s) < 0x100 && !(s->flags & 1))
         dmg = a->unknown2c;
-    else if (g_Multiplayer && g_Replay && g_9f21fc)
+    else if (g_Multiplayer && g_IsHost && g_9f21fc)
         dmg = 500;
     else
         dmg = a->unknown28;
@@ -1314,7 +1314,7 @@ int RoundDamage(OBJECT *r, OBJECT *obj, char *hit)
             if (SHOOTER(r) != g_PlayerState.player)
                 return 0;
         }
-        if (g_Replay) {
+        if (g_IsHost) {
             SetTrigBit4449f0(SHOOTER(r)->group, obj->group);
             SetTrigBit444a80(SHOOTER(r)->pathid, obj->group);
             SetTrigBit444b10(SHOOTER(r)->group, obj->pathid);
@@ -1331,7 +1331,7 @@ int RoundDamage(OBJECT *r, OBJECT *obj, char *hit)
             Killed(SHOOTER(r), obj, 1.0f);
             Nothing(SHOOTER(r), obj);
         }
-        if (!g_Replay)
+        if (!g_IsHost)
             goto event;
         if (obj->flags & 1) {
             if (++FIELD(r, 0x178, int) > 1)
@@ -1342,7 +1342,7 @@ int RoundDamage(OBJECT *r, OBJECT *obj, char *hit)
                 ((void (*)(OBJECT *, int, int))obj->func22c)(obj, 4, 0);
         }
     }
-    if (g_Replay && dmg && obj->health > 0) {
+    if (g_IsHost && dmg && obj->health > 0) {
         obj->health -= dmg;
         if (!(obj->def->flags & 0x20))
             obj->explosion = r->unknown134;

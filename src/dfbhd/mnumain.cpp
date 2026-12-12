@@ -30,7 +30,7 @@ extern char g_9f2470[];                                      // 0x9f2470 (not sa
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
@@ -624,7 +624,7 @@ void loadgame_play(BUTTONPRIM *b, int state)
             strcpy(g_9f2470, g_Saves[sel].name);
             g_9f246e = 1;
             g_Multiplayer = 0;
-            g_Replay = 1;
+            g_IsHost = 1;
             g_9f2194 = 1;
             g_MaxPlayers = 1;
             g_9f21a0 = 1;
@@ -651,7 +651,7 @@ void SetGameOptions(void)
     g_9f2110 = g_Options.AltLock;
     if (!g_Multiplayer)
         g_9f2194 = 1;
-    else if (!g_Replay)
+    else if (!g_IsHost)
         g_9f2194 = 1;
     else
         g_9f2194 = g_Options.dedicated == 0;
@@ -1247,7 +1247,7 @@ void starthosting(BUTTONPRIM *b, int state)
     SaveOptions();
     SetGameOptions();
     g_Multiplayer = 1;
-    g_Replay = 1;
+    g_IsHost = 1;
     g_MissionsOver = 0;
     g_9f2194 = !g_Options.dedicated;
     Unknown4b8fb0();
@@ -1296,7 +1296,7 @@ int Unknown4de010(char *name)
     fread(&g_Pilot, 1, sizeof(g_Pilot), f);
     fread(g_Saves, 1, sizeof(g_Saves), f);
     fclose(f);
-    if (!g_Multiplayer || !g_Replay || g_9f2194)
+    if (!g_Multiplayer || !g_IsHost || g_9f2194)
         return 0;
     g_Menus.top = 0;
     NameListNew(g_NumSaves);
@@ -1529,7 +1529,7 @@ void menus_StopNetwork(void)
     ServerReport(1);
     g_Multiplayer = 0;
     g_9f218c = g_Options.mp_service;
-    g_Replay = 0;
+    g_IsHost = 0;
     g_9f2194 = 0;
     g_MaxPlayers = 0;
     g_GameType = 0;
@@ -1566,7 +1566,7 @@ int menus_JoinSelected(BUTTONPRIM *b, int state)
         Unknown4e9290(g_a348d0);
         g_Multiplayer = 1;
         g_9f218c = g_Options.mp_service;
-        g_Replay = 0;
+        g_IsHost = 0;
         g_9f2194 = 1;
         g_MissionsOver = 0;
         Unknown4b8fb0();

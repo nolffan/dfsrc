@@ -684,7 +684,7 @@ rest:
 // it is destroyed; else at the event 4).
 void SchlUpdate(OBJECT *obj, int event, int arg)
 {
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (event == 4) {
             SatchelBlast(obj);
             FreeObject(obj);
@@ -706,7 +706,7 @@ void ClymUpdate(OBJECT *obj, int event, int arg)
 
     seen = 0;
     def = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (event == 4) {
             ClaymoreBlast(obj);
             FreeObject(obj);
@@ -993,7 +993,7 @@ rest:
         obj->vel.z = 0;
         obj->pitch = 0;
         if (obj->holder) {
-            if (!g_Replay) {
+            if (!g_IsHost) {
                 OBJFIELD(obj, 0xd8) &= ~0x10000;
                 obj->delay = 0x7c;
             } else {
@@ -1420,7 +1420,7 @@ rest:
         obj->motion[3] = 0;
         obj->vel.z = 0;
         if (obj->holder) {
-            if (!g_Replay) {
+            if (!g_IsHost) {
                 OBJFIELD(obj, 0xd8) &= ~0x10000;
                 obj->delay = 0x7c;
             } else {

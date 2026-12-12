@@ -169,7 +169,7 @@ extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT 
 
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern OBJECT *g_Objects;                                    // 0x715900
@@ -200,6 +200,9 @@ extern int g_Unknown9f3730;                                  // 0x9f3730 (gamelo
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 #include "blk_detail.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 // The test of a point against the static objects (0x20 bytes).
 struct STATICRAY {
@@ -504,7 +507,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
     turned = ((unsigned int)obj->flags >> 22) & 1;
     flat = obj->flags & 1;
     net = 0;
-    if (g_Replay && g_Multiplayer && flat && obj != g_PlayerState.player)
+    if (g_IsHost && g_Multiplayer && flat && obj != g_PlayerState.player)
         net = 4;
     x0 = obj->pos.x;
     y0 = obj->pos.y;
@@ -603,7 +606,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                 else
                     PARTPUSH(p1, push);
             }
-            if (g_Replay) {
+            if (g_IsHost) {
                 hp = obj->health;
                 if ((fl & 0x40) && hp > 0) {
                     obj->health = hp - 1;
@@ -621,7 +624,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                     obj->flags |= 0x2000000;
                 if (fl & 0x200) {
                     o = (OBJECT *)parts[i];
-                    if (o->def && (o->def->flags & 0x20000) && !g_9f3710 && !g_9dae04 && o && g_Replay
+                    if (o->def && (o->def->flags & 0x20000) && !g_9f3710 && !g_9dae04 && o && g_IsHost
                         && !(obj->flags & 4) && obj->health > 0 && g_GameType && g_GameType != 4
                         && g_GameType != 9)
                         ServerAddLink((int)o, obj->side, (int)obj);
@@ -1100,7 +1103,7 @@ void FlagTouch(OBJECT *obj, OBJECT *item)
     int z;
     OBJECT *h;
 
-    if (!g_Replay || !(FIELD(obj, 0x100, int) & 0x180000) || !item || (obj->flags & 4))
+    if (!g_IsHost || !(FIELD(obj, 0x100, int) & 0x180000) || !item || (obj->flags & 4))
         return;
     f = obj->flags & 1;
     if (f && !obj->holder && (item->def->flags & 0x2000)) {
@@ -1330,7 +1333,7 @@ void Unknown472ab0(int frame)
             if (!o->used)
                 continue;
             if (FIELD(o, 0x114, int) && !--FIELD(o, 0x114, int)) {
-                if (g_Replay)
+                if (g_IsHost)
                     FinishObject(o);
                 continue;
             }
@@ -1747,7 +1750,7 @@ int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, 
     ndoors = 0;
     firstdoor = 0;
     firstnode = 0;
-    net = (g_Replay && g_Multiplayer) ? 1 : 0;
+    net = (g_IsHost && g_Multiplayer) ? 1 : 0;
     *flags = 0;
     push->x = 0;
     push->y = 0;
@@ -2691,7 +2694,7 @@ void ResetSoldier(OBJECT *obj, int kill)
     UnuseNode(obj);
     info->pathindex = 0;
     g_ObjPaths[OBJINDEX(obj)].valid = 0;
-    if (g_Replay && kill)
+    if (g_IsHost && kill)
         CountKill(obj);
 }
 
@@ -2897,6 +2900,15 @@ void SoldierUpdate2(OBJECT *obj)
     if (FIELD(obj, 0x27c, int))
         AnimStep(state, FIELD(obj, 0x27c, int), obj);
     phase3 = phase & 3;
+#ifdef DFSRC_MODERN
+    // A client of a coop game also moved the NPCs along their paths
+    // itself, and the snapshots of the host moved them back: the NPCs
+    // jumped between two places (docs/RETAIL_BUGS.md). The modern client
+    // leaves the move to the host (ClientNpcFix of [Game] in modern.ini).
+    if (phase3 == 2 && g_Multiplayer && !g_IsHost && g_ClientNpcFix)
+        ;
+    else
+#endif
     if (phase3 == 2 && !g_9f2f0f && !FIELD(obj, 0x209, char)) {
         a = obj->unknown164;
         if (a == 0x2c || a == 0x66 || a == 0x53 || a == 0x47 || a == 0x49 || a == 0x30 || a == 0x52
@@ -2946,7 +2958,7 @@ void SoldierUpdate2(OBJECT *obj)
         info->flags &= 0xfffbfffd;
         obj->anim = 0;
         obj->unknown1e0 = 0;
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             ObjectGone(obj);
         RemoveBrain(obj);
     }
@@ -3230,7 +3242,7 @@ void SoldierUpdate2(OBJECT *obj)
 
 
     // The AI: the target, the path, the animation (each 16 frames).
-    if (!(phase & 0xf) && g_Replay && !(obj->flags & 4) && FIELD(obj, 0x27c, int)) {
+    if (!(phase & 0xf) && g_IsHost && !(obj->flags & 4) && FIELD(obj, 0x27c, int)) {
         int yaw0;
         int busy;
         int tdist;
@@ -3658,7 +3670,7 @@ void SoldierUpdate2(OBJECT *obj)
                 }
                 if (obj->info->target != tg) {
                     obj->info->target = tg;
-                    if (g_Replay && g_Multiplayer) {
+                    if (g_IsHost && g_Multiplayer) {
                         g_ServerMsgLen = BuildCoded(g_ServerMsgData, 0x400, obj, 1);
                         if (g_ServerMsgLen > 0) {
                             g_SendFlags = 0xc;
@@ -5097,7 +5109,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     }
     if (obj == g_PlayerState.player)
         __asm nop;
-    else if (g_Replay)
+    else if (g_IsHost)
         __asm nop;
     else
         __asm nop;
@@ -5254,7 +5266,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
         info->flags &= ~0x40002;
         obj->anim = 0;
         obj->unknown1e0 = 0;
-        if (g_Replay && g_Multiplayer)
+        if (g_IsHost && g_Multiplayer)
             ObjectGone(obj);
         DropObject(obj);
     }
@@ -5472,7 +5484,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
                         var4 = rg->id;
                         break;
                     }
-            if (g_Replay) {
+            if (g_IsHost) {
                 int max = MaxHealth(obj);
 
                 if (heal > 0 && obj->health < max) {
@@ -5736,7 +5748,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
             PS_ANIM(obj) = 0x5e;
             PS_NEXTANIM(obj) = 0;
         }
-    } else if (!g_Replay)
+    } else if (!g_IsHost)
         __asm nop;
     if ((obj->flags & 0x20000) && !(obj->flags & 4)) {
         if (move)
@@ -5933,7 +5945,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
         if (obj->vel.z <= -0x3800 && !GetUnk680d0c()) {
             if (g_PlayerState.player == obj)
                 PlayerHitFlash(obj, &obj->pos);
-            if (g_Replay) {
+            if (g_IsHost) {
                 unsigned int dmg = (-0x3800 - obj->vel.z) >> 4;
 
                 if (dmg > (unsigned int)obj->health)
@@ -6060,7 +6072,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     {
     char *pl;
 
-    if (g_Replay && (obj->flags & 1) && obj != g_PlayerState.player
+    if (g_IsHost && (obj->flags & 1) && obj != g_PlayerState.player
         && (pl = ServerGetPlayer(FIELD(obj, 0x124, char))) != 0) {
         if (!(obj->flags & 0x2000) || (obj->flags & 0x400000))
             ResetSeq(pl);
@@ -6372,7 +6384,7 @@ OBJECT *SoldierTarget(OBJECT *obj, int range)
         scan.kind = 9;
     scan.flags = 0x1f1;
     t = ScanTargets(&scan, 0, 0);
-    if (t && g_Replay) {
+    if (t && g_IsHost) {
         SetTrigBit4449c0(obj->group, t->group);
         SetTrigBit444a50(obj->pathid, t->group);
         SetTrigBit444ae0(obj->group, t->pathid);
@@ -6934,7 +6946,7 @@ void PlayerInit(OBJECT *obj, int event, int arg)
 
     s = SOLDIERDATA(obj);
     FIELD(obj, 0x100, int) &= ~0x60;
-    if (g_Replay)
+    if (g_IsHost)
         FindPlayer(obj);
     SetupObject(obj);
     if (g_PlayerState.player == obj) {
@@ -6949,7 +6961,7 @@ void PlayerInit(OBJECT *obj, int event, int arg)
         g_PlayerState.player = obj;
     HealObject(obj);
     FIELD(obj, 0xe4, short) = FIELD(obj->def, 0x15e, short);
-    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+    if (g_Multiplayer && !g_IsHost && g_9f2194 && obj == g_PlayerState.player) {
         g_MsgLen = BuildObjState(g_MsgData, 0x400, g_PlayerState.player, 3);
         if (g_MsgLen > 0)
             NetSend(10, 1, -1, g_MsgData, g_MsgLen);
@@ -7114,7 +7126,7 @@ int OrgFn4(OBJIO *io)
     obj = io->obj;
     switch (io->op) {
     case 1:
-        if (!obj->info || !g_Replay || (obj->flags & 4))
+        if (!obj->info || !g_IsHost || (obj->flags & 4))
             return -1;
         switch (io->kind) {
         case 1:
@@ -7221,7 +7233,7 @@ int OrgFn4(OBJIO *io)
                     obj->speed = 0;
                     FindObjectPlane(obj);
                 }
-                if (!g_Replay)
+                if (!g_IsHost)
                     obj->flags = obj->flags & ~0xff | f;
             }
             break;
@@ -7310,7 +7322,7 @@ int SgulFn4(OBJIO *io)
 
                 f = IOREAD(io, char);
                 IOTRACE(&f);
-                if (!g_Replay)
+                if (!g_IsHost)
                     obj->flags = obj->flags & ~0xff | (unsigned char)f;
             }
             obj->speed = IOREAD(io, short) << 8;
@@ -7377,7 +7389,7 @@ int PrnhFn4(OBJIO *io)
             obj->yaw = IOREAD(io, char) << 24;
             f = IOREAD(io, char);
             IOTRACE(&f);
-            if (!g_Replay)
+            if (!g_IsHost)
                 obj->flags = obj->flags & ~0xff | (unsigned char)f;
             obj->unknown18c = IOREAD(io, short);
             obj->unknown190 = IOREAD(io, short);
@@ -7428,7 +7440,7 @@ int SlgtFn4(OBJIO *io)
         obj->yaw = IOREAD(io, char) << 24;
         f = IOREAD(io, char);
         IOTRACE(&f);
-        if (!g_Replay)
+        if (!g_IsHost)
             obj->flags = obj->flags & ~0xff | (unsigned char)f;
         obj->wantyaw = IOREAD(io, char) << 24;
         obj->state = IOREAD(io, char) << 24;
@@ -7480,7 +7492,7 @@ int PengFn4(OBJIO *io)
             obj->yaw = IOREAD(io, char) << 24;
             f = IOREAD(io, char);
             IOTRACE(&f);
-            if (!g_Replay)
+            if (!g_IsHost)
                 obj->flags = obj->flags & ~0xff | (unsigned char)f;
             obj->wantyaw = IOREAD(io, char) << 24;
 #ifdef DFSRC_MODERN
@@ -7643,7 +7655,7 @@ int PlyrFn4(OBJIO *io)
             }
             obj->attach = 0;
             FIELD(obj, 0x244, int) = a & 0xf;
-            if (!g_Replay && g_PlayerState.player != obj)
+            if (!g_IsHost && g_PlayerState.player != obj)
                 obj->health = HealthLevel(obj, (unsigned char)a >> 4 & 3);
             n = FindObjDef(GetCammo(FIELD(obj, 0x244, unsigned char), 10));
             if (n != obj->used) {

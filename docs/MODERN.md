@@ -536,6 +536,10 @@ area has its section; other modern work can add sections.
 | `[Controller]` | `MoveDeadZone` | 25 | percent of the travel of the left stick |
 | `[Controller]` | `MenuCursorSpeed` | 800 | pixels each second of the cursor in the menus at a full push |
 | `[Controller]` | `A`, `B`, `X`, `Y`, `LeftBumper`, `RightBumper`, `Back`, `Start`, `LeftStickClick`, `RightStickClick`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `LeftTrigger`, `RightTrigger`, `MoveForward`, `MoveBack`, `MoveLeft`, `MoveRight` | the layout above | the name of a command of the game (`g_KeyCmdDefs`), or empty for nothing |
+| `[Game]` | `MissionMemoryMB` | 512 | the memory of a mission, in MB (96..1024). Retail has 96 (128 with the start-up flag 1), and a large mission stops with "Mission is too large". "The community patches" below |
+| `[Game]` | `ClientNpcFix` | 1 | 1: a client of a coop game does not move the NPCs along their paths; the host does. 0: retail (the NPCs jump between two places on a client) |
+| `[Network]` | `ServerSendTicks` | 2 | the ticks between two updates of the server to each player (1..12). 0: retail (12 on the Internet, 1..12 on a LAN by `lanmode`) |
+| `[Network]` | `HoleSkip` | 1 | 1: when a lost ordered packet does not come again, the receiver continues after it. 0: retail (the player stays frozen) |
 | `[Display]` | `windowed` | 2 | 0 full screen (exclusive), 1 a window with a frame, 2 a borderless window on all of the screen. The command line `/w` gives 1 |
 | `[Display]` | `screen_width`, `screen_height` | 0, 0 | the size of the back buffer; 0 0 is the size of the desktop. A size that is not a mode of the adapter becomes the desktop. Options > General > Resolution sets them |
 | `[Display]` | `antialias_mode` | 1 | the samples of the multisampling: 1 (off), 2, 4 or 8. Options > General > Full Screen Antialias sets it |
@@ -806,3 +810,65 @@ The results at 1920 x 1080 (Wine, llvmpipe):
   the adapter gives only the size of the display. Thus the tests do not
   show a full-screen mode of another size, or the step to the next
   smaller mode when a mode fails.
+
+## The community patches
+
+The community of the game makes binary patches for the retail exe
+(version 1.5.0.5). The repository "bhd-patches" of BadgerLove / FMJ Squad
+(MIT licence, https://github.com/BadgerLove/bhd-patches) records them with
+the addresses, the bytes and the reasons. The addresses of version
+1.5.0.5 are the addresses of our exe (V1.5.0.11) in these functions. The
+modern build has the same changes in the source code. The legacy build
+does not change. Each change has a key in `modern.ini` (the table in
+"The settings (modern.ini)"); 0 gives the retail behaviour.
+
+| Patch | Our change | Key |
+|---|---|---|
+| 1. The mission memory, 96 MB to 512 MB | `main.cpp`: `g_Sys.memSize` (0xf654f0) is `MissionMemoryMB` MB (and 32 MB more with the start-up flag 1, as in the patch) | `[Game] MissionMemoryMB` |
+| 2. Large Address Aware | `build/link.sh`: the modern link has `/LARGEADDRESSAWARE`. The process can use 4 GB on 64-bit Windows | (always) |
+| 3. The "64 Hz server patch" (the community of the game, January 2025) | `netmsg.cpp`: `NetRateOfGame` (0x431950) gives `ServerSendTicks` and the kind 1 for each type of game, as the patched function does | `[Network] ServerSendTicks` |
+| 4. The hole skip of the ordered channel (the mechanism is by Spaghetti, for Joint Operations; the thresholds 6 / 32 are by FMJ Squad) | `netmsg.cpp`: `NextOrderedFile` takes the place of `FindFile` (0x432e50) in the two loops of the ordered packets: `ClientReceive` (`clientmsg.cpp`, 0x423f90) and `ServerReceive` (`srvgame.cpp`, 0x4aa9e0) | `[Network] HoleSkip` |
+| 6. The NPCs of a coop game on a client (found by JakeHunter, NovaHQ forum, September 2026) | `bms.cpp`: `SoldierUpdate2` (0x477350) does not call `MoveState` (0x475f60) on a client (`g_Multiplayer && !g_IsHost`) | `[Game] ClientNpcFix` |
+
+Notes:
+
+* `g_IsHost` (0x9f2190) is the `Net_Host` of the patches: 1 for the host
+  and in single player, 0 for a client. Its old name in our source was
+  `g_Replay`. `g_LanMode` (`netmsg.cpp`) is `g_Options.lanmode`.
+* Patch 3 also changes the rates of a client (`mnupost.cpp` calls
+  `NetRateOfGame` when it joins), as the patched exe does. The host then
+  sends its own rates to the client (message of `clientmsg.cpp`, 0x9f21a0
+  and 0x7c7244..0x7c7246). A retail client and a modern host play
+  together, and a modern client and a retail host play together: the
+  wire format does not change.
+* Patch 4 changes only what the receiver does with the queue. It skips a
+  hole only when 6 or more packets wait and the hole is more than 32
+  packets old. Thus the resend of the lost packet has its chance first.
+* Patch 6 changes only the client. Patched and retail clients can be in
+  one game.
+* The repository also tells about other changes that are not in the
+  modern build: the number of new NPC snapshots in each tick of the host
+  (`cmp eax,8` at 0x4af562) and 16-bit orientations (this changes the
+  wire format, thus all players must have it). Its file
+  `docs/systems/entity-pools.md` tells about the limits of the objects of
+  a map.
+
+Tests (December 2026):
+
+* Single player, the first mission of the campaign (`sp-mission1-long-ok.txt`)
+  with 512 MB: the mission loads and plays. `modern.ini` gets the keys of
+  `[Game]` and `[Network]`.
+* A LAN game ("LAN IP", `lanmode = 4`: retail sends after 3 ticks): the
+  modern host (2 ticks) and a retail client (`build/run-mp.sh`, `MP_GAME_B`,
+  `MP_CD_B=1`). The client finds the game and joins, and both sides show
+  "Number of players: 2".
+* The legacy build does not change (`make progress`: 4168 identical).
+* Not tested: a large mission of the community, a lost packet that does
+  not come again (patch 4) and a coop game with NPCs on a client (patch 6;
+  the host menu has no coop type, a coop map of the community is
+  necessary).
+
+For the retail side of a mixed test, use a `dfv.cfg` that retail wrote:
+retail stops at the start with the `dfv.cfg` of the modern build
+(`windowed = 2` and the resolution keys).
+

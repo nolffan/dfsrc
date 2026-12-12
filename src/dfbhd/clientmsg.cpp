@@ -261,6 +261,9 @@ void SendAcks(int a);                                   // 0x425690
 FILEENTRY *FindFile(CFileList *l, unsigned int seq);         // 0x432e50
 void AddFile(CFileList *l, unsigned int seq, void *data, int len); // 0x432d50
 }
+#ifdef DFSRC_MODERN
+extern "C" FILEENTRY *NextOrderedFile(CFileList *l, unsigned int *cursor, unsigned int highest); // netmsg.cpp
+#endif
 
 extern CFileList g_ClientFiles;                              // 0x71f3a8
 // Fields of g_ClientFiles (0x71f3a8, a CFileList of netmsg.h): the head of
@@ -365,7 +368,7 @@ extern int g_GameType;                                       // 0x9f21a4
 extern OBJECT *g_Objects;                                    // 0x715900
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_9f217c;                                         // 0x9f217c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_GameState;                                      // 0x9f3704
@@ -1170,7 +1173,7 @@ void MsgJoined(int from, char *msg)
 // 0x4209c0
 void MsgReplayTime(int from, short *msg)
 {
-    if (g_Replay) {
+    if (g_IsHost) {
         if (*msg < 0)
             g_ReplayTime = -1;
         else
@@ -1186,7 +1189,7 @@ void MsgArty(int from, char *msg)
     ARTYPOS pos;
     OBJECT *obj;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         kind = MSGREAD(p, char);
         sub = MSGREAD(p, char);
@@ -1239,7 +1242,7 @@ void MsgUnknown420b20(int from, unsigned char *msg)
 // 0x420b40: the mission is over.
 void MsgMissionOver(int from, char *msg)
 {
-    if (!g_Replay) {
+    if (!g_IsHost) {
         SetCmdMode(0);
         g_9f3710 = 1;
         g_GameState = 4;
@@ -1259,7 +1262,7 @@ void MsgSide(int from, char *msg)
     char *p;
     int id, side, c;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         id = MSGREAD(p, char);
         side = MSGREAD(p, char);
@@ -1276,7 +1279,7 @@ void MsgSide(int from, char *msg)
 // 0x420be0
 void MsgUnknown420be0(int from, char *msg)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         QueueCommand(3, 0, 0, 0, 0);
 }
 
@@ -1285,7 +1288,7 @@ void MsgPlayerNames(int from, char *msg)
 {
     char *name2;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         if (g_ClientLevel < 1)
             g_ClientLevel = 1;
         name2 = msg + strlen(msg) + 1;
@@ -1327,7 +1330,7 @@ void MsgEnd(int from, char *msg)
 {
     int reason;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         reason = *msg;
         if (reason == 1)
             QueueCommand(3, 0, 0, 0, 0);
@@ -1366,7 +1369,7 @@ void MsgCarried(int from, char *msg)
 
     if (!def || (def->kind != 0xffb && def->kind != 0xffd && def->kind != 0xfff))
         return;
-    if (!g_Replay) {
+    if (!g_IsHost) {
         moved = obj->pos.x != x || obj->pos.y != y || obj->pos.z != z;
         obj->flags = (obj->flags & ~0xff) | flags;
         obj->pos.x = x;
@@ -1417,7 +1420,7 @@ void MsgCrcRequest(int from, char *msg)
     int crc;
     char *q;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         slot = MSGREAD(p, char);
         key = MSGREAD(p, unsigned short);
@@ -1438,7 +1441,7 @@ void MsgUnknown421070(int from, char *msg)
     int a;
     unsigned int b;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         a = MSGREAD(p, char);
         b = MSGREAD(p, unsigned short);
@@ -1920,7 +1923,7 @@ void MsgObjSide2(int from, char *msg)
 
     p++;
     MSGTRACE(p);
-    if (!g_Replay)
+    if (!g_IsHost)
         obj->side = p[-1];
     if (obj->flags & 1) {
         q = g_Msg.data;
@@ -1941,7 +1944,7 @@ void MsgObjSide(int from, short *msg)
 
     p++;
     MSGTRACE(p);
-    if (!g_Replay)
+    if (!g_IsHost)
         g_Objects[o].side = p[-1];
     q = (short *)g_Msg.data;
     *q++ = id + 1;
@@ -2289,12 +2292,12 @@ void MsgLoadout(int from, char *msg)
         }
     }
     SetNames(g_96c774, g_DefLoadout[0]);
-    if (!g_Replay)
+    if (!g_IsHost)
         memcpy(g_9f2f11, g_DefLoadout[0], 0x258);
     if (!g_PlayerState.player)
         return;
     OBJF(g_PlayerState.player, int, 0x244) = chr;
-    if (!g_Replay)
+    if (!g_IsHost)
         *(int *)&g_9f2150 = chr;
     idx = FindObjDef(GetCammo(OBJF(g_PlayerState.player, unsigned char, 0x244), 10));
     odef = OBJDEFAT(idx);
@@ -2341,7 +2344,7 @@ void MsgRemoveObjects(int from, char *msg, int len)
     int id;
     PLAYER *pl;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         end = msg + len;
         if (end - p > 0) do {
@@ -2873,7 +2876,7 @@ int BuildNearList(char *buf, int size)
     SORTENTRY *e;
     int n;
 
-    if (g_Replay || !g_PlayerState.player)
+    if (g_IsHost || !g_PlayerState.player)
         return p - buf;
     num = g_NumObjects;
     if (g_NearList) {
@@ -3168,7 +3171,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         third = 0;
     bar = b + (third ? 0x80 : 0);
     e = g_Seed;
-    if (g_Replay) {
+    if (g_IsHost) {
         ammo = FindPlayer(obj);
         if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo) {
             if (!ServerPlayerReady(ammo, g_7c7250))
@@ -3297,7 +3300,12 @@ int Unknown423f90(void)
     while (NetRecv(buf, 0x2000, &len, 0, &flags) >= 0)
         if (ClientRecv(buf, len, flags | 0x10))
             n++;
+#ifdef DFSRC_MODERN
+    for (f = NextOrderedFile(&g_ClientFiles, &g_71f4f4, g_71f4f8); f;
+         f = NextOrderedFile(&g_ClientFiles, &g_71f4f4, g_71f4f8)) {
+#else
     for (f = FindFile(&g_ClientFiles, g_71f4f4 + 1); f; f = FindFile(&g_ClientFiles, g_71f4f4 + 1)) {
+#endif
         if (ClientRecv((char *)f->data, f->len, 0x24))
             n++;
         FreeFile(&f);
@@ -3307,7 +3315,7 @@ int Unknown423f90(void)
             SendAcks(1);
     } else {
         t = GetTickCount();
-        if (!g_Replay && t > g_71f4fc) {
+        if (!g_IsHost && t > g_71f4fc) {
             SendAcks(2);
             g_71f4fc = t + 10000;
         }
@@ -3371,7 +3379,7 @@ void Unknown4240c0(void)
     if (g_7c7248 > 0 && --g_7c7248)
         return;
     g_7c7248 = g_7c7246;
-    if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
+    if (g_Multiplayer && !g_IsHost && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
         g_Msg.len = BuildNearList(g_Msg.data, 0x400);
         g_Net.Send(0x35, 0, 0, g_Msg.data, g_Msg.len);
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 10);
@@ -3407,7 +3415,7 @@ void Unknown4240c0(void)
             }
         }
     }
-    if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710) {
+    if (g_Multiplayer && !g_IsHost && !g_ClientUnknown6239e0 && !g_9f3710) {
         t = GetTickCount();
         if ((g_7c7240 -= g_7c7246) <= 0) {
             c = g_Msg.data;

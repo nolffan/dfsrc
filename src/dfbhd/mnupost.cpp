@@ -37,7 +37,7 @@ struct MNUSTRING {
 };
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
 extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cpp)
 #define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
@@ -132,7 +132,7 @@ int menus_PostStart(void)
             g_a34718 = 0;
         }
 #ifndef DFSRC_LC
-        else if (g_Multiplayer && g_Replay) {
+        else if (g_Multiplayer && g_IsHost) {
             if (g_9f219c == 1 || g_9f219c == 2) {
                 if (g_9f219c == 2)
                     NameListNext(g_9f1f62, &g_9f1fc4);
@@ -154,7 +154,7 @@ int menus_PostStart(void)
             else
                 SetMusicVar(2, 1);
         }
-        if (g_Replay)
+        if (g_IsHost)
             ServerReset();
         menus_StopNetwork();
     }
@@ -288,7 +288,7 @@ int menus_PostPump(void)
     if (CurrentMenu())
         return 1;
     if (g_aa7a6c == 0) {
-        if (g_Replay) {
+        if (g_IsHost) {
 #ifndef DFSRC_LC
             g_aa7a6c = 1;
 #endif
@@ -757,7 +757,7 @@ void initPreGame(void)
         g_aa7a78 = 0;
         g_a34718 = g_Menus.top;
         txt_SetBuffer("tGameStatus", 0, 0x80, menus_TextDone, menus_TextDone);
-        if (g_Replay) {
+        if (g_IsHost) {
 #ifndef DFSRC_LC
             m = (MNUSTRING *)string_Find("HOSTING_GAME_TITLE");
             if (m) {
@@ -938,7 +938,7 @@ void InitWeaponsDialog(void)
         def = WeaponDef(i);
         if (def && WEAPONTITLE(def) && (WDEF_CLASSES(def) & mask)) {
             ok = 0;
-            if (!g_Multiplayer || g_Replay) {
+            if (!g_Multiplayer || g_IsHost) {
                 if (g_SideState[i]) {
                     if (g_SideState[i] != 2 || (g_PlayerState.player->flags & 0x1000000))
                         ok = 1;

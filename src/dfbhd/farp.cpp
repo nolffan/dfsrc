@@ -391,7 +391,7 @@ int FarpDrawMenu(void)
 // Sends the state of the player's object to the server.
 inline void SendPlayerState(OBJECT *obj, int kind)
 {
-    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+    if (g_Multiplayer && !g_IsHost && g_9f2194 && obj == g_PlayerState.player) {
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, kind);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
@@ -408,11 +408,11 @@ int FarpRefuel(OBJECT *obj)
         HealHeli(obj);
         SendPlayerState(obj, 3);
         RearmHeli(obj);
-        if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        if (g_Multiplayer && !g_IsHost && g_9f2194 && obj == g_PlayerState.player) {
             g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
             if (g_Msg.len > 0)
                 NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
-        } else if (g_Multiplayer && g_Replay && obj == g_PlayerState.player)
+        } else if (g_Multiplayer && g_IsHost && obj == g_PlayerState.player)
             LimitLoadout(obj);
     }
     return 0;
@@ -451,7 +451,7 @@ int FarpArrive(OBJECT *obj)
         LimitLoadout(obj);
         SendPlayerState(obj, 3);
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         g_817450[0] = g_SvrAirCfg[0];
         g_817450[1] = g_SvrAirCfg[1];
         g_817450[2] = g_SvrAirCfg[2];
@@ -483,11 +483,11 @@ void FarpLand(OBJECT *obj)
     g_CmdFilter = 0;
     SetHeliFlag10(obj);
     QueueRadio(obj, g_RefuelSound);
-    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+    if (g_Multiplayer && !g_IsHost && g_9f2194 && obj == g_PlayerState.player) {
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
-    } else if (g_Multiplayer && g_Replay && obj == g_PlayerState.player)
+    } else if (g_Multiplayer && g_IsHost && obj == g_PlayerState.player)
         LimitLoadout(obj);
     FarpPlayer(obj);
 }
@@ -1121,7 +1121,7 @@ void FarpRearmPlayer(OBJECT *obj)
         }
         LoadBays(obj, g_FarpBays);
         RearmHeli(obj);
-        if (!g_Replay) {
+        if (!g_IsHost) {
             if (g_9f2194 && obj == g_PlayerState.player) {
                 g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
                 if (g_Msg.len > 0)

@@ -19,6 +19,11 @@ void cfg_SetInt(const char *section, const char *key, int value);
 void cfg_GetString(const char *section, const char *key, const char *def,
                    char *out, int size);
 const char *cfg_Path(void);
+void cfg_ReadGame(void);                /* [Game], [Network]: the settings below */
+extern int g_PoolMB;                    /* the memory of a mission (MB); retail 96 */
+extern int g_SendTicks;                 /* ticks between the updates of the server; 0: retail */
+extern int g_HoleSkip;                  /* skip a lost ordered packet that does not come again */
+extern int g_ClientNpcFix;              /* a client does not move the NPCs itself */
 
 /* timing.c */
 void timing_Init(void);

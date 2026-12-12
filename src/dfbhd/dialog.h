@@ -26,7 +26,7 @@ extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumPathObjects;                                 // 0x70ddd8
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 
 extern "C" {
 void CountAliveGroups(void);                                    // 0x416a10

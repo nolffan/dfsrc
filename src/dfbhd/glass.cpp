@@ -97,7 +97,7 @@ extern LISTENER g_Listener;                                  // 0x9fbaa0 (dbf.cp
 OBJECT g_PassBy;                                             // 0x9d77e0, the place where a round passed the listener
 extern OBJECT *g_Objects;                                    // 0x715900
 
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 // The drag of a round is relative to the place of the sun (g_Wind, the
 // x, y and z of g_Sun at 0xe19dc0, sky.h).
@@ -426,7 +426,7 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
         AmmoEffect(a, 0x17, &e);
     if (a->unknown38) {
         s = (OBJECT *)r->unknown134;
-        if (!g_Multiplayer || g_Replay) {
+        if (!g_Multiplayer || g_IsHost) {
             if (s && OBJINDEX(s) < 0x100 && !(s->flags & 1))
                 n = (unsigned short)a->unknown3c;
             else
@@ -876,7 +876,7 @@ water:
         t = ray.t;
     }
     d = r->unknown164;
-    if (g_Multiplayer && g_Replay && g_9f2200 && (s = FIELD(r, 0x134, OBJECT *)) != 0 && (s->flags & 1)
+    if (g_Multiplayer && g_IsHost && g_9f2200 && (s = FIELD(r, 0x134, OBJECT *)) != 0 && (s->flags & 1)
         && s != FIELD(FIELD(g_Server, 4, char *), 0x18, OBJECT *) && d < 0x1999)
         d = 0x1999;
     if (!RayWorld(&ray, d) && ray.t < t) {
@@ -1117,7 +1117,7 @@ void SoldierRoundHit(OBJECT *obj, char *hit)
         if (!(obj->flags & 0xc) && health > 0) {
             obj->explosion = FIELD(hit, 0x20, int);
             src = FIELD(hit, 0x20, OBJECT *);
-            if (g_Multiplayer && !g_Replay)
+            if (g_Multiplayer && !g_IsHost)
                 damage = 0;
             else if (src && (unsigned)((char *)src - (char *)g_Objects) / sizeof(OBJECT) < 0x100 && !(src->flags & 1))
                 damage = FIELD(FIELD(hit, 0x1c, char *), 0x3c, unsigned short);
@@ -1143,9 +1143,9 @@ void FriendlyHit(OBJECT *obj, char *hit)
         if (obj != FIELD(hit, 0x20, OBJECT *) && !(FIELD(hit, 0x20, OBJECT *)->flags & 4)
             && obj->side == FIELD(hit, 0x20, OBJECT *)->side) {
             if (obj->flags & 4) {
-                if (!FIELD(obj, 0x248, int) && g_Replay)
+                if (!FIELD(obj, 0x248, int) && g_IsHost)
                     ServerTeamKill(obj, FIELD(hit, 0x20, OBJECT *));
-            } else if (obj->health < MaxHealth(obj) && g_Replay)
+            } else if (obj->health < MaxHealth(obj) && g_IsHost)
                 ServerTeamHurt(obj, FIELD(hit, 0x20, OBJECT *));
         }
     }
@@ -1266,7 +1266,7 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
 
     if (obj->flags & 4)
         return;
-    if (g_Multiplayer && (!g_Replay || (obj->def->category == 5 && !g_9f21d4)))
+    if (g_Multiplayer && (!g_IsHost || (obj->def->category == 5 && !g_9f21d4)))
         return;
     if (b->src && b->src->side == obj->side && (obj->def->flags & 0x8000))
         return;
@@ -1275,7 +1275,7 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
     FIELD(obj, 0x15e, short) = (short)b->unknown28;
     ammo = b->ammo;
     src = b->src;
-    if (!g_Multiplayer || g_Replay) {
+    if (!g_Multiplayer || g_IsHost) {
         if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) >= 0x100 || (src->flags & 1))
             dmg = FIELD(ammo, 0x3a, unsigned short);
         else
@@ -1606,7 +1606,7 @@ void UpdateBlasts(void)
                         FIELD(o, 0x230, int) = SpawnParticle(&pt, 0);
                     }
                     src = b->src;
-                    if (!g_Multiplayer || g_Replay) {
+                    if (!g_Multiplayer || g_IsHost) {
                         if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) >= 0x100
                             || (src->flags & 1))
                             dmg = FIELD(b->ammo, 0x3a, short);
@@ -1632,7 +1632,7 @@ hurt:
             continue;
         if (b->ammo) {
             src = b->src;
-            if (g_Multiplayer && !g_Replay)
+            if (g_Multiplayer && !g_IsHost)
                 continue;
             if (!src || (unsigned int)((char *)src - (char *)g_Objects) / sizeof(OBJECT) >= 0x100 || (src->flags & 1))
                 dmg = FIELD(b->ammo, 0x3a, short);

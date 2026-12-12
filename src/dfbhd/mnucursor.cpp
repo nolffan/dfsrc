@@ -88,7 +88,7 @@ extern char g_MasterPort[];                                  // 0x9ddad0
 extern char g_MasterKey[];                                   // 0x9ddaf0
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_aa7a48;                                         // 0xaa7a48
@@ -188,7 +188,7 @@ int Unknown4e1b90(void)
         ibrowse_EnableRender(0);
         g_Multiplayer = 1;
         g_9f2194 = 1;
-        g_Replay = 0;
+        g_IsHost = 0;
         g_9f218c = 1;
         g_MissionsOver = 0;
         Unknown4b8fb0();

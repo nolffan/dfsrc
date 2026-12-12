@@ -19,7 +19,7 @@ extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cp
 #define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
@@ -685,7 +685,7 @@ void newgame_Start(BUTTONPRIM *b, int state)
         SetGameOptions();
         g_9f246e = 0;
         g_Multiplayer = 0;
-        g_Replay = 1;
+        g_IsHost = 1;
         g_9f2194 = 1;
         g_MaxPlayers = 1;
         g_9f21a0 = 1;

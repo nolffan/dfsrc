@@ -52,7 +52,7 @@ extern int g_GameType;                                       // 0x9f21a4
 #include "blk_colors.h"
 #include "blk_client.h"
 extern int g_ShowHelp;                                       // 0x9f36b4
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f20f8;                                         // 0x9f20f8 (links.cpp)
 extern int g_9f2100;                                         // 0x9f2100 (links.cpp)
 extern int g_9f2108;                                         // 0x9f2108 (links.cpp: not defined yet)
@@ -508,12 +508,12 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
             AskText(MenuText("Misc", "STRMISC_TALKTEAM"), 0, ChatSend2, 60);
         break;
     case 0x66:
-        if (g_9f2194 && g_Replay && g_Multiplayer) {
+        if (g_9f2194 && g_IsHost && g_Multiplayer) {
             if (g_Unknown9f3700)
                 Toggle9e0650();
             else
                 NextOverlayMode();
-        } else if (g_Replay && g_Multiplayer) {
+        } else if (g_IsHost && g_Multiplayer) {
             Toggle9e0650();
         } else {
             NextOverlayMode();
@@ -523,15 +523,15 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
         ServerSetDelay(a);
         break;
     case 0x68:
-        if (g_Multiplayer && g_Replay)
+        if (g_Multiplayer && g_IsHost)
             AskText(MenuText("Misc", "STRMISC_TALKRED"), 0, ChatSend4, 60);
         break;
     case 0x69:
-        if (g_Multiplayer && g_Replay)
+        if (g_Multiplayer && g_IsHost)
             AskText(MenuText("Misc", "STRMISC_TALKBLUE"), 0, ChatSend5, 60);
         break;
     case 0x6a:
-        if (g_Multiplayer && g_Replay)
+        if (g_Multiplayer && g_IsHost)
             ServerResetGame();
         break;
     case 0x6b:
@@ -553,7 +553,7 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
         g_Unknown9fb3f8 = !g_Unknown9fb3f8;
         break;
     case 0x6c:
-        if (g_Multiplayer && g_Replay) {
+        if (g_Multiplayer && g_IsHost) {
             if (Toggle9dda34())
                 Report(MenuText("Misc", "STRMISC_LASTGAME_ON"), -1, 0x3a2);
             else
@@ -561,7 +561,7 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
         }
         break;
     case 0x77:
-        if (g_Multiplayer && g_Replay) {
+        if (g_Multiplayer && g_IsHost) {
             if (ToggleReport())
                 Report(MenuText("Misc", "STRMISC_LOCKGAME_ON"), -1, 0x3a2);
             else
@@ -575,7 +575,7 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
             DoCommand(13, 0, 0, 0, 0);
         break;
     case 0xea:
-        if (!g_Replay || !g_Unknown9f3700)
+        if (!g_IsHost || !g_Unknown9f3700)
             ShowOverlay(&g_ShowLegend, g_ShowLegend ^ 1, flag);
         break;
     case 0xd8:
@@ -1433,7 +1433,7 @@ extern "C" int OverlayKey(int key)
                 }
             }
         }
-        if (g_Unknown9f3700 && g_Replay && key == VK_RETURN) {
+        if (g_Unknown9f3700 && g_IsHost && key == VK_RETURN) {
             Toggle9dda38();
             return 1;
         }

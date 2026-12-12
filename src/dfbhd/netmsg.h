@@ -175,6 +175,10 @@ public:
     void Reset();                               // 0x432f30
 };
 
+#ifdef DFSRC_MODERN
+extern "C" FILEENTRY *NextOrderedFile(CFileList *l, unsigned int *cursor, unsigned int highest);
+#endif
+
 // A handler of a message type.
 struct MSGHANDLER {
     int unknown00;

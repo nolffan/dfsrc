@@ -402,7 +402,7 @@ extern CNetTimer g_NetTimer;                                 // 0x71f288
 union NEXTLINK;
 #define g_7c7238 (*(short *)&g_NextLink)                     // 0x7c7238
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
 extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 extern int g_7c7298;                                         // 0x7c7298
@@ -522,7 +522,7 @@ void MsgStart(int from, char *msg)
     for (i = 0; i < 30; i++)
         g_PlayerState.ammo[i] = MSGREAD(p, int);
     count = MSGREAD(p, short);
-    if (!g_Replay) {
+    if (!g_IsHost) {
         g_7eebf8.pos.x = x;
         g_7eebf8.pos.y = y;
         g_7eebf8.pos.z = z;
@@ -589,7 +589,7 @@ void MsgStart(int from, char *msg)
                 g_PlayerState.objects[n++] = obj;
         g_PlayerState.unknown23c = n;
     }
-    if (!g_Replay) {
+    if (!g_IsHost) {
         q = g_Msg.data;
         *(int *)q = g_ClientUnknown71f4bc;
         q += sizeof(int);
@@ -615,7 +615,7 @@ void MsgStart(int from, char *msg)
     SendMsgEnd(0x22, q);
     SendEmptyMsg(0x23);
     g_7c7238 = -1;
-    if (!g_Replay && g_9f2194 && g_NumObjectsB) {
+    if (!g_IsHost && g_9f2194 && g_NumObjectsB) {
         for (i = 0, obj = g_ObjectsB; i <= g_NumObjectsB; i++, obj++)
             if (obj->def && (obj->def->flags & 0x20 || obj->def->flags & 0x40)) {
                 short s[2];
@@ -783,7 +783,7 @@ void MsgDeath(int from, char *msg)
     unsigned short anim;
     int id;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         id = MSGREAD(p, short);
         anim = MSGREAD(p, unsigned short);
@@ -807,7 +807,7 @@ void MsgHit(int from, char *msg)
     int n;
     int id;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         id = MSGREAD(p, short);
         n = MSGREAD(p, short);
@@ -834,7 +834,7 @@ void MsgSound(int from, char *msg)
     unsigned int sound;
     int s;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p = msg;
         // The volatile reads keep the order of the reads and the stores.
         pos.x = MSGREAD(p, int);
@@ -854,7 +854,7 @@ void MsgSay(int from, char *msg)
 {
     char *p = msg;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         p += strlen(p) + 1;
         MSGTRACE(p);
         PlayerSay(OBJF(g_PlayerState.player, int, 0x244), msg, *(short *)p);
@@ -868,7 +868,7 @@ void MsgNote(int from, char *msg)
     NOTE note;
     int i;
 
-    if (!g_Replay) {
+    if (!g_IsHost) {
         CopyNote(&note, (NOTE *)msg);
         for (i = 0; i < 16; i++)
             if (!g_Notes[i].used || g_Notes[i].id == note.id) {
@@ -1246,7 +1246,7 @@ void MsgUnknown41bfb0(int from, char *msg)
 // 0x41bfc0
 void MsgUnknown41bfc0(int from, char *msg)
 {
-    if (!g_Replay)
+    if (!g_IsHost)
         FreeObject(&g_Objects[*(short *)msg]);
 }
 
@@ -1329,7 +1329,7 @@ void MsgShot(int from, char *msg)
     PLACE place;
     SHOTREQ req;
 
-    if (g_Replay)
+    if (g_IsHost)
         return;
     p = msg;
     flags = MSGREAD(p, unsigned char);
@@ -1521,7 +1521,7 @@ void MsgRespawnObj(int from, char *msg)
         q = (int *)g_Msg.data;
         *q++ = g_7c72cc;
         SendMsgEnd(0x1f, q);
-        if (!g_Replay) {
+        if (!g_IsHost) {
             SetObjectState(obj, a);
             g_DebugFlags &= ~0x80;
             g_9f371c &= ~0x3e;
@@ -1579,7 +1579,7 @@ void MsgRespawnObj(int from, char *msg)
             OBJF(obj->def, OBJFN1, 0x11c)(obj);
     }
     if (!OBJF(obj, int, 0x248)) {
-        if (g_Replay) {
+        if (g_IsHost) {
             ammo = FindPlayer(obj);
             SetNames((char *)ammo + 0x5ea0, g_DefLoadout[0]);
             ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);

@@ -92,7 +92,7 @@ extern int g_9f21c0;                                         // 0x9f21c0
 extern int g_TextColor;                                      // 0x9f3690
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_SessionLost;                                    // 0x9f369c
 extern int g_7f2c28;                                         // 0x7f2c28
@@ -467,13 +467,13 @@ void ClientNetFrame(void)
     QUEUED *e;
     QUEUED *next;
 
-    if (!g_Replay && !g_7c725c && g_DirtyLevel && !g_DirtyMode) {
+    if (!g_IsHost && !g_7c725c && g_DirtyLevel && !g_DirtyMode) {
         n = g_71f4f0 - g_DirtyLevel;
         if (n > 0)
             ResendPacket(n);
     }
     SendQueued();
-    if (!g_Replay && !g_7c725c && g_DirtyLevel && g_DirtyMode) {
+    if (!g_IsHost && !g_7c725c && g_DirtyLevel && g_DirtyMode) {
         if (last == g_71f4f0)
             n = g_71f4f0 - g_DirtyLevel;
         else
@@ -517,7 +517,7 @@ void SendAcks(int mode)
 // 0x425750
 int GetScore1(void)
 {
-    if (g_Replay)
+    if (g_IsHost)
         return HostUnknownB4();
     return g_Score1;
 }
@@ -525,7 +525,7 @@ int GetScore1(void)
 // 0x425770
 unsigned short GetScore2(void)
 {
-    if (g_Replay)
+    if (g_IsHost)
         return HostHealth();
     return g_Score2;
 }
@@ -533,7 +533,7 @@ unsigned short GetScore2(void)
 // 0x425790
 unsigned short GetScore3(void)
 {
-    if (g_Replay)
+    if (g_IsHost)
         return HostUnknownE4();
     return g_Score3;
 }
@@ -543,7 +543,7 @@ int GetState1(void)
 {
     if (!g_Multiplayer)
         return 0;
-    if (g_Replay)
+    if (g_IsHost)
         return HostUnknown74();
     return g_GameState1;
 }
@@ -553,7 +553,7 @@ int GetState2(void)
 {
     if (!g_Multiplayer)
         return 0;
-    if (g_Replay)
+    if (g_IsHost)
         return ReplayState2();
     return g_GameState2;
 }
@@ -563,7 +563,7 @@ int GetState3(void)
 {
     if (!g_Multiplayer)
         return 0;
-    if (g_Replay)
+    if (g_IsHost)
         return HostUnknown78();
     return g_GameState3;
 }
@@ -580,7 +580,7 @@ int GetState4(void)
 {
     if (!g_Multiplayer)
         return 0;
-    if (g_Replay)
+    if (g_IsHost)
         return Get9dae04();
     return g_GameState4;
 }

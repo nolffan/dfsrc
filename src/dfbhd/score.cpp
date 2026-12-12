@@ -214,7 +214,7 @@ extern int g_GameType;                                       // 0x9f21a4
 struct SERVER;
 extern SERVER *g_Server;                                     // 0x9ed600 (server.h)
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f21ac;                                         // 0x9f21ac (links.cpp)
 extern int g_9f21b4;                                         // 0x9f21b4 (links.cpp)
 extern int g_9f21b8;                                         // 0x9f21b8 (links.cpp)
@@ -1340,7 +1340,7 @@ int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
             ScoreStat(PLAYERSTATSOF(p), 0x12, lo);
             if (team)
                 ScoreStat(TEAMSTATSOF(team), 0x12, lo);
-            if (lo > 0 && g_Replay && g_Multiplayer) {
+            if (lo > 0 && g_IsHost && g_Multiplayer) {
                 g_SendPlayer = (SVRPLAYER *)p;
                 g_SendFlags = 6;
                 g_ScoreMsg.len = BuildFlagsPlace(g_ScoreMsg.data, 0x400, 0x2e, (char)OBJINDEX(obj), 0, lo << 16, 0);
@@ -1536,7 +1536,7 @@ void CSCORE::Make(void)
 
     memset(this, 0, sizeof(*this));
     used = 0;
-    if (!g_Replay)
+    if (!g_IsHost)
         return;
     if (g_Server)
         CountUsed(*(int *)g_Server, *(char **)((char *)g_Server + 4));

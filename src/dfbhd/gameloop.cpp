@@ -272,7 +272,7 @@ struct CSCORE {
 
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_Replay;                                         // 0x9f2190
+extern int g_IsHost;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f219c;                                         // 0x9f219c
@@ -534,7 +534,7 @@ void SESSION::Start(void)
     if (maxplayers > 51)
         maxplayers = 51;
     unknown28 = g_GameType;
-    if (g_Replay) {
+    if (g_IsHost) {
         for (i = 0; i < 32; i++)
             key[i] = (unsigned char)((GetTickCount() * rand()) >> 8);
         id = (GetTickCount() * GetTickCount()) & 0xffff;
@@ -593,7 +593,7 @@ void EndGame(void)
     Ghw_Log("Sniper_Clear()\n");
     reload = 0;
     if (CurrentMenu() == "Post Menu") {
-        if (g_Multiplayer && g_Replay && (g_9f219c == 1 || g_9f219c == 2))
+        if (g_Multiplayer && g_IsHost && (g_9f219c == 1 || g_9f219c == 2))
             reload = 0;
         else
             reload = 1;
@@ -617,7 +617,7 @@ void EndGame(void)
     snd_Unknown56ba30();
     FreeMissionSounds();
     // the client's branch first, as retail lays it out
-    if ((g_Multiplayer && g_Replay && !g_9f2194) == 0) {
+    if ((g_Multiplayer && g_IsHost && !g_9f2194) == 0) {
         g_Client.Free();
         Unknown4f65c0();
         FreeShaderMaterials();
@@ -650,14 +650,14 @@ void EndGame(void)
         FreeTerrain();
     }
     ClearRipples();
-    if (g_Replay)
+    if (g_IsHost)
         RunTriggers4();
     g_Unknown9f209c = g_Sys.windowed;
     g_Unknown9f20a0 = g_VideoMode;
     if (!g_Multiplayer && g_GameStats.winner == 1)
         g_Player9f2468 = g_Unknown9f3744;
     UpdatePilotStats();
-    if (g_Replay)
+    if (g_IsHost)
         ServerRestart();
     FreeFont(&g_GameFonts[0]);
     FreeFont(&g_GameFonts[1]);
@@ -825,7 +825,7 @@ int GameLoop(void)
             g_Unknown9dae0c = SysTicks();
     }
     TickClock();
-    if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Get9dae04()
+    if (g_IsHost && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Get9dae04()
         && g_ReplayTime > 0)
         g_ReplayTime--;
     sys_Pump();
@@ -835,7 +835,7 @@ int GameLoop(void)
     UpdateDelayedSounds();
     UpdateTimedSounds();
     StepLevel();
-    if (g_Replay && !g_Unknown7c72bc)
+    if (g_IsHost && !g_Unknown7c72bc)
         ServerFrame();
     if (!GetState4() && (!g_Multiplayer || !g_9f3710)) {
         Unknown472ab0(g_Frame);
@@ -885,7 +885,7 @@ int GameLoop(void)
                 FreeObject(&g_Objects2[i]);
             ClearItems();
             UpdateParticles();
-            if (g_Replay)
+            if (g_IsHost)
                 RunTriggers4();
             g_Unknown9f209c = g_Sys.windowed;
             g_Unknown9f20a0 = g_VideoMode;
@@ -896,7 +896,7 @@ int GameLoop(void)
             StartMission(1);
             return 0;
         }
-        if (!g_Replay) {
+        if (!g_IsHost) {
 menu:
             SetGameMenu(g_GameLoopRec.name);
             return 1;
@@ -1157,7 +1157,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_IsHost && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
@@ -1180,7 +1180,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_IsHost && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
@@ -1203,7 +1203,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_IsHost && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         if (obj->flags & 1)
             obj->used = FindObjDef((int)(float)GetCammo(*((unsigned char *)obj + 0x244), 10));
@@ -1419,12 +1419,12 @@ void GameLoopRestart(void)
 
     if (!g_Unknown7c72bc)
         UpdateMusic();
-    if (g_9f2194 && g_Replay && g_Multiplayer) {
+    if (g_9f2194 && g_IsHost && g_Multiplayer) {
         if (g_Unknown9f3700)
             DrawServerScreen();
         else
             DrawGameFrame();
-    } else if (g_Replay && g_Multiplayer)
+    } else if (g_IsHost && g_Multiplayer)
         DrawServerScreen();
     else
         DrawGameFrame();
@@ -1515,7 +1515,7 @@ load:
     if (!img.data)
         return;
     if (g_Multiplayer) {
-        if (g_Replay)
+        if (g_IsHost)
             g_Score.Make();
         font1 = new GFont;
         font1->keepcopy = 1;
@@ -2799,7 +2799,7 @@ void Unknown4b8fb0(void)
     g_Unknown7c7274 = 0;
     g_Unknown9ed5dc = 0;
     ServerInit();
-    if (g_Replay)
+    if (g_IsHost)
         ServerStatusStart();
 }
 
@@ -2899,7 +2899,7 @@ void GetServerInfo(void)
     int n;
 
     g_ServerInfo.Truncate(0);
-    if (g_Replay) {
+    if (g_IsHost) {
         data = g_ServerData.Data();
         n = g_ServerData.Length();
         if (data && n > 0)
@@ -3304,7 +3304,7 @@ void StartMission(int restart)
 
     full = restart == 0;
     g_9fb3d8 = 1;
-    if (g_Replay && (g_SvrStatus.SetState(1), g_Replay)) {
+    if (g_IsHost && (g_SvrStatus.SetState(1), g_IsHost)) {
         g_9ed5e0++;
         g_9ed5e4 = 0x3e;
         g_NumEventRecs = 0;
@@ -3370,11 +3370,11 @@ void StartMission(int restart)
         InitGSys(0x400);
         sys_Pump();
     }
-    if (g_Multiplayer && g_Replay) {
+    if (g_Multiplayer && g_IsHost) {
         if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
             g_MissionFile[0] = 0;
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         g_ServerData.Truncate(0);
         WriteServerInfo(&g_ServerData);
         g_9ed5d8++;
@@ -3390,7 +3390,7 @@ void StartMission(int restart)
     g_LoadFrame = 0;
     g_9fb430 = 0;
     g_Session.Start();
-    if (g_Multiplayer && g_Replay)
+    if (g_Multiplayer && g_IsHost)
         ServerClearPlayers();
     ClientReplayLevel();
     LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 1);
@@ -3434,7 +3434,7 @@ void StartMission(int restart)
             FatalError2("Error while loading mission file!");
     } else {
         if (g_Multiplayer) {
-            if (!g_Replay) {
+            if (!g_IsHost) {
                 LoadMessage(MenuText("LoadingText", "STRLTEXT2"), 0xff8040, 5);
                 n = ClientLeave();
                 if (n == 1)
@@ -3628,7 +3628,7 @@ loaded:
         g_9f3698 = 0x1e093309;
         g_FlagColor = g_TextColors[g_9f2120];
     }
-    if (g_Replay) {
+    if (g_IsHost) {
         g_9e4734 = 0;
         g_9e4744 = 0;
         g_9eab14 = 0;
@@ -3653,7 +3653,7 @@ loaded:
         GImage_Delete(g_Unknown9fb148);
         g_Unknown9fb148 = 0;
     }
-    if (!g_Multiplayer || !g_Replay || g_9f2194) {
+    if (!g_Multiplayer || !g_IsHost || g_9f2194) {
         restore = 0;
         SetModelDetail(1);
         CreateEnvCubes();
@@ -3811,7 +3811,7 @@ start:
         g_DebugFlags = 0;
         g_Unknown9f36a4 = 0;
         g_9f36d8 = 0;
-        if (g_Replay) {
+        if (g_IsHost) {
             g_NumEventRecs = 0;
             g_EventRecNext = 0;
             RunTriggers2();
@@ -3841,7 +3841,7 @@ start:
         ResetObjects();
         if (g_PlayerState.player)
             g_PlayerState.player->flags |= 2;
-        if (g_Replay)
+        if (g_IsHost)
             JoinWaiting();
         SetTerrainColors();
         Unknown4b5100();
@@ -3949,7 +3949,7 @@ start:
         if (full)
             PrepareRender();
         g_ViewStarted = 1;
-        if (g_Replay && (g_SvrStatus.SetState((unsigned)g_9dae04 > 0 ? 2 : 3), g_Replay))
+        if (g_IsHost && (g_SvrStatus.SetState((unsigned)g_9dae04 > 0 ? 2 : 3), g_IsHost))
             ServerInitTeams();
         for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
             if (obj->used && OBJFIELD(obj, 0x224) != (int)Unknown5382e0 && OBJFIELD(obj, 0x224))
@@ -3968,7 +3968,7 @@ start:
         if (g_7fab10 && !g_Multiplayer)
             SendUnknown30();
         ReportLoadError();
-        if (g_Replay)
+        if (g_IsHost)
             ClearServerCounts();
     }
 done:
