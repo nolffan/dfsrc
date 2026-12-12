@@ -13,7 +13,9 @@
 # Xvfb display. The steps files are those of build/run.sh (RUN_STEPS);
 # the client starts JOIN_DELAY seconds (default 20) after the host.
 # The outputs (screenshots, wine.log) are in out/mp/a and out/mp/b.
-# MP_DFV=<file>: a dfv.cfg to give to both instances (the options).
+# MP_DFV=<file>: a dfv.cfg to give to both instances (the options);
+# MP_DFV_A, MP_DFV_B: one for each. MP_NETCFG=<file>: a network.cfg to give
+# to both (docs/MULTIPLAYER.md).
 # MP_MASTER=1 also runs the master server (tools/dfmaster.py) in a third
 # container on the same network, with the name "master".
 set -euo pipefail
@@ -39,7 +41,11 @@ for x in a b; do
       cp "$src/$f" "$d/game/$f"
     fi
   done
-  [ -n "${MP_DFV:-}" ] && cp "$MP_DFV" "$d/game/dfv.cfg"
+  dfv=${MP_DFV:-}
+  [ $x = a ] && dfv=${MP_DFV_A:-$dfv}
+  [ $x = b ] && dfv=${MP_DFV_B:-$dfv}
+  [ -n "$dfv" ] && cp "$dfv" "$d/game/dfv.cfg"
+  [ -n "${MP_NETCFG:-}" ] && cp "$MP_NETCFG" "$d/game/network.cfg"
 done
 
 cleanup() {

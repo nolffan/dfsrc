@@ -308,6 +308,10 @@ SOURCE=.\blocks.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\netcfg.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\novaworld.cpp
 # End Source File
 # Begin Source File
