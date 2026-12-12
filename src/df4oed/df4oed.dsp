@@ -68,6 +68,30 @@ LIB32=link.exe -lib
 # Begin Target
 
 # Name "df4oed - Win32 Release"
+# Begin Group "Game"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\dxt.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\fixmath.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\texcache.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mdtcache.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lights.cpp
+# End Source File
+# End Group
 # Begin Group "GLib2"
 
 # PROP Default_Filter ""
