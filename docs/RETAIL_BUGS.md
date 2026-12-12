@@ -895,6 +895,9 @@ Sources: `src/IBrowse/`.
   of a pixel goes into byte 0 of the palette colour. Thus the red and the
   blue are interchanged when the function finds the nearest colour, and
   the 8-bit picture can have wrong colours.
+* `ibtag_Sup` (0x10009110), the handler of `<sup>`: the opening tag does
+  not increment the superscript count, but the closing tag decrements
+  it. Thus the page never shows superscript text.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

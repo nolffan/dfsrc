@@ -639,7 +639,7 @@ int CIbTable::BeginCell(IBTAG *tag, RECT *pos)
     c.border = m_border;
     c.padding = m_padding;
     c.colspan = 1;
-    if (tag->handler == (void *)ib_TagTH)
+    if (tag->handler == ib_TagTH)
         c.align = 1;
     if ((s = ib_GetAttr("ALIGN", tag)) != 0)
     {

@@ -218,6 +218,9 @@ public:
     void KillFocus();                                           /* 0x10004dc0 */
     void SetEdit(class CIbControl *c);                          /* 0x10004dd0 */
     void Command(const char *cmd);                              /* 0x10006f90 */
+    const char *GetBase();                                      /* 0x10005020 */
+    void SetTitle(const char *title);                           /* 0x10005040 */
+    const char *GetURL();                                       /* 0x100050c0 */
 
     char m_body[0x1328];
 };
@@ -296,6 +299,7 @@ public:
         m_count = 0;
     }
     int Add(T e);
+    int InsertAt(unsigned pos, IBArray<T> *a);
 };
 
 template <class T> int IBArray<T>::Add(T e)
@@ -338,17 +342,58 @@ typedef struct IBATTR
     struct IBATTR *next;
 } IBATTR;
 
+/* the text style of a tag (0x2c bytes) */
+typedef struct IBSTYLE
+{
+    unsigned long color;
+    unsigned long unknown04;
+    unsigned long change;   /* +0x08: what the tag changes (the layout reads it) */
+    signed char size;       /* +0x0c: the font size */
+    char unknown0d[3];
+    int face;               /* +0x10 */
+    unsigned char align;    /* +0x14 */
+    unsigned char list;     /* +0x15 */
+    unsigned char unknown16;
+    unsigned char unknown17;
+    short number;           /* +0x18 */
+    unsigned char pre;      /* +0x1a */
+    unsigned char underline;
+    unsigned char bold;     /* +0x1c */
+    unsigned char strike;
+    unsigned char italic;   /* +0x1e */
+    unsigned char fixed;    /* +0x1f */
+    char unknown20[5];
+    unsigned char sup;      /* +0x25 */
+    unsigned char sub;      /* +0x26 */
+    char unknown27[2];
+    unsigned char head;     /* +0x29 */
+    char unknown2a[2];
+} IBSTYLE;
+
+class CIbLayout;
+struct IBTAG;
+typedef int (*IBTAGFN)(CIbLayout *doc, char **pp, struct IBTAG *tag, struct IBTAG *open);
+
 /* a tag of the page as the parser gives it */
 typedef struct IBTAG
 {
-    int id;
+    int type;               /* the element that the tag makes */
     IBATTR *attrs;
-    char unknown08[0x60];
-    void *handler;          /* +0x68: the function of the tag */
+    int unknown08;
+    char *value;            /* +0x0c */
+    IBSTYLE saved;          /* +0x10: the style before the tag */
+    IBSTYLE style;          /* +0x3c: the style after the tag */
+    IBTAGFN handler;        /* +0x68: the function of the tag */
+    int closing;            /* +0x6c: </tag> */
+    int matched;            /* +0x70: a </tag> closed this tag */
+    struct IBTAG *open;     /* +0x74: the tag that </tag> closes */
+    int unknown78;
+    struct IBTAG *next;     /* +0x7c */
+    struct IBTAG *up;       /* +0x80 */
 } IBTAG;
 
 char *ib_GetAttr(const char *name, IBTAG *tag);                 /* 0x10009690 */
-int ib_TagTH(void *a, void *b, int c, int d);                   /* 0x100092d0 */
+int ib_TagTH(CIbLayout *doc, char **pp, IBTAG *tag, IBTAG *open);  /* 0x100092d0 */
 
 /* the style of a run of the page (only the alignment is known) */
 typedef struct IBPARA
@@ -433,11 +478,26 @@ typedef struct IBPAGESTYLE
     unsigned long light;    /* +0x50 */
 } IBPAGESTYLE;
 
+/* a line of the layout (0x44 bytes) */
+typedef struct IBLINE
+{
+    IBArray<IBELEM *> items;
+    RECT rc;                /* +0x10 */
+    char unknown20[0x18];
+    unsigned char align;    /* +0x38 */
+    char unknown39[0xb];
+} IBLINE;
+
 /* the layout of the page (only the members that other modules call) */
 class CIbLayout
 {
 public:
+    void FreeLines();                                           /* 0x100094d0 */
     int LayoutCell(IBCELL *c, int width);                       /* 0x1000bbf0 */
+
+    IBArray<IBLINE> m_lines;
+    char m_unknown10[0x9c];
+    CHtmlView *m_view;      /* +0xac */
 };
 
 /* a table of the page (table.cpp, 0x60 bytes) */

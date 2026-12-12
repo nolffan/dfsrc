@@ -97,6 +97,10 @@ SOURCE=.\fonts.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\layout.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\image.cpp
 # End Source File
 # Begin Source File
