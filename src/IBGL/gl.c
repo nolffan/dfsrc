@@ -9,6 +9,13 @@ typedef struct GLFIELDBUF {
     int type;
 } GLFIELDBUF;
 
+GLFLAG GL_flags[] = {
+    { "PasswordFlag", 1 },
+    { "NovaWorldFlag", 2 },
+    { "StatFlag", 4 },
+    { NULL, 0 }
+};
+
 /* 0x100018c0 */
 void GL_Free(GL *gl)
 {
@@ -51,7 +58,7 @@ GL *GL_Parse(const char *data, int size)
     int tag, len;
     int total, nfields, nrows, nplayers;
     int version;
-    GLINFO info;
+    XNDATE date;
     int fieldidx[128];
     char name[1024];
     char tmp[1024];
@@ -90,7 +97,7 @@ GL *GL_Parse(const char *data, int size)
             total += strlen(name) + 1;
             s = (const int *)(q + strlen(q) + 1);
             version = *s++;
-            info = *(const GLINFO *)s;
+            date = *(const XNDATE *)s;
             if (version != 0x10000)
                 return NULL;
         } else if (tag == GL_TAG_FIEL) {
@@ -169,7 +176,7 @@ GL *GL_Parse(const char *data, int size)
     strcpy(str, name);
     str += strlen(str) + 1;
     gl->version = version;
-    gl->info = info;
+    gl->date = date;
     f = gl->fields;
     fb = fieldnames;
     for (i = nfields; i > 0; i--) {
@@ -200,12 +207,12 @@ GL *GL_Parse(const char *data, int size)
             for (i = 0; i < nf; i++)
                 fieldidx[i] = *s++;
             for (j = nr; j > 0; j--) {
-                row->id[0] = *s++;
-                row->id[1] = *s++;
-                row->id[2] = *s++;
-                row->group = group;
+                row->id = *s++;
+                row->addr = *s++;
+                row->id2 = *s++;
+                row->flags = group;
                 row->ping = -2;
-                row->unk18 = 0;
+                row->pingMs = 0;
                 for (i = 0; i < nfields; i++)
                     values[i][0] = 0;
                 for (i = 0; i < nf; i++) {

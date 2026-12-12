@@ -10,21 +10,19 @@
 
 #define GL_MAXFIELDS 64
 
-typedef struct GLINFO {
-    int v[7];
-} GLINFO;
-
 typedef struct GLFIELD {
     char *name;                 /* 0x00 */
     int type;                   /* 0x04 */
 } GLFIELD;
 
 typedef struct GLROW {
-    int id[3];                  /* 0x00: the 12 bytes of the row */
-    int group;                  /* 0x0c: the third word of the DATA chunk */
+    int id;                     /* 0x00: the number of the game */
+    unsigned long addr;         /* 0x04: the IP address of the server */
+    int id2;                    /* 0x08 */
+    int flags;                  /* 0x0c: GL_flags; the third word of the DATA chunk */
     char **values;              /* 0x10: one string for each field */
-    int ping;                   /* 0x14: -2: not known yet */
-    int unk18;                  /* 0x18 */
+    int ping;                   /* 0x14: 0 reply, 1 sent, -1 timeout, -2 none */
+    int pingMs;                 /* 0x18 */
 } GLROW;
 
 typedef struct GLPLAYER {
@@ -38,7 +36,7 @@ typedef struct GL {
     int size;                   /* 0x00: the size of the block */
     char *strings;              /* 0x04: the name of the list */
     int version;                /* 0x08: 0x10000 */
-    GLINFO info;                /* 0x0c */
+    XNDATE date;                /* 0x0c: the date of the list */
     GLFIELD *fields;            /* 0x28 */
     int nfields;                /* 0x2c */
     GLROW *rows;                /* 0x30 */
@@ -47,6 +45,14 @@ typedef struct GL {
     int nplayers;               /* 0x3c */
     int totalPlayers;           /* 0x40: the sum of the "Players" field */
 } GL;
+
+/* a flag of a game (GLROW.flags) */
+typedef struct GLFLAG {
+    const char *name;
+    int value;
+} GLFLAG;
+
+extern GLFLAG GL_flags[];
 
 void GL_Free(GL *gl);
 GLFIELD *GL_FindField(GL *gl, const char *name, int *index);
