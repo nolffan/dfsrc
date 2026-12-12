@@ -209,6 +209,9 @@ void key_SetToggle(int vk, int on);                                /* 0x56a490 *
 /* joystick.c, the sound files and the DirectSound glue (assembly). */
 /* joystick.c: the description of the selected joystick (0xa8 bytes);
  * has[0..2]: it has the axes 0..2, has[7]: force feedback (menu.h). */
+#if _MSC_VER >= 1300    /* df4oed.exe (cl 13.00): the SDK's mmsystem.h has a JOYCAPS2 */
+#define JOYCAPS2 NL_JOYCAPS2
+#endif
 typedef struct JOYCAPS2 {
     BYTE has[8];                        /* the bits of its flags */
     char name[64];                      /* +0x08 */

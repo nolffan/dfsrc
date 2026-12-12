@@ -67,7 +67,8 @@ WORKSPACES := \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
     src/dfbhdlc/dfbhdlc.dsw:dfbhdlc \
-    src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
+    src/dfbhdmed/dfbhdmed.dsw:dfbhdmed \
+    src/df4oed/df4oed.dsw:df4oed
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains
@@ -138,6 +139,8 @@ $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
 # pack.exe: Visual C++ .NET 2002 (cl 13.00.9466, link 7.00.9466)
 $(eval $(call toolchain,pack,7.00))
+# df4oed.exe, the object editor: Visual C++ .NET 2002 too
+$(eval $(call toolchain,df4oed,7.00))
 # IBGL.dll: Visual C++ .NET 2003; its xn library (src/IBGL/xn/xn.dsp) is
 # the Rich header's 13 C objects of cl 12.00.8799 (VC6 SP4)
 $(eval $(call toolchain,IBGL,7.10))
