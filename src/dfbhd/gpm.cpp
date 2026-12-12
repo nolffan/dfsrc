@@ -1772,6 +1772,8 @@ struct GPMPORTAL {
 // inline function with a temporary and `*r = t`, an inline function that
 // returns the vector by value; macros with retail's term order for the
 // two ends of an edge give the same code as GPM_POINT.
+// The nearcheck FIELD findings are this order of the terms and the
+// pointer of back at another base (the same back->w).
 void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
                   D3DXVECTOR4 *front, int *nfront)
 {

@@ -999,6 +999,9 @@ void DrawScopeRing(void)
 // near: the registers and the x87 order (59 bytes short, the same count
 // of instructions). Wave 4: the radii are fh times 0.5, 0.7, 0.705, 0.71,
 // 1 and 1.5 (retail's `fsts -0x68(%ebp)` stores fh itself as rad[5]).
+// The nearcheck CONST findings are a pairing shifted by one: retail
+// also multiplies by 0.5, 0.7, 0.705, 0.71 and 1.5. The FIELD finding
+// is the vertex pointer at another base (the same v[0].y).
 void DrawShaderPass(int night)
 {
     static RVERTS<130> s;

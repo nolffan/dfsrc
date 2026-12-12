@@ -240,6 +240,9 @@ void DrawRain(void)
 // 0x50eb00 (near: the schedule of the first computations): the glare of the sun (the model g_Snow) in its direction
 // from the eye. Each frame a ray to the sun from a point of four tests
 // the terrain and the objects: g_SunBits keeps the last four results.
+// The nearcheck STRING findings of DrawSun, DrawSunReflection and
+// SunFlare are not strings: `mov $0x640000` is the integer 100 << 16
+// (the fade of the sun), not an address.
 void DrawSun(void)
 {
     VECTOR d;
