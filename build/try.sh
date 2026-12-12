@@ -31,7 +31,7 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/]<file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
 # IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
@@ -41,6 +41,11 @@ case "$f" in
   *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe; mk=dfbhdmed; pdir=src/dfbhdmed ;;
   *IBGL/xn/*)  proj=xn; image=IBGL.dll; mk=IBGL; pdir=src/IBGL/xn; rev=8799 ;;
   *IBGL/*)     proj=IBGL; image=IBGL.dll; mk=IBGL; pdir=src/IBGL; rev=7.10 ;;
+  # IBrowse/<file> (IBrowse.dll, cl 13.10); IBrowse/libpng/<file> and
+  # IBrowse/zlib/<file> (its libpng 1.2.1 and zlib 1.1.3, cl 12.00.8966)
+  *IBrowse/libpng/*) proj=libpng; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse/libpng ;;
+  *IBrowse/zlib/*)   proj=zlib; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse/zlib ;;
+  *IBrowse/*)  proj=IBrowse; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse; rev=7.10 ;;
   *dfbhdlc/*)  image=dfbhdlc.exe; lc=1 ;;
 esac
 # dfbhdlc/<file>: the file of dfbhd compiled /D DFSRC_LC, against dfbhdlc.exe

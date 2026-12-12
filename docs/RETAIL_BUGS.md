@@ -812,6 +812,22 @@ Sources: `src/IBGL/` (docs/IBGL.md).
 * `xnhttp_SetOption` (0x100108e0), option 9: the function stores the
   value, but then returns -1 (an error) and not 0.
 
+### `IBrowse.dll`
+
+Sources: `src/IBrowse/`.
+
+* `IBQueue<T>::Grow` (0x100012a0), the event queue of the browser: when
+  the queue wraps (the tail is before the head), the function copies the
+  first part of the data from `this` (the queue object) and not from the
+  old data. The events at the start of the old data are thus lost when the
+  queue grows.
+* `ibrowse_SetCallbackFn` (0x10018a00): the function accepts an index up
+  to 8, but the table of callbacks has only 8 entries (0..7). Index 8 thus
+  writes the "sleeping" flag after the table. The function also accepts
+  an index less than 0.
+* `ibcfg_Save` (0x1001cc30), the end of the browser: the function closes
+  the wake event, then sets it (`SetEvent` with a closed handle).
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

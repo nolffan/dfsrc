@@ -58,6 +58,7 @@ DFSRC_RCFLAGS ?=
 # (docs/PLAN.md), and each binary's target in progress/targets.py is
 # optional until its workspace is here.
 WORKSPACES := \
+    src/IBrowse/IBrowse.dsw:IBrowse \
     src/CMPRSSH1/CMPRSSH1.dsw:CMPRSSH1 \
     src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
     src/TextTool/TextTool.dsw:TextTool \
@@ -153,6 +154,11 @@ CL_TrnGen__PMTri  := $(VC8168)/BIN/cl.exe
 ENV_TrnGen__PMTri := $(call ENV_VC6,$(VC8168))
 CL_TrnGen__PMCost  := $(VC8168)/BIN/cl.exe
 ENV_TrnGen__PMCost := $(call ENV_VC6,$(VC8168))
+
+# IBrowse.dll: Visual C++ .NET 2003; its libpng and zlib (src/IBrowse/libpng,
+# src/IBrowse/zlib) are the default, VC6 SP5's (the Rich header's 19 C
+# objects of cl 12.00.8966)
+$(eval $(call toolchain,IBrowse,7.10))
 
 # dfbhd.exe's objects of cl 12.00.8799 (VC6 SP4, msvc-6.00-8799; the Rich
 # header's 21 objects of that build): name each one's base name in
