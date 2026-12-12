@@ -18,6 +18,9 @@
 #include "object.h"
 #include "game.h"
 #include "nlib.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 #include "stats.h"
 #include "session.h"
 #include "netmsg.h"
@@ -715,6 +718,58 @@ void Unknown4b4960(void)
     UpdateObjectsLate();
 }
 
+#ifdef DFSRC_MODERN
+extern int g_MouseSpeed;                                     // 0x9f20e4 (links.cpp; not defined yet)
+
+// The modern build: DFSRC_STATE_LOG=<file> (environment) writes the state
+// of the world at each 625th frame of the game (10 s of the simulation):
+// the objects alive and dead of each side, a sum of the places of the
+// objects, the place and the direction of the player. The tests of the
+// frame rate compare these lines (docs/MODERN.md).
+static void StateProbe(void)
+{
+    static FILE *f;
+    static int tried;
+    int alive[4], dead[4];
+    unsigned int sum;
+    int i;
+    OBJECT *o;
+    char *p;
+
+    if (!tried) {
+        tried = 1;
+        p = getenv("DFSRC_STATE_LOG");
+        if (p && *p)
+            f = fopen(p, "w");
+    }
+    if (!f || g_Frame % 625)
+        return;
+    memset(alive, 0, sizeof(alive));
+    memset(dead, 0, sizeof(dead));
+    sum = 0;
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (!o->used)
+            continue;
+        if (o->health > 0)
+            alive[o->side & 3]++;
+        else
+            dead[o->side & 3]++;
+        sum = sum * 31 + o->pos.x;
+        sum = sum * 31 + o->pos.y;
+        sum = sum * 31 + o->pos.z;
+    }
+    fprintf(f, "frame %d alive %d %d %d %d dead %d %d %d %d sum %08x", g_Frame,
+            alive[0], alive[1], alive[2], alive[3], dead[0], dead[1], dead[2], dead[3], sum);
+    if (g_PlayerState.player)
+        fprintf(f, " player %d %d %d yaw %d hp %d", g_PlayerState.player->pos.x,
+                g_PlayerState.player->pos.y, g_PlayerState.player->pos.z,
+                g_PlayerState.player->yaw, g_PlayerState.player->health);
+    fprintf(f, " mousespeed %d padlook %d", g_MouseSpeed, g_PadLookTicks);
+    fprintf(f, "\n");
+    fflush(f);
+}
+#endif
+
 // near: register allocation (retail keeps the mouse delta in esi and
 // saves ebx only in the block that divides).
 // 0x4b4970: one frame of the game. Returns 1 when it opened a menu.
@@ -732,6 +787,11 @@ int GameLoop(void)
             g_Unknown9f5294 = 0;
         } else {
             mouse_Read();
+#ifdef DFSRC_MODERN
+            // the right stick of the controller (xinput.c), for the n
+            // frames of 16 ms of this draw
+            pad_Look(&g_Mouse.dx, &g_Mouse.dy, g_Unknowna02248, g_MouseSpeed);
+#endif
             x = g_Mouse.dx * 4;
             y = g_Mouse.dy * 4;
             n = g_Unknowna02248;
@@ -758,6 +818,9 @@ int GameLoop(void)
         UpdateDialogs(g_Unknown9f3748);
         g_Unknown9f3748 = 0;
         g_Frame++;
+#ifdef DFSRC_MODERN
+        StateProbe();
+#endif
         if (!g_Unknown9dae0c)
             g_Unknown9dae0c = SysTicks();
     }

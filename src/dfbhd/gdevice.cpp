@@ -9,6 +9,9 @@
 #include <d3d8.h>
 #include "glib.h"
 #include "display.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 extern "C" IDirect3D8 *WINAPI Direct3DCreate8(UINT sdk);
 const char *Ghw_FormatName(D3DFORMAT f);                        // 0x5b8a30 (gobject.cpp)
@@ -490,6 +493,16 @@ int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
         m_pp.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
         m_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
     }
+#ifdef DFSRC_MODERN
+    // VSync of modern.ini (timing.c): retail presents at once. A window
+    // with antialiasing has the swap effect DISCARD, which cannot wait.
+    if (timing_VSync()) {
+        if (!windowed)
+            m_pp.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+        else if (m_pp.SwapEffect == D3DSWAPEFFECT_COPY)
+            m_pp.SwapEffect = D3DSWAPEFFECT_COPY_VSYNC;
+    }
+#endif
     hr = m_pD3D->CreateDevice(adapter, g_DevType, hwnd, D3DCREATE_MIXED_VERTEXPROCESSING,
                               &m_pp, &m_pDevice);
     if (hr < 0) {

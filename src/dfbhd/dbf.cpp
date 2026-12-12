@@ -18,6 +18,10 @@
 #include "menustack.h"
 #include "player.h"
 #include "playertail.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+extern "C" int menus_Loaded(void);                          // 0x4dc2b0 (mnumain.cpp)
+#endif
 
 // A sound of the table of the game (0x24 bytes, .data 0x6403d8).
 struct SOUNDNAME {
@@ -1531,6 +1535,7 @@ extern unsigned int g_9dae14;                                // 0x9dae14 (not de
 // the differences left are a zero register (ebx; retail has `xor
 // %eax,%eax` before the eight stores and `test` for the tests) and the
 // registers of t, rate and tick.
+#ifndef DFSRC_MODERN
 void RunMenus(MENUREC *rec)
 {
     unsigned int t;
@@ -1672,6 +1677,164 @@ void RunMenus(MENUREC *rec)
         g_a02254 = 0;
     }
 }
+#endif /* !DFSRC_MODERN */
+
+#ifdef DFSRC_MODERN
+// The modern build: the same loop with the exact time of the frame
+// (timing.c) in place of GetTickCount and the mean of 1/8. The sum of the
+// 4 ms steps is the real time at each frame rate; the simulation (the
+// frame function at each fourth step, +0x28 at each step) does not change
+// with the frame rate. The frame limit (modern.ini) waits before each
+// frame, in place of the wait of 16 ms of retail in the menus. A dedicated
+// server (no local player) keeps the 16 ms of retail. The controller is
+// read once in each frame (xinput.c).
+void RunMenus(MENUREC *rec)
+{
+    unsigned int t;
+    unsigned int k;
+    unsigned int f;
+    DWORD tick;
+    int done;
+    int i;
+    int n;
+    int steps;
+    int ticks;
+    int server;
+
+    g_Menus.top = 0;
+    g_a02254 = 0;
+    g_CurMenu = rec;
+    strcpy(g_Menus.rec[0].name, rec->name);
+    g_Menus.rec[g_Menus.top].unknown20 = rec->unknown20;
+    g_Menus.rec[g_Menus.top].unknown24 = rec->unknown24;
+    g_Menus.rec[g_Menus.top].unknown2c = rec->unknown2c;
+    g_Menus.rec[g_Menus.top].unknown30 = rec->unknown30;
+    strcpy(g_Menus.rec[g_Menus.top].next, rec->next);
+    timing_Init();
+    pad_Init();
+    t = 16;
+    while (g_CurMenu) {
+        done = 0;
+        if (g_CurMenu->unknown20) {
+            ((void (*)(void))g_CurMenu->unknown20)();
+            g_FrameCount = 0;
+            g_Unknowna033a0 = 0;
+            g_a033a4 = 0;
+            g_a033a8 = 0;
+            g_a033ac = 0;
+            g_a033b0 = 0;
+            g_a033b4 = 0;
+            g_a033b8 = 0;
+            t = 16;
+        }
+        timing_Reset();
+        do {
+            tick = GetTickCount();
+            if (g_MenusInit || g_Replay && g_Multiplayer)
+                g_a033a4 = 1;
+            else
+                g_a033a4 = 0;
+            server = g_Replay && g_Multiplayer && !g_9f2194 && !g_MenusInit;
+            if (!g_Unknowna033c0 && !server)
+                timing_Limit(g_MenusInit != 0);
+            t += timing_Elapsed16();
+            if (!g_Unknowna033c0 && server) {
+                for (i = 0; t < (unsigned int)(g_a033a4 << 8) && i < 500; i++) {
+                    Sleep(1);
+                    t += timing_Elapsed16();
+                }
+            }
+            if (t > 8000)
+                t = 8000;
+            if (g_95b9e4 && (g_ShotFlags & 2))
+                t = g_ShotRate << 8;
+            g_Unknowna033a0 = t;
+            g_a033b4++;
+            g_a033b8 += g_Unknowna033a0;
+            if (g_Unknowna033a0 > g_FrameMax)
+                g_FrameMax = g_Unknowna033a0;
+            t = g_FrameMax;
+            if (g_Unknowna033a0 < g_FrameMin)
+                g_FrameMin = g_Unknowna033a0;
+            if (g_a033b8 >= 32000) {
+                k = g_FrameMin;
+                if (!k)
+                    k = 1;
+                g_a033a8 = g_a033b4 * 16000 / g_a033b8;
+                g_FrameMin = 32000;
+                g_FrameMax = 1;
+                g_a033b0 = 16000 / k;
+                g_a033ac = 16000 / t;
+                g_a033b4 = 0;
+                g_a033b8 = 0;
+            }
+            t = g_Unknowna033a0;
+            if (!g_CurMenu->unknown24)
+                break;
+            n = 0;
+            g_Unknowna02248 = 0;
+            if (g_Unknowna033a0 >> 4 > 3) {
+                f = g_FrameCount;
+                for (k = g_Unknowna033a0 >> 6; k; k--, f++)
+                    if (!(f & 3))
+                        n++;
+                g_Unknowna02248 = n;
+            }
+            pad_Poll(g_CurMenu == &g_GameLoopRec && !menus_Loaded(), n);
+            g_Unknowna03398 = 1;
+            g_9dae14 = g_Unknowna033a0;
+            steps = 0;
+            ticks = 0;
+            while (!done && (t & ~15) > 0x30) {
+                g_9dae10 += 4;
+                t -= 0x40;
+                if (t <= 0xff && !g_Unknowna033c0)
+                    g_Unknowna0224c = 1;
+                else
+                    g_Unknowna0224c = 0;
+                if (!(g_FrameCount & 3)) {
+                    done = ((int (*)(void))g_CurMenu->unknown24)();
+                    g_Unknowna03398 = 0;
+                    ticks++;
+                }
+                if (g_CurMenu->unknown28)
+                    ((void (*)(void))g_CurMenu->unknown28)();
+                g_FrameCount++;
+                steps++;
+                if (g_Unknowna033c0) {
+                    t = 0x100;
+                    timing_Reset();
+                }
+            }
+            g_DrawTicks += ticks;
+            if (!g_a02254) {
+                if (!done && g_CurMenu->unknown2c) {
+                    g_a033bc = 0;
+                    g_CurMenu->unknown2c();
+                    g_DrawTicks = 0;
+                    // a test (timing.c, DFSRC_TEST_DRAWS): more draws
+                    // without a frame of the game between them, as at a
+                    // high frame rate
+                    for (i = 1; i < g_TestDraws && g_CurMenu == &g_GameLoopRec; i++)
+                        g_CurMenu->unknown2c();
+                    if (g_a033bc)
+                        timing_Reset();
+                }
+                if (g_aa7ddc) {
+                    mnu_Nop();
+                    UpdateMusic();
+                }
+            }
+            timing_Frame(steps, ticks);
+            g_a03390 += GetTickCount() - tick;
+        } while (!done);
+        if (g_CurMenu->unknown30)
+            ((void (*)(void))g_CurMenu->unknown30)();
+        g_CurMenu = (MENUREC *)g_a02254;
+        g_a02254 = 0;
+    }
+}
+#endif /* DFSRC_MODERN */
 
 // 0x4bf120: the record rec of the menus goes on the top of their stack
 // (at most 50; the last place is written again); it becomes 0xa02254.

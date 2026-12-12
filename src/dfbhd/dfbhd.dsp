@@ -886,6 +886,22 @@ SOURCE=.\mixc.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\modcfg.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\timing.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\rawmouse.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\xinput.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\display.cpp
 # End Source File
 # Begin Source File
