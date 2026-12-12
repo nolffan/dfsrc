@@ -160,7 +160,7 @@ void DrawFontText2(GAMEFONT *font, int x, int y, char *text, int color, int flag
 void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
 void DrawViewLine(VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d600
 }
-#define FARPFONT(n) ((GAMEFONT *)((char *)g_GameFonts + (n) * 0x18))
+#define FARPFONT(n) ((GAMEFONT *)((char *)g_GameFonts + (n) * 0xc))   // &g_GameFonts[n] (GAMEFONT: 0xc bytes)
 
 // The colour of an item of the FARP: on or grayed.
 #define FARPON(on) ((on) ? g_FarpColor : g_FarpGrayed)
@@ -333,7 +333,7 @@ int FarpDrawMenu(void)
         }
         x += 0x1e;
         ViewPoint(&g_Viewport, &x, &y);
-        DrawFontText(FARPFONT(2), x, y, str, color, 0);
+        DrawFontText(FARPFONT(3), x, y, str, color, 0);
     }
     color = g_FarpFontColor;
     x = x0 + FixedMul(sx, g_FarpIconX[16]);
@@ -347,11 +347,11 @@ int FarpDrawMenu(void)
     y = y0 + FixedMul(sy, g_FarpIconY[15]);
     str = MenuText("farp", "fp_accept");
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText2(FARPFONT(2), x, y, str, color, 0);
-    TextSize(str, FARPFONT(2), &tw, &th);
+    DrawFontText2(FARPFONT(3), x, y, str, color, 0);
+    TextSize(str, FARPFONT(3), &tw, &th);
     text[0] = str[0];
     text[1] = 0;
-    TextSize(text, FARPFONT(2), &x2, &y2);
+    TextSize(text, FARPFONT(3), &x2, &y2);
     x -= tw / 2;
     y2 += y;
     x2 += x;
@@ -369,22 +369,22 @@ int FarpDrawMenu(void)
     x = x0 + FixedMul(sx, g_FarpHydra[0]);
     y = y0 + FixedMul(sy, g_FarpHydra[1]);
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText2(FARPFONT(2), x, y, text, g_817450[1] ? g_FarpHighlight : g_FarpGrayed, 0);
+    DrawFontText2(FARPFONT(3), x, y, text, g_817450[1] ? g_FarpHighlight : g_FarpGrayed, 0);
     sprintf(text, "%d", g_FarpCounts[1]);
     x = x0 + FixedMul(sx, g_FarpStinger[0]);
     y = y0 + FixedMul(sy, g_FarpStinger[1]);
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText2(FARPFONT(2), x, y, text, g_817450[2] ? g_FarpHighlight : g_FarpGrayed, 0);
+    DrawFontText2(FARPFONT(3), x, y, text, g_817450[2] ? g_FarpHighlight : g_FarpGrayed, 0);
     sprintf(text, "%d", g_FarpCounts[2]);
     x = x0 + FixedMul(sx, g_FarpHellfire[0]);
     y = y0 + FixedMul(sy, g_FarpHellfire[1]);
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText2(FARPFONT(2), x, y, text, g_817450[3] ? g_FarpHighlight : g_FarpGrayed, 0);
+    DrawFontText2(FARPFONT(3), x, y, text, g_817450[3] ? g_FarpHighlight : g_FarpGrayed, 0);
     sprintf(text, "%d", g_FarpCounts[3]);
     x = x0 + FixedMul(sx, g_FarpHardPoint[0]);
     y = y0 + FixedMul(sy, g_FarpHardPoint[1]);
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText2(FARPFONT(2), x, y, text, g_FarpHighlight, 0);
+    DrawFontText2(FARPFONT(3), x, y, text, g_FarpHighlight, 0);
     return 1;
 }
 

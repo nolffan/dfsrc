@@ -1614,8 +1614,8 @@ void FlyHeli(OBJECT *obj)
         else
             h->throttle += v;
         break;
-    case 13:
-        h->wantthrottle = g_ComaLowAlt / 0x960;
+    case 15:
+        h->wantthrottle = g_ComaHighAlt / 0x960;
         h->flags &= ~0x20000;
         g_CmdAxes[4] = 0;
         break;
@@ -1624,8 +1624,8 @@ void FlyHeli(OBJECT *obj)
         h->flags &= ~0x20000;
         g_CmdAxes[4] = 0;
         break;
-    case 15:
-        h->wantthrottle = g_ComaHighAlt / 0x960;
+    case 13:
+        h->wantthrottle = g_ComaLowAlt / 0x960;
         h->flags &= ~0x20000;
         g_CmdAxes[4] = 0;
         break;
