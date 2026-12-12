@@ -64,6 +64,7 @@ WORKSPACES := \
     src/TextTool/TextTool.dsw:TextTool \
     src/pack/pack.dsw:pack \
     src/UPDATE/UPDATE.dsw:UPDATE \
+    src/nlascexp/nlascexp.dsw:nlascexp \
     src/TrnGen/TrnGen.dsw:TrnGen \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
@@ -149,6 +150,10 @@ $(foreach f,$(UPDATE_VC6),$(eval CL_UPDATE__$(f) := $(VC8168)/BIN/cl.exe)$(eval 
 VC50    := $(TC)/msvc-5.00-7303
 CL_UPDATE__novaftp  := $(VC50)/BIN/cl.exe
 ENV_UPDATE__novaftp := $(call ENV_VC6,$(VC50))
+# nlascexp.dle (the 3ds Max 5.1 exporter): cl 12.00.8168 (VC6 RTM), link
+# 6.00.8447 (VC6 SP3)
+$(eval $(call toolchain,nlascexp,8168))
+LINK_nlascexp := $(TC)/msvc-6.00-8447/BIN/link.exe
 # IBGL.dll: Visual C++ .NET 2003; its xn library (src/IBGL/xn/xn.dsp) is
 # the Rich header's 13 C objects of cl 12.00.8799 (VC6 SP4)
 $(eval $(call toolchain,IBGL,7.10))

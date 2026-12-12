@@ -31,7 +31,7 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh [dfbhdmed/|UPDATE/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/|UPDATE/|nlascexp/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
 # IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
@@ -50,6 +50,8 @@ case "$f" in
   # UPDATE/<file> (UPDATE.EXE): its C++ files are cl 13.00, its C files
   # cl 12.00.8168 (build/build.mk's UPDATE_VC6), novaftp.c cl 11.00,
   # process.c cl 13.00
+  # nlascexp/<file> (nlascexp.dle, the 3ds Max 5.1 exporter): cl 12.00.8168
+  *nlascexp/*) proj=nlascexp; image=nlascexp.dle; mk=nlascexp; pdir=src/nlascexp; rev=8168 ;;
   *UPDATE/process.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=7.00 ;;
   *UPDATE/novaftp.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=5.00 ;;
   *UPDATE/*.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=8168 ;;
@@ -77,6 +79,8 @@ fl = m.group(1) if m else ""
 fl = re.sub(r"\s/(YX|Yu\S*|Yc\S*|Fp\S+|Fo\S+)", "", " " + fl).strip()
 print(fl)' "$rule")
 [ -z "$lc" ] || flags="$flags /D DFSRC_LC"
+# the flags pass through `bash -c` unquoted: keep the backslashes of paths
+flags=${flags//\\/\\\\}
 rm -f "$out/$base.obj"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home ${rev:+-e CL_REV=$rev} \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "
