@@ -1818,6 +1818,11 @@ char *ErrorText(int i)
         case 3:
             msg = "Too much memory allocated";
             break;
+#ifdef DFSRC_MODERN
+        default:
+            msg = "Error";  // RETAIL_BUGS.md
+            break;
+#endif
         }
         if (g_Errors[i].detail[0])
             sprintf(g_ErrorLine, "%s: %s - '%s'", g_Errors[i].where, msg, g_Errors[i].detail);

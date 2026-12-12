@@ -2244,6 +2244,12 @@ void LoadMfdTexture(void)
         g_FileSource = source;
         g_MfdMat = Ghw_CreateMaterial(tex, 0x400450);
     }
+#ifdef DFSRC_MODERN
+    else {
+        FreeImage(&pic);            // RETAIL_BUGS.md
+        g_FileSource = source;
+    }
+#endif
 }
 
 int g_NumHudTargets;                                         // 0xbea81c

@@ -400,6 +400,10 @@ MENUMODEL *LoadMenuModel(char *name, char *file)
         if (n >= 16)
             n = 16;
         for (i = 0; i < n; i++) {
+#ifdef DFSRC_MODERN
+            if (m->numlights >= 16)     // the 16 lights of a menu model
+                break;
+#endif
             l = &m->model->lights->lights[i];
             memset(pos, 0, sizeof(pos));
             m->lights[m->numlights] = AddLight(pos, (int)(l->radius * 65536.0f), GColor(-1), 1, -1);
@@ -464,8 +468,13 @@ void init_3di(char *name, char *file, int n, char **lines)
                 }
                 fmem_Free(buf);
             }
+#ifdef DFSRC_MODERN
+            if (m->numlights < 16)      // the 16 lights of a menu model
+                m->lights[m->numlights++] = AddLight(pos, (int)(radius * 65536.0f), GColor(color), 1, -1);
+#else
             m->lights[m->numlights] = AddLight(pos, (int)(radius * 65536.0f), GColor(color), 1, -1);
             m->numlights++;
+#endif
         } else if (_strnicmp(lines[i], "CTRLREG=", 8) && _strnicmp(lines[i], "MOUSE_IN_CTRLREG=", 17)
                    && _strnicmp(lines[i], "LBUTTON_CTRLREG=", 16)) {
             if (!_strnicmp(lines[i], "CAMERA=", 7)) {
@@ -489,7 +498,9 @@ void init_3di(char *name, char *file, int n, char **lines)
                         else if (!_strnicmp(tok, "FOV=", 4))
                             m->camera.fov = (float)atof(tok + 4);
                     }
-                    m->numctrls2++;
+#ifndef DFSRC_MODERN
+                    m->numctrls2++;     // not a register (RETAIL_BUGS.md)
+#endif
                     fmem_Free(buf);
                 }
                 m->camera.on = 1;
@@ -505,6 +516,12 @@ void init_3di(char *name, char *file, int n, char **lines)
                 c = &m->anims[m->numanims];
                 len = 16;
             }
+#ifdef DFSRC_MODERN
+            // each list has 8 entries
+            if ((len == 8 && m->numctrls >= 8) || (len == 17 && m->numctrls2 >= 8)
+                || (len == 16 && m->numanims >= 8))
+                continue;
+#endif
             buf = (char *)fmem_Alloc(strlen(lines[i] + len) + 1, 1, 0);
             if (buf) {
                 memcpy(buf, lines[i] + len, strlen(lines[i] + len) + 1);

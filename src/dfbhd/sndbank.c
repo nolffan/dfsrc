@@ -557,10 +557,17 @@ void FixProgram(PROGRAM *prog)
     if (prog->unknown44)
         prog->unknown44 += (int)prog;
     for (i = 0; i < prog->numEntries; i++) {
+#ifdef DFSRC_MODERN
+        /* each entry, also after an entry of 0 (RETAIL_BUGS.md) */
+        if (*entry)
+            *entry += (int)prog;
+        entry++;
+#else
         if (*entry) {
             *entry += (int)prog;
             entry++;
         }
+#endif
     }
     p = prog->table;
     for (i = 0; i < prog->tableSize; i++) {
@@ -1159,8 +1166,13 @@ __declspec(naked) void op_LogAnd(void)
         je b0
         dec edx
     b0:
+#ifdef DFSRC_MODERN
+        and ecx, edx      /* the truth values, -1 or 0 (RETAIL_BUGS.md) */
+        mov [ebp-8], ecx
+#else
         and eax, ebx
         mov [ebp-8], eax
+#endif
         sub ebp, 4
         clc
         ret
@@ -1183,8 +1195,13 @@ __declspec(naked) void op_LogOr(void)
         je b0
         dec edx
     b0:
+#ifdef DFSRC_MODERN
+        or ecx, edx      /* the truth values, -1 or 0 (RETAIL_BUGS.md) */
+        mov [ebp-8], ecx
+#else
         or eax, ebx
         mov [ebp-8], eax
+#endif
         sub ebp, 4
         clc
         ret

@@ -114,12 +114,26 @@ void LoadBoxImage(BOXIMAGE *img, char *frame, char *tile, char *mono)
     InitImage(&m);
     if (!LoadTGA(&a, frame) && !LoadTGA(&b, tile)) {
         LoadTGA(&m, mono);
+#ifdef DFSRC_MODERN
+        // all the objects of the old image (RETAIL_BUGS.md)
+        for (x = 0; x < 3; x++) {
+            if (img->mat[x])
+                Ghw_DestroyMaterial(img->mat[x]);
+            img->mat[x] = 0;
+        }
+        for (x = 0; x < 4; x++) {
+            if (img->tex[x])
+                Ghw_DestroyTexture(img->tex[x]);
+            img->tex[x] = 0;
+        }
+#else
         if (img->mat[0])
             Ghw_DestroyMaterial(img->mat[0]);
         if (img->tex[0])
             Ghw_DestroyTexture(img->tex[0]);
         if (img->tex[0])
             Ghw_DestroyTexture(img->tex[1]);
+#endif
         sprintf(name, "BoxTexA%p", img);
         img->tex[0] = Ghw_CreateTexture(name, a.data, a.width, a.height, 0, 0x140000);
         sprintf(name, "BoxTexB%p", img);

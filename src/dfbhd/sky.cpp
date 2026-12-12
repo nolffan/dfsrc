@@ -264,6 +264,17 @@ int ParseSky(TOKENS *tokens, int line)
     } else if (!_stricmp(tokens->token[0], "star_3di")) {
         strcpy(g_Sky.star, tokens->token[1]);
     } else if (!_stricmp(tokens->token[0], "timeofday")) {
+#ifdef DFSRC_MODERN
+        // the tests the right way (RETAIL_BUGS.md)
+        if (!_stricmp(tokens->token[1], "dawn"))
+            g_9f22cc = 1;
+        else if (!_stricmp(tokens->token[1], "day"))
+            g_9f22cc = 2;
+        else if (!_stricmp(tokens->token[1], "dusk"))
+            g_9f22cc = 3;
+        else
+            g_9f22cc = !_stricmp(tokens->token[1], "night") ? 4 : 0;
+#else
         if (_stricmp(tokens->token[1], "dawn"))
             g_9f22cc = 1;
         else if (_stricmp(tokens->token[1], "day"))
@@ -272,6 +283,7 @@ int ParseSky(TOKENS *tokens, int line)
             g_9f22cc = 3;
         else
             g_9f22cc = _stricmp(tokens->token[1], "night") ? 4 : 0;
+#endif
     }
     return 0;
 }

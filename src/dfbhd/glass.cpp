@@ -219,6 +219,10 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
     IMPACT e;
     PLACE pl;
 
+#ifdef DFSRC_MODERN
+    if (!r)     // the test before the reads (RETAIL_BUGS.md)
+        return;
+#endif
     a = &g_AmmoDefs[r->wantspeed];
     pl.pos.x = x;
     pl.pos.y = y;

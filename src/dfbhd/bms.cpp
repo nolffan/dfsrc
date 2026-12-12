@@ -2812,12 +2812,22 @@ inline int SoldierLength2(int x, int y)
 }
 // The same, but the test of the top has one zero more than the limit (a
 // retail bug: docs/RETAIL_BUGS.md).
+#ifdef DFSRC_MODERN
+// the limit is the same to the left and to the right (RETAIL_BUGS.md)
+#define LIMITBUG(v, m) { \
+    if ((v) > (m)) \
+        (v) = (m); \
+    else if ((v) < -(m)) \
+        (v) = -(m); \
+}
+#else
 #define LIMITBUG(v, m) { \
     if ((v) > (m) * 16) \
         (v) = (m); \
     else if ((v) < -(m)) \
         (v) = -(m); \
 }
+#endif
 
 // 0x477350: the update of a soldier of the AI ("org1"; SoldierInit2 starts
 // it): its death and its new start, the tilt to the ground, the seat, the
@@ -5588,7 +5598,11 @@ void PlayerSoldierUpdate(OBJECT *obj)
         }
         d = (FIELD(obj, 0x18c, int) - obj->pitch + 2) >> 2;
         // Retail bug: the test has one zero too many (see RETAIL_BUGS.md).
+#ifdef DFSRC_MODERN
+        if (d > 0x2800000)
+#else
         if (d > 0x28000000)
+#endif
             d = 0x2800000;
         else if (d < -0x2800000)
             d = -0x2800000;

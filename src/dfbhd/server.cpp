@@ -1127,10 +1127,19 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
     FindObjectPlane(obj);
     if (obj) {
         g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+#ifdef DFSRC_MODERN
+        // the values of the object that the server made: s8 and s10 in
+        // their places (retail gives s12 and s14 two times: RETAIL_BUGS.md)
+        g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj,
+                                           ownerIndex, s4 < 0 ? 0 : s4, s6 < 0 ? 0 : s6,
+                                           s8 < 0 ? 0 : s8, s10 < 0 ? 0 : s10,
+                                           s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14, weapon);
+#else
         g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj,
                                            ownerIndex, s4 < 0 ? 0 : s4, s6 < 0 ? 0 : s6,
                                            s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14,
                                            s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14, weapon);
+#endif
         ServerSend(0x1e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     }
     if (msg1 != -1) {
@@ -3928,7 +3937,11 @@ void ServerCheckGameOver(void)
             return;
         }
         if (d > a && d > b && d > c) {
+#ifdef DFSRC_MODERN
+            ServerGameOver(4);  // the team 4 wins (RETAIL_BUGS.md)
+#else
             ServerGameOver(1);
+#endif
             return;
         }
         break;
@@ -4054,6 +4067,10 @@ void WriteBanned(void)
                 sprintf(buf, "%i.%i.%i.%i", ip & 0xff, (ip >> 8) & 0xff, (ip >> 16) & 0xff, (ip >> 24) & 0xff);
                 fprintf(f, "%20s   \"%s\"\n", buf, g_Addr.names[i]);
             }
+#ifdef DFSRC_MODERN
+        if (f)
+            fclose(f);      // RETAIL_BUGS.md
+#endif
     }
 }
 

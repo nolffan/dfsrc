@@ -520,7 +520,11 @@ static inline void ForgetIn(OBJECT *objs, int n, OBJECT *obj)
         ai = VEHAI_OF(o);
         if (ai) {
             if (ai->target == obj)
+#ifdef DFSRC_MODERN
+                SetVehicleTarget(o, 0);     // the vehicle (RETAIL_BUGS.md)
+#else
                 SetVehicleTarget(obj, 0);
+#endif
             if ((OBJECT *)ai->unknown98 == obj)
                 ai->unknown98 = 0;
             if ((OBJECT *)ai->unknowna0 == obj)

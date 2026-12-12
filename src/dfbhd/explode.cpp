@@ -295,7 +295,11 @@ void GroundVehicleUpdate(OBJECT *obj)
             vol = 0x8000;
         // Retail bug: the limit of the second volume is put in the first.
         if (vol2 > 0x10000)
+#ifdef DFSRC_MODERN
+            vol2 = 0x10000;
+#else
             vol = 0x10000;
+#endif
         if (vol2 < 0x4000)
             vol2 = 0x4000;
         PointAhead(&pos, &obj->place, obj->radius / 2);
@@ -1117,6 +1121,12 @@ void FallMove(OBJECT *obj, int event, int arg)
             obj->motion[2] = -1;
             obj->motion[5] = 0;
             obj->motion[4] = 0;
+#ifdef DFSRC_MODERN
+            // the splash at the object, on the water (RETAIL_BUGS.md)
+            p.x = obj->pos.x;
+            p.y = obj->pos.y;
+            p.z = g_Sky.water;
+#endif
             SpawnEffect(0, 0, &p, g_e91e2c);
             PlaySoundDelayed(g_a020a4, &obj->pos, obj);
         }

@@ -412,6 +412,7 @@ Sources: `src/dfbhd/`.
   the keys `hw3d_res1920x1440` and `hw3d_res2048x1536` of dfv.cfg (the
   compiler merged the three equal blocks). The two highest resolutions
   thus cannot be turned on from the file.
+  Fixed in the modern build (`menus.cpp`): each key sets its own bit.
 * `LoadPlayers` (0x4da560, `menus.cpp`) accepts a `player_index` of 5
   from dfv.cfg (the test is `> 5`), but there are only five players
   (0..4). The current player is then the memory after the players.
@@ -427,40 +428,66 @@ Sources: `src/dfbhd/`.
   sensitivity with the position of the scroll bar, but it stores the
   position + 4. The test is thus nearly always true, and the text of the
   slider is written again at each call.
+  Fixed in the modern build (`mnucursor.cpp`): the test compares the
+  stored value with the position + 4.
 
 * `AddIdKey` (0x4327a0, `netmsg.cpp`) puts a new key at the head of the
   list of its identifier, but it does not link the old head to it (the
   `next` of the new key stays 0). Only the last key of an identifier is
   thus found again; the others are lost from the list.
+  Fixed in the modern build (`netmsg.cpp`): the new key is linked to the
+  old head.
 * `ReleaseFileReq` (0x432c50, `netmsg.cpp`) moves a request to the list
   of the requests that are done, but it takes the `prev` of the request
   from the tail of the pending list, not from the tail of the done list.
+  Fixed in the modern build (`netmsg.cpp`): the `prev` is the tail of the
+  list of the requests that are done.
 * `MsgAskControl` (0x4310e0, `control.cpp`): when the server refuses a
   control, it sends the address of the message pointer (6 bytes of its
   stack) to the clients, not the message.
+  Fixed in the modern build (`control.cpp`): the server sends the message.
+  The message has the same size and the same fields; retail clients read
+  it as before. Also the ids of the soldier and of the vehicle of the
+  control messages (`MsgAskControl`, `MsgTakeControl`, `MsgLeaveControl`,
+  `MsgAskLeave`, `MsgObjLinks`, `SendObjLinks`) come from the network
+  without a check; the modern build ignores a message with an id that is
+  not in the lists of objects.
 * `FreeBay` (0x43ad90, `helicopter.cpp`) searches the bays two times
   with the same loop; the second search can find nothing new.
+  Kept: the second search has no effect.
 * `Scramble` (0x43b400, `helicopter.cpp`) uses a fixed seed when the key
   is NULL, but it then calls `strlen` on the key: a NULL key stops the
   game with an access violation.
+  Fixed in the modern build (`helicopter.cpp`): a NULL key has the length
+  0.
 
 * `OpenBank` (0x560c40, `sndbank.c`): after it closes an open music bank,
   it clears `g_MusicOn`, not `g_BankOpen`. `CloseBank` clears
   `g_BankOpen` itself, thus there is no effect.
+  Kept: there is no effect.
 * `FixProgram` (0x5614c0, `sndbank.c`) moves its pointer to the next entry
   point of a script program only when the entry point is not 0. After an
   entry point of 0, it examines the same entry again: the entry points
   after it stay offsets, not pointers.
+  Fixed in the modern build (`sndbank.c`): the pointer moves after each
+  entry.
 * The `&&` and `||` opcodes of the music scripts (`op_LogAnd` 0x561af0,
   `op_LogOr` 0x561b10, `sndbank.c`) make the two truth values and then do
   not use them: the result is the bitwise `and` or `or` of the operands.
+  Fixed in the modern build (`sndbank.c`): the result is the and or the or
+  of the two truth values (-1 or 0, as the compare opcodes give).
 * The call opcode of the music scripts (`op_Call` 0x561d20, `sndbank.c`)
   writes the return address at the top of the call stack, but it moves
   the value stack (`ebp`), not the call stack (`edi`). The return opcode
   then reads the entry before it.
+  Kept: the call stack starts at its base at each step of the script
+  (`RunScript`), and a step can end in a called function. A correct call
+  thus needs more changes in the script machine. The music of retail plays
+  correctly with this behaviour.
 * `PrecacheSoundSet` (0x563140, `sndtrig.c`) loads the current member of
   each layer once for each member of the layer; it does not load the
   other members.
+  Fixed in the modern build (`sndtrig.c`): the function loads each member.
 * The sound mixer (`mixer.asm`, the modern build: `mixc.c`):
   * `mix_5e50a3` (`snd_Unknown56bb30`) always returns 2. Its loop tests
     the flags of the `dec` of the loop counter, not the sound of the
@@ -507,9 +534,13 @@ Sources: `src/dfbhd/`.
   starts its loop of the trailing blanks at `end() - 1`. For an empty
   text (a value of only blanks) this is the address before NULL, and the
   game reads it: an access violation.
+  Fixed in the modern build (`tiles.cpp`): the trailing blanks and tabs
+  are removed with a test for an empty text.
 * `ResolveTable` (0x54fa30, `particle.cpp`) clears the table pointer of
   the reference before it tests the reference for NULL. A reference
   without a name is also resolved (the result is 1), with no table.
+  Fixed in the modern build (`particle.cpp`): the reference is tested
+  first.
 * `_PtlParticleDef::Save` (0x5521b0, `particle.cpp`) writes the flags
   (` invert`, ` reverse`) of `emit_rate_func` from the flags of the
   `scale_func` table (`+0xee4`), not from those of the `emit_rate_func`
@@ -519,67 +550,104 @@ Sources: `src/dfbhd/`.
   (`this+0xea4`, `+0xcf0`, `+0xd38`, `+0xd80`, `+0xdc8`), not when the
   table of the part has one. Thus it can write a line with an empty
   name, or not write a table that the part has.
+  Fixed in the modern build (`particle.cpp`): the flags of
+  `emit_rate_func` come from its table (`+0xe74`), and the five `_func`
+  lines of a part are written when the table of the part has a name.
 * `PtlTexture::Place` (0x556c80, `particle.cpp`), the packer of the
   particle texture atlas, keeps the lowest free height of all the columns
   that it examined, and does not reset it for each start column. After one
   column that is too high, no later start column fits. A texture can thus
   go to a new atlas when there is space in the current one.
+  Kept: the textures still fit, and the atlas of retail is the reference
+  for the look of the particles.
 * `ParseWeapon` (0x4cb040, `weapon.cpp`), the keys `pos` and `tpos` of
   weapon.def: the three angles (yaw, pitch, roll) all come from the token
   5. The tokens 6 and 7 are not used, although the parser requires 7
   tokens. The three angles of the weapon are thus always the same.
+  Fixed in the modern build (`weapon.cpp`): the angles are the tokens 4, 5
+  and 6. weapon.def gives some angles as 352 or 359.75; an angle over 180
+  becomes the negative angle (352 is -8), so that the value fits in the
+  conversion.
 * `_PtlEmitterA::Move` (0x559740, `ptlfiles.cpp`), the slide of a particle
   on the world (the flag 0x4000 of the definition): it calculates the
   velocity along the surface (`w + n * k`) and does not keep the result.
   It only multiplies the old velocity by the bounce factor. The particle
   thus keeps its direction into the surface.
+  Fixed in the modern build (`ptlfiles.cpp`): the slide removes the part
+  of the velocity into the surface (in the two functions that have this
+  code).
 * `BlastObject` (0x492f70, `glass.cpp`), an object that is not a
   soldier: after the loop over the parts it makes the inverse matrix of
   the object, adds its translation to the position of the blast and
   calculates the three dot products with the rows of the matrix (the
   position of the blast in the space of the object). It does not keep
   the results (harmless: lost work).
+  Kept: lost work without an effect.
 * `_PtlEmitter::Vf28` (0x554960, `particle.cpp`) and the two draw
   functions of `ptlfiles.cpp` interpolate the size table of a particle in
   the wrong direction: the fraction `t` of the age multiplies the current
   entry and `1 - t` the next entry.
+  Fixed in the modern build (`ptldraw.h`, `particle.cpp`): t goes from the
+  entry to the next entry.
 * `TerrainSight` (0x53fcd0, `polytrnmp.cpp`), the line of sight over the
   terrain, gives the y of the point where the line stops as
   `-0x10000 - y` of the walk, not `0x10000 - y` (the inverse of the start
   `0x10000 - a->y`). The point is 2.0 units wrong in y, and the sign of the
   walk is not removed.
+  Fixed in the modern build (`polytrnmp.cpp`): the y is `0x10000 - fy -
+  by`.
 * `FileFind::Find` (0x5435f0, `tiles.cpp`), the reader of the TGA files
   of the particles, turns the rows upside down with the height as the
   length of a row. Only a square texture is turned correctly; for other
   sizes the rows are mixed or the read goes past the pixels.
+  Fixed in the modern build (`tiles.cpp`): the buffer has zeroed slack
+  after the data, and the flip uses the width of the picture.
 * `PolytrnLine` (0x541b70, `polytrnmp.cpp`), the line `match` of a
   foliage of the terrain settings, keeps up to 7 values in a field of 4
   bytes. The values 5 to 7 overwrite the first characters of the name of
   the `stampdown_file`.
+  Fixed in the modern build (`polytrnmp.cpp`): the line keeps at most the
+  4 values of `match`.
 * `DrawMap` (0x540f30, `polytrnmp.cpp`) changes the texture coordinates
   of the clipped vertices to the quarter of the colour map after it draws
   them. The change has no effect.
+  Kept: the change has no effect.
 * `DrawTerrainTiles` (0x53b6b0, `polytrn2.cpp`) sorts the far tiles by the
   float at +0x14 of `DRAWTILE`, but `QUADNODE::Draw` (0x53a530) never
   writes that field. The sort does nothing.
+  Kept: the sort has no effect, and an order by distance changes the order
+  of the draw of the far tiles.
 * `LoadTerrainTextures` (0x53d580, `polytrn2.cpp`), the shaded colour map
   of 256x256: each output texel reads the depth at the column offset
   0..3 of the first row of its 4x4 block, not the depth of each row.
+  Fixed in the modern build (`polytrn2.cpp`): each texel of the 4x4 block
+  reads its own depth.
 
 * `UpdateMarks` (0x51e030, P10) counts down the time of only the first
   256 of the 512 marks of the map (`ClearMarks` clears all 512).
+  Kept: `AddMark` puts the marks with the flag 0x10 in the second half.
+  These marks probably stay until a message with the flag 0x20 removes
+  them; a count down would remove them after 0xf8 frames.
 * `ImpactMark` (0x5283d0, P10) reads `obj->def->flags` before it checks
   `obj->def` for 0.
+  Fixed in the modern build (`scorch.cpp`): `obj->def` is tested first.
 * `GetScoreTab` (0x51de20, P10) gives both of its results from the same
   entry of the table at 0xd0c6a0.
+  Kept: the second table is not known.
 * `DrawZoneMeter` (0x51dc70, P10) finds the largest percent of the zones
   that hold the player, but its text shows the percent of the last zone
   that it tested (`pct`, not `best`).
+  Fixed in the modern build (`scores.cpp`): the text shows the largest
+  percent.
 * `GetLodTile` (0x538770, P10) clamps the level to `n` (`if (l > n - 1)
   l = n`), one after the last level of the tile.
+  Fixed in the modern build (`rstream3.cpp`): the level is clamped to `n -
+  1`.
 * `EndCondText` (0x51b3f0, P10) gives a condition of the end of the game
   of an unknown kind (not 0..8) to `sprintf` as its format: the pointer to
   the condition, not a text.
+  Fixed in the modern build (`scores.cpp`): an unknown kind gives "!??
+  <value>".
 * `AddHudTarget` (0x50af40, P9) puts a new target at the index
   count + 1, but it searches only the indices 0 .. count - 1. Thus it
   does not find a target that it added, and it adds the target again at
@@ -592,19 +660,33 @@ Sources: `src/dfbhd/`.
   the derived class sets the time (`CTextFade` 0x4f2440, `CTeletype`
   0x4f2010, and the inline constructors of `CImageFade` and
   `CLetterbox`): it sorts by a time that has no value yet.
+  Fixed in the modern build (`cinema.cpp`): `UpdateActors` sorts the list
+  by time (a stable sort) before each frame. This also fixes
+  `CCameraMove`.
 * `CCineText::Load` (0x4f2110, P9) makes a font and, when
   `couri20b.fnt` is missing, makes a second one in its place: the first
   is lost.
+  Fixed in the modern build (`cinema.cpp`): the first font is used. Also a
+  font index of a script after the 16 fonts of `g_CinemaFonts` is ignored.
 * `ClearCtrlRegs` (0x4f37c0, P9 `lod.cpp`) steps through the names of
   the control registers 0x21 bytes at a time (they are 0x20 bytes apart)
   and stops at the first name that is not empty. The first name is
   "LOD_FRAC", thus it clears no register.
+  Kept: the function runs before each draw of the hulls (`DrawHulls`). The
+  intended clear of all the registers would also clear the registers that
+  other code keeps from frame to frame (for example the gauges of the
+  helicopter, `g_CtrlRegs[38..45]`).
 * `HullUpdate` (0x4f3fb0, P9 `hull.cpp`) gets the height of the ground
   at (x, x), not at (x, y): a part that a blast throws away bounces and
   stops at the wrong height.
+  Fixed in the modern build (`hull.cpp`).
 * `SaveImage` (0x4ec4a0, P9 `dxt.cpp`) puts the three planes of a line w
   bytes apart, but the coder reads 3 * bpl bytes (bpl is w + 1 when w is
   odd). For an odd width each plane gets one byte of the next plane.
+  Fixed in the modern build (`dxt.cpp`): the planes are bpl bytes apart.
+  Also the buffer of retail has 0x1000 bytes: a picture that is wider than
+  1365 pixels wrote after its end. The buffer now has the size of the
+  line, and the file is closed on each error.
 * `UpdateHudHits` (0x50a9d0, P9 `hudmisc.cpp`): for a hit of the kind
   0xff it marks the sectors from the index of the hit to 11, and it uses
   the counter of the loop over the 128 hits for this. Thus it marks no
@@ -615,27 +697,37 @@ Sources: `src/dfbhd/`.
 * `CCameraMove::CCameraMove` (0x4f15f0, P9 `cinema.cpp`) has the same
   bug as the constructors above: the camera move is sorted before its
   time is set.
+  Fixed in the modern build (`cinema.cpp`): see `CActor::CActor`.
 * `CinemaToken` (0x4ed9d0, P9 `cinema.cpp`), the parser of the cut scene
   scripts: `BEGIN MOVEOBJECT` sets the type 12, but `END` makes no actor
   for this type and returns 1. Thus the parse of the script stops at the
   first `MOVEOBJECT` block. Also `END` does not clear the `FLAGS` of the
   block (0xb5ba84): the flags of a text fade go to all the text fades
   after it.
+  Fixed in the modern build (`cinema.cpp`): `END` of a `MOVEOBJECT` block
+  makes no actor, and the parse continues. `END` clears the `FLAGS`.
 * `LoadMfdTexture` (0x50ae90, P9 `hudmisc.cpp`): when the sides of
   MFD1.PCX are not powers of 2, it keeps the texture without a material,
   does not free the picture and does not set `g_FileSource` (0xf65694)
   back.
+  Fixed in the modern build (`hudmisc.cpp`): the picture is freed and the
+  file source is set back.
 * `SelectLoadout` (0x45f350, P4 `loadout.cpp`) sets the text and the
   description buffers only for the weapon classes 0, 1 and 2. For a
   weapon of class 3 (`weapon_class grenade`) it copies the texts to
   pointers that have no value (the index of the weapon).
+  Fixed in the modern build (`loadout.cpp`): another class copies no
+  texts.
 * `LoadoutButtonName` (0x45f570, P4) uses an index that has no value
   when the tag of the button is not 'P', 'S' or 'A'.
+  Fixed in the modern build (`loadout.cpp`): another tag changes nothing.
 * `KeyCommands` (0x463570, P4 `overlay.cpp`): for a released key, the
   command search uses the index of the key where it must use the index of
   the command. It reads the flag 0x200 (the shift modifier) of the command
   at the index of the key, and it sends the held time of the key at the
   index of the command.
+  Fixed in the modern build (`overlay.cpp`): the flags come from the
+  command, and the held time from the key.
 * `ChatFilter` (0x463f50, P4 `overlay.cpp`) moves the history of the
   chat down with `h[j] = h[j + 1]` for j up to 15, thus it reads one
   entry (0x44 bytes) after the end of the history. The last entry is
@@ -643,26 +735,39 @@ Sources: `src/dfbhd/`.
   Fixed in the modern build (`overlay.cpp`): the loops stop at 15.
 * `ErrorText` (0x469ce0, P4 `main.cpp`) uses a message pointer that
   has no value for an error code other than 1, 2 or 3.
+  Fixed in the modern build (`main.cpp`): another code gives "Error".
 * `CmdActive` (0x462830, P4) does not test for a command without a
   mouse button: it then tests bit 31 of the word before the mouse
   state (index -1).
+  Fixed in the modern build (`overlay.cpp`): a command without a mouse
+  button gives 0.
 * `SetVideoMode` (0x46aa10, P4) centres the window and then clamps
   `left` and `right` to 0, not `left` and `top`: a window that is
   higher than the desktop can get a negative top.
+  Not changed here: the modern build has its own `SetVideoMode` (the
+  display work of the modern build).
 * `AflrInit` ("aflr", 0x4cf140, P7 `projectile.cpp`) makes a random
   turn matrix for a flare of an aircraft (`AngleMatrix` 0x55fe00), but
   it does not use it: the flare leaves the aircraft always in the same
   direction (left or right in turn).
+  Kept: the turn is small (at most 2 degrees), and the order of the two
+  matrices that the developers intended is not known.
 * `ForgetVehObject` (0x44d1a0, P3 `attach.cpp`): when an object is freed,
   a vehicle that aims at it calls `SetVehicleTarget(obj, 0)` with the
   freed object, not with itself. The vehicle thus keeps the freed object
   as its target.
+  Fixed in the modern build (`attach.cpp`): the vehicle clears its own
+  target. On the server this sends message 0x12, which the server also
+  sends at each other change of a target.
 * `ResolveActionAreas` (0x445a40, P3 `triggers.cpp`) writes the index of
   the area to the field +0x0c of the action and then writes `x1` of the
   area to the same field: the index is lost.
+  Kept: `SideInRect` (0x43efa0) reads x1 at +0x0c. The index has no
+  reader.
 * `NewVehAI` (0x44b6a0, P3 `flares.cpp`) sets the field +0x318 of the AI
   of a plane (kinds 1 and 2) from the field +0xb4 of the definition and
   then at once from the field +0x94: the first value is never used.
+  Kept: the field that the developers intended is not known.
 * `WriteAmmoSection` (0x4710c0, P5 `mapfile.cpp`) saves the clips of the
   ammo slots for all 30 classes of ammunition, but a player has 10 ammo
   slots (`SVRPLAYER::slotammo`): the classes 10..29 get the 20 ints after
@@ -674,6 +779,7 @@ Sources: `src/dfbhd/`.
   change.
 * `WriteBanned` (0x4a30d0, P6 `server.cpp`) opens `banned.txt` and writes
   the addresses, but it does not close the file.
+  Fixed in the modern build (`server.cpp`).
 * `ServerShutdown` (0x4a4530, P6 `srvgame.cpp`) writes each line of the
   server log to `_svrlog.txt` with `fprintf(f, line)`: the line is the
   format. A `%` in a line (for example in the name of a player) reads
@@ -686,16 +792,22 @@ Sources: `src/dfbhd/`.
   when it is 10 or more.
 
 * `FallMove` (0x457ea0, P3 `explode.cpp`) starts the splash where a falling wreck enters the water at a local position that it never sets.
+  Fixed in the modern build (`explode.cpp`): the splash is at the x and y
+  of the wreck, at the level of the water.
 * `GroundVehicleUpdate` (0x455050, `explode.cpp`), on a client: the
   engine sound has two volumes. When the second one (8 times the speed)
   is more than 0x10000, the code sets the FIRST volume to 0x10000 and
   does not limit the second one. Thus the first volume can be 0x10000
   (its own limit is 0xffff) and the second volume has no upper limit.
+  Fixed in the modern build (`explode.cpp`): the limit goes to the second
+  volume.
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
   list of dialogs and adds it to the list before it tests the allocation.
   When the allocation fails, the game writes to address 0.
+  Fixed in the modern build (`missiondlg.cpp`).
 * `RadioHeli` (0x443df0, `radiomsg.cpp`) sets the AI and the field +0x18c
   of the new helicopter before it tests that the helicopter was made.
+  Fixed in the modern build (`radiomsg.cpp`).
 * `ReadRoundsSection` (0x46ec20, `mapfile.cpp`) reads the definition of
   the owner of a saved round also when the record has no owner (number
   0), thus at address 0x24. It also does not free its buffer ("temp
@@ -708,6 +820,9 @@ Sources: `src/dfbhd/`.
   the colour that it returns, and it sets nothing when the flicker has no
   kind (the high four bits of the kind are 0). The caller then uses the values that are
   on the stack.
+  Fixed in the modern build (`texcache.cpp`): the alpha is 1. Without a
+  kind the colour is white (1, 1, 1): the callers multiply the light by
+  it, thus the light does not change.
 * `WriteRoundsSection` (0x470ab0, `mapfile.cpp`) does not free its buffer
   ("temp rounds") when the write of the section fails.
   Fixed in the modern build (`mapfile.cpp`): the buffer is always freed.
@@ -718,26 +833,45 @@ Sources: `src/dfbhd/`.
   no definition, the code plays the "dry" sound and then reads the slot
   of that definition (`w->def->slot`) to select a weapon. It reads through
   a null pointer. A fix: select no weapon in that case.
+  Fixed in the modern build (`player.cpp`): no weapon is selected in that
+  case.
 * `NwDecode` (0x485fa0, `novaworld.cpp`) uses the seed 0xcb4 when it has
   no key, but then calls `strlen` on the key (address 0).
+  Fixed in the modern build (`novaworld.cpp`, `SubtractKey`): a NULL key
+  has the length 0.
 * `FireSpread` (0x48e9c0, `rounds.cpp`) turns each round by a random yaw
   in -spread..spread, but by a random pitch in 0..spread only: the rounds
   of a shotgun go up, never down.
+  Kept: a change of the spread changes the game rules in multiplayer,
+  against retail players.
 * `FireCone` (0x48eb90, `rounds.cpp`) sets the flags of the ammunition in
   the shooter without a test of the shooter for 0 (its rounds test it).
+  Fixed in the modern build (`rounds.cpp`).
 * `hostgame_weapavail` (0x4dedb0, `mnumain.cpp`), the buttons of the weapons of the host: with "ALL" and a PARAM2 that is not "ALWAYS", "NEVER" or "ARMORY", the availability that it writes to all the weapons is not set (it is the stack slot of the button pointer). For one line, it tests the line number, not the found slot, for -1: a line that is not in the list writes to `g_Options.avail[-1]`.
   Fixed in the modern build (`mnumain.cpp`): an unknown PARAM2 changes
   nothing, and the test is on the found slot.
 * `MissionHover` (0x4e0010, `mnusingle.cpp`): in state 0 it reads the name of the mission of the line without a test of the pointer, which is 0 when the line is after the last mission.
+  Fixed in the modern build (`mnusingle.cpp`).
 * `CSCORE::Build` (0x4c2550, `score.cpp`) writes the pairs of the score
   with `i <= count`: one pair more than the count that it writes before
   them. `CSCORE::Read` reads count pairs, thus the last pair is not read.
+  Kept: the score is a network message. The extra pair has no effect,
+  because the reader does not read it.
 * `ObjectEffects` (0x46c230, `terrain.cpp`) tests `obj` for 0, but then
   reads `obj->flags` without the test.
+  Kept: the game calls this object function always with an object. The
+  first line of the function also reads the object before the test.
 * `Unknown4e7400` (0x4e7400, `mnustats.cpp`), the texts of the statistics of the pilot: its loop clears the first text of the multiplayer statistics eleven times, not each of the eleven texts.
+  Fixed in the modern build (`mnustats.cpp`). (The function then writes
+  all eleven texts, thus there was no effect.)
 * `CTextFade::Draw` (0x4f2620, P9 `cinema.cpp`): for a font index below 0 that is not -1, -2 or -3, the pointer to the font has no value (it is the stack slot of the width of the box).
+  Fixed in the modern build (`cinema.cpp`): such a font draws nothing.
 * `Unknown4f7120` (0x4f7120, P9 `grm.cpp`), the text in a box: it reads `font->sx` and `font->font` before it tests `font` for 0.
+  Fixed in the modern build (`grm.cpp`): the font and its `GFont` are
+  tested first.
 * `Unknown4e1b90` (0x4e1b90, P8 `mnucursor.cpp`), the title of the page of the browser: for "UC=" it makes the command line of `update.exe` with `sprintf`, but nothing runs it.
+  Kept: the update server of the game does not exist now, and a start of
+  `update.exe` from the title of a web page is not safe.
 * The radio queue of the player (`g_Radio`, 0x96c73c, `dbf.cpp`) holds
   8 sounds. The load of a mission (0x4bd620) clears 9 of them; the ninth
   is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
@@ -750,12 +884,16 @@ Sources: `src/dfbhd/`.
   each line of the score of a mission (the points, the units, the save
   bonus) into its text buffer, but it does not draw the text. The next
   line overwrites it. Only the first value of each line shows.
+  Kept: the place of the column for the value is not known, and a new
+  column can overlap the design of the screen.
 * `CModel::ReadOccluders` (0x514fb0, `gpm.cpp`) does not free its copy
   of the records of the occluders when the allocation of "GPM OccData"
   fails (a memory leak).
+  Fixed in the modern build (`gpm.cpp`).
 * `UpdateOceanWaves` (0x51e340, `ocean.cpp`) clamps the slope dy of the
   texture of the normals of the waves, but it writes the clamped value
   into dx. A dy outside 0..255 thus changes dx and is not clamped.
+  Fixed in the modern build (`ocean.cpp`).
 
 * `SoldierUpdate2` (0x477350, `bms.cpp`), the update of a soldier of the
   AI: five limits of the turn speed test the top limit with a value that
@@ -764,6 +902,8 @@ Sources: `src/dfbhd/`.
   and 0xc00000). A turn step between the limit and 16 times the limit is
   thus not limited: a soldier can turn to the right faster than to the
   left.
+  Fixed in the modern build (`bms.cpp`, `LIMITBUG`): the same limit to the
+  left and to the right. Only the server runs the AI.
 * `PengFn4` (0x482a90, `bms.cpp`), the save and the load of a penguin:
   the save writes OBJECT+0x19c as one byte, but the load reads four
   bytes. The load thus reads three bytes after the record of the object.
@@ -777,19 +917,33 @@ Sources: `src/dfbhd/`.
   matrix.
 * `RoundHitWater` (0x490d60, `glass.cpp`) reads the ammunition type of
   the round (OBJECT+0x16c) before it tests the round for 0.
+  Fixed in the modern build (`glass.cpp`).
 * `WriteTriggerSections` (0x470c70, `mapfile.cpp`) writes only the first
   half (0x400 bytes) of the three blocks of trigger bits of 0x800 bytes
   (0x7fbcc4, 0x80c8c8, 0x80e0d4). A loaded game loses the other half.
   Fixed in the modern build (`mapfile.cpp`): the three blocks are written
   in full. `ReadTriggerSections` reads the old half blocks and the new
   full blocks.
+* `ReadSaveGame`, `ReadLightsSection`, `ReadTriggerSections`,
+  `ReadAmmoSection`, `ReadWeaponsSection` and `ReadPlayerSection`
+  (`mapfile.cpp`): each section of a saved game gives its size or its
+  count, and the functions read that number of bytes into arrays of a
+  fixed size without a check. A damaged or changed save file thus writes
+  after the arrays.
+  Fixed in the modern build (`mapfile.cpp`, `SAVEFITS`): a section that
+  is larger than its array stops the load.
 * `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
+  Fixed in the modern build (`effects.cpp`): the place is the place of the
+  object also with the flag 0x2000 (the intended place for this flag is
+  not known; this gives a defined value).
 * `Unknown4e39e0` (0x4e39e0, `keyremap.cpp`): for the mouse column of the
   remap list, the selection of a button comes from the line that the
   button showed before (it reads `unknown2ec` before it sets it), not
   from the new line.
+  Fixed in the modern build (`keyremap.cpp`): the selection comes from the
+  new line.
 
 * `GRMMESH::ParseLine` (0x4f7be0, `eyes.cpp`): the lines "vertex", "tri"
   and "parm" compare the index with `>` against the count, not `>=`. Thus
@@ -804,70 +958,103 @@ Sources: `src/dfbhd/`.
   sectors has three bands, but the table of colours has values for two
   bands only. The third band reads two colours from the stack that are
   not set.
+  Kept: in our source each band reads the entries 0..3 of its row of the
+  table, and the code sets these entries for the three rows. We found no
+  read of a value that is not set.
 
 * `InitLightShaders` (0x50c2b0, `lights.cpp`) fills a cube of 32 x 32 x
   32 texels (128 KiB) on the stack that nothing uses. It also does not
   release the buffer of the code of its pixel shader (no
   `code->Release()`, which `InitPixelShaders` 0x5334c0 has).
+  Fixed in the modern build (`lights.cpp`): the buffer of the code is
+  tested and released. Kept: the fill of the cube (lost work without an
+  effect).
 * `DrawLightGlares` (0x50f760, `models.cpp`): the four cases of the
   jitter of the glares have no `break`. Each case falls into the next
   ones, thus only the frames of case 3 move the point (y - 0x200); the
   other cases give no move.
+  Fixed in the modern build (`models.cpp`): each case has its `break`.
 * `scorch.cpp`: the search of a kind of glass or scar in `g_GlassKinds`
   (0x64da08; `HitGlass` 0x527240, `AddScar` 0x527e10, `BreakGlass`
   0x529a00) stops at the kind -1, but the table ends with a kind 0. An
   unknown kind reads past the table into the data after it.
+  Fixed in the modern build (`scorch.cpp`): the table has an entry -1
+  after the entry 0. The kind 0 thus finds the same entry as in retail.
 * `BreakGlass` (0x529a00, `scorch.cpp`) sets `g_ScarObject` to the object
   before it makes the scars, and sets it to 0 only on success. On each
   failure it calls `FreeObjectScars`, which returns at once for
   `g_ScarObject`: the scars that it made are not freed, and the next call
   of `FreeObjectScars` from the allocator does not free them either.
+  Fixed in the modern build (`scorch.cpp`, `SCAR_FREE`): `g_ScarObject` is
+  cleared before the scars are freed.
 * `HitGlass` (0x527240) gets the size of the kind of the glass and does
   not use it.
+  Kept: there is no effect, and the intended use of the size is not known.
 
 * `SetPriorities` (0x4ae850, `serverstat.cpp`): the loop over the players
   in turn does not move to the next player after it marks one. It marks
   the same player again until its count is full. Thus only one player in
   turn gets the highest priority, not two to four.
+  Fixed in the modern build (`serverstat.cpp`): the turn moves to the next
+  player after a mark. This changes only which updates the server sends
+  first.
 * `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
   the end of the time, when the team 4 has the most time in the zone,
   the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
+  Fixed in the modern build (`server.cpp`): the team 4 wins.
 * `button_UpdateAll` (0x572670, `button.c`): when the mouse button is down
   on the button of the text entry and the drag starts, the function sets
   the cursor and goes to the next index without the next primitive (the
   `continue` skips the step of the pointer). Thus it looks at the same
   button again, and the last primitive of the window is not looked at in
   that frame.
+  Fixed in the modern build (`button.c`): the pointer steps before the
+  `continue`.
 * `ServerFireObject` (0x49af80, `server.cpp`): the message 0x1e gives the
   two values at +12 and +14 of the message two times, in the places of
   the values at +8 and +10 (`BuildObjectState`).
+  Fixed in the modern build (`server.cpp`): the values at +8 and +10 go in
+  their places. The message has the same format; retail clients get the
+  values of the object that the server made.
 * `ServerCheckMoves` (0x4a20a0, `server.cpp`): the jump check compares an
   `int` of the soldier (+0x74) with 0x7fffffff (`jle`): it is never
   greater, thus the check never kills or kicks a player (JUMP).
+  Kept: a working check would kill or kick players that retail servers do
+  not, and the limit is not known.
 
 * `GameStart` (0x46a160, `main.cpp`): each of the three messages of
   `earlyerr.txt` (the errors before the texts of the game are loaded)
   opens the file and does not close it.
+  Fixed in the modern build (`main.cpp`, `EarlyError`): the file is
+  closed.
 
 * `ParseMenuModel` (0x4d5ea0, `menuctrl.cpp`): the "CAMERA=" line of the
   description of a menu model adds one to the count of the
   "MOUSE_IN_CTRLREG=" registers (0x4d62fd). The next such register thus
   goes one slot further, and the count includes an empty register.
+  Fixed in the modern build (`menuctrl.cpp`): the camera does not change
+  the count. Also the three lists of registers (8 entries each) and the 16
+  lights of a menu model now have limits.
 
 * `DrawGameOverStats` (0x426670, `client.cpp`): the debug view of the
   statistics at the end of the game draws the line "# flags saved" two
   times (for the player and for the team). The value after it (+0x68 and
   +0xac of the record) is not drawn.
+  Kept: a debug view only, and the names of the other values are not
+  known.
 * `hostgame_options` (0x4dd1b0, `mnumain.cpp`): when the host changes the
   count of the friendly kills, the text of that value shows the time
   limit (`time_limit`), not the count. The full update (the other states)
   shows the correct value.
+  Fixed in the modern build (`mnumain.cpp`).
 * `DrawAIHeli` (0x434830, `airweapons.cpp`): the local that selects two
   Stingers for each bay is set only when the weapon of the AI is
   `AI_STINGER`. For another weapon the value is not set (retail keeps the
   local in the stack slot of the first parameter, the model, which is not
   1). Thus the bays usually show no weapons, but the result depends on the
   stack.
+  Fixed in the modern build (`airweapons.cpp`): for another weapon the
+  bays are empty.
 
 * `BlendBones` (0x417450, `bone.cpp`): when the time of a channel is
   after its last key, the key pointer is NULL and the game reads the
@@ -876,33 +1063,50 @@ Sources: `src/dfbhd/`.
   after the first frame, also for the second animation. When both
   animations have points, the blend reads the second point `numbones`
   points after the local variable (stack data), not the local variable.
+  Fixed in the modern build (`bone.cpp`, `SafeBoneKey`): after the last
+  key the bone keeps the end of the last key. The second frame of a point
+  of the second animation is `numbones` of that animation later, and the
+  blend of two points uses the two points.
 
 * `ParseItemDef` (0x464350, `itemdefs.cpp`): the function keeps the
   address of the definitions (`g_ObjDefs`) when it starts. When "begin"
   makes the array larger, `fmem_Realloc` can move it, but the name of
   the new definition is copied into the old array (freed memory). The
   new definition thus has no name.
+  Fixed in the modern build (`itemdefs.cpp`): after "begin" the function
+  uses the new address. When the allocation fails, it keeps the old array.
 * `ParseItemDef` (0x464350), "addeweap": when the four names are used,
   the function writes the fifth name at `+0x27c` (over the first
   identifiers) and its identifier at `+0x28c`. It does not check the end
   of the table ("soundloop" and "deathfx" do).
+  Fixed in the modern build (`itemdefs.cpp`): the copy of a name is
+  limited to its 11 bytes. (In our source the loop of the names stops at
+  four, `k < 4`; the copy of the name with `strcpy` had no limit.)
 
 * `ParseAmmoDef` (0x40f860, `ammodef.cpp`): with the "debug" level of
   messages, the message "loaded" at the "end" of a definition gives the
   name of the definition after the pointer to the definition is set to 0
   (the address 0xa0). `sprintf` then reads that address.
+  Fixed in the modern build (`ammodef.cpp`): the message comes before the
+  clear.
 
 * `CModel::Load` (0x510e10): it writes the kind of the model to `+0x70`
   of each object before it checks the pointer of the object. A model
   with an object that did not load writes through a null pointer.
+  Fixed in the modern build (`gpm.cpp`). Also a model with more than the 4
+  objects of `objs` is not loaded (retail writes after the array).
 * `DrawMPBriefing` (0x51b5b0): the explanations of the penalties (pages
   2 and 3) give the key itself as the default text, without the `!` of
   the other defaults (`STROVER_STATVAR%02ld`, `STROVER_STATVAREXP%02ld`).
   A missing key thus shows its name.
+  Kept: only a missing text shows this, and the files of the game have the
+  texts.
 * `SaveStatsFile` (0x51d380): it does not check the result of `fopen`;
   when the file cannot be opened, `fprintf` gets a null `FILE *`. It
   also stops at `Stats998.txt`: the loop tests `<= 999`, the check after
   it `>= 999`.
+  Fixed in the modern build (`scores.cpp`): the result of `fopen` is
+  tested, and `Stats999.txt` is used too.
 
 * `LoadBoxImage` (0x4ea6e0, `boxes.cpp`): before it loads the textures
   of a box image again, the function releases the texture of the tile
@@ -910,66 +1114,86 @@ Sources: `src/dfbhd/`.
   does not clear the released pointers. The function does not release the
   centre and monogram textures and their materials. Each load of the same
   image thus loses device objects.
+  Fixed in the modern build (`boxes.cpp`): the function releases all the
+  textures and the materials of the old image, and clears their pointers.
 
 * `ParseSky` (0x4f4690, `sky.cpp`): the tests of the values of
   "timeofday" are the wrong way (`if (_stricmp(v, "dawn")) t = 1; else if
   (_stricmp(v, "day")) t = 2; ...`). Each value other than "dawn" gives 1
   (dawn), and "dawn" gives 2 (day). The values 3 and 4 are never set.
+  Fixed in the modern build (`sky.cpp`). Only the report of the server
+  shows this value.
 
 * `Unknown500050` (0x500050, `mdtcache.cpp`): a skinned part that is a
   list of triangles is drawn with its vertex count, a strip with the
   count plus one (the other draws of the file use the count plus one for
   both).
+  Kept: the correct count is not clear.
 
 * `MsgCanned` (0x41d6d0, `clientmsg.cpp`): the canned message 19 (a
   flag is captured) selects the sounds of the team of the player with
   the wrong names. In the game type 7 it plays `FLAG_WIN_T` (not
   `FLAG_DO_T`) with `FLAG_VXDO_T`. In the game types other than 7 and 8
   it plays `FLAG_DO_T`, but the other two sides play no sound there.
+  Kept: the sounds that the developers intended are not certain.
 
 * `GameInit` (0x468f10, `main.cpp`), the inlined `EarlyError`: the
   buffer of a line of `earlyerr.txt` is 0x200 bytes, but `fgets` reads at
   most 0x400 bytes into it (the frame of `GameInit` has room for 0x200
   bytes only). A line of more than 511 characters writes over the help
   text and the second `WIN32_FIND_DATA` of `GameInit`.
+  Fixed in the modern build (`main.cpp`, `EarlyError`): `fgets` reads at
+  most the size of the buffer, the text has a default value, and the copy
+  has a limit.
 
 * `LoadTeams` (0x40ee50, `aiteam.cpp`) is declared to return an
   `unsigned int`, but it has no return statement: it returns what is in
   eax (the quotient of the size, `g_NumObjects` or the last task). Its
   only caller (`mapfile.cpp`) does not use the value (harmless).
+  Kept: no caller uses the value.
 * `ScriptRun` (0x497f90, `script.cpp`) calls an operation with the
   number of arguments that its code word gives (0 to 6). For a larger
   number it calls nothing, and uses a result variable that has no value:
   the value of the last operation, or for the first operation the pointer
   to the code. The script compiler does not write such a word (harmless).
+  Kept: the script compiler does not write such a word.
 * `joy_Add` (0x56aab0) releases the DirectInput device when `malloc`
   fails, but does not set `g_JoyDevice` (0xf64ebc) to 0 as its other
   failure paths do. The pointer then refers to a released device.
+  Fixed in the modern build (`joystick.c`): `g_JoyDevice` is set to 0
+  after the release.
 * `PlayerSoldierUpdate` (0x47ca90, `bms.cpp`), the sway of the view
   (0x47defc): the step of the pitch has the limits -0x2800000 and
   0x2800000, but the test of the upper limit compares with 0x28000000
   (one zero too many). A step between the two values is not limited.
   The lower limit is correct.
+  Fixed in the modern build (`bms.cpp`).
 
 * `VehCombat` (0x4523c0, the combat of a ground vehicle): in the branch
   for the combat flag 0x80, a vehicle that also has the flag 1 calls
   `PlaneFollowPath` (0x44dbf0), the function of the aircraft. The other
   branches of the function call `VehFollowPath` (0x451a40). Thus the path
   code of the aircraft runs for such a ground vehicle.
+  Kept: the flag 1 can mark a vehicle that flies; the intent is not clear.
 * `VehCombat`, the ATEAM_LOCK burst: the test that clears the fire flag
   of the secondary weapon uses the rate of the primary weapon (`rate -
   rate / 4` of weapon 0), as the branch of the primary weapon does.
+  Fixed in the modern build (`guns.cpp`): the test uses the rate of the
+  secondary weapon. Only the server runs the AI.
 * `UpdateCamera` (0x43b5e0), the camera behind a vehicle: the test of the
   camera against the objects of the vehicle calls `SpheresHitObject`
   (0x47f2e0) with a count of 2, but it has one sphere. The second sphere
   that the function reads is the memory after the first one: the sum of
   the pushes of the earlier objects, with the x of that sum as its
   radius.
+  Fixed in the modern build (`rotor.cpp`): the count is 1.
 * `FlagColor` (0x506c20), the colour of a base on the map of the game
   types 7 and 8: the base 0x1006 has its own test, but it gets the same
   colour (0xff208020) as the last base 0x1007. Thus the bases of the third
   and the fourth team have one colour. Probably the block was copied and
   its colour was not changed.
+  Kept: the colour that the developers intended for the third team is not
+  known.
 
 * `StartMission` (0x4b9460): the buffer for the mission header (at
   `ebp-0x3ec`) has 0x68 bytes, but `ReadMapHeader` (0x416b10) clears and
@@ -982,6 +1206,8 @@ Sources: `src/dfbhd/`.
   the first emplaced weapon. Now the three arrays are one structure (`hm`)
   in all builds, with the retail order: the write stays in the structure
   and goes into `line` and `mus`, as in retail.
+  Fixed in the modern build (`gameloop.cpp`): the buffer has the size of a
+  full `MAPHEADER` (0x268 bytes).
 
 ### Calls with other arguments than the function takes
 
@@ -991,10 +1217,13 @@ caller is byte-identical to retail, so retail has the same calls:
 * `dcb.cpp` (0x41b2c0 and others) calls `DefaultAction` (0x401100) with
   three arguments; it takes four. The fourth, `pos`, is whatever the stack
   holds there.
+  Kept: the value of `pos` that the developers intended is not known.
 * `gameloop.cpp` pushes an argument to `StartPlayer` (0x4884f0), which takes
   none (harmless: the caller removes it).
+  Kept: harmless.
 * `objtype.cpp` passes `HitImpulse` (0x4755b0) a whole int where it takes a
   char and an unsigned char, and an int for the source object.
+  Kept: the callee uses only the low bytes.
 
 ### `IBGL.dll`
 

@@ -2864,7 +2864,11 @@ void Scramble(unsigned char *buf, int len, char *key)
     a = (unsigned char)r1;
     b = (unsigned char)r2;
     flip = g_ScrambleSeed & 1;
+#ifdef DFSRC_MODERN
+    n = key ? strlen(key) : 0;  // retail: strlen(0) (RETAIL_BUGS.md)
+#else
     n = strlen(key);
+#endif
     if (n > 0) {
         for (i = 0; i < len; i++)
             buf[i] += key[i % n];

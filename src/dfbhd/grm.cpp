@@ -658,6 +658,11 @@ int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, in
     GTEXTSTATE st;
 
     line = text;
+#ifdef DFSRC_MODERN
+    // the tests before the reads (RETAIL_BUGS.md)
+    if (!font || !font->font)
+        return 0;
+#endif
     maxw = (int)(width / font->sx);
     f = font->font;
     if (!font)

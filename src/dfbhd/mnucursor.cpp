@@ -271,7 +271,11 @@ int MSense_slider(SCROLLPRIM *s, int pos)
         s->pos = g_Pilot->unknown23f8 - 4;
         return 0x1fb;
     }
+#ifdef DFSRC_MODERN
+    if (g_Pilot->unknown23f8 != pos + 4) {  // the stored value (RETAIL_BUGS.md)
+#else
     if (g_Pilot->unknown23f8 != pos) {
+#endif
         g_Pilot->unknown23f8 = pos + 4;
         sprintf(buf, "%3i", g_Pilot->unknown23f8);
         txt_SetText(s->button, buf);

@@ -404,6 +404,10 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         AmmoDefaults(CURAMMO);
+#ifdef DFSRC_MODERN
+        if (g_Parse683bd4 >= 2)     // before the clear (RETAIL_BUGS.md)
+            AmmoError(CURAMMO->name, 0, 0, "loaded");
+#endif
         g_Parse683bc8 = 0;
         g_Parse683bcc = 0;
         g_AmmoLine = 0;
@@ -415,8 +419,10 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             g_ParsedEffects[i].sound = 0;
             g_ParsedEffects[i].particle = 0;
         }
+#ifndef DFSRC_MODERN
         if (g_Parse683bd4 >= 2)
             AmmoError(CURAMMO->name, 0, 0, "loaded");
+#endif
         return 0;
     }
     if (!CURAMMO)

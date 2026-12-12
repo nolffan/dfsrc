@@ -924,7 +924,11 @@ void hostgame_inc(BUTTONPRIM *b, int state)
         if (g_Options.numallowablefriendlykills == -1)
             strcpy(g_FFKills, *GetText(g_GameText, "Menu", "INFINITE"));
         else
+#ifdef DFSRC_MODERN
+            sprintf(g_FFKills, "%d", g_Options.numallowablefriendlykills);
+#else
             sprintf(g_FFKills, "%d", g_Options.time_limit);
+#endif
         return;
     case 10:
         g_Options.mpattrib ^= 1;

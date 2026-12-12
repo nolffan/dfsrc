@@ -143,6 +143,12 @@ extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Objects;                                    // 0x715900
 #define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
 #define OBJAT(i) (&g_Objects[i])
+#ifdef DFSRC_MODERN
+// The ids of the control messages come from the network: an object of the
+// three lists (256 + 1200 + 1200), or the message is ignored (RETAIL_BUGS.md).
+#define OBJCOUNT (256 + 1200 + 1200)
+#define CTRLBAD(m) ((m)->obj >= OBJCOUNT || (m)->veh >= OBJCOUNT)
+#endif
 #define OBJ_CHAR(o, off) (*((char *)(o) + (off)))
 #define OBJ_BYTEPTR(o, off) (*(char **)((char *)(o) + (off)))
 
@@ -473,6 +479,10 @@ __forceinline void AnswerControl(int from, void *data)
     CTRLMSG *m;
 
     m = (CTRLMSG *)data;
+#ifdef DFSRC_MODERN
+    if (CTRLBAD(m))
+        return;
+#endif
     obj = OBJAT(m->obj);
     veh = OBJAT(m->veh);
     switch (m->kind) {
@@ -500,7 +510,11 @@ refuse:
         EwepLeave(obj, veh);
         g_SendFlags = 4;
         // retail bug: the answer is the address of the pointer, not the message
+#ifdef DFSRC_MODERN
+        ServerSend(0x48, 1, -1, m, sizeof(*m));
+#else
         ServerSend(0x48, 1, -1, &m, sizeof(*m));
+#endif
     }
 }
 
@@ -646,6 +660,10 @@ void MsgTakeControl(int from, CTRLMSG *m)
 {
     OBJECT *obj, *veh;
 
+#ifdef DFSRC_MODERN
+    if (CTRLBAD(m))
+        return;
+#endif
     obj = OBJAT(m->obj);
     veh = OBJAT(m->veh);
     switch (m->kind) {
@@ -675,6 +693,10 @@ void MsgLeaveControl(int from, CTRLMSG *m)
 {
     OBJECT *obj, *veh;
 
+#ifdef DFSRC_MODERN
+    if (CTRLBAD(m))
+        return;
+#endif
     obj = OBJAT(m->obj);
     veh = OBJAT(m->veh);
     switch (m->kind) {
@@ -698,6 +720,10 @@ void MsgAskLeave(int from, CTRLMSG *m)
     OBJECT *obj, *veh;
     int ok;
 
+#ifdef DFSRC_MODERN
+    if (CTRLBAD(m))
+        return;
+#endif
     obj = OBJAT(m->obj);
     veh = OBJAT(m->veh);
     switch (m->kind) {
@@ -746,6 +772,11 @@ void MsgObjLinks(int from, LINKMSG *m)
     union { int all; struct { short lo; short hi; } w; } u;
     int i;
 
+#ifdef DFSRC_MODERN
+    if (m->obj >= OBJCOUNT || m->carrier > OBJCOUNT || m->attach > OBJCOUNT
+        || m->link > OBJCOUNT)
+        return;
+#endif
     obj = OBJAT(m->obj);
     carrier = m->carrier ? OBJAT(m->carrier - 1) : 0;
     attach = m->attach ? OBJAT(m->attach - 1) : 0;
@@ -796,6 +827,10 @@ void SendObjLinks(int to, unsigned short *id)
     OBJECT *obj;
 
     memset(&m, 0, sizeof(m));
+#ifdef DFSRC_MODERN
+    if (*id >= OBJCOUNT)    // the id comes from a client
+        return;
+#endif
     obj = OBJAT(*id);
     m.obj = *id;
     if (obj->attached)

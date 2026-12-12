@@ -103,6 +103,13 @@ int LoadDialogs(char *name)
             file_SeekEx(hdr[6], 0);
             for (i = 0; i < (unsigned int)g_MissionDlg.unknown00; i++) {
                 node = (DLGNODE *)fmem_AllocNamed(sizeof(DLGNODE), 4, 0, "_DLGPTR");
+#ifdef DFSRC_MODERN
+                if (!node) {    // the test before the use (RETAIL_BUGS.md)
+                    file_CloseEx();
+                    FreeDialogs();
+                    return 0;
+                }
+#endif
                 memset(node, 0, sizeof(DLGNODE));
                 if (!g_MissionDlg.list) {
                     g_MissionDlg.list = node;

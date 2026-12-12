@@ -786,8 +786,12 @@ void DrawOrg(GMODEL *model, int unused, OBJECT *obj, int lod)
     }
     if (obj->holder && obj->holder->def) {
         def = obj->holder->def;
+#ifdef DFSRC_MODERN
+        pl = obj->place;    // also with 0x2000: retail leaves pl not set (RETAIL_BUGS.md)
+#else
         if (!(def->flags & 0x2000))
             pl = obj->place;
+#endif
         pl.angle.x += 0x7fffffff;
         pl.angle.y = 0;
         pl.angle.z = 0;

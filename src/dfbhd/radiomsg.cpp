@@ -419,6 +419,10 @@ void RadioHeli(int id, int marker)
     p = m->pos;
     p.z += 0x230000;
     r->obj3 = NewRadioHeli((POSYAW *)&pl);
+#ifdef DFSRC_MODERN
+    if (!r->obj3)       // no helicopter was made (RETAIL_BUGS.md)
+        return;
+#endif
     v = VEHAI_OF(r->obj3);
     if (v) {
         v->unknown38 = 3;

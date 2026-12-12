@@ -923,12 +923,20 @@ int ParseOptions(TOKENS *t, int line)
             g_Options.res1600x1200 = 1;
     } else if (!_stricmp(t->token[0], "hw3d_res1920x1440")) {
         if (atoi(t->token[2]) == 1)
+#ifdef DFSRC_MODERN
+            g_Options.res1920x1440 = 1;     // retail: 1600x1200 (RETAIL_BUGS.md)
+#else
             g_Options.res1600x1200 = 1;
+#endif
     } else if (!_stricmp(t->token[0], "hw3d_res2048x1536")) {
         // Retail bug: the keys of 1920x1440 and 2048x1536 set the bit of
         // 1600x1200.
         if (atoi(t->token[2]) == 1)
+#ifdef DFSRC_MODERN
+            g_Options.res2048x1536 = 1;
+#else
             g_Options.res1600x1200 = 1;
+#endif
     } else if (!_stricmp(t->token[0], "game_res")) {
         g_Options.game_res = atoi(t->token[2]);
     } else if (!_stricmp(t->token[0], "window_size")) {

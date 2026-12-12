@@ -2110,7 +2110,11 @@ int _PtlParticleDef::Save(void *file)
     if (PDF(this, char, 0xe34)) {
         // Retail bug: the flags of scale_func (+0xee4), not those of this
         // table (+0xe74). See docs/RETAIL_BUGS.md.
+#ifdef DFSRC_MODERN
+        TableFlagText(buf, PDF(this, int, 0xe74));
+#else
         TableFlagText(buf, PDF(this, int, 0xee4));
+#endif
         fprintf(f, "\temit_rate_func\t= %s%s;\n", (char *)this + 0xe34, buf);
     }
     fprintf(f, "\temit_delay\t= %5.3f;\n", PDF(this, float, 0xe7c));
