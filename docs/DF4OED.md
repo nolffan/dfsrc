@@ -56,7 +56,10 @@ what is not written yet. `make link` runs it.
 
 The files of the game are copies with the addresses of `df4oed.exe`.
 The old address stays as `dfbhd.exe 0x...`. Each copy keeps only the
-functions that the editor links. Where the version of the editor is
+functions that the editor links. `gpm.cpp` (the models) has its own
+`CModel`: the model of the editor is older (0x188 bytes). `tristrip.cpp`
+is a copy of `src/TrnGen/TriStrip.cpp` (the triangle stripper of the
+3DI export). Where the version of the editor is
 different, the copy is changed and its header tells how.
 
 The code of the editor itself is in the `oed*.cpp` files. The names of
@@ -83,9 +86,10 @@ these files are ours. `oed.h` holds the shared types (`MATERIAL`,
 | `oedmodel.cpp` | the functions of a model: the progress window of the readers, the texture frames of the triangles, the clear and the free, the bone boxes, the convex hull test, the add of a material of a .ase file |
 | `oed3da.cpp` | the .3da file (the text form of a model): the writer and the reader |
 | `oedase.cpp` | the mesh files of 3D Studio: the scene, the index and the objects of an .asc file, the braces of an .ase file, the reload of the mesh of a model |
-| `oed3di.cpp` | the export of the models to the 3DI file of the game: the log of the export, the list of the models of the export |
+| `oed3di.cpp` | the log of the export of the models to the 3DI file of the game (`3di_log.txt`) |
 | `oedconv.cpp` | the materials of a model (the list of the materials that the triangles use, the sequences of textures, the removal of a material) and the conversion of a .ase scene to a model |
 | `oededit.cpp` | the dialogs EditPartAnimation, EditLighting and EditMaterials, and the page of the effects of a material |
+| `exp3di.cpp` | the export to the 3DI file (`Export3di`): the list of the points, the box of the model, the parts, the pools of the vertices, the segments of the objects, the names of the textures |
 | `oedstart.cpp` | the start of the editor: the folders and the files of the settings, the memory, the main window and its child windows, the renderer, the DIB of the rendering, the choice of the device |
 | `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
 

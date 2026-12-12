@@ -1,0 +1,489 @@
+// exp3di.cpp -- the object editor: the export of the models to the 3DI
+// file of the game (Export3di): the list of the points, the box of the
+// model, the parts, the pools of the vertices, the segments of the
+// objects, the names of the textures.
+// Reconstructed for dfsrc from df4oed.exe (0x441b80..0x449460). The names
+// of the file and of the functions are ours.
+
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "oed.h"
+
+#pragma auto_inline(off)
+// The retail code keeps the floats in memory (/Op).
+#pragma optimize("p", on)
+
+VEC3 g_ExpPoints[0x1000];                               // 0x1f11760
+int g_NumExpPoints;                                     // 0x1f0f930
+
+// 0x441b80: adds the point v to the list, when no point of the list is
+// nearer than 0.0001.
+void AddExpPoint(VEC3 *v)
+{
+    float dx, dy, dz, d;
+    int i;
+
+    for (i = 0; i < g_NumExpPoints; i++) {
+        dx = v->x - g_ExpPoints[i].x;
+        dy = v->y - g_ExpPoints[i].y;
+        dz = v->z - g_ExpPoints[i].z;
+        d = dz * dz + dy * dy + dx * dx;
+        if (d < 0.0001f * 0.0001f)
+            return;
+    }
+    g_ExpPoints[g_NumExpPoints++] = *v;
+}
+
+// 0x441c20: the index of the point of the list that is nearest to v.
+short FindExpPoint(VEC3 *v)
+{
+    float dx, dy, dz, d;
+    float best = 1000.0f;
+    int found = 0;
+    int i;
+
+    for (i = 0; i < g_NumExpPoints; i++) {
+        dx = v->x - g_ExpPoints[i].x;
+        dy = v->y - g_ExpPoints[i].y;
+        dz = v->z - g_ExpPoints[i].z;
+        d = dz * dz + dy * dy + dx * dx;
+        if (d < best) {
+            best = d;
+            found = i;
+        }
+    }
+    return (short)found;
+}
+
+// 0x441e40: the box, the radius and the radius in x and y of the vertices
+// of the triangles that are drawn.
+void CalcModelBounds(MODEL *m)
+{
+    float xmin = 10000.0f, ymin = 10000.0f, zmin = 10000.0f;
+    float xmax = -10000.0f, ymax = -10000.0f, zmax = -10000.0f;
+    float radius = 0.0f, radius2d = 0.0f;
+    __declspec(align(8)) float x;
+    float y, z, r;
+    VEC3 *v;
+    int i, j, k;
+
+    for (i = 0; i < m->nobjects; i++) {
+        for (j = 0; j < m->objects[i].npolys; j++) {
+            if (m->mats[m->objects[i].polys[j].mat].render & MR_DONTDRAW)
+                continue;
+            for (k = 0; k < 3; k++) {
+                v = &m->objects[i].verts[m->objects[i].polys[j].v[k]].pos;
+                if (xmin > v->x)
+                    xmin = v->x;
+                if (xmax < v->x)
+                    xmax = v->x;
+                if (ymin > v->y)
+                    ymin = v->y;
+                if (ymax < v->y)
+                    ymax = v->y;
+                if (zmin > v->z)
+                    zmin = v->z;
+                if (zmax < v->z)
+                    zmax = v->z;
+                z = v->z;
+                y = v->y;
+                x = v->x;
+                r = (float)sqrt(z * z + y * y + x * x);
+                if (r > radius)
+                    radius = r;
+                y = v->y;
+                x = v->x;
+                r = (float)sqrt(y * y + x * x);
+                if (r > radius2d)
+                    radius2d = r;
+            }
+        }
+    }
+    m->xmin = xmin;
+    m->xmax = xmax;
+    m->ymin = ymin;
+    m->ymax = ymax;
+    m->zmin = zmin;
+    m->zmax = zmax;
+    m->radius = radius;
+    m->radius2d = radius2d;
+    m->height = zmax - zmin;
+}
+
+// 0x4420d0: the count of the parts of the kinds 0x14..0x18.
+int CountExpParts(MODEL *m)
+{
+    int n = 0;
+    int i;
+
+    for (i = 0; i < m->nparts; i++) {
+        if (m->parts[i].type >= 0x14 && m->parts[i].type <= 0x18)
+            n++;
+    }
+    return n;
+}
+
+// The header of a part in the 3DI file (0x3c bytes).
+struct EXPPARTHDR {
+    BYTE kind;                  // +0x00, 0..4 of the types 0x14..0x17
+    BYTE object;                // +0x01
+    BYTE opobject;              // +0x02
+    BYTE unknown03;
+    VEC3 center;                // +0x04
+    float radius;               // +0x10
+    int nverts;                 // +0x14
+    int unknown18;
+    int nplanes;                // +0x1c
+    int unknown20;
+    int npolys;                 // +0x24
+    char unknown28[0x3c - 0x28];
+};
+
+// A triangle of a part in the 3DI file: the vertices, the plane and the
+// codes of the edges.
+struct EXPPARTPOLY {
+    BYTE v[3];                  // +0x00
+    BYTE plane;                 // +0x03
+    WORD edge[3];               // +0x04
+    WORD unknown0a;
+};
+
+// The code of the edge a-b: the high byte is the larger vertex, with bit 7
+// when the edge goes down.
+#define EDGECODE(a, b) ((a) < (b) ? ((b) << 8) + (a) : (((a) + 0x80) << 8) + (b))
+
+// 0x442110: writes the parts of the kinds 0x14..0x18 to f: the headers,
+// then the vertices, the planes and the triangles of each (y is negated).
+void WriteExpParts(MODEL *m, FILE *f)
+{
+    EXPPARTPOLY t;
+    VEC3 v;
+    float pl[4];
+    EXPPARTHDR h;
+    OEDPART *p;
+    int i, j;
+    int a, b, c;
+
+    for (i = 0; i < m->nparts; i++) {
+        p = &m->parts[i];
+        if (p->type < 0x14 || p->type > 0x18)
+            continue;
+        memset(&h, 0, sizeof(h));
+        switch (p->type) {
+        case 0x14:
+            h.kind = 0;
+            break;
+        case 0x15:
+            h.kind = 1;
+            break;
+        case 0x16:
+            h.kind = (p->opobject != 0) + 2;
+            break;
+        case 0x17:
+            h.kind = 4;
+            break;
+        }
+        h.object = (BYTE)p->object;
+        h.opobject = (BYTE)p->opobject;
+        h.center = p->center;
+        h.radius = p->radius;
+        h.nverts = p->nverts;
+        h.nplanes = p->nplanes;
+        h.npolys = p->npolys;
+        fwrite(&h, sizeof(h), 1, f);
+    }
+    for (i = 0; i < m->nparts; i++) {
+        p = &m->parts[i];
+        if (p->type < 0x14 || p->type > 0x18)
+            continue;
+        memset(&v, 0, sizeof(v));
+        memset(pl, 0, sizeof(pl));
+        memset(&t, 0, sizeof(t));
+        for (j = 0; j < p->nverts; j++) {
+            v.y = -p->verts[j].pos.y;
+            v.z = p->verts[j].pos.z;
+            v.x = p->verts[j].pos.x;
+            fwrite(&v, 12, 1, f);
+        }
+        for (j = 0; j < p->nplanes; j++) {
+            pl[1] = -p->planes[j].n.y;
+            pl[2] = p->planes[j].n.z;
+            pl[0] = p->planes[j].n.x;
+            pl[3] = p->planes[j].d;
+            fwrite(pl, 16, 1, f);
+        }
+        for (j = 0; j < p->npolys; j++) {
+            t.v[0] = (BYTE)p->polys[j].v[0];
+            t.v[1] = (BYTE)p->polys[j].v[1];
+            t.v[2] = (BYTE)p->polys[j].v[2];
+            t.plane = (BYTE)p->polys[j].plane;
+            a = t.v[0];
+            b = t.v[1];
+            c = t.v[2];
+            t.edge[0] = EDGECODE(a, b);
+            t.edge[1] = EDGECODE(b, c);
+            t.edge[2] = EDGECODE(c, a);
+            fwrite(&t, 12, 1, f);
+        }
+    }
+}
+
+// A vertex of the export (0x78 bytes): two vertices are the same when
+// all their bytes are the same.
+struct EXPVERT {
+    DWORD d[30];
+};
+
+// The segments of the objects: a segment holds the triangles of one
+// material of an object at one level of detail.
+struct EXPSEG {
+    int unknown00;
+    void *buf;                  // +0x04, malloc
+    char unknown08[0x70 - 8];
+};                              // 0x70 bytes
+
+struct EXPSEGREF {
+    EXPSEG *segs;               // +0x00
+    int nsegs;                  // +0x04
+    int unknown08[2];
+};                              // 0x10 bytes
+
+struct EXPOBJSEGS {
+    EXPSEGREF *refs;            // +0x00, one for each level of detail
+    int nmats;                  // +0x04
+};
+
+EXPVERT *g_ExpVerts;                                    // 0x1eb8c0c
+int g_NumExpVerts;                                      // 0x1eb72ec
+int g_MaxExpVerts;                                      // 0x1eb72d8
+int g_ExpVertStart;                                     // 0x1cc90c8
+int g_ExpVertStarts[64];                                // 0x1ebb818
+void *g_ExpVertBuf;                                     // 0x1eb72e8
+int g_ExpVertBufN;                                      // 0x1cc90cc
+int g_ExpVertBufM;                                      // 0x1cc90d0
+EXPVERT *g_ExpVerts2;                                   // 0x1f11758
+int g_NumExpVerts2;                                     // 0x1f0f934
+int g_MaxExpVerts2;                                     // 0x1eb72e4
+EXPSEG g_ExpSegs[0x4000];                               // 0x1cf72d8
+EXPSEGREF g_ExpSegRefs[0x4000];                         // 0x1ecf930
+EXPOBJSEGS g_ExpObjSegs[64];                            // 0x1f11540
+int g_NumExpSegs;                                       // 0x1ecf918
+char g_ExpTexNames[0x400][0x2c];                        // 0x1eb8c10
+int g_NumExpTexNames;                                   // 0x1eb8c08
+
+// 0x442430: frees the first pool of the vertices.
+void ResetExpVerts(void)
+{
+    if (g_ExpVerts) {
+        free(g_ExpVerts);
+        g_ExpVerts = 0;
+    }
+    memset(g_ExpVertStarts, 0, sizeof(g_ExpVertStarts));
+    g_NumExpVerts = 0;
+    g_MaxExpVerts = 0;
+    g_ExpVertStart = 0;
+    if (g_ExpVertBuf)
+        free(g_ExpVertBuf);
+    g_ExpVertBuf = 0;
+    g_ExpVertBufN = 0;
+    g_ExpVertBufM = 0;
+}
+
+// 0x4424a0: the search of AddExpVert starts at the first vertex of the
+// segment seg.
+void SetExpVertStart(int seg)
+{
+    g_ExpVertStart = g_ExpVertStarts[seg];
+}
+
+// 0x4424c0: frees the second pool of the vertices.
+void ResetExpVerts2(void)
+{
+    if (g_ExpVerts2) {
+        free(g_ExpVerts2);
+        g_ExpVerts2 = 0;
+    }
+    g_NumExpVerts2 = 0;
+    g_MaxExpVerts2 = 0;
+}
+
+// 0x4424f0: the index of the vertex v in the first pool (from the start
+// of the segment); a new vertex at the end when it is not there.
+int AddExpVert(EXPVERT *v)
+{
+    int i;
+
+    if (g_ExpVerts) {
+        for (i = g_ExpVertStart; i < g_NumExpVerts; i++) {
+            if (!memcmp(&g_ExpVerts[i], v, sizeof(EXPVERT)))
+                return i;
+        }
+    } else {
+        g_MaxExpVerts = 100;
+        g_NumExpVerts = 0;
+        g_ExpVerts = (EXPVERT *)malloc(100 * sizeof(EXPVERT));
+    }
+    if (g_NumExpVerts >= g_MaxExpVerts) {
+        g_MaxExpVerts += 100;
+        g_ExpVerts = (EXPVERT *)realloc(g_ExpVerts, g_MaxExpVerts * sizeof(EXPVERT));
+    }
+    g_ExpVerts[g_NumExpVerts] = *v;
+    g_NumExpVerts++;
+    return g_NumExpVerts - 1;
+}
+
+// 0x4425b0: the index of the vertex v in the second pool; a new vertex at
+// the end when it is not there.
+int AddExpVert2(EXPVERT *v)
+{
+    int i;
+
+    if (g_ExpVerts2) {
+        for (i = 0; i < g_NumExpVerts2; i++) {
+            if (!memcmp(&g_ExpVerts2[i], v, sizeof(EXPVERT)))
+                return i;
+        }
+    } else {
+        g_MaxExpVerts2 = 100;
+        g_NumExpVerts2 = 0;
+        g_ExpVerts2 = (EXPVERT *)malloc(100 * sizeof(EXPVERT));
+    }
+    if (g_NumExpVerts2 >= g_MaxExpVerts2) {
+        g_MaxExpVerts2 += 100;
+        g_ExpVerts2 = (EXPVERT *)realloc(g_ExpVerts2, g_MaxExpVerts2 * sizeof(EXPVERT));
+    }
+    g_ExpVerts2[g_NumExpVerts2] = *v;
+    g_NumExpVerts2++;
+    return g_NumExpVerts2 - 1;
+}
+
+// 0x442670: the index of the vertex v in the first pool (from the start
+// of the segment), or 0.
+int FindExpVert(EXPVERT *v)
+{
+    int i;
+
+    if (g_ExpVerts) {
+        for (i = g_ExpVertStart; i < g_NumExpVerts; i++) {
+            if (!memcmp(&g_ExpVerts[i], v, sizeof(EXPVERT)))
+                return i;
+        }
+    }
+    return 0;
+}
+
+// 0x4426c0: the count of the materials (that are drawn) of the triangles
+// of the object obj.
+int CountObjectMats(MODEL *m, int obj)
+{
+    int n = 0;
+    int i, j, k;
+
+    for (i = 0; i < m->nmats; i++) {
+        if (m->mats[i].render & MR_DONTDRAW)
+            continue;
+        k = 0;
+        for (j = 0; j < m->objects[obj].npolys; j++) {
+            if (m->objects[obj].polys[j].mat == i)
+                k++;
+        }
+        if (k)
+            n++;
+    }
+    return n;
+}
+
+// 0x442730: gives each object a segment for each of its materials at
+// each of the nlods levels of detail.
+void InitExpSegs(MODEL *m, int nlods)
+{
+    EXPSEG *seg;
+    EXPSEGREF *ref;
+    EXPOBJSEGS *os;
+    int i, j, n;
+
+    memset(g_ExpSegs, 0, sizeof(g_ExpSegs));
+    memset(g_ExpSegRefs, 0, sizeof(g_ExpSegRefs));
+    memset(g_ExpObjSegs, 0, sizeof(g_ExpObjSegs));
+    g_NumExpSegs = 0;
+    seg = g_ExpSegs;
+    ref = g_ExpSegRefs;
+    os = g_ExpObjSegs;
+    for (i = 0; i < m->nobjects; i++, os++) {
+        os->refs = ref;
+        n = CountObjectMats(m, i);
+        os->nmats = n;
+        for (j = 0; j < nlods; j++, ref++) {
+            ref->segs = seg;
+            ref->nsegs = n;
+            seg += n;
+        }
+    }
+    g_NumExpSegs = seg - g_ExpSegs;
+}
+
+// 0x4427f0: frees the buffers of the segments.
+void FreeExpSegs(void)
+{
+    int i;
+
+    for (i = 0; i < g_NumExpSegs; i++)
+        free(g_ExpSegs[i].buf);
+    g_NumExpSegs = 0;
+}
+
+// 0x442830: clears the segments and the second pool of the vertices.
+void ClearExpSegs(void)
+{
+    ResetExpVerts2();
+    memset(g_ExpSegs, 0, sizeof(g_ExpSegs));
+    memset(g_ExpSegRefs, 0, sizeof(g_ExpSegRefs));
+    g_NumExpSegs = 0;
+}
+
+// 0x442860: the second pool of the vertices becomes the first.
+void SwapExpVerts(void)
+{
+    free(g_ExpVerts);
+    g_MaxExpVerts = g_MaxExpVerts2;
+    g_ExpVerts = g_ExpVerts2;
+    g_NumExpVerts = g_NumExpVerts2;
+    g_ExpVerts2 = 0;
+    g_NumExpVerts2 = 0;
+    g_MaxExpVerts2 = 0;
+}
+
+// 0x4428b0: clears the list of the names of the textures.
+void ClearExpTexNames(void)
+{
+    g_NumExpTexNames = 0;
+}
+
+// 0x4428c0: adds the name of a texture to the list, when it is not there.
+void AddExpTexName(char *name)
+{
+    int i;
+
+    for (i = 0; i < g_NumExpTexNames; i++) {
+        if (!_stricmp(name, g_ExpTexNames[i]))
+            return;
+    }
+    memset(g_ExpTexNames[g_NumExpTexNames], 0, 0x2c);
+    strcpy(g_ExpTexNames[g_NumExpTexNames], name);
+    g_NumExpTexNames++;
+}
+
+// 0x442930: the index of the name of a texture in the list, or 0.
+int FindExpTexName(char *name)
+{
+    int i;
+
+    for (i = 0; i < g_NumExpTexNames; i++) {
+        if (!_stricmp(name, g_ExpTexNames[i]))
+            return i;
+    }
+    return 0;
+}

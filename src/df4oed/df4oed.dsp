@@ -161,6 +161,10 @@ SOURCE=.\oededit.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\exp3di.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oedstart.cpp
 # End Source File
 # Begin Source File
@@ -210,6 +214,10 @@ SOURCE=.\tokfile.cpp
 # Begin Source File
 
 SOURCE=.\rstream1.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\tristrip.cpp
 # End Source File
 # End Group
 # Begin Group "GLib2"
