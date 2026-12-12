@@ -878,3 +878,5 @@ IBrowse.dll	retail	unknown critical chunk
 IBrowse.dll	retail	wx=%f, wy=%f, rx=%f, ry=%f\n
 IBrowse.dll	retail	zlib memory error
 IBrowse.dll	retail	zlib version error
+# df4oed.exe is written function by function (src/df4oed, build/oedlink.sh): the text of the functions that are not written yet (the editor, the model code, most of GLib2) is only in retail, until the image is complete
+df4oed.exe	retail	*

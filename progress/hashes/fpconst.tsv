@@ -2320,6 +2320,16 @@ IBrowse.dll	libpng(pngset.obj)	_png_set_sRGB_gAMA_and_cHRM	164	8	b73d52a7298fcc2
 IBrowse.dll	libpng(pngset.obj)	_png_set_sRGB_gAMA_and_cHRM	175	8	fa3562239967209b52677bdc6d3fb5df3c3cfd40c37f7dcf6bc37c66271dac9a
 IBrowse.dll	libpng(pngset.obj)	_png_set_sRGB_gAMA_and_cHRM	186	8	10e07dfa0b2f0c48bf81cf6d1e826935665486a11a4e149b6b3515c66e8bbb91
 IBrowse.dll	libpng(pngset.obj)	_png_set_sRGB_gAMA_and_cHRM	197	8	ed2577c9fc22eb63a357ee2c373317fa2a760521664e6a8fdd682b2016ae0cc1
+df4oed.exe	fixmath.obj	_VecToD3D	31	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
+df4oed.exe	fixmath.obj	_VecToD3D	50	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
+df4oed.exe	fixmath.obj	_VecToD3D	69	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
+df4oed.exe	texcache.obj	_PackColor	7	4	2adc45b279625b0c5057cf54dffdbce5b3db51b0a5db8ffe211fb5139e157be1
+df4oed.exe	texcache.obj	_PackColor	22	4	2adc45b279625b0c5057cf54dffdbce5b3db51b0a5db8ffe211fb5139e157be1
+df4oed.exe	texcache.obj	_PackColor	42	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
+df4oed.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	125	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
+df4oed.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	261	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+df4oed.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	267	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+df4oed.exe	gfont.obj	?GetTextSize@GFont@@QAEHPBEPAHPAUGTEXTSTATE@@@Z	371	4	c65c6602640bff581e75467aa3d034c2cb7487f01511ad9eb50ea0b8d087ac15
 TrnGen.exe	TriStrip.obj	?BuildStrips@CStripper@@QAEXPAUSTRIPLIST@@HH@Z	238	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 TrnGen.exe	Vector.obj	?normalize@@YA?AVVector@@V1@@Z	32	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 TrnGen.exe	Vector.obj	?normalize@@YA?AVVector@@V1@@Z	50	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
