@@ -28,10 +28,20 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	-u $(shell id -u):$(shell id -g) -e HOME=/tmp/home $(if $(JOBS),-e DFSRC_JOBS=$(JOBS)) \
 	$(if $(DFSRC_IMAGE_CHECK),-e DFSRC_IMAGE_CHECK=$(DFSRC_IMAGE_CHECK)) \
 	$(if $(DFSRC_SKIP_RETAIL_CHECK),-e DFSRC_SKIP_RETAIL_CHECK=$(DFSRC_SKIP_RETAIL_CHECK)) \
+	$(if $(filter 1,$(NODISCS)),-e DFSRC_NODISCS=1) $(if $(filter 1,$(PACKAGE)),-e DFSRC_PACKAGE=1) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
 .PHONY: link all game modern debug modern-debug game-dir mixtest check-toolchain image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
+
+# NODISCS=1: build without the retail game (as CI does). The binaries are
+# the same; the game directory of a variant, out/dfbhd-<variant>-nodiscs/,
+# has no game data, and its public archive is written (build/variant.sh,
+# build/package.sh). PACKAGE=1: write the public archive of a variant built
+# with the retail game too.
+NODISCS ?=
+PACKAGE ?=
+RETAIL_DEP := $(if $(filter 1,$(NODISCS)),,retail)
 
 # Parallel compile jobs inside the build (build/build.mk); empty: one per CPU
 JOBS ?=
@@ -58,6 +68,11 @@ help:
 	@echo "make modern     the modern build (/D DFSRC_MODERN) and its game directory"
 	@echo "                out/dfbhd-modern/ (./linux-run.sh plays it); also debug,"
 	@echo "                modern-debug, and game-dir (the release build)"
+	@echo "make NODISCS=1 modern   (or debug, modern-debug, game-dir) the build"
+	@echo "                without the retail game, as CI does, and its public archive"
+	@echo "                out/dfbhd-<legacy|modern>-<release|debug>-public.tar.gz, with"
+	@echo "                the install scripts (build/package.sh, docs/INSTALL.md);"
+	@echo "                PACKAGE=1: the public archive of a build with the retail game"
 	@echo "make mixtest    the C mixer of the modern build against the assembly mixer"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
@@ -117,9 +132,9 @@ link: game
 
 # a variant and its game directory out/dfbhd-<variant>/ (build/variant.sh):
 # modern (/D DFSRC_MODERN), debug, modern-debug; game-dir: the release build
-modern debug modern-debug: check-toolchain check-tools image retail
+modern debug modern-debug: check-toolchain check-tools image $(RETAIL_DEP)
 	$(DOCKER_RUN) bash build/variant.sh $@
-game-dir: check-toolchain check-tools image retail
+game-dir: check-toolchain check-tools image $(RETAIL_DEP)
 	$(DOCKER_RUN) bash build/variant.sh release
 # the C mixer of the modern build against the assembly mixer (build/mixtest.sh)
 mixtest: game retail

@@ -20,9 +20,54 @@
 ##   disc image's 2048-byte-sector form), joined, are the file (copy), or
 ##   the InstallShield cabinet data that it is stored as (is: a run of
 ##   chunks, each a 16-bit length and a raw deflate stream).
+## S <id> <path on the disc> <offset> <size>
+##   One file of a disc's file system that holds the bytes of the "W"
+##   ranges: where it starts in the disc image, and the size the disc's
+##   directory gives it (the movies' are false). The install scripts of a
+##   public archive (build/mkinstall.py) read a mounted disc with them.
 ## The fields are separated by one TAB.
 D	bhd	DFBHD	268971	550852608	42c79b3acf8591a2bf480a64baf3b07bece6d1f685cd73c7c7f165e3f7a279fd	Delta Force - Black Hawk Down (USA) (v1.5.0.5)
 D	ts	DFBHD	337901	692021248	b6580ceec4b9c2dd806db9fb27c39075bdf380779704d8774f95f4427d3f094b	Delta Force - Black Hawk Down - Team Sabre (USA) (v1.5.0.5)
+S	bhd	DFBHD/data2.cab	8577024	471104237
+S	bhd	DFBHD/DFBHDi.bik	479682560	308883600
+S	bhd	DFBHD/dfbhdlc.exe	510572544	2519040
+S	bhd	DFBHD/DFBHDm.bik	513091584	115456281
+S	bhd	DFBHD/DFBHDo.bik	524638208	175722327
+S	ts	DFBHDTS/data2.cab	86822912	258153432
+S	ts	MODTools/ammo.def	589262848	132002
+S	ts	MODTools/df4oed.exe	589395968	839680
+S	ts	MODTools/ITEMS.DEF	590235648	329469
+S	ts	MODTools/MisList.txt	590565376	2046
+S	ts	MODTools/Mod Tools List & Overview.pdf	590567424	59743
+S	ts	MODTools/nlascexp.dle	590628864	94208
+S	ts	MODTools/Object Creation Tutorial.pdf	590723072	92518
+S	ts	MODTools/OED Manual.pdf	590817280	295726
+S	ts	MODTools/Pack tool Overview.pdf	591114240	62415
+S	ts	MODTools/pack.exe	591177728	86016
+S	ts	MODTools/Sample Files/Jrubble1.tga	566001664	131116
+S	ts	MODTools/Sample Files/KBulb.tga	566134784	49196
+S	ts	MODTools/Sample Files/oceil1.tga	566185984	196652
+S	ts	MODTools/Sample Files/packPFF.bat	566384640	375
+S	ts	MODTools/Sample Files/quad_layout.jpg	566386688	10935
+S	ts	MODTools/Sample Files/sample.cpt	566398976	5373159
+S	ts	MODTools/Sample Files/Sample.tga	571772928	786476
+S	ts	MODTools/Sample Files/Sample.tpj	572561408	266
+S	ts	MODTools/Sample Files/Sample.trn	572563456	2245
+S	ts	MODTools/Sample Files/Sample_c.psd	572567552	9381693
+S	ts	MODTools/Sample Files/Sample_c.tga	581949440	4194348
+S	ts	MODTools/Sample Files/Sample_d.psd	586145792	1736697
+S	ts	MODTools/Sample Files/Sample_d.raw	587882496	1048576
+S	ts	MODTools/Sample Files/Sample_f.pcx	588931072	3457
+S	ts	MODTools/Sample Files/Sample_m.pcx	588935168	10113
+S	ts	MODTools/Sample Files/Shed.3di	588945408	20450
+S	ts	MODTools/Sample Files/ShedH.3da	588965888	6543
+S	ts	MODTools/Sample Files/ShedH.ASE	588974080	114990
+S	ts	MODTools/Sample Files/ShedH.max	589090816	172032
+S	ts	MODTools/Terrain Generator Overview.pdf	591263744	90784
+S	ts	MODTools/Text Tool Overview.pdf	591355904	85845
+S	ts	MODTools/TextTool.exe	591441920	81920
+S	ts	MODTools/TrnGen.exe	591523840	204800
+S	ts	MODTools/weapon.def	591728640	115132
 F	cd/DFBHD/DFBHDi.bik	30888360	60c33fb45ccebd3d8ec9ff38646e1b0be606566b95b39ba4f6fc59b5b52d3f76
 W	copy	bhd:479682560:30888360
 F	cd/DFBHD/DFBHDm.bik	11545628	6020d97b68294e3bf4369b44cb7ac621f98d9f792d0ce448e2c01f345cd32748
