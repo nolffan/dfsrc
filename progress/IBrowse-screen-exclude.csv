@@ -1,0 +1,8 @@
+addr,reason
+0x100062d7,"NOT A FUNCTION: interior of the catch (...) block of CHtmlView::OnLoad that starts at 0x1000624d: an operand byte of its mov $0x1000623c,%eax at 0x100062d6; the function continues to 0x100065bf (view.cpp)"
+0x10006a6f,"NOT A FUNCTION: interior block of 0x10006940 (CHtmlView::OnMouse, to 0x10006e0a): the head of a loop (the jmp at 0x10006ce3 goes back to it), and the fall-through of the code before it; nothing calls it (view.cpp)"
+0x10006d42,"NOT A FUNCTION: interior block of 0x10006940 (CHtmlView::OnMouse, to 0x10006e0a): the head of a second loop (the jmp at 0x10006de2 goes back to it), and the fall-through of the code before it; nothing calls it (view.cpp)"
+0x10006da1,"NOT A FUNCTION: interior block of 0x10006940: the catch (...) block of CHtmlView::OnMouse (mov $0x10006d24,%eax; ret), which only the function's exception table points to; VC .NET 2003 puts it inside the function (view.cpp)"
+0x1000debc,"NOT A FUNCTION: interior block of 0x1000dc70: the __except filter of CIbLayout::Load (it calls ErrorPage and returns 0); only the scope table of the __try in .rdata has its address (parse.cpp)"
+0x1000decb,"NOT A FUNCTION: interior block of 0x1000dc70: the __except handler of CIbLayout::Load, to the epilogue at 0x1000dee8; only the scope table of the __try in .rdata has its address (parse.cpp)"
+0x10014348,"NOT A FUNCTION: interior block of 0x10014330 (ibcookie_GetAll, to 0x1001463c): the target of the jne at 0x1001433c after the test of url (cookie.cpp)"

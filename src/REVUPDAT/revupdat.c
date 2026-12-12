@@ -20,51 +20,7 @@ HINSTANCE g_hInstance;
 HWND g_hWnd;
 char *g_lpCmdLine;
 
-/* Starts `cmdline`. With `wait`, waits for it to end and returns its exit
- * code; else returns 0. -1 if it cannot be started.
- *
- * near: the retail code tests CreateProcess's result with `cmp esi,eax`
- * (esi holds the zero that the NULL arguments push) where ours has `test
- * eax,eax`, and it sets each constant return value before `pop edi`, not
- * after. No compiler revision or flag that we hold changes either, nor do
- * the forms of the test tried (== FALSE, == NULL, a variable, !). */
-int RunProcess(char *cmdline, int wait)
-{
-    STARTUPINFO si;
-    PROCESS_INFORMATION pi;
-    DWORD code;
-
-    memset(&si, 0, sizeof(si));
-    si.cb = sizeof(si);
-    si.lpReserved = NULL;
-    si.lpDesktop = NULL;
-    si.lpTitle = NULL;
-    si.dwX = 0;
-    si.dwY = 0;
-    si.dwXSize = 0;
-    si.dwYSize = 0;
-    si.dwXCountChars = 0;
-    si.dwYCountChars = 0;
-    si.dwFillAttribute = 0;
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_SHOWNORMAL;
-    si.cbReserved2 = 0;
-    si.lpReserved2 = NULL;
-    si.hStdInput = NULL;
-    si.hStdOutput = NULL;
-    si.hStdError = NULL;
-    if (CreateProcess(NULL, cmdline, NULL, NULL, FALSE,
-                      CREATE_SEPARATE_WOW_VDM | NORMAL_PRIORITY_CLASS,
-                      NULL, NULL, &si, &pi) == FALSE)
-        return -1;
-    if (!wait)
-        return 0;
-    code = STILL_ACTIVE;
-    do
-        GetExitCodeProcess(pi.hProcess, &code);
-    while (code == STILL_ACTIVE);
-    return code;
-}
+int RunProcess(char *cmdline, int wait);   /* process.c */
 
 void CenterWindow(HWND hWnd)
 {

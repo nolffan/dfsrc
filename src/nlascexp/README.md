@@ -29,6 +29,10 @@ links with link 6.00.8447 against `ext/toolchains/maxsdk-5.1`. From
 * `PhysiqueWeights::Read` (0x1000ce40) and `PhysiqueWeights::Write`
   (0x1000d210): the inline budget of cl differs. Retail puts other list
   functions inline (for example the constructor of `TList<INode*>`).
+  `Read` calls `PhysVertex::Flush`: then, as in retail, the two
+  `TList::Flush` calls of the first branch are out of line
+  (`TList<INode*>::Flush`, 0x1000da50, is identical). In the second
+  branch our build still puts `TList<INode*>::Flush` inline.
 * `~PhysVertex` (0x1000e050): retail empties the two lists in the body.
   With that body our build also makes `~TList<float>` out of line, and
   retail does not. Our body is empty for now.

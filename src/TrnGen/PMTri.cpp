@@ -207,9 +207,19 @@ Vertex::Vertex(Vector v, int _id) throw()
 	vertices.Add(this);
 }
 
+// dfsrc: retail inlines every List::Remove here but the last one, whose
+// DelIndex it calls out of line (0x40a2b0): VC6 stops inlining when the
+// function has grown to a limit. The source that the retail build had
+// here is not known. A Remove that is never compiled in makes the
+// function reach the same limit at the same call, and gives the retail
+// code (with the exception frame that the out-of-line call needs).
+#define PM_CHECKS 0
+
 Vertex::~Vertex()
 {
 	if (g_bClearing) {
+		if (PM_CHECKS)
+			face.Remove(NULL);
 		face.Clear();
 		neighbor.Clear();
 		vertices.Remove(this);

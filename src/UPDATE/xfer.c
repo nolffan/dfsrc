@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <io.h>
 #include <lzexpand.h>
 #include <winsock.h>
 #include "update.h"
@@ -217,4 +218,44 @@ int Wiz_List(HWND hwnd, char *dir)
     }
     sprintf(g_localPath, "%c:\\%s", g_upd.drive, dir);
     return 1;
+}
+
+/* The file helpers of the update. VC6 compiles them as retail does
+ * (ReadBytes computes &n before it pushes NULL; VC7 does not), and they
+ * are before the first function of items.cpp. */
+
+/* 0x405150 */
+HANDLE OpenRead(char *name)
+{
+    return CreateFile(name, GENERIC_READ, 0, NULL, OPEN_EXISTING,
+                      FILE_ATTRIBUTE_NORMAL, NULL);
+}
+
+/* 0x405170 */
+BOOL CloseFile(HANDLE h)
+{
+    return CloseHandle(h);
+}
+
+/* 0x405180 */
+DWORD ReadBytes(HANDLE h, void *buf, int n)
+{
+    ReadFile(h, buf, n, (DWORD *)&n, NULL);
+    return n;
+}
+
+/* 0x4051b0 */
+int FileExists(char *name)
+{
+    return _access(name, 0) == 0;
+}
+
+/* 0x4051d0: the time of the file, or 0 */
+long FileTime(char *name)
+{
+    struct _stat st;
+
+    st.st_mtime = 0;
+    _stat(name, &st);
+    return st.st_mtime;
 }

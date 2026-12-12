@@ -17,42 +17,6 @@
 
 Item *g_items;
 
-// 0x405150
-HANDLE OpenRead(char *name)
-{
-    return CreateFile(name, GENERIC_READ, 0, NULL, OPEN_EXISTING,
-                      FILE_ATTRIBUTE_NORMAL, NULL);
-}
-
-// 0x405170
-BOOL CloseFile(HANDLE h)
-{
-    return CloseHandle(h);
-}
-
-// 0x405180
-DWORD ReadBytes(HANDLE h, void *buf, int n)
-{
-    ReadFile(h, buf, n, (DWORD *)&n, NULL);
-    return n;
-}
-
-// 0x4051b0
-int FileExists(char *name)
-{
-    return _access(name, 0) == 0;
-}
-
-// 0x4051d0: the time of the file, or 0
-long FileTime(char *name)
-{
-    struct _stat st;
-
-    st.st_mtime = 0;
-    _stat(name, &st);
-    return st.st_mtime;
-}
-
 // 0x405200: adds "name,time,size" to the end of the list
 Item *Item_Add(char *line, int type)
 {

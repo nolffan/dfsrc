@@ -237,7 +237,7 @@ SOURCE=.\toolbar.c
 # Begin Source File
 
 SOURCE=.\vshader.cpp
-# SUBTRACT CPP /Oy- /Ob2
+# SUBTRACT CPP /Oy-
 # End Source File
 # Begin Source File
 
@@ -405,7 +405,7 @@ SOURCE=.\view3dwnd.c
 # Begin Source File
 
 SOURCE=.\wind.cpp
-# SUBTRACT CPP /Oy- /Ob2
+# SUBTRACT CPP /Oy-
 # End Source File
 # End Group
 # Begin Group "e13"

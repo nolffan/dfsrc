@@ -30,18 +30,18 @@ the part of the code of each binary, by size, that those functions make.
 |---|---|--:|--:|---|--:|--:|
 | `dfbhd.exe` | the game | 4,174 / 4,982 | 830,817 / 1,601,641 bytes | `██████████░░░░░░░░░░` 51.8% | 0 | 6 |
 | `dfbhdlc.exe` | the game, the LAN client (no browser, no host) | 4,083 / 4,885 | 812,897 / 1,578,222 bytes | `██████████░░░░░░░░░░` 51.5% | 0 | 6 |
-| `dfbhdmed.exe` | the mission editor | 541 / 665 | 211,318 / 388,082 bytes | `██████████░░░░░░░░░░` 54.4% | 0 | 5 |
-| `IBrowse.dll` | the in-game web browser | 499 / 632 | 92,824 / 156,860 bytes | `███████████░░░░░░░░░` 59.1% | 19 | 0 |
+| `dfbhdmed.exe` | the mission editor | 543 / 666 | 211,350 / 388,076 bytes | `██████████░░░░░░░░░░` 54.4% | 0 | 0 |
+| `IBrowse.dll` | the in-game web browser | 499 / 612 | 92,824 / 156,782 bytes | `███████████░░░░░░░░░` 59.2% | 0 | 0 |
 | `IBGL.dll` | the in-game browser's network library | 151 / 214 | 24,306 / 65,985 bytes | `███████░░░░░░░░░░░░░` 36.8% | 0 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
-| `UPDATE.EXE` | the online updater | 77 / 83 | 24,737 / 27,677 bytes | `█████████████████░░░` 89.3% | 0 | 0 |
+| `UPDATE.EXE` | the online updater | 78 / 83 | 24,770 / 27,677 bytes | `█████████████████░░░` 89.4% | 0 | 0 |
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
 | `pack.exe` | the PFF archive packer | 65 / 71 | 9,253 / 11,480 bytes | `████████████████░░░░` 80.6% | 0 | 0 |
 | `df4oed.exe` | the object editor (mod tool) | 482 / 800 | 74,659 / 353,179 bytes | `████░░░░░░░░░░░░░░░░` 21.1% | 51 | 0 |
-| `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
-| `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
-| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 149 / 168 | 44,495 / 53,237 bytes | `████████████████░░░░` 83.5% | 8 | 0 |
-| **All** | | **10,435 / 12,790** | **2,163,435 / 4,298,337 bytes** | `██████████░░░░░░░░░░` **50.3%** | **81** | **17** |
+| `TrnGen.exe` | the terrain generator (mod tool) | 136 / 188 | 25,029 / 37,448 bytes | `█████████████░░░░░░░` 66.8% | 0 | 0 |
+| `TextTool.exe` | the text tool (mod tool) | 69 / 88 | 11,503 / 22,238 bytes | `██████████░░░░░░░░░░` 51.7% | 0 | 0 |
+| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 150 / 161 | 44,929 / 53,183 bytes | `████████████████░░░░` 84.4% | 0 | 0 |
+| **All** | | **10,441 / 12,762** | **2,164,405 / 4,298,187 bytes** | `██████████░░░░░░░░░░` **50.3%** | **51** | **12** |
 <!-- progress:end -->
 
 ## What is scored
