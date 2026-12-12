@@ -826,6 +826,10 @@ inline D3DXVECTOR3 VptPoint(D3DXVECTOR3 *v)
 // volumes are kept (g_PlaneSets, g_ViewSets) and the search goes on in
 // the room behind the portal.
 // near: the x87 order of the products.
+// The nearcheck FIELD and BIAS findings are the order of the terms
+// of the sums (the same fields; only the rounding can change). Retail
+// copies the planes to g_FrustumPlanes element by element and reads
+// g_NumFrustumPlanes again in each step; ours makes `rep movs`.
 int render_VPT(int room, RPLANE *clip, int nclip)
 {
     int i;

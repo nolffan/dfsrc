@@ -1335,6 +1335,8 @@ inline int ScarListOf(OBJECT *obj)
 // texture of the kind kind. rnd: the size of the kind, else 0x8000.
 // Returns 0 when it cannot be made. Retail bug: on a failure
 // g_ScarObject is still obj, thus FreeObjectScars does not free them.
+// The nearcheck FIELD finding is the pointer to the three indices
+// of a triangle at another base (the same +0x28, +0x2a, +0x2c).
 int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
 {
     MATRIX m;

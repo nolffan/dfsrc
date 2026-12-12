@@ -1198,6 +1198,8 @@ static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer
 // the copy after the else); the else first and `continue` do not change
 // it. (3) The bone loop: retail's pointer is at _44. (4) Case 2: retail
 // loads the vtable after the stores of the identity.
+// The nearcheck FIELD finding (0x3d0 for 0x3c4) is the bone loop
+// pointer at _44: the same matrices g_ShaderBones[i + 16].
 void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
