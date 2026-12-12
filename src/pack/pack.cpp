@@ -36,8 +36,10 @@ int Match(char *s, char *pat)
     for (;;) {
         if (!s && !pat)
             return 1;
+        if (!*pat && *s)
+            return 0;
         if (!*pat)
-            return *s == 0;
+            return 1;
         if (*pat == '*') {
             if (!*++pat)
                 return 1;
@@ -86,7 +88,7 @@ int Match(char *s, char *pat)
             }
             continue;
         }
-        if (tolower(*s) != tolower(*pat))
+        if (tolower(*pat) != tolower(*s))
             return 0;
         pat++;
         s++;
@@ -218,7 +220,9 @@ void RemoveFiles(char *spec)
     e = g.head;
     _splitpath(spec, NULL, NULL, fname, ext);
     sprintf(name, "%s%s", fname, ext);
-    while (e && spec) {
+    if (!e || !spec)
+        return;
+    while (e) {
         sprintf(pattern, "%s", name);
         if (MatchName(pattern, e->name)) {
             sprintf(g_msg, "Removing file from PFF.");
@@ -508,7 +512,7 @@ void AddFile(PackEntry *e, HANDLE src, HANDLE dst, PackEntry **list)
             sprintf(g_msg, "ERROR! Failed to open %s for reading.  Skipping.", e->name);
             Error(g_msg);
             e->state = ENTRY_DONE;
-            return;
+            goto done;
         }
         opened = TRUE;
     } else if (Seek(src, e->offset, FILE_BEGIN) != e->offset) {
@@ -541,22 +545,23 @@ void AddFile(PackEntry *e, HANDLE src, HANDLE dst, PackEntry **list)
         if (Seek(dst, wpos, FILE_BEGIN) != wpos)
             goto seek_failed;
         put = WriteData(dst, g_buffer, got);
-        if (!got || !put) {
+        if (got && put) {
+            if (got != put) {
+                printf("\n");
+                Error("ERROR! Read/Write values not the same!.");
+                e->state = ENTRY_DONE;
+                goto done;
+            }
+            rpos += got;
+            wpos += put;
+            left -= put;
+            printf(".");
+        } else {
             printf("\n");
             Error("ERROR! Read/Write size was zero. Possible disk full.");
             e->state = ENTRY_DONE;
             goto done;
         }
-        if (got != put) {
-            printf("\n");
-            Error("ERROR! Read/Write values not the same!.");
-            e->state = ENTRY_DONE;
-            goto done;
-        }
-        rpos += got;
-        wpos += put;
-        left -= put;
-        printf(".");
     }
     printf(".OK\n");
     e->crc = CrcValue();
@@ -881,6 +886,8 @@ int WriteTable(HANDLE h, PackEntry **tail, PFFHeader *hdr)
     unsigned count;
     PackEntry *e;
     unsigned long addr;
+    unsigned long ip;
+    int i;
 
     con = GetStdHandle(STD_OUTPUT_HANDLE);
     spin = 0;
@@ -920,15 +927,17 @@ int WriteTable(HANDLE h, PackEntry **tail, PFFHeader *hdr)
         hdr->count++;
     }
     addr = GetLocalAddress();
-    g_trailer.ip[0] = (unsigned char)addr;
-    g_trailer.ip[1] = (unsigned char)(addr >> 8);
-    g_trailer.ip[2] = (unsigned char)(addr >> 16);
-    g_trailer.ip[3] = (unsigned char)(addr >> 24);
-    if ((addr & 0xff) == 65 && (addr & 0xff00) == 0xd300 && (addr & 0xff0000) == 0xee0000) {
-        g_trailer.novaIp[0] = (unsigned char)addr;
-        g_trailer.novaIp[1] = (unsigned char)(addr >> 8);
-        g_trailer.novaIp[2] = (unsigned char)(addr >> 16);
-        g_trailer.novaIp[3] = (unsigned char)(addr >> 24);
+    ip = addr;
+    for (i = 0; i < 4; i++) {
+        g_trailer.ip[i] = (unsigned char)addr;
+        addr >>= 8;
+    }
+    if ((ip & 0xff) == 65 && (ip & 0xff00) == 0xd300 && (ip & 0xff0000) == 0xee0000) {
+        addr = ip;
+        for (i = 0; i < 4; i++) {
+            g_trailer.novaIp[i] = (unsigned char)addr;
+            addr >>= 8;
+        }
     }
     g_trailer.tag = PFF_TRAILER_TAG;
     if (WriteData(h, &g_trailer, 12) != 12) {

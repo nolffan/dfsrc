@@ -733,23 +733,24 @@ void LogRun(void)
     free(buf);
     if (h == INVALID_HANDLE_VALUE)
         return;
-    drive[0] = 0;
-    drive[1] = 0;
-    drive[2] = 0;
+    memset(drive, 0, 3);
     ReadData(h, drive, 2);
     CloseFile(h);
     StripNewlines(drive);
     sprintf(path, "%s\\dkdb\\pack.dk", drive);
     if (!FileExists(path))
         return;
-    while ((h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
-                            FILE_ATTRIBUTE_NORMAL, NULL)) == INVALID_HANDLE_VALUE) {
+    do {
+        h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
+                        FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE)
+            goto opened;
         tries--;
         Sleep(delay);
         delay <<= 1;
-        if (!tries)
-            return;
-    }
+    } while (tries);
+    return;
+opened:
     Seek(h, 0, FILE_END);
     time(&now);
     t = localtime(&now);
@@ -804,7 +805,10 @@ void StampFiles(void)
             continue;
         size = GetHandleSize(h);
         if (Seek(h, -12, FILE_END) == size - 12 && ReadData(h, &trailer, 12) == 12) {
-            Seek(h, trailer.tag == PFF_TRAILER_TAG ? -12 : 0, FILE_END);
+            if (trailer.tag == PFF_TRAILER_TAG)
+                Seek(h, -12, FILE_END);
+            else
+                Seek(h, 0, FILE_END);
             WriteData(h, &g_trailer, 12);
         }
         CloseFile(h);
