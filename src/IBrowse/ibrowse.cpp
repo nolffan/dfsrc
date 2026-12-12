@@ -12,10 +12,6 @@
 
 HINSTANCE g_hInstance;                  /* 0x10048610 */
 CBrowser *g_Browser;                    /* 0x10048614 */
-extern HANDLE g_hWakeEvent;             /* 0x10048638 */
-extern int g_NoWakeEvent;               /* 0x1004863c */
-extern void (*g_Callbacks[8])(void);    /* 0x1004864c */
-extern int g_Sleeping;                  /* 0x1004866c */
 int g_RenderOff = 1;                    /* 0x10044094 */
 int g_FirstInit = 1;                    /* 0x10044098 */
 
@@ -30,9 +26,6 @@ void ibcache_Shutdown(void);            /* 0x10014e30 */
 void ibcookie_Init(void);               /* 0x10013860 */
 int ibcfg_Load(void);                   /* 0x1001b300 */
 void ibcfg_Save(void);                  /* 0x1001cc30 */
-void ibnovax_Init(void);                /* 0x10016f70 */
-void ibnovax_Shutdown(void);            /* 0x10016fb0 */
-int ibnovax_Scan(const char *dir);      /* 0x100170f0 */
 
 void ib_ErrOpen(void);
 void ib_ErrClose(void);
@@ -157,23 +150,24 @@ IBEXPORT int ibrowse_Wake(void)
 {
     if (g_Sleeping)
     {
-        void (*cb0)(void) = g_Callbacks[0];
-        void (*cb1)(void) = g_Callbacks[1];
-        void (*cb2)(void) = g_Callbacks[2];
-        void (*cb3)(void) = g_Callbacks[3];
-        void (*cb4)(void) = g_Callbacks[4];
-        void (*cb5)(void) = g_Callbacks[5];
-        void (*cb6)(void) = g_Callbacks[6];
-        void (*cb7)(void) = g_Callbacks[7];
+        void (*cb[8])(void);
+        cb[0] = g_Callbacks[0];
+        cb[1] = g_Callbacks[1];
+        cb[2] = g_Callbacks[2];
+        cb[3] = g_Callbacks[3];
+        cb[4] = g_Callbacks[4];
+        cb[5] = g_Callbacks[5];
+        cb[6] = g_Callbacks[6];
+        cb[7] = g_Callbacks[7];
         ibcfg_Load();
-        g_Callbacks[0] = cb0;
-        g_Callbacks[1] = cb1;
-        g_Callbacks[2] = cb2;
-        g_Callbacks[3] = cb3;
-        g_Callbacks[4] = cb4;
-        g_Callbacks[5] = cb5;
-        g_Callbacks[6] = cb6;
-        g_Callbacks[7] = cb7;
+        g_Callbacks[0] = cb[0];
+        g_Callbacks[1] = cb[1];
+        g_Callbacks[2] = cb[2];
+        g_Callbacks[3] = cb[3];
+        g_Callbacks[4] = cb[4];
+        g_Callbacks[5] = cb[5];
+        g_Callbacks[6] = cb[6];
+        g_Callbacks[7] = cb[7];
         g_Browser->Stop();
         g_Sleeping = 0;
         return 0;

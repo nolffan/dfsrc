@@ -822,6 +822,8 @@ Sources: `src/IBrowse/`.
   to 8, but the table of callbacks has only 8 entries (0..7). Index 8 thus
   writes the "sleeping" flag after the table. The function also accepts
   an index less than 0.
+* `ibcfg_Save` (0x1001cc30), the end of the browser: the function closes
+  the wake event, then sets it (`SetEvent` with a closed handle).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

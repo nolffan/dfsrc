@@ -105,6 +105,22 @@ SOURCE=.\novax.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\ibwake.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ibutil.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ibcfg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\url.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\IBrowse.def
 # End Source File
 # End Group

@@ -335,6 +335,14 @@ static __forceinline char *ibs_Dup(const char *s)
     return p;
 }
 
+/* the length of a string, 0 for none (ib_strlen, inline) */
+static __forceinline unsigned ibs_Len(const char *s)
+{
+    if (!s)
+        return 0;
+    return strlen(s);
+}
+
 /* a + b in a new string; a is deleted */
 static __forceinline char *ibs_Cat(char *a, const char *b)
 {
@@ -352,5 +360,22 @@ void ibdl_StopAll(void);                                        /* 0x10014d10 */
 void ib_Quantize(unsigned long *src, void *dst, int w, int h, void *pal, int palsize); /* 0x100188a0 */
 int ibrowse_IsAsleep(void);                                     /* 0x100189e0 */
 int ibrowse_SetCallbackFn(int which, void (*fn)(void));         /* 0x10018a00 */
+void ib_Callback(int which, int arg, int wait);                 /* 0x10018a20 */
+int ib_ShellOpen(const char *file);                             /* 0x10018ad0 */
+void ib_SetAbort(int abort);                                    /* 0x10018af0 */
+
+/* the shared state of the browser (ibwake.cpp) */
+extern HANDLE g_hWakeEvent;             /* 0x10048638 */
+extern int g_NoWakeEvent;               /* 0x1004863c */
+extern int g_Abort;                     /* 0x10048640 */
+extern void (*g_Callbacks[8])(void);    /* 0x1004864c */
+extern int g_Sleeping;                  /* 0x1004866c */
+extern int g_RenderOff;                 /* 0x10044094 */
+extern CBrowser *g_Browser;             /* 0x10048614 */
+
+int ibnovax_Query(const char *name, int *result);               /* 0x10016e80 */
+int ibnovax_Init(void);                                         /* 0x10016f70 */
+void ibnovax_Shutdown(void);                                    /* 0x10016fb0 */
+int ibnovax_Scan(const char *dir);                              /* 0x100170f0 */
 
 #endif
