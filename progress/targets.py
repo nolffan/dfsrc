@@ -174,8 +174,9 @@ TARGETS = [
          kind="image",
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
          built="src/built/Release/IBGL/IBGL.dll", optional=True,
-         # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
-         app=[(0x10001000, 0x100117ce)],
+         # the WS2_32.dll import thunks that xn calls (0x100117b0), then
+         # libcmt.lib (7.10) from toupper.obj (0x100117ce)
+         app=[(0x10001000, 0x100117b0)],
          own_symbols=_addr_comments("src/IBGL"),
          own_names=_addr_comments("src/IBGL", cpp=True)),
     dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
