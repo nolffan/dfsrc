@@ -15,6 +15,10 @@
 #include "pilot.h"
 #include "netlib.h"
 #include "menustack.h"
+#include "display.h"
+#ifdef DFSRC_MODERN
+extern int g_VideoCard;                                      // 0x95b84c (main.cpp)
+#endif
 
 extern int g_VideoMode;                                         // 0x95b850
 extern int g_DefBits;                                       // 0x95b8b4
@@ -102,6 +106,12 @@ void NameListFind(char *name);                               // 0x499320 (server
 // them (else 800x600, or 640x480).
 void SetResolutions(void)
 {
+#ifdef DFSRC_MODERN
+    /* the modern build: game_res is an index of the list of the modes of
+     * the adapter (display.cpp), from screen_width and screen_height */
+    g_Options.game_res = display_SetResolutions(g_VideoCard, g_Options.game_res);
+    return;
+#endif
     memset(g_ResAvail, 0, sizeof(g_ResAvail));
     if (g_Options.res512x384)
         g_ResAvail[3] = 1;

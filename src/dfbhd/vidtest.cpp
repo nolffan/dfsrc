@@ -165,6 +165,14 @@ inline void TestResolution(HINSTANCE inst, HWND wnd, int w, int h, unsigned int 
 {
     int r;
 
+#ifdef DFSRC_MODERN
+    /* the modern build: the list of the modes of the adapter is the list
+     * of the menu (display.cpp); a full-screen test of the old sizes
+     * fails when the system cannot change the mode (a window, Wine) */
+    VT_RES |= bit;
+    g_Options.unknown084 = res;
+    return;
+#endif
     r = Ghw_GetModes(g_TestCard, w, h, 3);
     if (r == -0x7ff1) {
         if (Ghw_Init((int)inst, wnd, g_TestCard, w, h, 1, 0, 3, 0))
@@ -269,12 +277,19 @@ int VideoResTest(void)
     TestResolution(inst, wnd, 1024, 768, 8, 6);
     TestResolution(inst, wnd, 1280, 1024, 0x10, 7);
     g_Options.hw3d_matchz = 1;
+#ifdef DFSRC_MODERN
+    /* the modern build: 32 bits only (hw3d_matchz 1 makes the button of
+     * the bit depth grey); the caps of the card from a device in a window */
+    g_Options.bit_depth = 3;
+    r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 1, 3, 0);
+#else
     r = Ghw_GetModes(g_TestCard, 640, 480, 2);
     if ((!r || r == -0x7ff1) && !(r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 0, 2, 0))) {
         g_Options.hw3d_matchz = r;
         Ghw_Shutdown();
     }
     r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 0, 3, 0);
+#endif
     DefaultVideo(&g_Options.terrain_detail);
     DefaultVideo2(&g_Options.unknown13c[0]);
     if (g_Options.unknown104) {

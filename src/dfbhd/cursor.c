@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nlib.h"
+#include "display.h"
 
 PRIMLIST g_Cursors;
 static CURSORPRIM *s_Cursor = 0;                                   /* 0xe93a8c */
@@ -86,7 +87,11 @@ void cursor_Update(void)
 {
     if (s_Cursor) {
         GetSprite();
+#ifdef DFSRC_MODERN
+        s_Cursor->x = (int)((g_MouseX - g_MnuOffsetX - s_Cursor->hotX) * g_MouseScaleX);
+#else
         s_Cursor->x = (int)((g_MouseX - s_Cursor->hotX) * g_MouseScaleX);
+#endif
         s_Cursor->y = (int)((g_MouseY - s_Cursor->hotY) * g_MouseScaleY);
         sprite_Animate(&s_Cursor->spr);
     }

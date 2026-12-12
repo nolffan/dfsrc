@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <d3d8.h>
 #include "glib.h"
+#include "display.h"
 
 extern "C" IDirect3D8 *WINAPI Direct3DCreate8(UINT sdk);
 const char *Ghw_FormatName(D3DFORMAT f);                        // 0x5b8a30 (gobject.cpp)
@@ -1088,27 +1089,43 @@ int GHW::Flush()
         m_pDevice->SetRenderState(D3DRS_CULLMODE, m_bReady);
     if (m_TexClamp[0] != GHW_CUR(5) || m_Dirty) {
         f = (m_TexClamp[0] != 0) + 1;
+#ifdef DFSRC_MODERN
+        display_SetFilter(m_pDevice, 0, f);   /* the anisotropic filter */
+#else
         m_pDevice->SetTextureStageState(0, D3DTSS_MINFILTER, f);
         m_pDevice->SetTextureStageState(0, D3DTSS_MAGFILTER, f);
         m_pDevice->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+#endif
     }
     if (m_TexClamp[1] != GHW_CUR(6) || m_Dirty) {
         f = (m_TexClamp[1] != 0) + 1;
+#ifdef DFSRC_MODERN
+        display_SetFilter(m_pDevice, 1, f);   /* the anisotropic filter */
+#else
         m_pDevice->SetTextureStageState(1, D3DTSS_MINFILTER, f);
         m_pDevice->SetTextureStageState(1, D3DTSS_MAGFILTER, f);
         m_pDevice->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+#endif
     }
     if (m_TexClamp[2] != GHW_CUR(7) || m_Dirty) {
         f = (m_TexClamp[2] != 0) + 1;
+#ifdef DFSRC_MODERN
+        display_SetFilter(m_pDevice, 2, f);   /* the anisotropic filter */
+#else
         m_pDevice->SetTextureStageState(2, D3DTSS_MINFILTER, f);
         m_pDevice->SetTextureStageState(2, D3DTSS_MAGFILTER, f);
         m_pDevice->SetTextureStageState(2, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+#endif
     }
     if (m_TexClamp[3] != GHW_CUR(8) || m_Dirty) {
         f = (m_TexClamp[3] != 0) + 1;
+#ifdef DFSRC_MODERN
+        display_SetFilter(m_pDevice, 3, f);   /* the anisotropic filter */
+#else
         m_pDevice->SetTextureStageState(3, D3DTSS_MINFILTER, f);
         m_pDevice->SetTextureStageState(3, D3DTSS_MAGFILTER, f);
         m_pDevice->SetTextureStageState(3, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+#endif
     }
     if (m_TexFlag1[0] != GHW_CUR(9) || m_Dirty) {
         f = m_TexFlag1[0] ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP;
@@ -1252,6 +1269,9 @@ int GVertexBuffer::Lock(unsigned count, unsigned *start, void **data)
             *start = m_Pos;
             m_Pos += m_LockCount;
             *data = p;
+#ifdef DFSRC_MODERN
+            display_Locked(this, p);
+#endif
             return 0;
         }
     }
@@ -1286,6 +1306,9 @@ int GVertexBuffer::LockAll(unsigned *count, unsigned *start, void **data)
             m_Pos += m_LockCount;
             *data = p;
             *count = m_LockCount;
+#ifdef DFSRC_MODERN
+            display_Locked(this, p);
+#endif
             return 0;
         }
     }
@@ -1298,6 +1321,9 @@ int GVertexBuffer::Unlock()
     HRESULT hr;
 
     if (m_Locked && m_pVB) {
+#ifdef DFSRC_MODERN
+        display_Unlocking(this, m_LockCount);
+#endif
         hr = m_pVB->Unlock();
         m_Locked = 0;
         if (!hr)
@@ -1312,6 +1338,9 @@ int GVertexBuffer::Unlock(unsigned used)
     HRESULT hr;
 
     if (m_Locked && m_pVB) {
+#ifdef DFSRC_MODERN
+        display_Unlocking(this, used < m_LockCount ? used : m_LockCount);
+#endif
         hr = m_pVB->Unlock();
         if (used < m_LockCount)
             m_Pos += used - m_LockCount;
