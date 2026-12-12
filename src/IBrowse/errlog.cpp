@@ -38,3 +38,18 @@ void ib_ErrPuts(const char *text)
     fprintf(g_ErrFile, text);
     fflush(g_ErrFile);
 }
+
+/* The memory debugger of the debug build (DllMain): empty in the release
+ * build. The retail link folds them with the other empty functions into
+ * 0x10012710. */
+void ibmem_Init(void)
+{
+}
+
+void ibmem_Dump(const char *file)
+{
+}
+
+void ibmem_Shutdown(void)
+{
+}

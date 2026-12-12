@@ -34,12 +34,9 @@ CFG=IBrowse - Win32 Release
 # of wsock32.lib (the browser calls Winsock without __declspec(dllimport)),
 # then libpng and zlib, then the C runtime.
 #
-# /FORCE:UNRESOLVED: until every function is written, the link leaves the
-# calls of the functions that are not written unresolved. The scorer reads
-# the map and the objects; the DLL does not run. /OPT:NOREF keeps the
-# functions that nothing calls yet in the image (and /OPT:ICF folds the
-# empty functions into one, as retail does). All of it goes when the DLL is
-# complete.
+# /OPT:ICF folds the empty functions into one, as retail does. /OPT:REF
+# (the default) removes the libpng and zlib functions that nothing calls,
+# as retail does.
 
 # Begin Project
 # PROP AllowPerConfigDependencies 0
@@ -73,7 +70,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib wsock32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBrowse\IBrowse.dll"
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib wsock32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBrowse\IBrowse.dll" /FORCE:UNRESOLVED /OPT:NOREF /OPT:ICF
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib shell32.lib wsock32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBrowse\IBrowse.dll" /OPT:ICF
 
 !ENDIF 
 
