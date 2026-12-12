@@ -189,7 +189,7 @@ typedef struct OEDPART {
 typedef struct MODEL {
     char unknown00[4];
     char name[32];              // +0x04
-    int attributes;             // +0x24
+    DWORD attributes;           // +0x24
     char renderfunc[32];        // +0x28, render_function
     float threshold;            // +0x48
     char unknown4c[0x70 - 0x4c];

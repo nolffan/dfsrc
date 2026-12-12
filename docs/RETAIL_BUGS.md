@@ -1274,6 +1274,18 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
   position, the letter goes after the end of the name and has no effect.
 
 
+### The material dialog (`oedmatdlg.cpp`)
+
+* `MaterialPreview` (0x403750) makes the path of the texture with
+  `"%s\\%s"`, but the path of the alpha texture with `"%s%s"`. The
+  alpha path thus has no backslash between the texture folder and the
+  name, and the alpha texture does not load if the folder does not end
+  with a backslash.
+* `RenderValuesDlgProc` (0x4051f0): after you select the ground colour,
+  the dialog redraws the button of the sky colour, not the button of the
+  ground colour. The ground button shows the old colour until the dialog
+  draws it again.
+
 ### The settings (`oedmain.cpp`)
 
 * `IniLine` (0x433b80) does not examine the index of a `PREVFILE` line of
