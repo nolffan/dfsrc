@@ -93,6 +93,10 @@ void RenderHookB(void)
 {
 }
 
+void RenderLoadGrm(const char *name)
+{
+}
+
 // gpm.cpp's ReleaseModels calls it (C linkage, as in render.h).
 extern "C" void Nothing(void)
 {

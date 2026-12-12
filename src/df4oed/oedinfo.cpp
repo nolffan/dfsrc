@@ -6,8 +6,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <windows.h>
 #include "oed.h"
+#include "vecmath.h"
 
 #pragma auto_inline(off)
 
@@ -26,7 +28,33 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x412970
 LRESULT RenderPaint(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x47b990
 void DrawPageOverlay(HDC hdc);                  // 0x411c20 (oeddlg.cpp)
 
-int g_PickA;                                    // 0x4de538
+extern float g_ViewYaw;                         // 0x14d57bc (oedcad.cpp)
+extern float g_ViewPitch;                       // 0x14d57c0 (oedcad.cpp)
+extern float g_Render14d57c4;                   // 0x14d57c4 (oedcad.cpp)
+extern float g_Render14d57c8;                   // 0x14d57c8 (oedcad.cpp)
+extern float g_ViewZoom;                        // 0x14d57cc (oedcad.cpp)
+extern int g_LightStyle;                        // 0x14d5804 (oedcad.cpp)
+extern float g_Render14d57b4;                   // 0x14d57b4 (oedmain.cpp)
+extern float g_Render14d57b8;                   // 0x14d57b8 (oedmain.cpp)
+extern int g_LightVec[3];                       // 0x14d57dc (oedmain.cpp), a PLACE with the next three
+extern int g_LightYaw;                          // 0x14d57e8 (oedmain.cpp)
+extern int g_LightPitch;                        // 0x14d57ec (oedmain.cpp)
+extern int g_10fe1e8;                           // 0x10fe1e8 (oedstart.cpp)
+extern HMENU g_hViewMenu;                       // 0x10fe310 (oedstart.cpp)
+extern HMENU g_hRenderMenu;                     // 0x10fe314 (oedstart.cpp)
+extern HWND g_hCenterInfo;                      // 0x10fe2f8 (oedstart.cpp)
+BOOL ScreenToWorld(int sx, int sy, float *px, float *py, float *pz); // 0x40d020 (oedcad.cpp)
+void DrawCoords(HWND hwnd, HDC hdc, int x, int y);                 // 0x40e770 (oedcad.cpp)
+extern "C" void PlaceMatrix(MATRIX *m, PLACE *p);                  // 0x41f510 (fixmath.cpp)
+extern "C" void MatrixColumn0(MATRIX *m, VECTOR *v);               // 0x41f150 (fixmath.cpp)
+extern "C" void MatrixColumn2(MATRIX *m, VECTOR *v);               // 0x41f180 (fixmath.cpp)
+extern "C" void MatrixColumn1(MATRIX *m, VECTOR *v);               // 0x41f1b0 (fixmath.cpp)
+
+int g_PickA;                                    // 0x4de538, the drag of the mouse (1..4)
+int g_MouseX;                                   // 0x4de53c
+int g_MouseY;                                   // 0x4de540
+int g_ZoomX;                                    // 0x4de544, the x where the zoom starts
+float g_ZoomStart;                              // 0x4de54c, the zoom there
 int g_PickB;                                    // 0x4de550
 
 // 0x411730
@@ -198,6 +226,221 @@ LRESULT CALLBACK ItemInfoWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
     return 0;
 }
+
+// The redraw test of PageMouse: no other mouse move waits in the queue.
+#define NO_MOVE_QUEUED() (!(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16)))
+
+#pragma function(sin, cos)
+
+// The retail code keeps the floats of PageMouse in memory (/Op).
+#pragma optimize("p", on)
+
+// 0x412970: the mouse in the view: shift with the left button moves the
+// center point, shift with the right button zooms, control with the right
+// button turns the view (or the light of the rendered view), the middle
+// button sets the center point and the right button opens the menu.
+void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    MATRIX mat;
+    VECTOR v;
+    POINT pt;
+    HMENU menu;
+    HDC hdc;
+    float px, py, pz;
+    float zoom;
+    int ox, oy, redraw;
+
+    if (msg == WM_LBUTTONDOWN) {
+        if ((wParam & MK_SHIFT) && !g_PickA) {
+            SetCapture(hwnd);
+            g_PickA = 3;
+            g_MouseX = LOWORD(lParam);
+            g_MouseY = HIWORD(lParam);
+        }
+    } else if (msg == WM_LBUTTONDBLCLK) {
+        SendMessage(g_hViewWnd, WM_LBUTTONDOWN, wParam, lParam);
+    } else if (msg == WM_MBUTTONDOWN) {
+        if (!g_PickA && !(wParam & (MK_SHIFT | MK_CONTROL))
+            && ScreenToWorld(LOWORD(lParam), HIWORD(lParam), &px, &py, &pz)) {
+            g_Center[0] = px;
+            g_Center[1] = py;
+            g_Center[2] = pz;
+            InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            InvalidateRect(hwnd, NULL, TRUE);
+        }
+    } else if (msg == WM_RBUTTONDOWN) {
+        if (wParam & MK_SHIFT) {
+            if (!g_PickA) {
+                SetCapture(hwnd);
+                g_PickA = 2;
+                g_MouseX = LOWORD(lParam);
+                g_ZoomX = LOWORD(lParam) | 1;
+                g_ZoomStart = g_ViewZoom;
+            }
+        } else if (wParam & MK_CONTROL) {
+            if (!g_PickA && (g_ViewMode == 4 || g_RenderMode)) {
+                SetCapture(hwnd);
+                g_PickA = 1;
+                g_MouseX = LOWORD(lParam);
+                g_MouseY = HIWORD(lParam);
+            }
+        } else if (!g_PickB) {
+            pt.x = LOWORD(lParam);
+            pt.y = HIWORD(lParam);
+            ClientToScreen(hwnd, &pt);
+            menu = g_RenderMode ? g_hRenderMenu : g_hViewMenu;
+            if (menu)
+                TrackPopupMenu(menu, 0, pt.x, pt.y, 0, hwnd, NULL);
+        } else {
+            ClearPick();
+        }
+    } else if (msg == WM_MOUSEMOVE) {
+        if (g_PickA == 1) {
+            // turn
+            redraw = NO_MOVE_QUEUED();
+            ox = g_MouseX;
+            oy = g_MouseY;
+            g_MouseX = LOWORD(lParam);
+            g_MouseY = HIWORD(lParam);
+            if (g_RenderMode && g_10fe1e8) {
+                switch (g_LightStyle) {
+                case 0:
+                    g_ViewYaw += (float)((g_MouseX - ox) * 0.01);
+                    g_ViewPitch -= (float)((g_MouseY - oy) * 0.01);
+                    break;
+                case 1:
+                    g_Render14d57b4 -= (float)((g_MouseX - ox) * 0.01);
+                    g_Render14d57b8 += (float)((g_MouseY - oy) * 0.01);
+                    break;
+                case 2:
+                    g_Render14d57c4 += (float)((g_MouseX - ox) * 0.01);
+                    g_Render14d57c8 -= (float)((g_MouseY - oy) * 0.01);
+                    break;
+                case 3:
+                    g_LightYaw += (ox - g_MouseX) << 22;
+                    g_LightPitch += (oy - g_MouseY) << 22;
+                    break;
+                }
+            } else {
+                g_ViewYaw += (float)((g_MouseX - ox) * 0.01);
+                g_ViewPitch -= (float)((g_MouseY - oy) * 0.01);
+            }
+            if (redraw) {
+                InvalidateRect(g_hCenterInfo, NULL, TRUE);
+                InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            }
+        } else if (g_PickA == 2) {
+            // zoom
+            redraw = NO_MOVE_QUEUED();
+            ox = g_MouseX;
+            g_MouseX = LOWORD(lParam);
+            if (g_LightStyle == 3) {
+                PlaceMatrix(&mat, (PLACE *)g_LightVec);
+                MatrixColumn0(&mat, &v);
+                g_LightVec[0] += FixedMul(v.x, (g_MouseX - ox) << 10);
+                g_LightVec[1] += FixedMul(v.y, (g_MouseX - ox) << 10);
+                g_LightVec[2] += FixedMul(v.z, (g_MouseX - ox) << 10);
+            } else if (g_MouseX >= 2 && g_MouseX <= 0x400) {
+                zoom = (float)g_MouseX / (float)g_ZoomX * g_ZoomStart;
+                if (zoom >= 0.1)
+                    g_ViewZoom = zoom;
+            }
+            if (redraw) {
+                InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+                InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            }
+        } else if (g_PickA == 3) {
+            // move the center point in the plane of the view
+            redraw = NO_MOVE_QUEUED();
+            ox = g_MouseX;
+            oy = g_MouseY;
+            g_MouseX = LOWORD(lParam);
+            g_MouseY = HIWORD(lParam);
+            if (g_RenderMode && g_10fe1e8) {
+                if (g_LightStyle == 3) {
+                    PlaceMatrix(&mat, (PLACE *)g_LightVec);
+                    MatrixColumn1(&mat, &v);
+                    g_LightVec[0] -= FixedMul(v.x, (g_MouseX - ox) << 10);
+                    g_LightVec[1] -= FixedMul(v.y, (g_MouseX - ox) << 10);
+                    g_LightVec[2] -= FixedMul(v.z, (g_MouseX - ox) << 10);
+                    MatrixColumn2(&mat, &v);
+                    g_LightVec[0] -= FixedMul(v.x, (g_MouseY - oy) << 10);
+                    g_LightVec[1] -= FixedMul(v.y, (g_MouseY - oy) << 10);
+                    g_LightVec[2] -= FixedMul(v.z, (g_MouseY - oy) << 10);
+                } else {
+                    g_Center[0] += (float)(-(sin(g_ViewPitch) * cos(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                           + sin(g_ViewYaw) * ((g_MouseX - ox) * 0.2 / g_ViewZoom));
+                    g_Center[1] -= (float)(-(sin(g_ViewPitch) * sin(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                           + cos(g_ViewYaw) * ((ox - g_MouseX) * 0.2 / g_ViewZoom));
+                    g_Center[2] += (float)(cos(g_ViewPitch) * ((g_MouseY - oy) * 0.2 / g_ViewZoom));
+                }
+            } else {
+                switch (g_ViewMode) {
+                case 0:
+                    g_Center[0] += (float)((ox - g_MouseX) * 0.2 / g_ViewZoom);
+                    g_Center[1] += (float)((g_MouseY - oy) * 0.2 / g_ViewZoom);
+                    break;
+                case 1:
+                    g_Center[0] += (float)((ox - g_MouseX) * 0.2 / g_ViewZoom);
+                    g_Center[2] += (float)((g_MouseY - oy) * 0.2 / g_ViewZoom);
+                    break;
+                case 2:
+                    g_Center[1] += (float)((ox - g_MouseX) * 0.2 / g_ViewZoom);
+                    g_Center[2] += (float)((g_MouseY - oy) * 0.2 / g_ViewZoom);
+                    break;
+                case 4:
+                    g_Center[0] += (float)(-(sin(g_ViewPitch) * cos(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                           + sin(g_ViewYaw) * ((g_MouseX - ox) * 0.2 / g_ViewZoom));
+                    g_Center[1] += (float)(-(sin(g_ViewPitch) * sin(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                           + cos(g_ViewYaw) * ((ox - g_MouseX) * 0.2 / g_ViewZoom));
+                    g_Center[2] += (float)(cos(g_ViewPitch) * ((g_MouseY - oy) * 0.2 / g_ViewZoom));
+                    break;
+                }
+            }
+            if (redraw) {
+                InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+                InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            }
+        } else if (g_PickA == 4) {
+            // move the center point along the axis of the view
+            redraw = NO_MOVE_QUEUED();
+            oy = g_MouseY;
+            ox = g_MouseX;
+            g_MouseY = HIWORD(lParam);
+            g_MouseX = LOWORD(lParam);
+            if (g_RenderMode && g_10fe1e8) {
+                g_Center[2] -= (float)(-(sin(g_ViewPitch) * cos(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                       + sin(g_ViewYaw) * ((g_MouseX - ox) * 0.2 / g_ViewZoom));
+                g_Center[1] -= (float)(-(sin(g_ViewPitch) * sin(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                       + cos(g_ViewYaw) * ((ox - g_MouseX) * 0.2 / g_ViewZoom));
+                g_Center[0] += (float)(cos(g_ViewPitch) * ((g_MouseY - oy) * 0.2 / g_ViewZoom));
+            } else if (g_ViewMode == 4) {
+                g_Center[2] += (float)(-(sin(g_ViewPitch) * cos(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                       + sin(g_ViewYaw) * ((g_MouseX - ox) * 0.2 / g_ViewZoom));
+                g_Center[1] += (float)(-(sin(g_ViewPitch) * sin(g_ViewYaw)) * ((g_MouseY - oy) * 0.2 / g_ViewZoom)
+                                       + cos(g_ViewYaw) * ((ox - g_MouseX) * 0.2 / g_ViewZoom));
+                g_Center[0] += (float)(cos(g_ViewPitch) * ((g_MouseY - oy) * 0.2 / g_ViewZoom));
+            }
+            if (redraw) {
+                InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+                InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            }
+        } else if (!g_PickB && !g_PickA) {
+            hdc = GetDC(hwnd);
+            DrawCoords(hwnd, hdc, LOWORD(lParam), HIWORD(lParam));
+            ReleaseDC(hwnd, hdc);
+        }
+    } else if (msg == WM_LBUTTONUP || msg == WM_RBUTTONUP || msg == WM_MBUTTONUP) {
+        if (g_PickA) {
+            g_PickA = 0;
+            if (!g_RenderMode)
+                InvalidateRect(hwnd, NULL, TRUE);
+            ReleaseCapture();
+        }
+    }
+}
+
+#pragma optimize("", on)
 
 // 0x413970
 HWND CreateCenterInfo(int left, int top, int right, int bottom)

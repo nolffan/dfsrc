@@ -715,17 +715,16 @@ int GFont_Delete(GFont *f)
 }
 
 // 0x47ed50
-// dfbhd.exe 0x5af0b0
-int GFont_Draw(GFont *f, float x, float y, DWORD color, const unsigned char *text,
-                float sx, float sy, DWORD flags)
+// As dfbhd.exe 0x5af0b0 (GFont_Draw), but with no scale: it is 1.
+extern "C" int GFont_DrawText(GFont *f, float x, float y, DWORD color, const unsigned char *text,
+                              DWORD flags)
 {
-    return f->Draw(x, y, color, text, sx, sy, flags, 0.5f, 0);
+    return f->Draw(x, y, color, text, 1.0f, 1.0f, flags, 0.5f, 0);
 }
 
-// 0x47ed30
-// dfbhd.exe 0x5af0f0
-int GFont_Measure(GFont *f, const unsigned char *text, int *size,
-                      GTEXTSTATE *state)
+// 0x47ed30: makes the font from the Windows font name (GFont::Create).
+// dfbhd.exe 0x5af0f0 is GFont_Measure at this place.
+extern "C" int GFont_Create(GFont *f, const char *name, int height, DWORD flags)
 {
-    return f->GetTextSize(text, size, state);
+    return f->Create(name, height, flags);
 }

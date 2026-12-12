@@ -1,7 +1,7 @@
 // oedrender.cpp -- the object editor: the rendered view. The editor
 // writes the models to temprend.3di and loads that file with the 3D
 // code of the game.
-// Reconstructed for dfsrc from df4oed.exe (0x412650..). The name of the
+// Reconstructed for dfsrc from df4oed.exe (0x4120c0..). The name of the
 // file is ours.
 
 #include <stdio.h>
@@ -26,14 +26,132 @@ void RenderFree3di(void);                       // 0x439b80
 void RenderShutdown(void);                      // 0x439ae0
 void RenderSetup(void);                         // 0x4122a0
 void RenderFreeFont(void *font);                // 0x47ed10
+void RenderLoadGrm(const char *name);           // 0x411c20 (empty)
+class GTexture;
+class GMaterial;
+GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
+                            int unused, DWORD flags);               // 0x47bb60 (glib.cpp)
+GMaterial *Ghw_CreateMaterial(GTexture *t, DWORD blend);            // 0x47bc30 (glib.cpp)
+GMaterial *Ghw_CreateMaterial2(GTexture *t, GTexture *t2, int a, int b); // 0x47bcc0 (glib.cpp)
+extern "C" void *GFont_New(void);                                  // 0x47dc30 (gfont.cpp)
+extern "C" int GFont_Create(void *f, const char *name, int height, DWORD flags); // 0x47ed30
+extern "C" int GFont_DrawText(void *f, float x, float y, DWORD color, const unsigned char *text,
+                              DWORD flags);                          // 0x47ed50
 
 // The bits of the threshold of a model (the retail code copies them as an
 // integer).
 #define THRESHOLD_BITS(n) (*(DWORD *)&g_Models[n].threshold)
 
+GMaterial *g_RenderFloorMat1;                   // 0x4de400, the chequered floor
 void *g_RenderObj;                              // 0x4de408
 void *g_RenderFont;                             // 0x4de40c
+GMaterial *g_RenderMat;                         // 0x4de410
 char g_Render3diName[256];                      // 0x4de418
+GMaterial *g_RenderFloorMat;                    // 0x4de518, the two floors
+
+// 0x4120c0: draws text at x, y in the font of the view, with a shadow.
+void RenderText(int x, int y, const char *text)
+{
+    if (g_RenderFont) {
+        GFont_DrawText(g_RenderFont, (float)x + 1.0f, (float)y + 1.0f, 0xff000000,
+                   (const unsigned char *)text, 0);
+        GFont_DrawText(g_RenderFont, (float)x, (float)y, 0xff7f7f00, (const unsigned char *)text, 0);
+    }
+}
+
+// 0x412140: as RenderText, with the flag 2 of the font (aligned to the
+// right).
+void RenderTextRight(int x, int y, const char *text)
+{
+    if (g_RenderFont) {
+        GFont_DrawText(g_RenderFont, (float)x + 1.0f, (float)y + 1.0f, 0xff000000,
+                   (const unsigned char *)text, 2);
+        GFont_DrawText(g_RenderFont, (float)x, (float)y, 0xff7f7f00, (const unsigned char *)text, 2);
+    }
+}
+
+// 0x4121c0: one pass of a 3x3 filter on the square map src
+// ((mask + 1) * (mask + 1), the rows 1 << shift apart) to dst. The map
+// wraps at the edges.
+void SmoothNoise(DWORD *dst, DWORD *src, unsigned mask, int shift)
+{
+    unsigned x, y, y0, yp, ym;
+    int a, b, c;
+    int n = 0;
+
+    for (y = 0; y <= mask; y++) {
+        y0 = y & mask;
+        ym = (y - 1) & mask;
+        yp = (y + 1) & mask;
+        for (x = 0; x <= mask; x++) {
+            a = ((x - 1) & mask) << shift;
+            b = (x & mask) << shift;
+            c = ((x + 1) & mask) << shift;
+            dst[n++] = ((src[yp + a] + src[a + ym] + src[yp + c] + src[c + ym]) * 3
+                        + (src[a + y0] + src[y0 + b] + src[yp + b] + src[b + ym] + src[y0 + c]) * 4) >> 5;
+        }
+    }
+}
+
+#define NOISE(x, y) ((int)noise[((x) & 0x1ff) * 512 + ((y) & 0x1ff)] - 0x200)
+
+// 0x4122a0: makes the font and the materials of the view: the
+// chequered floor and the floor of noise (five octaves of a smoothed
+// random map).
+void RenderSetup(void)
+{
+    DWORD *pic, *rnd, *noise;
+    GTexture *floor, *floor2;
+    int x, y, v, n;
+
+    g_RenderFont = GFont_New();
+    GFont_Create(g_RenderFont, "Arial", 16, 0);
+    g_RenderMat = Ghw_CreateMaterial(0, 0x600);
+    pic = (DWORD *)malloc(0x40000);
+    n = 0;
+    for (y = 0; y < 256; y++) {
+        for (x = 0; x < 256; x++)
+            pic[n++] = ((x ^ y) & 8) ? 0x08908078 : 0x80485060;
+    }
+    floor = Ghw_CreateTexture("cadwin_floor", pic, 256, 256, 0, 3);
+    rnd = (DWORD *)malloc(0x100000);
+    noise = (DWORD *)malloc(0x100000);
+    n = 0;
+    for (y = 0; y < 512; y++) {
+        for (x = 0; x < 512; x++)
+            rnd[n++] = rand() & 0x3ff;
+    }
+    SmoothNoise(noise, rnd, 0x1ff, 9);
+    SmoothNoise(rnd, noise, 0x1ff, 9);
+    SmoothNoise(noise, rnd, 0x1ff, 9);
+    SmoothNoise(rnd, noise, 0x1ff, 9);
+    SmoothNoise(noise, rnd, 0x1ff, 9);
+    SmoothNoise(rnd, noise, 0x1ff, 9);
+    SmoothNoise(noise, rnd, 0x1ff, 9);
+    SmoothNoise(rnd, noise, 0x1ff, 9);
+    SmoothNoise(noise, rnd, 0x1ff, 9);
+    n = 0;
+    for (y = 0; y < 256; y++) {
+        for (x = 0; x < 256; x++) {
+            v = 0x140 - ((abs(NOISE(x, y)) >> 1) + abs(NOISE(x / 2, y / 2)) + (abs(NOISE(x * 2, y * 2)) >> 2)
+                         + (abs(NOISE(x * 4, y * 4)) >> 3) + (abs(NOISE(x * 8, y * 8)) >> 4)) * 3;
+            if (v > 0xf0)
+                v = 0xf0;
+            else if (v < 0x60)
+                v = 0x60;
+            v = 0xff - v;
+            pic[n++] = ((v >> 5) + 0xf8) * 0x10101 + (v << 24);
+        }
+    }
+    floor2 = Ghw_CreateTexture("cadwin_floor2", pic, 256, 256, 1, 0x100000);
+    g_RenderFloorMat = Ghw_CreateMaterial2(floor, floor2, 0x65b, 0);
+    g_RenderFloorMat1 = Ghw_CreateMaterial(floor, 0x608);
+    free(noise);
+    free(rnd);
+    free(pic);
+    RenderHookA();
+    RenderLoadGrm("C:\\Nc\\Grimace\\Delta01.grm");
+}
 
 // 0x412650
 void RenderFreeHooks(void)

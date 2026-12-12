@@ -68,6 +68,8 @@ void OrthoMatrix(MATRIX *m);
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);
 void MatrixColumn0(MATRIX *m, VECTOR *v);
+void MatrixColumn2(MATRIX *m, VECTOR *v);
+void MatrixColumn1(MATRIX *m, VECTOR *v);
 void RotateMatrix(MATRIX *m, int x, int y, int z);
 void PointAhead(VECTOR *out, PLACE *place, int dist);
 void QuatToMatrix3(float *q, MATRIX3F *m);
@@ -545,6 +547,22 @@ void MatrixColumn0(MATRIX *m, VECTOR *v)
     v->x = m->m[0] >> 6;
     v->y = m->m[4] >> 6;
     v->z = m->m[8] >> 6;
+}
+
+// 0x41f180: the third column of a matrix as a 16.16 vector.
+void MatrixColumn2(MATRIX *m, VECTOR *v)
+{
+    v->x = m->m[2] >> 6;
+    v->y = m->m[6] >> 6;
+    v->z = m->m[10] >> 6;
+}
+
+// 0x41f1b0: the second column of a matrix as a 16.16 vector.
+void MatrixColumn1(MATRIX *m, VECTOR *v)
+{
+    v->x = m->m[1] >> 6;
+    v->y = m->m[5] >> 6;
+    v->z = m->m[9] >> 6;
 }
 
 // A quaternion (x, y, z, w).
