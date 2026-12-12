@@ -456,9 +456,12 @@ draw between two frames of the game (an open item, below).
   * Each button and each trigger has the name of a command of the game
     (the field `name` of `g_KeyCmdDefs`, for example `attack_1`). A
     press of the button is a press of the key that the pilot has for
-    that command (`key_Down`, `key_Up`, as `WM_KEYDOWN` and `WM_KEYUP`).
-    Thus a change of the keys in Remap also changes the pad. A command
-    that has no key, but has a mouse button, gets that mouse button.
+    that command: `xinput.c` posts `WM_KEYDOWN` and `WM_KEYUP` to the
+    window, thus the game sees a real key (the hook of the menus,
+    `key_Down`, `key_Up`). A call of `key_Down` only is not sufficient:
+    the pages of the menus did not see it. Thus a change of the keys in
+    Remap also changes the pad. A command that has no key, but has a
+    mouse button, gets that mouse button (a posted message too).
   * The left stick is the four keys of the movement (forward, back,
     strafe left, strafe right), when it is pushed more than 40 % past
     its dead zone. The game has no analog movement for a soldier.
@@ -598,8 +601,11 @@ boat and does not move. The AI fights on its own.
 * **The pad in the menus** (`MenuCursorSpeed=200`, `FrameLimit=144`: 143
   to 145 drawn frames each second): the left stick takes the cursor to
   OPTIONS of the main menu (the text becomes orange), and A opens the
-  page Options. B (Escape) does not close the page Options; the keyboard
-  Escape does not close it too.
+  page Options; in a second run the stick stopped on PLAYER INFO, A
+  opened Player Info, and B (Escape) went back to the main menu.
+* **The pad in a mission, after the change to posted keys:** the right
+  trigger fires (30/270 to 27/270), X reloads (30/267), Start shows "End
+  Mission? (Y/N/R)", B crouches (the figure of the stance changes).
 
 ### Open items
 

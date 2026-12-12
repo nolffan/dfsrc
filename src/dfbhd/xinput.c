@@ -9,7 +9,8 @@
  *   - The buttons and the triggers are commands of the game, by the name
  *     of the command (g_KeyCmdDefs, the "name" field: "attack_1",
  *     "move_jump", ...). A press of the button is a press of the key that
- *     the pilot has for that command (key_Down, key_Up: as WM_KEYDOWN).
+ *     the pilot has for that command (WM_KEYDOWN and WM_KEYUP to the
+ *     window, as a real key).
  *     Thus Remap changes the keys, and the pad follows. A command without
  *     a key, but with a mouse button, gets the mouse button.
  *   - The left stick is the four keys of the movement (forward, back,
@@ -301,10 +302,22 @@ static int FindCmd(const char *name)
     return -1;
 }
 
+/* A key of the keyboard, as Windows gives it: WM_KEYDOWN or WM_KEYUP to
+ * the window. Thus the hook of the menus, the procedure of the window
+ * (key_Down, key_Up) and TranslateMessage see it as a real key. */
+static void PostKey(int vk, int down)
+{
+    LPARAM lp = 1 | (MapVirtualKey(vk, 0) << 16);
+
+    if (!down)
+        lp |= 0xc0000000;
+    PostMessage(g_Sys.hWnd, down ? WM_KEYDOWN : WM_KEYUP, vk, lp);
+}
+
 static void MouseButton(int mask, int down)
 {
     UINT msg;
-    POINT p;
+    WPARAM w;
 
     switch (mask) {
     case 1: msg = down ? WM_LBUTTONDOWN : WM_LBUTTONUP; break;
@@ -312,13 +325,12 @@ static void MouseButton(int mask, int down)
     case 0x10: msg = down ? WM_MBUTTONDOWN : WM_MBUTTONUP; break;
     default: return;
     }
+    w = g_Mouse.buttons;
     if (down)
-        g_Mouse.buttons |= mask;
+        w |= mask;
     else
-        g_Mouse.buttons &= ~mask;
-    p.x = g_Mouse.x;
-    p.y = g_Mouse.y;
-    mouse_Event(g_Mouse.buttons, MAKELPARAM(p.x, p.y), msg, 0);
+        w &= ~mask;
+    PostMessage(g_Sys.hWnd, msg, w, MAKELPARAM(g_Mouse.x, g_Mouse.y));
 }
 
 /* The press (or the release) of the input i: the key of its command. */
@@ -333,7 +345,7 @@ static void Press(int i, int down)
         k = g_KeyCmdDefs[c].key & 0xff;
         if (k) {
             s_Key[i] = k;
-            key_Down(k, 1);
+            PostKey(k, 1);
         } else if (g_KeyCmdDefs[c].key2 & 0x13) {
             k = g_KeyCmdDefs[c].key2 & 1 ? 1 : g_KeyCmdDefs[c].key2 & 2 ? 2 : 0x10;
             s_Key[i] = -k;
@@ -344,7 +356,7 @@ static void Press(int i, int down)
     k = s_Key[i];
     s_Key[i] = 0;
     if (k > 0)
-        key_Up(k, 0xc0000001);
+        PostKey(k, 0);
     else if (k < 0)
         MouseButton(-k, 0);
 }
@@ -363,9 +375,9 @@ static void ReleaseAll(void)
 static void MenuKey(int *was, int now, int vk)
 {
     if (now && !*was)
-        key_Down(vk, 1);
+        PostKey(vk, 1);
     else if (!now && *was)
-        key_Up(vk, 0xc0000001);
+        PostKey(vk, 0);
     *was = now;
 }
 
