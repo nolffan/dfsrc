@@ -14,6 +14,9 @@
 # assets.cd, the drive's letter, from the retail installer), Single Player
 # and Multiplayer stay grey in the main menu.
 #
+# A public archive (a release): run ./linux-install.sh first, which copies
+# the game's data from your discs into this directory (INSTALL.md).
+#
 # Environment:
 #   WINEPREFIX   the Wine prefix to use (default: $HOME/.wine-dfbhd, made
 #                on the first run, so your own prefix is left alone)
@@ -32,7 +35,13 @@ WINEDEBUG="${WINEDEBUG:-fixme-all}"
 export WINEPREFIX WINEDEBUG
 WINE="${WINE:-wine}"
 command -v "$WINE" >/dev/null 2>&1 || { echo "linux-run.sh: '$WINE' not found -- install Wine (32-bit support needed)" >&2; exit 1; }
-[ -f resource.pff ] || { echo "linux-run.sh: the game's data is not here (resource.pff)" >&2; exit 1; }
+# a game directory built without the retail game (NODISCS=1) does not play
+if [ -f NOT-PLAYABLE.txt ]; then cat NOT-PLAYABLE.txt >&2; exit 1; fi
+if [ ! -f resource.pff ]; then
+    echo "linux-run.sh: the game's data is not here (resource.pff)." >&2
+    [ -f linux-install.sh ] && echo "  Copy it from your discs first: ./linux-install.sh --help" >&2
+    exit 1
+fi
 
 # The modern build (build/variant.sh sets this when it installs the script).
 MODERN=
