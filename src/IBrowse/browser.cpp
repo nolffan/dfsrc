@@ -31,9 +31,9 @@ int CBrowser::GetTitle(char *buf, unsigned *size)
 }
 
 /* 0x10001070 */
-int CBrowser::Invalidate(int all)
+int CBrowser::Invalidate(RECT *rc)
 {
-    return m_view.Invalidate(all);
+    return m_view.Invalidate(rc);
 }
 
 /* 0x10001080 */
@@ -107,7 +107,7 @@ int CBrowser::GetCookieValue(char *name, char *buf, int size)
 }
 
 /* 0x10001210 */
-int CBrowser::GetMetaValue(char *name, char *buf, int size)
+int CBrowser::GetMetaValue(char *name, char *buf, int *size)
 {
     return m_view.GetMetaValue(name, buf, size);
 }

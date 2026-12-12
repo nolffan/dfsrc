@@ -211,11 +211,11 @@ IBEXPORT void ibrowse_OpenURL(const char *url)
 }
 
 /* 0x100160d0 */
-IBEXPORT int ibrowse_Invalidate2(int all)
+IBEXPORT int ibrowse_Invalidate2(RECT *rc)
 {
     if (!g_Browser)
         return E_FAIL;
-    return g_Browser->Invalidate(all);
+    return g_Browser->Invalidate(rc);
 }
 
 /* 0x100160f0 */
@@ -292,7 +292,7 @@ IBEXPORT int ibrowse_GetCookieBufferData(char *name, char *buf, int size)
 IBEXPORT void ibrowse_GetMetaValue(char *name, char *buf, int size)
 {
     if (g_Browser)
-        g_Browser->GetMetaValue(name, buf, size);
+        g_Browser->GetMetaValue(name, buf, &size);
 }
 
 /* 0x10016260 */

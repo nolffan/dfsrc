@@ -918,6 +918,26 @@ Sources: `src/IBrowse/`.
   content, the function gives a buffer that it did not initialize.
 * `CIbLayout::Layout` (0x1000c9e0): for `<img>`, a HEIGHT in percent
   stops the read of WIDTH, and a WIDTH in percent clears the HEIGHT.
+* `CHtmlView::SetCharset` (0x100050e0): the function compares the
+  charset with the three UTF-8 names, but it does not use the results.
+  The charset of the page thus has no effect.
+* `CHtmlView::Render` (0x10005180): for an element of type 7, the
+  function calls `CIbObject::Draw` with the pixels and the surface in
+  the wrong order.
+* `CHtmlView::SetBackground` (0x10005830): when `ibfetch_Get` fails, the
+  function does not free its copy of the URL.
+* `CHtmlView::GetMetaValue` (0x10005940): the function does not examine
+  the size of the buffer before it copies the value. Thus a long value
+  writes past the end of the buffer. Without a buffer, the function
+  writes the length through `size`, but the export
+  `ibrowse_GetMetaValue` (0x10016240) gives the address of its own
+  argument. The caller thus cannot get the length.
+* `CHtmlView::AddFrame` (0x10006e50): for a frameset of columns
+  (`COLS`), the function does not set the rectangle of the new frame.
+  The frame gets the values that are on the stack.
+* `CHtmlView::Command` (0x10006f90), the submit of a form: when the page
+  has no form with the name, the function gives a return value that it
+  did not set.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

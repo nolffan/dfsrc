@@ -618,7 +618,7 @@ int ibtag_Form(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open)
         }
         if ((s = ib_GetAttr("METHOD", t)) != 0 && !ib_StrCmp(s, "GET"))
             f.get = 1;
-        doc->m_view->AddForm(&f);
+        doc->m_view->AddFormDef(&f);
         if (f.name) {
             delete f.name;
             f.name = 0;
@@ -1507,7 +1507,7 @@ int CIbLayout::Empty()
     return 0;
 }
 
-extern "C" int ibrowse_Invalidate2(int all);                     /* 0x100160d0 */
+extern "C" int ibrowse_Invalidate2(void *rc);                     /* 0x100160d0 */
 int ibtag_Tr(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open);  /* 0x10009260 */
 int ibtag_Td(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open);  /* 0x10009290 */
 

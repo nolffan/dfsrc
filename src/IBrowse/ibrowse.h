@@ -240,105 +240,7 @@ typedef struct IBFRAMESET
     unsigned long border;   /* BORDERCOLOR */
 } IBFRAMESET;
 
-/* The page: its document, its layout and its drawing (CBrowser + 0x10). */
-class CHtmlView
-{
-public:
-    CHtmlView();                                                /* 0x100065c0 */
-    ~CHtmlView();                                               /* 0x10005b60 */
-    void SetViewport(int x, int y, int w, int h);               /* 0x10004df0 */
-    int OnKey(int key, int type);                               /* 0x10004a10 */
-    int SetLocation(const char *url);                           /* 0x10004fb0 */
-    const char *GetTitle();                                     /* 0x10005030 */
-    int Render(IBSURFACE *s, void *pixels, RECT *rc);           /* 0x10005180 */
-    int GetInvalidRect(RECT *rc, int flags);                    /* 0x10005660 */
-    int Invalidate(int all);                                    /* 0x10005770 */
-    int GetCookieValue(char *name, char *buf, int size);        /* 0x10005900 */
-    int GetMetaValue(char *name, char *buf, int size);          /* 0x10005940 */
-    int GetCookieBuffer(char *name, char *buf, int *size);      /* 0x100059f0 */
-    void Reset();                                               /* 0x10005a20 */
-    void Stop();                                                /* 0x10005e80 */
-    int Open(const char *url);                                  /* 0x100066f0 */
-    int OnMouse(int x, int y, int type);                        /* 0x10006940 */
-    void OnScroll(int done, int pos);                           /* 0x10004e30 */
-    void SetFocus(class CIbControl *c);                         /* 0x10004d90 */
-    void KillFocus();                                           /* 0x10004dc0 */
-    void SetEdit(class CIbControl *c);                          /* 0x10004dd0 */
-    void Command(const char *cmd);                              /* 0x10006f90 */
-    const char *GetBase();                                      /* 0x10005020 */
-    void SetTitle(const char *title);                           /* 0x10005040 */
-    const char *GetURL();                                       /* 0x100050c0 */
-    void SetBackground(const char *url, int fixed);             /* 0x10005830 */
-    void SetBusy(int busy);                                     /* 0x10004e80 */
-    int UpdateScrollBars();                                     /* 0x10004eb0 */
-    int GetScrolling();                                         /* 0x10004fa0 */
-    void SetFrameset(IBFRAMESET *fs);                           /* 0x100057f0 */
-    void SetCharset(const char *charset);                       /* 0x100050e0 */
-    void AddMeta(const char *name, const char *content);        /* 0x10005de0 */
-    void Refresh(long seconds, const char *url);                /* 0x100078e0 */
-    void AddForm(IBFORMDEF *f);                                 /* 0x10005c90 */
-    void AddFrame(IBFRAMEDEF *f);                               /* 0x10006e50 */
-
-    char m_body[0x1328];
-};
-
-/* An object that takes the mouse or the keys instead of the page. */
-class IBInputHook
-{
-public:
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual void f4();
-    virtual int OnMouse(int x, int y, int type);
-    virtual int OnKey(int key, int type);
-};
-
-/* The browser: the history, the page, the surface and the input thread.
- * 0x1398 bytes (ibrowse.cpp's g_Browser). */
-class CBrowser
-{
-public:
-    IBStack<char *> m_history;          /* the addresses, the current last */
-    CHtmlView m_view;
-    int m_width;
-    int m_height;
-    IBSURFACE m_surf;
-    unsigned long *m_buffer;            /* 32-bit pixels for an 8-bit surface */
-    IBInputHook *m_mouseHook;
-    IBInputHook *m_keyHook;
-    HANDLE m_thread;
-    IBQueue<IBEVENT> m_events;
-    HANDLE m_event;
-    int m_quit;
-    int m_unknown1394;
-
-    int GetTitle(char *buf, unsigned *size);                    /* 0x10001000 */
-    int Invalidate(int all);                                    /* 0x10001070 */
-    int RenderRect(void *pixels, RECT *rc);                     /* 0x10001080 */
-    int GetInvalidRect(RECT *rc, int flags);                    /* 0x100010b0 */
-    int SetSize(int w, int h, IBSURFACE *s);                    /* 0x100010e0 */
-    int OnMouse(int x, int y, int type);                        /* 0x10001160 */
-    int OnKey(int key, int type);                               /* 0x100011a0 */
-    void SetMouseHook(IBInputHook *h);                          /* 0x100011e0 */
-    void SetKeyHook(IBInputHook *h);                            /* 0x100011f0 */
-    int GetCookieValue(char *name, char *buf, int size);        /* 0x10001200 */
-    int GetMetaValue(char *name, char *buf, int size);          /* 0x10001210 */
-    int GetCookieBuffer(char *name, char *buf, int *size);      /* 0x10001220 */
-    int Render(void *pixels, void *pal, int palsize);           /* 0x100013a0 */
-    void Clear();                                               /* 0x100014c0 */
-    void Stop();                                                /* 0x10001520 */
-    static unsigned __stdcall ThreadProc(void *p);              /* 0x10001580 */
-    CBrowser();                                                 /* 0x100018a0 */
-    ~CBrowser();                                                /* 0x10001980 */
-    int OpenURL(const char *url);                               /* 0x10001aa0 */
-    int PostMouse(int x, int y, int type);                      /* 0x10001b20 */
-    int PostKey(int key, int type);                             /* 0x10001b70 */
-    void Prev();                                                /* 0x10001bc0 */
-    void Next();                                                /* 0x10012710 (empty) */
-    void StopAndBack();                                         /* 0x10001c30 */
-};
+class CHtmlView;
 
 /* A growing array of structures (realloc), grown by m_grow (at least 5). */
 template <class T> class IBArray
@@ -1205,6 +1107,160 @@ public:
     void Reset();                                               /* 0x10003610 */
     CIbControl();                                               /* 0x10003660 */
     ~CIbControl();                                              /* 0x100037f0 */
+};
+
+/* The page: its document, its layout and its drawing (CBrowser + 0x10). */
+/* The RSA encryption of the form fields (ibcrypt.cpp). */
+class CIbRsa
+{
+public:
+    __int64 m_mod;
+    __int64 m_exp;
+
+    CIbRsa();                                                   /* 0x10016ba0 */
+    ~CIbRsa();
+    int Encrypt(const unsigned char *in, int len, unsigned *out, int outsize, int *outlen);
+    int ParseKey(const char *text, __int64 *exp, __int64 *mod, char *key, int keysize);
+    int EncryptText(int exp, int mod, const char *key, const char *text, char *out, int outsize);
+    int EncryptWithKey(const char *text, const char *keytext, char *out, int outsize);
+};
+
+/* a <meta> of the page */
+typedef struct IBMETA
+{
+    char *name;
+    char *content;
+} IBMETA;
+
+/* The page: its document, its layout and its drawing (CBrowser + 0x10,
+ * 0x1328 bytes). A frame of a frameset is a CHtmlView of its own. */
+class CHtmlView : public CIbLayout
+{
+public:
+    CHtmlView();                                                /* 0x100065c0 */
+    ~CHtmlView();                                               /* 0x10005b60 */
+    int OnKey(unsigned key, unsigned type);                     /* 0x10004a10 */
+    int KillFocusAll();                                         /* 0x10004d40 */
+    int SetFocus(CIbControl *c);                                /* 0x10004d90 */
+    void KillFocus();                                           /* 0x10004dc0 */
+    int SetEdit(CIbControl *c);                                 /* 0x10004dd0 */
+    void SetViewport(int x, int y, int w, int h);               /* 0x10004df0 */
+    void OnScroll(int done, int pos);                           /* 0x10004e30 */
+    void SetBusy(int busy);                                     /* 0x10004e80 */
+    int UpdateScrollBars();                                     /* 0x10004eb0 */
+    int GetScrolling();                                         /* 0x10004fa0 */
+    void SetLocation(const char *url);                          /* 0x10004fb0 */
+    const char *GetBase();                                      /* 0x10005020 */
+    const char *GetTitle();                                     /* 0x10005030 */
+    void SetTitle(const char *title);                           /* 0x10005040 */
+    const char *GetURL();                                       /* 0x100050c0 */
+    void SetCharset(const char *charset);                       /* 0x100050e0 */
+    static void OnBackground(long status, const char *url, void *ctx, char *data,
+                             unsigned len);                     /* 0x10005120 */
+    int Render(IBSURFACE *s, void *pixels, RECT *rc);           /* 0x10005180 */
+    int GetInvalidRect(RECT *rc, unsigned max);                 /* 0x10005660 */
+    int Invalidate(RECT *rc);                                   /* 0x10005770 */
+    int SetFrameset(IBFRAMESET *fs);                            /* 0x100057f0 */
+    int SetBackground(const char *url, int fixed);              /* 0x10005830 */
+    int GetCookieValue(char *name, char *buf, int size);        /* 0x10005900 */
+    int GetMetaValue(char *name, char *buf, int *size);         /* 0x10005940 */
+    int GetCookieBuffer(char *name, char *buf, int *size);      /* 0x100059f0 */
+    void Reset();                                               /* 0x10005a20 */
+    int AddFormDef(IBFORMDEF *f);                               /* 0x10005c90 */
+    void AddMeta(const char *name, const char *content);        /* 0x10005de0 */
+    void Stop();                                                /* 0x10005e80 */
+    static void OnLoad(long status, const char *url, void *ctx, char *data,
+                       unsigned len);                           /* 0x100060e0 */
+    long Open(const char *url);                                 /* 0x100066f0 */
+    long Post(const char *url, const char *data);               /* 0x10006810 */
+    int OnMouse(int x, int y, int type);                        /* 0x10006940 */
+    static void OnRefresh(IBTimer *t, int a, int b);            /* 0x10006e10 */
+    int AddFrame(IBFRAMEDEF *f);                                /* 0x10006e50 */
+    long Command(const char *cmd);                              /* 0x10006f90 */
+    void Refresh(long seconds, const char *url);                /* 0x100078e0 */
+
+    IBArrayM<CHtmlView *> m_frames;     /* +0xd8: the frames of a frameset */
+    RECT m_dirty[255];                  /* +0xe8: the parts to draw again */
+    unsigned m_ndirty;                  /* +0x10d8: 0xff for all of the page */
+    int m_unknown10dc;
+    CIbControl m_vscroll;               /* +0x10e0 */
+    CIbControl m_hscroll;               /* +0x1198 */
+    POINT m_scroll;                     /* +0x1250 */
+    RECT m_viewport;                    /* +0x1258 */
+    int m_hasFocus;                     /* +0x1268 */
+    CIbControl *m_focus;
+    int m_hasEdit;                      /* +0x1270 */
+    CIbControl *m_edit;
+    int m_busy;                         /* +0x1278 */
+    int m_scrolling;                    /* +0x127c: 0 no, 1 yes, 2 auto */
+    IBFRAMESET m_frameset;              /* +0x1280 */
+    IBArrayM<IBFORMDEF> m_forms;        /* +0x1298 */
+    char *m_base;                       /* +0x12a8 */
+    char *m_title;                      /* +0x12ac */
+    IBTimer m_refresh;                  /* +0x12b0: <meta http-equiv=refresh> */
+    int m_hasBg;                        /* +0x12bc */
+    int m_bgFixed;                      /* +0x12c0 */
+    CIbImage m_bg;                      /* +0x12c4 */
+    int m_opening;                      /* +0x1310 */
+    IBArrayM<IBMETA> m_meta;            /* +0x1314 */
+};
+
+/* An object that takes the mouse or the keys instead of the page. */
+class IBInputHook
+{
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual int OnMouse(int x, int y, int type);
+    virtual int OnKey(int key, int type);
+};
+
+/* The browser: the history, the page, the surface and the input thread.
+ * 0x1398 bytes (ibrowse.cpp's g_Browser). */
+class CBrowser
+{
+public:
+    IBStack<char *> m_history;          /* the addresses, the current last */
+    CHtmlView m_view;
+    int m_width;
+    int m_height;
+    IBSURFACE m_surf;
+    unsigned long *m_buffer;            /* 32-bit pixels for an 8-bit surface */
+    IBInputHook *m_mouseHook;
+    IBInputHook *m_keyHook;
+    HANDLE m_thread;
+    IBQueue<IBEVENT> m_events;
+    HANDLE m_event;
+    int m_quit;
+    int m_unknown1394;
+
+    int GetTitle(char *buf, unsigned *size);                    /* 0x10001000 */
+    int Invalidate(RECT *rc);                                   /* 0x10001070 */
+    int RenderRect(void *pixels, RECT *rc);                     /* 0x10001080 */
+    int GetInvalidRect(RECT *rc, int flags);                    /* 0x100010b0 */
+    int SetSize(int w, int h, IBSURFACE *s);                    /* 0x100010e0 */
+    int OnMouse(int x, int y, int type);                        /* 0x10001160 */
+    int OnKey(int key, int type);                               /* 0x100011a0 */
+    void SetMouseHook(IBInputHook *h);                          /* 0x100011e0 */
+    void SetKeyHook(IBInputHook *h);                            /* 0x100011f0 */
+    int GetCookieValue(char *name, char *buf, int size);        /* 0x10001200 */
+    int GetMetaValue(char *name, char *buf, int *size);         /* 0x10001210 */
+    int GetCookieBuffer(char *name, char *buf, int *size);      /* 0x10001220 */
+    int Render(void *pixels, void *pal, int palsize);           /* 0x100013a0 */
+    void Clear();                                               /* 0x100014c0 */
+    void Stop();                                                /* 0x10001520 */
+    static unsigned __stdcall ThreadProc(void *p);              /* 0x10001580 */
+    CBrowser();                                                 /* 0x100018a0 */
+    ~CBrowser();                                                /* 0x10001980 */
+    int OpenURL(const char *url);                               /* 0x10001aa0 */
+    int PostMouse(int x, int y, int type);                      /* 0x10001b20 */
+    int PostKey(int key, int type);                             /* 0x10001b70 */
+    void Prev();                                                /* 0x10001bc0 */
+    void Next();                                                /* 0x10012710 (empty) */
+    void StopAndBack();                                         /* 0x10001c30 */
 };
 
 /* the page plug-ins (ibdll.cpp) */
