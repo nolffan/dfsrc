@@ -1,0 +1,44 @@
+# The tour (docs/TOUR.md): "Jungle Airfield Takedown" (Team Sabre, jungle, dawn, fog), from the list INSTANT ACTION.
+# The pilot must be "Vendela" (build/cmp/unlock.py): then all missions are
+# in that list. The arrow under the list moves it by one line; the
+# mission is line 1 of the list (0 is the first). The player does not move,
+# then turns right one time (the last picture).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 175 180
+wait 5
+shot single
+click 378 667
+wait 1
+click 120 411
+wait 3
+shot mission
+click 940 738
+wait 5
+shot loadout
+click 511 660
+wait 10
+shot load1
+wait 20
+shot brief
+click 511 741
+wait 15
+shot game1
+wait 15
+shot game2
+wait 30
+shot game3
+move 300 0
+wait 10
+shot game4

@@ -87,6 +87,69 @@ def _addr_comments(top, cpp=False):
                         key = m.group(2) if cpp else "_" + m.group(2)
                         out[key] = int(m.group(1), 16)
     return out
+def _decorated_addrs(top, objdir):
+    """own_symbols from the source and our objects, by the decorated name:
+    each function of ours whose definition follows a comment that starts
+    with its shipped address (`// 0x401000` or `/* 0x401000`) is
+    placed there. The qualified name of the definition (`Class::Name`, a
+    constructor `Class::Class`, a destructor `Class::~Class`, or a plain
+    name) is paired with the symbols of the objects of the same name
+    (`?Name@Class@@...`, `??0Class@@...`, `??1Class@@...`, `?Name@@...`,
+    `_Name`), so that two classes' functions of one name do not take each
+    other's address. Overloads of one name pair in the order of the
+    definitions and of the symbols."""
+    import glob
+    import os
+    import re
+    import struct
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    pat = re.compile(r"(?://|/\*) (0x[0-9a-fA-F]{6,8})\b[^\n]*\n(?:(?://|/\*|\s*\*)[^\n]*\n)*"
+                     r"[^\n(;#]*?([\w]+(?:::~?\w+)?)\s*\(")
+    src = {}
+    for d, _sub, files in os.walk(os.path.join(root, top)):
+        for f in sorted(files):
+            if f.endswith((".c", ".cpp")):
+                with open(os.path.join(d, f), errors="replace") as fh:
+                    text = re.sub(r"__declspec\([^)]*\)", "", fh.read())
+                for m in pat.finditer(text):
+                    src.setdefault(m.group(2), []).append(int(m.group(1), 16))
+
+    def qual(sym):
+        m = re.match(r"^\?\?([01])(\w+)@@", sym)
+        if m:
+            return m.group(2) + "::" + ("~" if m.group(1) == "1" else "") + m.group(2)
+        m = re.match(r"^\?(\w+)@(\w+)@@", sym)
+        if m:
+            return m.group(2) + "::" + m.group(1)
+        m = re.match(r"^\?(\w+)@@", sym)
+        if m:
+            return m.group(1)
+        m = re.match(r"^_(\w+?)(?:@\d+)?$", sym)
+        return m.group(1) if m else None
+    out = {}
+    for obj in sorted(glob.glob(os.path.join(root, objdir, "*.obj"))):
+        d = open(obj, "rb").read()
+        symoff, nsym = struct.unpack_from("<II", d, 8)
+        strtab = symoff + nsym * 18
+        seen = {}
+        i = 0
+        while i < nsym:
+            e = d[symoff + i * 18:symoff + i * 18 + 18]
+            sec, typ, cls, naux = struct.unpack_from("<hHBB", e, 12)
+            if cls in (2, 3) and sec > 0 and typ == 0x20:
+                if e[:4] == b"\0\0\0\0":
+                    o = strtab + struct.unpack_from("<I", e, 4)[0]
+                    name = d[o:d.index(b"\0", o)].decode("latin-1")
+                else:
+                    name = e[:8].rstrip(b"\0").decode("latin-1")
+                q = qual(name)
+                if q is not None and q in src:
+                    k = seen.get(q, 0)
+                    seen[q] = k + 1
+                    addrs = src[q]
+                    out.setdefault(name, addrs[min(k, len(addrs) - 1)])
+            i += 1 + naux
+    return out
 OUT = "out/progress"            # each run's functions.csv and summary.json
 DATA = "progress"               # the recorded baseline and the evidence
 README = "progress/README.md"   # the progress table (ext/tools/ratchet.py)
@@ -215,8 +278,9 @@ TARGETS = [
          kind="image",
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
          built="src/built/Release/IBGL/IBGL.dll", optional=True,
-         # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
-         app=[(0x10001000, 0x100117ce)],
+         # the WS2_32.dll import thunks that xn calls (0x100117b0), then
+         # libcmt.lib (7.10) from toupper.obj (0x100117ce)
+         app=[(0x10001000, 0x100117b0)],
          own_symbols=_addr_comments("src/IBGL"),
          own_names=_addr_comments("src/IBGL", cpp=True)),
     dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
@@ -228,9 +292,10 @@ TARGETS = [
     dict(label="UPDATE.EXE", what="the online updater", kind="image",
          shipped=REFERENCE + "/UPDATE.EXE", stem="UPDATE",
          built="src/built/Release/UPDATE/UPDATE.EXE", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # free.obj (0x407f14)
-         app=[(0x00401000, 0x00407f14)]),
+         # libcmt.lib (7.10, standing in for 7.00) from free.obj
+         # (0x407f14); the WSOCK32 and LZ32 import thunks before it
+         # (0x407e90) are the link's
+         app=[(0x00401000, 0x00407e90)]),
     dict(label="REVUPDAT.EXE", what="the update helper", kind="image",
          shipped=REFERENCE + "/REVUPDAT.EXE", stem="REVUPDAT",
          built="src/built/Release/REVUPDAT/REVUPDAT.EXE", optional=True,
@@ -245,12 +310,28 @@ TARGETS = [
     # ---- the mod tools (the Team Sabre disc's MODTools folder) -----------
     dict(label="df4oed.exe", what="the object editor (mod tool)", kind="image",
          shipped=REFERENCE + "/df4oed.exe", stem="df4oed",
-         built="src/built/Release/df4oed/df4oed.exe", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # atof.obj (0x48837c)
-         app=[(0x00401000, 0x0048837c)],
-         middleware=[(0x0044bfc0, 0x0047b982 + D3DX_SIZE_INFLATE_FAST)],
-         third_party=["d3dx8.lib"]),
+         built="src/built/Release/df4oed-link/df4oed.exe", optional=True,
+         # build/oedlink.sh links the editor from the objects of its
+         # project (src/df4oed/df4oed.dsp), /OPT:REF as retail, with stubs
+         # for what is not written yet. Without that link, it is scored
+         # from the objects.
+         partial_objs=["src/built/Release/df4oed/*.obj"],
+         own_symbols=_decorated_addrs("src/df4oed", "src/built/Release/df4oed"),
+         # libcpmt.lib (msvc-7.00-9466) from 0x4881a0 (an incremental-link
+         # style `jmp` to newop.obj's operator new 0x4881a5, then
+         # std::exception's and std::_String_base's members and
+         # nomemory.obj), libcmt.lib from fpinit.obj (0x48832d) and
+         # atof.obj (0x48837c): ext/tools/libscan.py --min=4. The image's
+         # own code ends with pff.c's last function (0x488130..0x488193).
+         # The static initializers of the editor's own objects and their
+         # atexit destructors follow the runtime, from 0x49a490 to 0x49a850
+         # (the first one of libcpmt.lib).
+         app=[(0x00401000, 0x004881a0), (0x0049a490, 0x0049a850)],
+         # D3DX: d3dxmath.obj's WithinEpsilon (0x44bfc0) to the end of
+         # inflate_fast (0x47b6cd, 693 bytes, as in dfbhdmed.exe); GLib2
+         # follows at 0x47b990
+         middleware=[(0x0044bfc0, 0x0047b6cd + 693)],
+         third_party=["d3dx8.lib", "stubs.obj"]),
     dict(label="TrnGen.exe", what="the terrain generator (mod tool)", kind="image",
          shipped=REFERENCE + "/TrnGen.exe", stem="TrnGen",
          built="src/built/Release/TrnGen/TrnGen.exe", optional=True,

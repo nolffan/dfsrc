@@ -19,6 +19,10 @@ the retail address. Then it reports:
           that the compiler folded, `t[i - 1]`: that has an index register).
   MERGED  one retail address that two or more of our symbols reach. In
           retail it is one object (or one field); our source declares two.
+  SPLIT   one symbol of ours that reaches two or more retail objects (the
+          retail address minus our offset is not the same at each access).
+          In retail they are two globals; our source gives them one name,
+          thus a function reads the value of the other global.
   SPAN    an access with an index register, or an address that the code
           takes, of a symbol that is smaller in our link than the space to
           the next symbol of ours in retail. This is only a sign: the code
@@ -41,7 +45,7 @@ usage: dataextent.py --image=<retail exe> --ours=<our exe> --map=<our map>
 
 --known names a file of lines `KIND symbol [symbol...]  # reason`: the
 cases that are known and correct. With --check the exit status is 1 when a
-PAST, BEFORE or MERGED line is not in that file.
+PAST, BEFORE, MERGED or SPLIT line is not in that file.
 
 The pairs (our function at a retail address) are those of the scorer
 (pairs.csv). Where it pairs two functions with the same bytes the wrong
@@ -281,6 +285,14 @@ def main():
             offs = sorted({r[0] for r in before})
             out.append(("BEFORE", sym, "retail 0x%06x, offsets %s; e.g. %s" % (
                 rbase[sym], " ".join("-0x%x" % -x for x in offs[:8]), before[0][3])))
+    # one symbol of ours, two retail objects
+    for sym, rows in sorted(acc.items()):
+        bases = collections.OrderedDict()
+        for off, sv, kind, where, _b in rows:
+            bases.setdefault(sv - off, where)
+        if len(bases) > 1:
+            out.append(("SPLIT", sym, "retail %s" % "; ".join(
+                "0x%06x (%s)" % (b, w) for b, w in bases.items())))
     # one retail address, two symbols of ours (constant accesses only)
     by_addr = collections.defaultdict(dict)
     for sym, rows in acc.items():

@@ -31,13 +31,15 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/|UPDATE/|nlascexp/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
 # IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
 # cl 12.00.8799) are the projects of src/IBGL/IBGL.dsw
 proj=dfbhd; image=dfbhd.exe; mk=dfbhd; pdir=src/dfbhd; rev=; lc=
 case "$f" in
+  # df4oed/<file>: df4oed.exe, the object editor (cl 13.00)
+  *df4oed/*)   proj=df4oed; image=df4oed.exe; mk=df4oed; pdir=src/df4oed; rev=7.00 ;;
   *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe; mk=dfbhdmed; pdir=src/dfbhdmed ;;
   *IBGL/xn/*)  proj=xn; image=IBGL.dll; mk=IBGL; pdir=src/IBGL/xn; rev=8799 ;;
   *IBGL/*)     proj=IBGL; image=IBGL.dll; mk=IBGL; pdir=src/IBGL; rev=7.10 ;;
@@ -47,11 +49,21 @@ case "$f" in
   *IBrowse/zlib/*)   proj=zlib; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse/zlib ;;
   *IBrowse/*)  proj=IBrowse; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse; rev=7.10 ;;
   *dfbhdlc/*)  image=dfbhdlc.exe; lc=1 ;;
+  # UPDATE/<file> (UPDATE.EXE): its C++ files are cl 13.00, its C files
+  # cl 12.00.8168 (build/build.mk's UPDATE_VC6), novaftp.c cl 11.00,
+  # process.c cl 13.00
+  # nlascexp/<file> (nlascexp.dle, the 3ds Max 5.1 exporter): cl 12.00.8168
+  *nlascexp/*) proj=nlascexp; image=nlascexp.dle; mk=nlascexp; pdir=src/nlascexp; rev=8168 ;;
+  *UPDATE/process.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=7.00 ;;
+  *UPDATE/novaftp.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=5.00 ;;
+  *UPDATE/*.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=8168 ;;
+  *UPDATE/*)   proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=7.00 ;;
 esac
 # dfbhdlc/<file>: the file of dfbhd compiled /D DFSRC_LC, against dfbhdlc.exe
 # (the game without the in-game browser; its addresses are not the ones of
 # the comments, so the fndiff lines are left out)
 f=${f##*/}
+rev=${TRY_REV:-$rev}   # TRY_REV=<rev>: another toolchain, for a test
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
 out=out/try/$tag${lc:+-lc}
@@ -69,6 +81,8 @@ fl = m.group(1) if m else ""
 fl = re.sub(r"\s/(YX|Yu\S*|Yc\S*|Fp\S+|Fo\S+)", "", " " + fl).strip()
 print(fl)' "$rule")
 [ -z "$lc" ] || flags="$flags /D DFSRC_LC"
+# the flags pass through `bash -c` unquoted: keep the backslashes of paths
+flags=${flags//\\/\\\\}
 rm -f "$out/$base.obj"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home ${rev:+-e CL_REV=$rev} \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "

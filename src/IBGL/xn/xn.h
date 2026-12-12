@@ -275,26 +275,26 @@ struct XNHTTPPARAM {
 };
 
 typedef struct XNHTTPHEADER {
-    int version;                /* 0x00 */
-    int status;                 /* 0x04 */
-    int unused8;                /* 0x08 */
-    char *get;                  /* 0x0c: the status line */
-    char *date;                 /* 0x10 */
-    char *server;               /* 0x14 */
-    int mime;                   /* 0x18 */
-    char *lastModified;         /* 0x1c */
-    char *expires;              /* 0x20 */
-    char *etag;                 /* 0x24 */
-    char *link;                 /* 0x28 */
-    char *cacheControl;         /* 0x2c */
-    int contentLength;          /* 0x30 */
-    char *transferEncoding;     /* 0x34 */
-    char *connection;           /* 0x38 */
-    int acceptRanges;           /* 0x3c */
-    char *keepAlive;            /* 0x40 */
-    char *contentType;          /* 0x44 */
-    char *contentLocation;      /* 0x48 */
-    int type;                   /* 0x4c */
+    int flags;                  /* 0x00: 1 when the status line is read */
+    float version;              /* 0x04: "HTTP/1.0" gives 1.0 */
+    int status;                 /* 0x08: for example 200 */
+    char *statusText;           /* 0x0c: the rest of the status line */
+    char *date;                 /* 0x10: Date: */
+    char *server;               /* 0x14: Server: */
+    float mimeVersion;          /* 0x18: MIME-Version: */
+    char *location;             /* 0x1c: Content-Location: or Location: */
+    char *lastModified;         /* 0x20: Last-Modified: */
+    char *expires;              /* 0x24: Expires: */
+    char *link;                 /* 0x28: Link: */
+    char *etag;                 /* 0x2c: ETag: (without the quotes) */
+    int acceptRanges;           /* 0x30: Accept-Ranges: bytes */
+    char *cacheControl;         /* 0x34: Cache-Control: */
+    char *transferEncoding;     /* 0x38: Transfer-Encoding: */
+    int contentLength;          /* 0x3c: Content-Length: */
+    char *connection;           /* 0x40: Connection: */
+    char *keepAlive;            /* 0x44: Keep-Alive: */
+    char *contentType;          /* 0x48: Content-Type: */
+    int type;                   /* 0x4c: 1 text/html, 2 image/gif */
 } XNHTTPHEADER;
 
 struct XNHTTP {
@@ -317,8 +317,8 @@ struct XNHTTP {
     XNHTTPCALLBACK callback;    /* 0x038 */
     XNTCP *tcp;                 /* 0x03c */
     int state;                  /* 0x040: -1 failed, 5 done */
-    int unused44;               /* 0x044 */
-    int unused48;               /* 0x048 */
+    unsigned long start;        /* 0x044: GetTickCount() at the start */
+    unsigned long elapsed;      /* 0x048: the ms that the get took */
     char *buffer;               /* 0x04c */
     int bufferSize;             /* 0x050 */
     int length;                 /* 0x054 */
@@ -328,15 +328,16 @@ struct XNHTTP {
     XNHTTPHEADER hd;            /* 0x064 */
     char message[512];          /* 0x0b4 */
     XNCOOKIEJAR *cookies;       /* 0x2b4 */
-    int opt8;                   /* 0x2b8 */
-    int unused2bc;              /* 0x2bc */
-    int opt9;                   /* 0x2c0 */
+    XNLOG *log;                 /* 0x2b8: option 8 */
+    unsigned long cacheCount;   /* 0x2bc: the number of the last cache file */
+    int cache;                  /* 0x2c0: option 9: keep a copy in cache\ */
 };
 
 int xnhttp_ParseUrl(const char *url, char *site, char *file, char *param);
 int xnhttp_BuildRequest(XNHTTP *h, char *out, int size);
-int xnhttp_Send(const char *req, XNHTTP *h);
-int xnhttp_GetAsset(XNHTTP *h, char *buf, int size);
+int xnhttp_Send(XNHTTP *h, const char *req);
+int xnhttp_Receive(XNHTTP *h, char *buf, int size);
+void xnhttp_GetAsset(XNHTTP *h, char *buf, int size);
 void xnhttp_SetMessage(XNHTTP *h, const char *text);
 void xnhttp_SetProgress(XNHTTP *h);
 void xnhttp_SetHeaderDone(XNHTTP *h);

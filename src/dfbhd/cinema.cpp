@@ -379,8 +379,8 @@ void UpdateActors(void)
 
     g_CinemaTime++;
     for (i = 0; i < 3; i++) {
-        g_Unknownb5b8f0[i] = 0;
         g_Unknownb5b030[i] = 0;
+        g_Unknownb5b8f0[i] = 0;
     }
     g_Unknownb5b02c = 1;
     for (a = g_Actors; a; a = a->next) {
@@ -2074,7 +2074,13 @@ int g_CineH;                                                 // 0xb5a58c
 DWORD g_CineColor;                                           // 0xb5afcc, RGB
 char g_CineText[0x400];                                      // 0xb5a598, FILENAME, TTID
 extern char g_CinemaBackupDir[];                             // 0x71850c (actor.cpp's .bss)
-extern CINEFLAG g_EditorFlags[];                             // 0x623150 (actor.cpp's .data): Show_Ticks, Use_System_Events
+// The flags of EDITOR_FLAGS (retail has the table in the .data of
+// actor.cpp). Before, the link gave a stub of zeros: no flag was known.
+CINEFLAG g_EditorFlags[] = {                                 // 0x623150
+    { "Show_Ticks", 1 },
+    { "Use_System_Events", 2 },
+    { 0, 0xffffffff },
+};
 #define g_EditorFlagBits (*(int *)&g_Unknown71816c)          // 0x71816c
 extern "C" OBJECT *FindObjectById(int id);                   // 0x43c040 (savegame.cpp)
 

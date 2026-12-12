@@ -185,7 +185,7 @@ python3 build/dataextent.py --image=out/reference/dfbhd.exe \
 python3 - <<'PY' || rc=1
 import sys
 new = [l.rstrip() for l in open("out/progress/dataextent.txt")
-       if l.split(" ")[0] in ("PAST", "BEFORE", "MERGED") and not l.rstrip().endswith("(known)")]
+       if l.split(" ")[0] in ("PAST", "BEFORE", "MERGED", "SPLIT") and not l.rstrip().endswith("(known)")]
 span = sum(1 for l in open("out/progress/dataextent.txt") if l.startswith("SPAN"))
 for l in new:
     print("  NEW " + l)
@@ -195,6 +195,16 @@ if new:
     sys.exit(1)
 print("PASS: no access past the end of a global of ours, and no retail address with two of our globals, that progress/dataextent-known.txt does not list")
 PY
+# ... and two definitions in the source with one retail address
+# (build/addrdups.py): two objects in our link, one in retail
+echo
+echo "globals with one retail address (build/addrdups.py, src/dfbhd):"
+if python3 build/addrdups.py src/dfbhd; then
+    echo "PASS: no two definitions of globals with the same retail address"
+else
+    echo "FAIL: two definitions of globals with the same retail address: make one a macro to the other"
+    rc=1
+fi
 # ... and the operands of the NEAR functions (ext/tools/nearcheck.py): a
 # wrong field, constant, string or callee hides in the noise of a near
 # function (the scorer and fndiff blank them). A worklist, not a gate:

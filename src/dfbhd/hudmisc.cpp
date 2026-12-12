@@ -1831,6 +1831,14 @@ void SetHudValue(int i, int v)
         g_HudItemOn[j] = g_HudItemMask[j] & 1;
 }
 
+// The two lists of DrawFadeLines are the logs 2 and 3 of the text
+// (g_TextLogs, pilot.cpp: four logs of 0x1404 bytes, lines of 0x80
+// bytes): the line i of a list is the line i - 1 of the log. ShowText and
+// Report write the logs. Before, the lists were two arrays of their own
+// that nothing wrote, thus the messages of the game were not shown.
+extern "C" char g_TextLogs[];                                // 0x873800
+#define g_FadeLines1 ((FADELINE *)(g_TextLogs + 2 * 0x1404 - 0x80)) // 0x875f88
+#define g_FadeLines2 ((FADELINE *)(g_TextLogs + 3 * 0x1404 - 0x80)) // 0x87738c
 int g_FadeLines1X;                                           // 0xbf6a88
 int g_FadeLines1Y;                                           // 0xbf6a8c
 int g_FadeLines2X;                                           // 0xbf6a90
