@@ -338,7 +338,11 @@ int snd_Unknown56ba70(void *snd, char a, char b, char c, int d);   /* 0x56ba70 *
 int snd_Unknown56baa0(void *snd, char a, char b, char c, int d, int e); /* 0x56baa0 */
 int snd_Unknown56bad0(void *snd, char a, char b, char c, int d);   /* 0x56bad0 */
 void snd_SetVolume(unsigned int v);                                /* 0x56bb10 */
+#ifdef DFSRC_MODERN
+int snd_Unknown56bb30(void *snd);  /* 0x56bb30: the channels that play snd */
+#else
 int snd_Unknown56bb30(void);                                       /* 0x56bb30 */
+#endif
 void *wav_Data(void *snd);                                         /* 0x56bb50 */
 void *wav_Make(void *data, char *name);                            /* 0x56bb60 */
 int snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */

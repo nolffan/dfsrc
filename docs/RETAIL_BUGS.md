@@ -317,32 +317,43 @@ Sources: `src/dfbhd/`.
     the flags of the `dec` of the loop counter, not the sound of the
     channel (`mov` does not set the flags). Only `SoundDone` uses the
     result, and nothing calls `SoundDone` (`wav_Data` installs no
-    callback). The modern build keeps the value.
+    callback). Fixed in the modern build: `mixc_Count` (`mixc.c`) gives
+    the number of channels that play the sound (the current sound, the
+    loop sound or the queue), and `snd_Unknown56bb30` (`audiowav.c`)
+    takes the sound as its argument. `make mixtest` checks it.
   * `reverb_Load` (0x56bbd0, `reverb.c`) tests the file with
     `file_Exists`, which finds only a file in the directory of the game,
     not a file in a PFF. The retail `reverb.def` is in `localres.pff`,
     thus the mixer never reads it. It uses the settings in its code: they
-    have no send (the echo gets no input), thus the game has no echo. The
-    modern build keeps this, because the fix changes the sound of the
-    game.
+    have no send (the echo gets no input), thus the game has no echo.
+    Fixed in the modern build: `reverb_Load` (`reverb.c`) tests the file
+    with `file_ExistsEx`, which also looks in the PFF archives. The game
+    thus has the echo of the 4 settings of the file.
   * The parse of `reverb.def` (0x60ed3f) puts the two gains of the
     third line of a setting ("amplitude of echo 1") on the second tap
     (the delay of the fourth line), and the gains of the fifth line on
     the first tap. The comments of the file give the opposite. Because
-    the file is not read (above), this has no effect.
+    the file is not read (above), this has no effect. Fixed in the modern
+    build: `ReverbLoad` (`mixc.c`) puts the gains of the third line on
+    the first tap. `make mixtest` checks the echo of an impulse.
   * `mix_Mono` (0x605353) gives the first channel of the stereo IMA ADPCM
     blocks to the mixer channel 2 (pan 0xc0, right), and the second
     channel to the mixer channel 1 (pan 0x40, left). `mix_Stereo` gives
     the first channel (left) to the left. All the retail music banks are
-    8-bit stereo (`mix_Stereo`), thus this has no effect. The modern
-    build keeps it.
+    8-bit stereo (`mix_Stereo`), thus this has no effect. Fixed in the
+    modern build: `mixc_Mono` (`mixc.c`) gives the first channel to the
+    left. `make mixtest` checks it.
   * `mix_Load` (0x60561f), a 16-bit wave file: the 4 guard samples after
     the end are the samples 0, 1, 0, 1 (it copies the first dword two
     times), not 0, 1, 2, 3. A read of the guard occurs only in the mean
-    of the last output sample of a sound.
+    of the last output sample of a sound. Fixed in the modern build:
+    `mixc_Load` (`mixc.c`) copies the samples 0..3. `make mixtest`
+    checks it.
   * `mix_Load`, an IMA ADPCM file: when there is no memory for the
     decoded sound, it frees the file and returns 0. `wav_Load` (0x56b980)
-    then frees the file again.
+    then frees the file again. Fixed in the modern build: `mixc_Load`
+    (`mixc.c`) does not free the file; `wav_Load` frees it. `make
+    mixtest` checks it.
 * `TrimString` (0x543de0, `tiles.cpp`, the particle definition files)
   starts its loop of the trailing blanks at `end() - 1`. For an empty
   text (a value of only blanks) this is the address before NULL, and the

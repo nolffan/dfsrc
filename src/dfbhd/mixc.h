@@ -27,7 +27,7 @@ int mixc_Play(void *snd, int ch, long pitch, int pan, int vol, int word);    /* 
 int mixc_PlayLoop(void *snd, int ch, long pitch, int pan, int vol, int word); /* mix_605de3 */
 void mixc_Set(int ch, long pitch, int pan, int vol, int word);               /* mix_605e8e */
 void mixc_SetMusicVolume(int v);                        /* mix_60534d */
-int mixc_Count(void);                                   /* mix_5e50a3 */
+int mixc_Count(const void *snd);                        /* mix_5e50a3 */
 void mixc_Mono(const void *data, unsigned long count);  /* mix_Mono */
 void mixc_Stereo(const void *data, unsigned long bytes, unsigned long shifts); /* mix_Stereo */
 void mixc_Fill(short *out, int frames);                 /* mix_Fill */

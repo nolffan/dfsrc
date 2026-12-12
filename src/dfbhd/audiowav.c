@@ -215,12 +215,17 @@ ok:
 #endif
 }
 
-/* 0x56bb30 */
+/* 0x56bb30: SoundDone (snddone.c) calls it with the sound as an argument,
+ * for the number of channels that play the sound. Retail does not read
+ * the argument, and its mixer always gives 2 (docs/RETAIL_BUGS.md). The
+ * modern build gives the count. */
+#ifdef DFSRC_MODERN
+int snd_Unknown56bb30(void *snd)
+{
+    g_SndResult = mixc_Count(snd);
+#else
 int snd_Unknown56bb30(void)
 {
-#ifdef DFSRC_MODERN
-    g_SndResult = mixc_Count();
-#else
     __asm {
         pushad
         call mix_5e50a3
