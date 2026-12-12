@@ -6,3 +6,17 @@
 # seems to write g_SeedC's address. The callers (StartMission) and the
 # order of the source give the correct pairs (fixmath.cpp).
 MERGED ?g_SeedB@@3HA ?g_SeedC@@3HA
+#
+# SPLIT: one symbol of ours at two retail objects. These are correct:
+# the scorer pairs the functions with the same bytes the wrong way round
+# (SeedRandomB/SeedRandomD, RandomB/RandomC, LodValue1/LodValue2).
+SPLIT ?g_SeedB@@3HA
+SPLIT ?g_SeedC@@3HA
+SPLIT ?all@LodStorageStream@@2PAV1@A
+# Retail has one array of pairs (texture, material) at 0xd96810; our
+# source has two arrays. All accesses have constant offsets, thus each
+# name keeps its own value.
+SPLIT ?g_OceanMat@@3PAPAVGMaterial@@A
+SPLIT ?g_OceanTex@@3PAPAVGTexture@@A
+# ResetAINodes writes 0 to the three fields in the opposite order.
+SPLIT ?g_7f2e18@@3UZVECTOR@@A

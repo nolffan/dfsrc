@@ -1386,7 +1386,10 @@ void DrawCompassRose(int x1, int y1, int x2, int y2)
 #include "session.h"
 extern char g_HitSectors[2][12];                             // 0xbf6920 (hudmisc.cpp)
 extern int g_Frame;                                          // 0x9f374c
-GMaterial *g_HitMat;                                         // 0xbf6b84
+// The material of the marks of the hits is the one of dmgslice.tga
+// (retail reads 0xbf6b84, g_DamageTex.mat). Before, this was a separate
+// global that nothing set, thus the marks were never drawn.
+#define g_HitMat (g_DamageTex.mat)                           // 0xbf6b84
 int g_HitBox[4];                                             // 0xbf6978: x1, x2, y1, y2
 
 // 0x5035f0: the marks of the hits in the 12 sectors around the box of the

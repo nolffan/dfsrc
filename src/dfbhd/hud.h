@@ -28,8 +28,9 @@ struct FADELINE {
     unsigned long color;                        // +0x78
     int time;                                   // +0x7c, frames to show
 };
-extern FADELINE g_FadeLines1[4];                             // 0x875f88, the lines 1..3 (overlay.cpp)
-extern FADELINE g_FadeLines2[4];                             // 0x87738c, the lines 1..3
+// g_FadeLines1 (0x875f88) and g_FadeLines2 (0x87738c) are not objects of
+// their own: their lines 1..3 are the lines 0..2 of the logs 2 and 3 of
+// the text (g_TextLogs, pilot.cpp). hudmisc.cpp has the macros.
 
 // A texture of the HUD with its size (0x0c bytes).
 struct HUDTEX {

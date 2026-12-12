@@ -65,14 +65,12 @@ dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	Shaky
-dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
 dfbhd.exe	retail	Unnamed Application
-dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	import DSOUND.dll #11
@@ -146,14 +144,12 @@ dfbhdlc.exe	retail	RANK_WO4
 dfbhdlc.exe	retail	Relative
 dfbhdlc.exe	retail	S-curve
 dfbhdlc.exe	retail	Shaky
-dfbhdlc.exe	retail	Show_Ticks
 dfbhdlc.exe	retail	SineWave
 dfbhdlc.exe	retail	SquareLaw
 dfbhdlc.exe	retail	Target
 dfbhdlc.exe	retail	Teletype
 dfbhdlc.exe	retail	Text Fade
 dfbhdlc.exe	retail	Unnamed Application
-dfbhdlc.exe	retail	Use_System_Events
 dfbhdlc.exe	retail	aB3GP*a
 dfbhdlc.exe	retail	import DSOUND.dll #11
 dfbhdlc.exe	retail	mdlg32.dll
