@@ -159,7 +159,9 @@ TARGETS = [
          shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",
          built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
          # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0)
-         app=[(0x10001000, 0x100280b0)]),
+         app=[(0x10001000, 0x100280b0)],
+         own_symbols=_addr_comments("src/IBrowse"),
+         own_names=_addr_comments("src/IBrowse", cpp=True)),
     dict(label="IBGL.dll", what="the in-game browser's network library",
          kind="image",
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",

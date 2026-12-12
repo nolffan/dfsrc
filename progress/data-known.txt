@@ -538,3 +538,735 @@ dfbhd.exe	ours	aB3Ghja
 
 # IBGL.dll: the page text of IBGlDll_Create (not written yet)
 IBGL.dll	retail	<HTML><HEAD><TITLE></TITLE></HEAD><BODY TEXT="#FFFFFF" BGCOLOR="#000000" LINK="#EA8D35" VLINK="#EA8D35" ALINK="#D50B08"><!--IBDLL:IBGL.DLL --><br></BODY></HTML>
+
+# IBrowse.dll is written function by function (src/IBrowse): the text of the functions that are not written yet is only in retail; ours keeps the locale tables of the C library (the link has /OPT:NOREF until the DLL is complete)
+IBrowse.dll	ours	Argentina
+IBrowse.dll	ours	Australia
+IBrowse.dll	ours	Austria
+IBrowse.dll	ours	Basque
+IBrowse.dll	ours	Belgium
+IBrowse.dll	ours	Canada
+IBrowse.dll	ours	Chile
+IBrowse.dll	ours	Colombia
+IBrowse.dll	ours	Costa Rica
+IBrowse.dll	ours	Dominican Republic
+IBrowse.dll	ours	Ecuador
+IBrowse.dll	ours	English
+IBrowse.dll	ours	Finland
+IBrowse.dll	ours	Finnish
+IBrowse.dll	ours	France
+IBrowse.dll	ours	French
+IBrowse.dll	ours	German
+IBrowse.dll	ours	Guatemala
+IBrowse.dll	ours	Iceland
+IBrowse.dll	ours	Icelandic
+IBrowse.dll	ours	LC_ALL
+IBrowse.dll	ours	LC_COLLATE
+IBrowse.dll	ours	LC_CTYPE
+IBrowse.dll	ours	LC_MONETARY
+IBrowse.dll	ours	LC_NUMERIC
+IBrowse.dll	ours	LC_TIME
+IBrowse.dll	ours	Luxembourg
+IBrowse.dll	ours	Mexico
+IBrowse.dll	ours	Norwegian-Nynorsk
+IBrowse.dll	ours	Panama
+IBrowse.dll	ours	Paraguay
+IBrowse.dll	ours	South Africa
+IBrowse.dll	ours	Spain
+IBrowse.dll	ours	Spanish
+IBrowse.dll	ours	Spanish - Modern Sort
+IBrowse.dll	ours	Spanish - Traditional Sort
+IBrowse.dll	ours	Sweden
+IBrowse.dll	ours	Swedish
+IBrowse.dll	ours	Switzerland
+IBrowse.dll	ours	Uruguay
+IBrowse.dll	ours	Venezuela
+IBrowse.dll	ours	am/pm
+IBrowse.dll	ours	america
+IBrowse.dll	ours	american
+IBrowse.dll	ours	american english
+IBrowse.dll	ours	american-english
+IBrowse.dll	ours	australian
+IBrowse.dll	ours	belgian
+IBrowse.dll	ours	britain
+IBrowse.dll	ours	canadian
+IBrowse.dll	ours	china
+IBrowse.dll	ours	chinese
+IBrowse.dll	ours	chinese-hongkong
+IBrowse.dll	ours	chinese-simplified
+IBrowse.dll	ours	chinese-singapore
+IBrowse.dll	ours	chinese-traditional
+IBrowse.dll	ours	czech
+IBrowse.dll	ours	dutch-belgian
+IBrowse.dll	ours	england
+IBrowse.dll	ours	english-american
+IBrowse.dll	ours	english-aus
+IBrowse.dll	ours	english-belize
+IBrowse.dll	ours	english-can
+IBrowse.dll	ours	english-caribbean
+IBrowse.dll	ours	english-ire
+IBrowse.dll	ours	english-jamaica
+IBrowse.dll	ours	english-nz
+IBrowse.dll	ours	english-south africa
+IBrowse.dll	ours	english-trinidad y tobago
+IBrowse.dll	ours	english-uk
+IBrowse.dll	ours	english-us
+IBrowse.dll	ours	english-usa
+IBrowse.dll	ours	french-belgian
+IBrowse.dll	ours	french-canadian
+IBrowse.dll	ours	french-luxembourg
+IBrowse.dll	ours	french-swiss
+IBrowse.dll	ours	german-austrian
+IBrowse.dll	ours	german-lichtenstein
+IBrowse.dll	ours	german-luxembourg
+IBrowse.dll	ours	german-swiss
+IBrowse.dll	ours	great britain
+IBrowse.dll	ours	holland
+IBrowse.dll	ours	hong-kong
+IBrowse.dll	ours	import KERNEL32.dll EnumSystemLocalesA
+IBrowse.dll	ours	import KERNEL32.dll FatalAppExitA
+IBrowse.dll	ours	import KERNEL32.dll GetCurrentThread
+IBrowse.dll	ours	import KERNEL32.dll GetDateFormatA
+IBrowse.dll	ours	import KERNEL32.dll GetLocaleInfoW
+IBrowse.dll	ours	import KERNEL32.dll GetTimeFormatA
+IBrowse.dll	ours	import KERNEL32.dll GetUserDefaultLCID
+IBrowse.dll	ours	import KERNEL32.dll IsValidCodePage
+IBrowse.dll	ours	import KERNEL32.dll IsValidLocale
+IBrowse.dll	ours	import KERNEL32.dll SetConsoleCtrlHandler
+IBrowse.dll	ours	irish-english
+IBrowse.dll	ours	italian-swiss
+IBrowse.dll	ours	new-zealand
+IBrowse.dll	ours	norwegian
+IBrowse.dll	ours	norwegian-bokmal
+IBrowse.dll	ours	norwegian-nynorsk
+IBrowse.dll	ours	portuguese-brazilian
+IBrowse.dll	ours	pr china
+IBrowse.dll	ours	pr-china
+IBrowse.dll	ours	puerto-rico
+IBrowse.dll	ours	slovak
+IBrowse.dll	ours	south africa
+IBrowse.dll	ours	south korea
+IBrowse.dll	ours	south-africa
+IBrowse.dll	ours	south-korea
+IBrowse.dll	ours	spanish-argentina
+IBrowse.dll	ours	spanish-bolivia
+IBrowse.dll	ours	spanish-chile
+IBrowse.dll	ours	spanish-colombia
+IBrowse.dll	ours	spanish-costa rica
+IBrowse.dll	ours	spanish-dominican republic
+IBrowse.dll	ours	spanish-ecuador
+IBrowse.dll	ours	spanish-el salvador
+IBrowse.dll	ours	spanish-guatemala
+IBrowse.dll	ours	spanish-honduras
+IBrowse.dll	ours	spanish-mexican
+IBrowse.dll	ours	spanish-modern
+IBrowse.dll	ours	spanish-nicaragua
+IBrowse.dll	ours	spanish-panama
+IBrowse.dll	ours	spanish-paraguay
+IBrowse.dll	ours	spanish-peru
+IBrowse.dll	ours	spanish-puerto rico
+IBrowse.dll	ours	spanish-uruguay
+IBrowse.dll	ours	spanish-venezuela
+IBrowse.dll	ours	swedish-finland
+IBrowse.dll	ours	swiss
+IBrowse.dll	ours	trinidad & tobago
+IBrowse.dll	ours	united-kingdom
+IBrowse.dll	ours	united-states
+IBrowse.dll	retail	 base address: $%8.8lx<P>
+IBrowse.dll	retail	 exception at address $%8.8lx<br>
+IBrowse.dll	retail	 inflate 1.1.3 Copyright 1995-1998 Mark Adler 
+IBrowse.dll	retail	">retry the selected link</A><LI><A HREF="
+IBrowse.dll	retail	">return to the previous page.</A></UL></BODY></HTML>
+IBrowse.dll	retail	%s Fixed
+IBrowse.dll	retail	%s Proportional
+IBrowse.dll	retail	&AElig;
+IBrowse.dll	retail	&Aacute;
+IBrowse.dll	retail	&Acirc;
+IBrowse.dll	retail	&Agrave;
+IBrowse.dll	retail	&Aring;
+IBrowse.dll	retail	&Atilde;
+IBrowse.dll	retail	&Auml;
+IBrowse.dll	retail	&Ccedil;
+IBrowse.dll	retail	&Eacute;
+IBrowse.dll	retail	&Ecirc;
+IBrowse.dll	retail	&Egrave;
+IBrowse.dll	retail	&Euml;
+IBrowse.dll	retail	&Iacute;
+IBrowse.dll	retail	&Icirc;
+IBrowse.dll	retail	&Igrave;
+IBrowse.dll	retail	&Iuml;
+IBrowse.dll	retail	&Ntilde;
+IBrowse.dll	retail	&Oacute;
+IBrowse.dll	retail	&Ocirc;
+IBrowse.dll	retail	&Ograve;
+IBrowse.dll	retail	&Oslash;
+IBrowse.dll	retail	&Otilde;
+IBrowse.dll	retail	&Ouml;
+IBrowse.dll	retail	&THORN;
+IBrowse.dll	retail	&Uacute;
+IBrowse.dll	retail	&Ucirc;
+IBrowse.dll	retail	&Ugrave;
+IBrowse.dll	retail	&Uuml;
+IBrowse.dll	retail	&Yacute;
+IBrowse.dll	retail	&aacute;
+IBrowse.dll	retail	&acirc;
+IBrowse.dll	retail	&aelig;
+IBrowse.dll	retail	&agrave;
+IBrowse.dll	retail	&aring;
+IBrowse.dll	retail	&atilde;
+IBrowse.dll	retail	&auml;
+IBrowse.dll	retail	&ccedil;
+IBrowse.dll	retail	&copy;
+IBrowse.dll	retail	&eacute;
+IBrowse.dll	retail	&ecirc;
+IBrowse.dll	retail	&egrave;
+IBrowse.dll	retail	&euml;
+IBrowse.dll	retail	&iacute;
+IBrowse.dll	retail	&icirc;
+IBrowse.dll	retail	&igrave;
+IBrowse.dll	retail	&iuml;
+IBrowse.dll	retail	&laquo;
+IBrowse.dll	retail	&nbsp;
+IBrowse.dll	retail	&ntilde;
+IBrowse.dll	retail	&oacute;
+IBrowse.dll	retail	&ocirc;
+IBrowse.dll	retail	&ograve;
+IBrowse.dll	retail	&oslash;
+IBrowse.dll	retail	&otilde;
+IBrowse.dll	retail	&ouml;
+IBrowse.dll	retail	&quot;
+IBrowse.dll	retail	&raquo;
+IBrowse.dll	retail	&szlig;
+IBrowse.dll	retail	&thorn;
+IBrowse.dll	retail	&uacute;
+IBrowse.dll	retail	&ucirc;
+IBrowse.dll	retail	&ugrave;
+IBrowse.dll	retail	&uuml;
+IBrowse.dll	retail	&yacute;
+IBrowse.dll	retail	&yuml;
+IBrowse.dll	retail	.\\ibrowse.cfg
+IBrowse.dll	retail	1#QNAN
+IBrowse.dll	retail	1#SNAN
+IBrowse.dll	retail	<!--IBDLL:
+IBrowse.dll	retail	</KBD></FONT></BODY></HTML>
+IBrowse.dll	retail	</SCRIPT
+IBrowse.dll	retail	</TITLE
+IBrowse.dll	retail	<BR><BR>
+IBrowse.dll	retail	<BR>STACK ERROR<BR>
+IBrowse.dll	retail	<BR>SYSDUMP ERROR!!!!<BR>
+IBrowse.dll	retail	<HTML><HEAD><TITLE>Error!</TITLE></HEAD><BODY><CENTER>An error has occurred in the browser, please report this error to Novalogic.</CENTER><P><KBD><FONT size='-2'>
+IBrowse.dll	retail	<HTML><HEAD><TITLE>Error!</TITLE></HEAD><BODY><H1>The page cannot be displayed</H1><P>An error occured while trying to open this page.  You may: <UL><LI><A HREF="
+IBrowse.dll	retail	<IP ERROR>
+IBrowse.dll	retail	<SCRIPT
+IBrowse.dll	retail	ACTION
+IBrowse.dll	retail	ALIGN
+IBrowse.dll	retail	ALINK
+IBrowse.dll	retail	ANTIALIAS
+IBrowse.dll	retail	ARIAL
+IBrowse.dll	retail	Accept-Language: en\r\n
+IBrowse.dll	retail	Accept: image/jpeg, image/x-pcx, image/pcx, image/png, text/html\r\n
+IBrowse.dll	retail	Accept: text/html\r\n
+IBrowse.dll	retail	Application  is  running with png.c from libpng-%.20s
+IBrowse.dll	retail	Application must supply a known background gamma
+IBrowse.dll	retail	Application was compiled with png.h from libpng-%.20s
+IBrowse.dll	retail	Arabic
+IBrowse.dll	retail	Armenian
+IBrowse.dll	retail	Arrows
+IBrowse.dll	retail	AuthenticAMD
+IBrowse.dll	retail	BACKGROUND
+IBrowse.dll	retail	BGCOLOR
+IBrowse.dll	retail	BGPROPERTIES
+IBrowse.dll	retail	BORDER
+IBrowse.dll	retail	BORDERCOLOR
+IBrowse.dll	retail	BORDERCOLORDARK
+IBrowse.dll	retail	BORDERCOLORLIGHT
+IBrowse.dll	retail	BOTTOM
+IBrowse.dll	retail	BUTTON
+IBrowse.dll	retail	Bengali
+IBrowse.dll	retail	Block Elements
+IBrowse.dll	retail	Bopomofo
+IBrowse.dll	retail	Bopomofo Extended
+IBrowse.dll	retail	Box Drawing
+IBrowse.dll	retail	Braille Patterns
+IBrowse.dll	retail	Buffer error in compressed datastream in %s chunk
+IBrowse.dll	retail	Buhid
+IBrowse.dll	retail	CELLPADDING
+IBrowse.dll	retail	CELLSPACING
+IBrowse.dll	retail	CENTER
+IBrowse.dll	retail	CHARSET=
+IBrowse.dll	retail	CHECKBOX
+IBrowse.dll	retail	CJK Compatibility
+IBrowse.dll	retail	CJK Compatibility Ideographs
+IBrowse.dll	retail	CJK Radicals Supplement
+IBrowse.dll	retail	CJK Symbols and Punctuation
+IBrowse.dll	retail	CJK Unified Ideographs
+IBrowse.dll	retail	CJK Unified Ideographs Extension A
+IBrowse.dll	retail	COLOR
+IBrowse.dll	retail	COLSPAN
+IBrowse.dll	retail	CONTENT
+IBrowse.dll	retail	CONTENT-LENGTH
+IBrowse.dll	retail	CONTENT-TYPE
+IBrowse.dll	retail	CRC error
+IBrowse.dll	retail	CURIBDLL
+IBrowse.dll	retail	Call to NULL read function
+IBrowse.dll	retail	Cherokee
+IBrowse.dll	retail	Code bytes at EIP:    
+IBrowse.dll	retail	Code bytes before EIP:
+IBrowse.dll	retail	Combining Diacritical Marks
+IBrowse.dll	retail	Combining Diacritical Marks for Symbols
+IBrowse.dll	retail	Connecting to %s ...
+IBrowse.dll	retail	Connection: Keep-Alive\r\n
+IBrowse.dll	retail	Content-Length: %d\r\n
+IBrowse.dll	retail	Content-Type
+IBrowse.dll	retail	Content-type: application/x-www-form-urlencoded\r\n
+IBrowse.dll	retail	Context dump:<BR>
+IBrowse.dll	retail	Control Pictures
+IBrowse.dll	retail	Cookie: %s=%s;
+IBrowse.dll	retail	Courier New
+IBrowse.dll	retail	Currency Symbols
+IBrowse.dll	retail	Cyrillic
+IBrowse.dll	retail	Cyrillic Supplement
+IBrowse.dll	retail	DISABLED
+IBrowse.dll	retail	DISPLAY
+IBrowse.dll	retail	DOMAIN
+IBrowse.dll	retail	Data error in compressed datastream in %s chunk
+IBrowse.dll	retail	Decompression Error
+IBrowse.dll	retail	Decompression error
+IBrowse.dll	retail	Devanagari
+IBrowse.dll	retail	Dingbats
+IBrowse.dll	retail	Duplicate PLTE chunk
+IBrowse.dll	retail	Duplicate bKGD chunk
+IBrowse.dll	retail	Duplicate cHRM chunk
+IBrowse.dll	retail	Duplicate gAMA chunk
+IBrowse.dll	retail	Duplicate hIST chunk
+IBrowse.dll	retail	Duplicate iCCP chunk
+IBrowse.dll	retail	Duplicate oFFs chunk
+IBrowse.dll	retail	Duplicate pCAL chunk
+IBrowse.dll	retail	Duplicate pHYs chunk
+IBrowse.dll	retail	Duplicate sBIT chunk
+IBrowse.dll	retail	Duplicate sCAL chunk
+IBrowse.dll	retail	Duplicate sRGB chunk
+IBrowse.dll	retail	Duplicate tIME chunk
+IBrowse.dll	retail	Duplicate tRNS chunk
+IBrowse.dll	retail	EFlags: 0x%8.8lx (%ld)<BR><BR>
+IBrowse.dll	retail	ENCTYPE
+IBrowse.dll	retail	EPASK
+IBrowse.dll	retail	EPASK=
+IBrowse.dll	retail	EXPIRES
+IBrowse.dll	retail	Enclosed Alphanumerics
+IBrowse.dll	retail	Enclosed CJK Letters and Months
+IBrowse.dll	retail	Error connecting to %s ...
+IBrowse.dll	retail	Error decoding compressed text
+IBrowse.dll	retail	Ethiopic
+IBrowse.dll	retail	Extra compressed data
+IBrowse.dll	retail	Extra compression data
+IBrowse.dll	retail	FIXED
+IBrowse.dll	retail	FONTMAP
+IBrowse.dll	retail	FRAME
+IBrowse.dll	retail	FRAMEBORDER
+IBrowse.dll	retail	FRAMESPACING
+IBrowse.dll	retail	GENERAL
+IBrowse.dll	retail	GET %s%s HTTP/1.0\r\n
+IBrowse.dll	retail	GET / HTTP/1.0\r\n
+IBrowse.dll	retail	General Puncuation
+IBrowse.dll	retail	Geometric Shapes
+IBrowse.dll	retail	Georgian
+IBrowse.dll	retail	Greek
+IBrowse.dll	retail	Greek Extended
+IBrowse.dll	retail	Gujarati
+IBrowse.dll	retail	Gurmukhi
+IBrowse.dll	retail	HEIGHT
+IBrowse.dll	retail	HIDDEN
+IBrowse.dll	retail	HTTP-EQUIV
+IBrowse.dll	retail	Hangul Compatibility Jamo
+IBrowse.dll	retail	Hangul Jamo
+IBrowse.dll	retail	Hangul Syllables
+IBrowse.dll	retail	Hanunoo
+IBrowse.dll	retail	Hebrew
+IBrowse.dll	retail	Hiragana
+IBrowse.dll	retail	Host: %s\r\n
+IBrowse.dll	retail	IBCMD
+IBrowse.dll	retail	IMAGE
+IBrowse.dll	retail	IPA Extensions
+IBrowse.dll	retail	ISMAP
+IBrowse.dll	retail	Ideographic Description Characters
+IBrowse.dll	retail	If-Modified-Since: %s\r\n
+IBrowse.dll	retail	Ignoring PLTE chunk in grayscale PNG
+IBrowse.dll	retail	Ignoring bad adaptive filter type
+IBrowse.dll	retail	Ignoring extra png_read_update_info() call; row buffer not reallocated
+IBrowse.dll	retail	Ignoring gAMA chunk with gamma=0
+IBrowse.dll	retail	Ignoring incorrect cHRM value when sRGB is also present
+IBrowse.dll	retail	Ignoring incorrect gAMA value when sRGB is also present
+IBrowse.dll	retail	Ignoring nonzero compression type in iCCP chunk
+IBrowse.dll	retail	Ignoring truncated iCCP profile.\n
+IBrowse.dll	retail	Image width or height is zero in IHDR
+IBrowse.dll	retail	Incompatible libpng version in application and library
+IBrowse.dll	retail	Incomplete compressed datastream in %s chunk
+IBrowse.dll	retail	Incorrect IEND chunk length
+IBrowse.dll	retail	Incorrect bKGD chunk index value
+IBrowse.dll	retail	Incorrect bKGD chunk length
+IBrowse.dll	retail	Incorrect cHRM chunk length
+IBrowse.dll	retail	Incorrect gAMA chunk length
+IBrowse.dll	retail	Incorrect hIST chunk length
+IBrowse.dll	retail	Incorrect oFFs chunk length
+IBrowse.dll	retail	Incorrect pHYs chunk length
+IBrowse.dll	retail	Incorrect sBIT chunk length
+IBrowse.dll	retail	Incorrect sRGB chunk length
+IBrowse.dll	retail	Incorrect tIME chunk length
+IBrowse.dll	retail	Incorrect tRNS chunk length
+IBrowse.dll	retail	Invalid IHDR chunk
+IBrowse.dll	retail	Invalid PLTE after IDAT
+IBrowse.dll	retail	Invalid attempt to read row data
+IBrowse.dll	retail	Invalid bKGD after IDAT
+IBrowse.dll	retail	Invalid bit depth in IHDR
+IBrowse.dll	retail	Invalid cHRM after IDAT
+IBrowse.dll	retail	Invalid cHRM blue point
+IBrowse.dll	retail	Invalid cHRM green point
+IBrowse.dll	retail	Invalid cHRM red point
+IBrowse.dll	retail	Invalid cHRM white point
+IBrowse.dll	retail	Invalid color type in IHDR
+IBrowse.dll	retail	Invalid color type/bit depth combination in IHDR
+IBrowse.dll	retail	Invalid filter method in IHDR
+IBrowse.dll	retail	Invalid gAMA after IDAT
+IBrowse.dll	retail	Invalid hIST after IDAT
+IBrowse.dll	retail	Invalid iCCP after IDAT
+IBrowse.dll	retail	Invalid image size in IHDR
+IBrowse.dll	retail	Invalid oFFs after IDAT
+IBrowse.dll	retail	Invalid pCAL after IDAT
+IBrowse.dll	retail	Invalid pCAL data
+IBrowse.dll	retail	Invalid pCAL parameters for equation type
+IBrowse.dll	retail	Invalid pHYs after IDAT
+IBrowse.dll	retail	Invalid palette chunk
+IBrowse.dll	retail	Invalid sBIT after IDAT
+IBrowse.dll	retail	Invalid sCAL after IDAT
+IBrowse.dll	retail	Invalid sCAL data
+IBrowse.dll	retail	Invalid sPLT after IDAT
+IBrowse.dll	retail	Invalid sRGB after IDAT
+IBrowse.dll	retail	Invalid tRNS after IDAT
+IBrowse.dll	retail	IsProcessorFeaturePresent
+IBrowse.dll	retail	It's an error to set both read_data_fn and write_data_fn in the 
+IBrowse.dll	retail	KERNEL32
+IBrowse.dll	retail	Kanbun
+IBrowse.dll	retail	Kangxi Radicals
+IBrowse.dll	retail	Kannada
+IBrowse.dll	retail	Katakana
+IBrowse.dll	retail	Khmer
+IBrowse.dll	retail	LAST-MODIFIED
+IBrowse.dll	retail	LOCATION
+IBrowse.dll	retail	Latin Extended Additional
+IBrowse.dll	retail	Latin Extended-A
+IBrowse.dll	retail	Latin Extended-B
+IBrowse.dll	retail	Latin-1 Supplement
+IBrowse.dll	retail	Letterlike Symbols
+IBrowse.dll	retail	MAXLENGTH
+IBrowse.dll	retail	METHOD
+IBrowse.dll	retail	MIDDLE
+IBrowse.dll	retail	MNG features are not allowed in a PNG datastream\n
+IBrowse.dll	retail	Malayalam
+IBrowse.dll	retail	Malformed iCCP chunk
+IBrowse.dll	retail	Mathmatical Operators
+IBrowse.dll	retail	Micellaneous Mathmatical Symbols-A
+IBrowse.dll	retail	Mime Header Not Detected: %s
+IBrowse.dll	retail	Miscellaneous Symbols
+IBrowse.dll	retail	Miscellaneous Technical
+IBrowse.dll	retail	Missing IHDR before IDAT
+IBrowse.dll	retail	Missing IHDR before PLTE
+IBrowse.dll	retail	Missing IHDR before bKGD
+IBrowse.dll	retail	Missing IHDR before cHRM
+IBrowse.dll	retail	Missing IHDR before gAMA
+IBrowse.dll	retail	Missing IHDR before hIST
+IBrowse.dll	retail	Missing IHDR before iCCP
+IBrowse.dll	retail	Missing IHDR before oFFs
+IBrowse.dll	retail	Missing IHDR before pCAL
+IBrowse.dll	retail	Missing IHDR before pHYs
+IBrowse.dll	retail	Missing IHDR before sBIT
+IBrowse.dll	retail	Missing IHDR before sCAL
+IBrowse.dll	retail	Missing IHDR before sPLT
+IBrowse.dll	retail	Missing IHDR before sRGB
+IBrowse.dll	retail	Missing IHDR before tEXt
+IBrowse.dll	retail	Missing IHDR before tRNS
+IBrowse.dll	retail	Missing IHDR before zTXt
+IBrowse.dll	retail	Missing PLTE before IDAT
+IBrowse.dll	retail	Missing PLTE before bKGD
+IBrowse.dll	retail	Missing PLTE before cHRM
+IBrowse.dll	retail	Missing PLTE before hIST
+IBrowse.dll	retail	Missing PLTE before tRNS
+IBrowse.dll	retail	Mongolian
+IBrowse.dll	retail	Myanmar
+IBrowse.dll	retail	NULL row buffer for row %ld, pass %d
+IBrowse.dll	retail	No image in file
+IBrowse.dll	retail	Not a PNG file
+IBrowse.dll	retail	Not enough image data
+IBrowse.dll	retail	NovaXAvailable
+IBrowse.dll	retail	NovaXQuery
+IBrowse.dll	retail	NovaXVersion
+IBrowse.dll	retail	Number Forms
+IBrowse.dll	retail	OBJECT
+IBrowse.dll	retail	Ogham
+IBrowse.dll	retail	Opening 
+IBrowse.dll	retail	Optical Character Recognition
+IBrowse.dll	retail	Oriya
+IBrowse.dll	retail	Out of Memory
+IBrowse.dll	retail	Out of Memory!
+IBrowse.dll	retail	Out of place IHDR
+IBrowse.dll	retail	Out of place gAMA chunk
+IBrowse.dll	retail	Out of place iCCP chunk
+IBrowse.dll	retail	Out of place sBIT chunk
+IBrowse.dll	retail	Out of place sRGB chunk
+IBrowse.dll	retail	Out of place tIME chunk
+IBrowse.dll	retail	PASSWORD
+IBrowse.dll	retail	PNG file corrupted by ASCII conversion
+IBrowse.dll	retail	POST %s HTTP/1.0\r\n
+IBrowse.dll	retail	Palette size 0, hIST allocation skipped.
+IBrowse.dll	retail	Profile size field missing from iCCP chunk
+IBrowse.dll	retail	RADIO
+IBrowse.dll	retail	READONLY
+IBrowse.dll	retail	RECEIVED DATA\n
+IBrowse.dll	retail	RIGHT
+IBrowse.dll	retail	ROWSPAN
+IBrowse.dll	retail	RULES
+IBrowse.dll	retail	Read Error
+IBrowse.dll	retail	Read Error
+IBrowse.dll	retail	Runic
+IBrowse.dll	retail	SCROLLCOLOR
+IBrowse.dll	retail	SCROLLHIGHCOLOR
+IBrowse.dll	retail	SCROLLING
+IBrowse.dll	retail	SCROLLLOWCOLOR
+IBrowse.dll	retail	SCROLLTEXTCOLOR
+IBrowse.dll	retail	SCROLLTRACKCOLOR
+IBrowse.dll	retail	SCROLLWIDTH
+IBrowse.dll	retail	SECURE
+IBrowse.dll	retail	SENT DATA\n
+IBrowse.dll	retail	SET-COOKIE
+IBrowse.dll	retail	STACK: Current=$%8.8lx<BR><BR>
+IBrowse.dll	retail	START
+IBrowse.dll	retail	SUBMIT
+IBrowse.dll	retail	SegCs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	SegDs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	SegEs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	SegFs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	SegGs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	SegSs: 0x%8.8lx (%ld)<BR>
+IBrowse.dll	retail	Setting gamma=0
+IBrowse.dll	retail	Sinhala
+IBrowse.dll	retail	Spacing Modifier Letters
+IBrowse.dll	retail	Stack:
+IBrowse.dll	retail	Superscripts and Subscripts
+IBrowse.dll	retail	Suplemental Mathmatical Operators
+IBrowse.dll	retail	Supplemental Arrows-A
+IBrowse.dll	retail	Supplemental Arrows-B
+IBrowse.dll	retail	Syriac
+IBrowse.dll	retail	TRANSFER-ENCODING
+IBrowse.dll	retail	Tagalog
+IBrowse.dll	retail	Tagbanwa
+IBrowse.dll	retail	Tamil
+IBrowse.dll	retail	Telugu
+IBrowse.dll	retail	Thaana
+IBrowse.dll	retail	This program has caused 
+IBrowse.dll	retail	Tibetan
+IBrowse.dll	retail	Times New Roman
+IBrowse.dll	retail	Title       : IBrowse2.dll<BR>
+IBrowse.dll	retail	Too many IDAT's found
+IBrowse.dll	retail	Truncating incorrect info tRNS chunk length
+IBrowse.dll	retail	Truncating incorrect tRNS chunk length
+IBrowse.dll	retail	USECOMMERCIALBROWSER
+IBrowse.dll	retail	Unified Canadian Aboriginal Syllabic
+IBrowse.dll	retail	Unknown compression method in IHDR
+IBrowse.dll	retail	Unknown compression type in zTXt chunk
+IBrowse.dll	retail	Unknown filter method in IHDR
+IBrowse.dll	retail	Unknown interlace method in IHDR
+IBrowse.dll	retail	Unknown sRGB intent
+IBrowse.dll	retail	Unknown zTXt compression type %d
+IBrowse.dll	retail	Unknown zlib error
+IBrowse.dll	retail	Unrecognized equation type for pCAL chunk
+IBrowse.dll	retail	User-Agent: NovaLogic IBrowse 2.0\r\n
+IBrowse.dll	retail	VALIGN
+IBrowse.dll	retail	VALUE
+IBrowse.dll	retail	VERSION
+IBrowse.dll	retail	WIDTH
+IBrowse.dll	retail	Web site found, waiting for reply ...
+IBrowse.dll	retail	Width too large for libpng to process image data.
+IBrowse.dll	retail	Width too large to process image data; rowbytes will overflow.
+IBrowse.dll	retail	Yi Radicals
+IBrowse.dll	retail	Yi Syllables
+IBrowse.dll	retail	Zero length tRNS chunk
+IBrowse.dll	retail	Zero length zTXt chunk
+IBrowse.dll	retail	_cabs
+IBrowse.dll	retail	_hypot
+IBrowse.dll	retail	_logb
+IBrowse.dll	retail	_nextafter
+IBrowse.dll	retail	a breakpoint
+IBrowse.dll	retail	a datatype misalignment
+IBrowse.dll	retail	a denormal float operand
+IBrowse.dll	retail	a floating-point divide by zero
+IBrowse.dll	retail	a floating-point inexact result
+IBrowse.dll	retail	a floating-point invalid operation
+IBrowse.dll	retail	a floating-point overflow
+IBrowse.dll	retail	a floating-point stack check
+IBrowse.dll	retail	a floating-point underflow
+IBrowse.dll	retail	a noncontinuable
+IBrowse.dll	retail	a priv instruction
+IBrowse.dll	retail	a single step
+IBrowse.dll	retail	a stack overflow
+IBrowse.dll	retail	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-.
+IBrowse.dll	retail	address
+IBrowse.dll	retail	an access violation
+IBrowse.dll	retail	an array bounds exceeded
+IBrowse.dll	retail	an illegal instruction
+IBrowse.dll	retail	an in page error
+IBrowse.dll	retail	an integer divide by zero
+IBrowse.dll	retail	an integer overflow
+IBrowse.dll	retail	an invalid dispostion
+IBrowse.dll	retail	an unknown exception: ($%8.8lx)
+IBrowse.dll	retail	atan2
+IBrowse.dll	retail	attempting to read from address $%8.8lx<BR>
+IBrowse.dll	retail	attempting to write to address $%8.8lx<BR>
+IBrowse.dll	retail	basefont
+IBrowse.dll	retail	blink
+IBrowse.dll	retail	blockquote
+IBrowse.dll	retail	buffer error
+IBrowse.dll	retail	cache
+IBrowse.dll	retail	cache\\
+IBrowse.dll	retail	cache\\*
+IBrowse.dll	retail	cache\\mru.txt
+IBrowse.dll	retail	caption
+IBrowse.dll	retail	center
+IBrowse.dll	retail	comment
+IBrowse.dll	retail	data error
+IBrowse.dll	retail	empty distance tree with lengths
+IBrowse.dll	retail	file error
+IBrowse.dll	retail	floor
+IBrowse.dll	retail	frame
+IBrowse.dll	retail	frameset
+IBrowse.dll	retail	frexp
+IBrowse.dll	retail	gx=%f, gy=%f, bx=%f, by=%f\n
+IBrowse.dll	retail	iTXt chunk not supported.
+IBrowse.dll	retail	ibdll_MsgHandler
+IBrowse.dll	retail	image
+IBrowse.dll	retail	import GDI32.dll CreateCompatibleDC
+IBrowse.dll	retail	import GDI32.dll CreateDIBSection
+IBrowse.dll	retail	import GDI32.dll CreateFontIndirectA
+IBrowse.dll	retail	import GDI32.dll CreateICA
+IBrowse.dll	retail	import GDI32.dll CreateSolidBrush
+IBrowse.dll	retail	import GDI32.dll DeleteDC
+IBrowse.dll	retail	import GDI32.dll DeleteObject
+IBrowse.dll	retail	import GDI32.dll EnumFontFamiliesExA
+IBrowse.dll	retail	import GDI32.dll ExtTextOutW
+IBrowse.dll	retail	import GDI32.dll GetCharABCWidthsA
+IBrowse.dll	retail	import GDI32.dll GetCharWidthA
+IBrowse.dll	retail	import GDI32.dll GetDIBits
+IBrowse.dll	retail	import GDI32.dll GetDeviceCaps
+IBrowse.dll	retail	import GDI32.dll GetStockObject
+IBrowse.dll	retail	import GDI32.dll GetTextCharsetInfo
+IBrowse.dll	retail	import GDI32.dll GetTextFaceA
+IBrowse.dll	retail	import GDI32.dll GetTextMetricsA
+IBrowse.dll	retail	import GDI32.dll SelectObject
+IBrowse.dll	retail	import GDI32.dll SetBkColor
+IBrowse.dll	retail	import GDI32.dll SetBkMode
+IBrowse.dll	retail	import GDI32.dll SetTextColor
+IBrowse.dll	retail	import GDI32.dll StretchBlt
+IBrowse.dll	retail	import KERNEL32.dll DeleteFileA
+IBrowse.dll	retail	import KERNEL32.dll FileTimeToLocalFileTime
+IBrowse.dll	retail	import KERNEL32.dll FileTimeToSystemTime
+IBrowse.dll	retail	import KERNEL32.dll FindClose
+IBrowse.dll	retail	import KERNEL32.dll FindFirstFileA
+IBrowse.dll	retail	import KERNEL32.dll FindNextFileA
+IBrowse.dll	retail	import KERNEL32.dll FreeLibrary
+IBrowse.dll	retail	import KERNEL32.dll GetFileInformationByHandle
+IBrowse.dll	retail	import KERNEL32.dll GetPrivateProfileStringA
+IBrowse.dll	retail	import KERNEL32.dll GetSystemTime
+IBrowse.dll	retail	import KERNEL32.dll LocalFileTimeToFileTime
+IBrowse.dll	retail	import KERNEL32.dll MulDiv
+IBrowse.dll	retail	import KERNEL32.dll PeekNamedPipe
+IBrowse.dll	retail	import KERNEL32.dll RaiseException
+IBrowse.dll	retail	import KERNEL32.dll ResumeThread
+IBrowse.dll	retail	import KERNEL32.dll SetFileTime
+IBrowse.dll	retail	import KERNEL32.dll Sleep
+IBrowse.dll	retail	import KERNEL32.dll SystemTimeToFileTime
+IBrowse.dll	retail	import KERNEL32.dll WritePrivateProfileStringA
+IBrowse.dll	retail	import SHELL32.dll ShellExecuteA
+IBrowse.dll	retail	import USER32.dll CopyRect
+IBrowse.dll	retail	import USER32.dll DrawTextA
+IBrowse.dll	retail	import USER32.dll FillRect
+IBrowse.dll	retail	import USER32.dll GetDC
+IBrowse.dll	retail	import USER32.dll InflateRect
+IBrowse.dll	retail	import USER32.dll IntersectRect
+IBrowse.dll	retail	import USER32.dll LoadImageA
+IBrowse.dll	retail	import USER32.dll OffsetRect
+IBrowse.dll	retail	import USER32.dll PtInRect
+IBrowse.dll	retail	import USER32.dll ReleaseDC
+IBrowse.dll	retail	import USER32.dll UnionRect
+IBrowse.dll	retail	import WSOCK32.dll #10
+IBrowse.dll	retail	import WSOCK32.dll #111
+IBrowse.dll	retail	import WSOCK32.dll #115
+IBrowse.dll	retail	import WSOCK32.dll #116
+IBrowse.dll	retail	import WSOCK32.dll #12
+IBrowse.dll	retail	import WSOCK32.dll #16
+IBrowse.dll	retail	import WSOCK32.dll #18
+IBrowse.dll	retail	import WSOCK32.dll #19
+IBrowse.dll	retail	import WSOCK32.dll #23
+IBrowse.dll	retail	import WSOCK32.dll #3
+IBrowse.dll	retail	import WSOCK32.dll #4
+IBrowse.dll	retail	import WSOCK32.dll #52
+IBrowse.dll	retail	import WSOCK32.dll #9
+IBrowse.dll	retail	incompatible version
+IBrowse.dll	retail	incomplete distance tree
+IBrowse.dll	retail	incomplete dynamic bit lengths tree
+IBrowse.dll	retail	incomplete literal/length tree
+IBrowse.dll	retail	incorrect data check
+IBrowse.dll	retail	incorrect gamma=(%d/100000)\n
+IBrowse.dll	retail	incorrect header check
+IBrowse.dll	retail	input
+IBrowse.dll	retail	insufficient memory
+IBrowse.dll	retail	invalid bit length repeat
+IBrowse.dll	retail	invalid block type
+IBrowse.dll	retail	invalid chunk type
+IBrowse.dll	retail	invalid distance code
+IBrowse.dll	retail	invalid literal/length code
+IBrowse.dll	retail	invalid stored block lengths
+IBrowse.dll	retail	invalid window size
+IBrowse.dll	retail	ldexp
+IBrowse.dll	retail	libpng error no. %s: %s\n
+IBrowse.dll	retail	libpng error: %s\n
+IBrowse.dll	retail	libpng error: %s, offset=%d\n
+IBrowse.dll	retail	libpng warning no. %s: %s\n
+IBrowse.dll	retail	libpng warning: %s\n
+IBrowse.dll	retail	listing
+IBrowse.dll	retail	malformed height string in sCAL chunk
+IBrowse.dll	retail	malformed sPLT chunk
+IBrowse.dll	retail	malformed width string in sCAL chunk
+IBrowse.dll	retail	marquee
+IBrowse.dll	retail	mru.txt
+IBrowse.dll	retail	need dictionary
+IBrowse.dll	retail	noframes
+IBrowse.dll	retail	novax
+IBrowse.dll	retail	option
+IBrowse.dll	retail	out of memory
+IBrowse.dll	retail	oversubscribed distance tree
+IBrowse.dll	retail	oversubscribed dynamic bit lengths tree
+IBrowse.dll	retail	oversubscribed literal/length tree
+IBrowse.dll	retail	plaintext
+IBrowse.dll	retail	png_do_dither returned rowbytes=0
+IBrowse.dll	retail	png_do_rgb_to_gray found nongray pixel
+IBrowse.dll	retail	refresh
+IBrowse.dll	retail	sPLT chunk has bad length
+IBrowse.dll	retail	same structure.  Resetting write_data_fn to NULL.
+IBrowse.dll	retail	script
+IBrowse.dll	retail	select
+IBrowse.dll	retail	small
+IBrowse.dll	retail	stream end
+IBrowse.dll	retail	stream error
+IBrowse.dll	retail	strike
+IBrowse.dll	retail	strong
+IBrowse.dll	retail	tRNS chunk not allowed with alpha channel
+IBrowse.dll	retail	table
+IBrowse.dll	retail	textarea
+IBrowse.dll	retail	title
+IBrowse.dll	retail	too many length or distance symbols
+IBrowse.dll	retail	unicode-1-1-utf-8
+IBrowse.dll	retail	unicode-2-0-utf-8
+IBrowse.dll	retail	unknown compression method
+IBrowse.dll	retail	unknown critical chunk
+IBrowse.dll	retail	wx=%f, wy=%f, rx=%f, ry=%f\n
+IBrowse.dll	retail	zlib memory error
+IBrowse.dll	retail	zlib version error

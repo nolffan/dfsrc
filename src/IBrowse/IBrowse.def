@@ -1,0 +1,47 @@
+; IBrowse.dll's exports: the names and the ordinals (1..43, in the
+; order of the names) of the retail export table.
+LIBRARY IBrowse
+EXPORTS
+	ibrowse_EnableRender	@1
+	ibrowse_GetColor	@2
+	ibrowse_GetCookieBufferData	@3
+	ibrowse_GetCookieBufferSize	@4
+	ibrowse_GetCookieValue	@5
+	ibrowse_GetInvalidRect	@6
+	ibrowse_GetMetaValue	@7
+	ibrowse_GetTitle	@8
+	ibrowse_GetTitleEx	@9
+	ibrowse_Init	@10
+	ibrowse_InitEx	@11
+	ibrowse_InitEx2	@12
+	ibrowse_Invalidate	@13
+	ibrowse_Invalidate2	@14
+	ibrowse_Next	@15
+	ibrowse_OnCancel	@16
+	ibrowse_OnChar	@17
+	ibrowse_OnKey	@18
+	ibrowse_OnKeyDown	@19
+	ibrowse_OnKeyUp	@20
+	ibrowse_OnLMouseDown	@21
+	ibrowse_OnLMouseDrag	@22
+	ibrowse_OnLMouseUp	@23
+	ibrowse_OnMouse	@24
+	ibrowse_OnMouseMove	@25
+	ibrowse_OnRMouseDown	@26
+	ibrowse_OnRMouseDrag	@27
+	ibrowse_OnRMouseUp	@28
+	ibrowse_OnSysKeyDown	@29
+	ibrowse_OnSysKeyUp	@30
+	ibrowse_OpenURL	@31
+	ibrowse_Prev	@32
+	ibrowse_Render	@33
+	ibrowse_RenderEx	@34
+	ibrowse_RenderEx2	@35
+	ibrowse_SetCallback	@36
+	ibrowse_SetColor	@37
+	ibrowse_SetPrefValue	@38
+	ibrowse_SetSize	@39
+	ibrowse_ShutDown	@40
+	ibrowse_Sleep	@41
+	ibrowse_Stop	@42
+	ibrowse_Wake	@43
