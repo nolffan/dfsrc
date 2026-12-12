@@ -33,14 +33,8 @@ char g_SessionName[0x20];                                    // 0x9f2008
 char g_9f2028[0x74];                                         // 0x9f2028, the password of the game; size not known
 int g_Unknown9f209c;                                         // 0x9f209c (gameloop.cpp)
 int g_Unknown9f20a0;                                         // 0x9f20a0
-int g_Unknown9f20b4;                                         // 0x9f20b4 (polytrnmp.cpp, tiles.cpp)
-int g_Unknown9f20b8;                                         // 0x9f20b8, a detail setting (hull.cpp, render.cpp)
-int g_Unknown9f20bc;                                         // 0x9f20bc, a detail setting (gameloop.cpp, ocean.cpp)
-int g_Detail;                                                // 0x9f20c0 (render.cpp)
-int g_ShadowDetail;                                          // 0x9f20c4 (bms.cpp, shadow.cpp, tiles.cpp)
-int g_Unknown9f20c8;                                         // 0x9f20c8, the detail of the particles (cinema.cpp)
-int g_TerrainHigh;                                           // 0x9f20d0 (tiles.cpp)
-int g_9f20d4;                                                // 0x9f20d4 (render.cpp)
+#include "blk_detail.h"
+struct DETAILBLOCK g_Details;                               // 0x9f20b4, the details of the options (gblocks.h)
 int g_9f20dc;                                                // 0x9f20dc (mnumain.cpp)
 int g_9f20e0;                                                // 0x9f20e0
 int g_JoyOn;                                                 // 0x9f20f0 (pilot.h)

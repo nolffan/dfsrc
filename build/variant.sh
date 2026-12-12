@@ -55,8 +55,6 @@ else
     DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/link.sh"
 fi
 LINK="$TREE/src/built/Release/dfbhd-link"
-# the modern build: the table of the blocks of globals (build/blocks.py)
-case "$VARIANT" in modern*) python3 build/blocks.py "$LINK/dfbhd.exe" ;; esac
 
 # the game directory
 inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)

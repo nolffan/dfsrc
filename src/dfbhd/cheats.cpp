@@ -41,11 +41,7 @@ extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
 void ServerLogLine(char *text);                              // 0x499080 (serverlog.cpp)
 }
-extern int g_9f52a4;                                         // 0x9f52a4 (gameloop.cpp), the sum of the detail map
-extern int g_9f52a8;                                         // 0x9f52a8 (gameloop.cpp), the sum of the colour map
-extern int g_ColorMapSum;                                    // 0x9f52ac (gameloop.cpp)
-extern int g_9f52b0;                                         // 0x9f52b0 (gameloop.cpp)
-extern int g_9f52b4;                                         // 0x9f52b4 (gameloop.cpp), the sum of the file
+#include "blk_sums.h"
 extern int g_CountMarked;                                    // 0x9ed60c (units.cpp)
 extern int g_9ed618;                                         // 0x9ed618 (srvgame.cpp)
 

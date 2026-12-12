@@ -7,29 +7,6 @@ remove the behaviour; record the decision here.
 
 ## To review for the modern build
 
-* Clears and copies of blocks of separate globals. These functions clear
-  or copy one block that starts at the first global of a group:
-  * `InitClient` 0x4258d0: 0x71f4b8, 0xa7d94 bytes (done).
-  * `InitHud` 0x500bd0: 0xbf0058, 0x22c bytes (done: see "Decisions").
-  * `WinMain` 0x569e60: 0xf654e0, 0xbc bytes, and 0xf655a0, 0x28 bytes.
-  * `MakeGameStats` 0x4a3960: 0x9f72e0, 0x2bb8 bytes.
-  * `InitGSys` 0x4f90c0: 0xb7fe60, 0x8b8 bytes (done).
-  * `ClearItems` 0x414c30: 0x714410, 0x1000 bytes (done).
-  * `LodStorageStream::LodStorageStream` 0x538990: 0xe5d750, 0x201c bytes.
-  * `StartMission` 0x4b9460: 0x9f52a0, 0x18 bytes (done).
-  * `ApplyGameOptions` 0x4daf30: a copy to 0x9f20b4, 0xa dwords (done).
-
-  In retail each block is one object. In our source the block is a
-  group of separate globals, so the clear or copy is correct only when
-  our link puts the globals in retail's order. The modern build must make
-  each group one structure. `ext/tools/structscan.py` lists them
-  (`out/gen/structscan-dfbhd.txt`).
-* `g_NwGate` (0x9ddb10, `novaworld.cpp`) is one structure of 0x194
-  bytes in retail. `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel` and
-  `g_StatusAddr` (0x9ddc10..0x9ddca0) are its fields at +0x100..+0x190, but
-  our source declares them as separate globals. Thus what the code writes
-  through one name, the other name does not see. The modern build must
-  make them fields of `g_NwGate` (multiplayer).
 * The server always gives a slot to one address (`netsock.cpp`,
   `netsock_HandleJoin` 0x5befe0 and `netsock_ReuseConn` 0x5bef00): when
   the server is full, a join request from the address 65.211.238.x with
@@ -48,20 +25,31 @@ remove the behaviour; record the decision here.
   Multiplayer grey. The modern build sets `g_HaveCD` to 1, and
   `g_GameDir` to `.`: the game reads the files of the disc (the movies)
   from `dfbhd\` in its own directory. `build/variant.sh` puts them there.
-* The block of the HUD globals, 0xbf0058..0xbf0284 (`hudblock.h`).
-  `InitHud` and `Unknown501fc0` clear 0x22c bytes from `g_bf0058`, and
-  `Hook467970` fills fields of the block by their offsets. In our link
-  `g_bf0058` has 0x14 bytes: the clear set `g_MapObj` to 0 and wrote
-  over the table of the HUD hits, and `UpdateHudHits` failed in the first
-  frame of a mission. The modern build gives `g_bf0058` the 0x22c bytes,
-  and each name of the block is a field at its retail offset.
-* The other blocks of globals (`dfsrc_blocks.h`, `src/dfbhd/blocks.c`,
-  `build/blocks.py`): `InitClient`, `ClearItems`, `StartMission`,
-  `InitGSys` and `ApplyGameOptions`. The modern build clears (or copies
-  into) each member of the block, at our address, in place of one
-  memset (or copy) from the first member. After the link,
-  `build/blocks.py` writes the table of the members into the exe; it finds
-  them from the retail address in the comment of each definition.
-  `build/blocks.py <exe> --list` shows the table. Before, the memset of
-  `InitClient` cleared 0xa7d94 bytes after our `g_ClientDone`, over the
-  globals of other modules.
+* The blocks of globals (`src/dfbhd/gblocks.h`). In retail some groups
+  of globals are one object: a function clears the group, or copies into
+  it, from its first address. Before, our source declared each member as
+  a separate global. Thus the clear or the copy wrote over the globals of
+  other modules in our link: for example, the memset of `InitClient`
+  cleared 0xa7d94 bytes after our `g_ClientDone`. Now each group is one
+  object in the source, in all builds, and the old names are macros to
+  its fields (the scored code does not change):
+
+  | Block | Bytes | The function | Header |
+  |---|--:|---|---|
+  | 0x71f4b8 `g_ClientBlock` | 0xa7d94 | `InitClient` 0x4258d0 | `blk_client.h` |
+  | 0x714410 `g_ItemBlock` | 0x1000 | `ClearItems` 0x414c30 | `blk_items.h` |
+  | 0x9f52a0 `g_Sums` | 0x18 | `StartMission` 0x4b9460 | `blk_sums.h` |
+  | 0x9f20b4 `g_Details` | 0x28 | `ApplyGameOptions` 0x4daf30 (a copy) | `blk_detail.h` |
+  | 0xb7fe60 `g_Unknownb7fe60` | 0x8b8 | `InitGSys` 0x4f90c0 | `blk_gsys.h` |
+  | 0x9f3660 `g_TextColors` | 0x28 | a table: `StartMission`, `overlay.cpp` | `blk_colors.h` |
+  | 0x9ddb10 `g_NwGate` | 0x194 | `NwGateLogin` 0x485640 | `blk_nwgate.h` |
+  | 0xbf0058 `g_bf0058` | 0x22c | `InitHud` 0x500bd0, `Hook467970` | `hudblock.h` |
+
+  These were one structure before: 0x96c290 `g_PlayerState` (0xe48),
+  0x9f72e0 `g_GameStats` (0x2bb8, `MakeGameStats`), 0xa11730 `g_Credits`
+  (0x24), 0xf64ec0 `g_Keys` (0x610), 0xf654e0 `g_Sys` (0xbc, `WinMain`)
+  and 0xf655a0 `g_Timer` (0x28, `WinMain`). `structscan.py` also gives
+  0xe5d750 (0x201c bytes, `LodStorageStream::LodStorageStream` 0x538990):
+  this is not a block. The constructor clears its own object
+  (`memset(this, 0, sizeof(*this))`), and the scan takes the address in
+  `ecx` from the function before it.

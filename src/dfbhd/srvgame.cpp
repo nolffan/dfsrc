@@ -99,7 +99,8 @@ extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
-extern int g_ReportColor;                                    // 0x9f3660, a color
+#include "blk_colors.h"
+#include "blk_client.h"
 extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
 extern int g_StrikesLeft;                                    // 0x9dddd4
 extern char g_9f21e8;                                        // 0x9f21e8
@@ -1025,8 +1026,6 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (netico
 extern char g_SessionName[];                                 // 0x9f2008 (links.cpp)
 extern int g_MaxPlayers;                                     // 0x9f2198 (links.cpp)
 extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
-extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
-extern int g_Unknown9f3680;                                  // 0x9f3680 (gameloop.cpp), a colour
 extern int g_ReplayTime;                                     // 0x9f3740 (gameloop.cpp)
 extern int g_Unknown9f3724;                                  // 0x9f3724 (gameloop.cpp)
 extern int g_Unknown9f36c4;                                  // 0x9f36c4 (gameloop.cpp)
@@ -4234,7 +4233,6 @@ int ServerAddAddress(struct ADDRREC *rec);                   // 0x4a6980
 }
 struct PLAYER;
 extern PLAYER *g_Pilot;                                      // 0xa34828 (menus.cpp)
-extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244 (client.cpp)
 extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp), here read as an int
 extern int g_9f21b0;                                         // 0x9f21b0, the team of the host
 extern int g_MaxPlayers;                                     // 0x9f2198

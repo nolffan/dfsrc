@@ -166,7 +166,7 @@ extern char g_MuteImage[];                                   // 0x7cfe1c
 extern char g_RecvImage[];                                   // 0x7cfe4c
 extern int g_ButtonTextH;                                    // 0x7cfd80 (neticon.cpp)
 extern int g_NumVonLines;                                    // 0x7c72dc (neticon.cpp's .bss)
-extern int g_ReportColor2;                                   // 0x9f3674 (gameloop.cpp)
+#include "blk_colors.h"
 int g_7cfeb8;                                                // 0x7cfeb8
 
 

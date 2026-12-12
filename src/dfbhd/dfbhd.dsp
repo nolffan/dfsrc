@@ -304,10 +304,6 @@ SOURCE=.\bms.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\blocks.c
-# End Source File
-# Begin Source File
-
 SOURCE=.\novaworld.cpp
 # End Source File
 # Begin Source File

@@ -27,7 +27,7 @@ void Unknown4fb880(D3DVECTOR *dir, float size);              // 0x4fb880 (texcac
 
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
-extern int g_ShadowDetail;                                   // 0x9f20c4
+#include "blk_detail.h"
 
 // A shadow (0x6c bytes).
 struct SHADOW {

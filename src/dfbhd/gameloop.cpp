@@ -10,7 +10,6 @@
 // use them inline GameText and MenuText. The name of the file is ours.
 
 #include <math.h>
-#include "dfsrc_blocks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -320,9 +319,11 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_Unknown9f3748;                                  // 0x9f3748
 extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c
-extern unsigned short g_7c7248;                              // 0x7c7248 (client.cpp)
+#include "blk_client.h"
+#include "blk_colors.h"
+#include "blk_sums.h"
+#include "blk_detail.h"
 #define g_Unknown7c7248 (*(short *)&g_7c7248)
-extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
 #define g_Unknown7c7246 (*(short *)&g_7c7246)
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_ShutDown;                                  // 0x95baf0
@@ -407,16 +408,7 @@ unsigned char g_9f2f0e;                                     // 0x9f2f0e
 char g_9f2f10;                                              // 0x9f2f10, the loading screen file exists (MakeLoadScreen)
 char g_9f2f11[0x258];                                       // 0x9f2f11, the loadout of the player
 int g_SideState[60];                                        // 0x9f316c, the size is not known (60 used)
-int g_ReportColor;                                          // 0x9f3660, the colors of the texts: dcb.cpp uses them as a table
-int g_ShadowColor;                                          // 0x9f3664
-int g_ChatColor;                                            // 0x9f3668
-int g_TeamColor;                                            // 0x9f366c
-int g_Color9f3670;                                          // 0x9f3670
-int g_ReportColor2;                                         // 0x9f3674
-int g_9f3678;                                               // 0x9f3678, a colour (StartMission)
-int g_Color9f367c;                                          // 0x9f367c
-int g_Unknown9f3680;                                        // 0x9f3680, a colour
-int g_9f3684;                                               // 0x9f3684, a colour
+int g_TextColors[10];                                       // 0x9f3660, the colours of the texts, a table (gblocks.h)
 int g_FlagColor;                                            // 0x9f368c
 int g_TextColor;                                            // 0x9f3690
 int g_9f3694;                                               // 0x9f3694
@@ -468,12 +460,7 @@ int g_Unknown9f528c;                                        // 0x9f528c
 int g_ServerGameType;                                       // 0x9f5290
 int g_Unknown9f5294;                                        // 0x9f5294
 int g_9f5298;                                               // 0x9f5298, the material of the screen
-int g_9f52a0;                                               // 0x9f52a0, the sums that neticon.cpp sends
-int g_9f52a4;                                               // 0x9f52a4
-int g_9f52a8;                                               // 0x9f52a8
-int g_ColorMapSum;                                          // 0x9f52ac, polytrn2.cpp
-int g_9f52b0;                                               // 0x9f52b0
-int g_9f52b4;                                               // 0x9f52b4
+int g_Sums[6];                                              // 0x9f52a0, the sums that neticon.cpp sends (blk_sums.h)
 int g_9f52b8;                                               // 0x9f52b8, the last view of the weapon (DrawGameFrame)
 int g_MissionsOver;                                         // 0x9f52bc
 char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
@@ -1832,7 +1819,6 @@ extern "C" char g_Camera[];                                  // 0x715930 (render
 extern "C" int g_95b9e4;                                     // 0x95b9e4 (main.cpp)
 extern int g_aa82d8;                                         // 0xaa82d8 (mnupost.cpp), the weapons dialog is open
 extern int g_a033bc;                                         // 0xa033bc (dbf.cpp): the draw took long
-extern int g_Unknown9f20c8;                                  // 0x9f20c8 (links.cpp), the detail of the particles
 extern int g_9f2134;                                         // 0x9f2134 (links.cpp), the camera of the vehicle
 extern int g_7fab10;                                         // 0x7fab10 (dlgitems.cpp)
 struct SKYINFO;
@@ -3077,7 +3063,6 @@ extern char g_9f1f51[];                                      // 0x9f1f51 (menus.
 #define g_9f1f82 ((char *)((char *)&g_9f1f62 + 0x20))        // 0x9f1f82
 extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
 extern char g_9f1fc8[];                                      // 0x9f1fc8, the music of the mission
-extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting
 extern int g_JoyOn;                                          // 0x9f20f0 (links.cpp)
 extern int g_9f2120;                                         // 0x9f2120
 extern int g_9f214c;                                         // 0x9f214c, the sun
@@ -3242,11 +3227,7 @@ void StartMission(int restart)
     SeedRandomC(0x5adeada5);
     ResetViewClip(&g_Viewport);
     if (full) {
-#ifdef DFSRC_MODERN
-        DfsrcClearBlock(0x9f52a0);  /* a block in retail (dfsrc_blocks.h) */
-#else
-        memset(&g_9f52a0, 0, 0x18);
-#endif
+        memset(g_Sums, 0, sizeof(g_Sums));
         g_MissionFile[0] = 0;
     }
     if (g_JoyOn)
@@ -3538,11 +3519,7 @@ loaded:
         g_TextColor = 0xff00;
         g_9f3694 = 0x41018101;
         g_9f3698 = 0x1e093309;
-#ifdef DFSRC_MODERN
-        g_FlagColor = *(int *)DfsrcBlockAt(0x9f3660, g_9f2120 * 4);
-#else
-        g_FlagColor = (&g_ReportColor)[g_9f2120];
-#endif
+        g_FlagColor = g_TextColors[g_9f2120];
     }
     if (g_Replay) {
         g_9e4734 = 0;
