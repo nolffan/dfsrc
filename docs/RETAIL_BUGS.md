@@ -1342,6 +1342,27 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
   (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
   line writes to address 0.
+* `AseObjFree` (0x4279e0) does not free the bone weights and the colour
+  vertices of the object.
+* `AseReadLine` (0x428a90), `*SUBMATERIAL`: the editor shows "Too many
+  submaterials!" for the first submaterial 64 or more only. It keeps the
+  number, and the submaterial then writes after the 64 submaterials of
+  its material.
+
+### The materials of a model (`oedconv.cpp`)
+
+* `ModelMaterials` (0x421d40) sets only x and y of the boxes of the
+  materials and of their tree lights before it adds the vertices. z
+  keeps its last value.
+* `AseToModel` (0x422600) clears the vertices, the texture coordinates,
+  the triangles and the colours of an object with the counts of its last
+  .ase object, not with the counts of all its .ase objects.
+* `AseToModel` (0x422600) adds a plane for each face of a part that has
+  a new plane. It does not test the limit of 32 planes of the part.
+* `AseToModel` (0x422600) uses the name of an up point after the space
+  as the format of `sprintf`. A `%` in the name reads the stack.
+* `AseToModel` (0x422600) keeps the .ase object of a subobject before it
+  tests the limit of 1000 .ase objects.
 
 ### The start of the editor (`oedstart.cpp`)
 

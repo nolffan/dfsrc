@@ -281,6 +281,47 @@ void InitEditor(HINSTANCE hInst, LPSTR cmd)
     ComboSelect(g_hDeviceCombo, sel);
 }
 
+// 0x43fc90: the family, the model, the stepping and MMX of the processor
+// (cpuid 1), the number of processors (from the affinity mask of the
+// process) and the memory.
+int g_CpuFamily = 5;                                    // 0x4b9060
+int g_NumCpus = 1;                                      // 0x4b9064
+int g_CpuModel;                                         // 0x1cc8138
+int g_CpuStepping;                                      // 0x1cc813c
+int g_CpuMmx;                                           // 0x1cc8140
+
+void CpuInit(void)
+{
+    DWORD procmask;
+    DWORD sysmask;
+    DWORD a;
+    DWORD d;
+    MEMORYSTATUS ms;
+
+    __asm {
+        pushad
+        mov eax, 1
+        cpuid
+        mov a, eax
+        mov d, edx
+        popad
+    }
+    g_CpuFamily = (a >> 8) & 0xf;
+    g_CpuModel = (a >> 4) & 0xf;
+    g_CpuStepping = a & 0xf;
+    g_CpuMmx = d & 0x800000;
+    GetProcessAffinityMask(GetCurrentProcess(), &procmask, &sysmask);
+    if (procmask == 1)
+        g_NumCpus = procmask;
+    else if (procmask == 3)
+        g_NumCpus = 2;
+    else if (procmask == 15)
+        g_NumCpus = 4;
+    memset(&ms, 0, sizeof(ms));
+    ms.dwLength = sizeof(ms);
+    GlobalMemoryStatus(&ms);
+}
+
 // 0x4404f0: SIMD (SSE) of the processor.
 void SetSimd(int on)
 {

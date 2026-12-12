@@ -149,6 +149,14 @@ SOURCE=.\oedase.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oed3di.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedconv.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oedstart.cpp
 # End Source File
 # Begin Source File
