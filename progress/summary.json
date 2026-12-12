@@ -287,7 +287,7 @@
       "unlinked": 0,
       "unlinked_bytes": 0,
       "unplaced": 403,
-      "unplaced_bytes": 425008,
+      "unplaced_bytes": 425013,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
       "unwritten": 308,
@@ -390,7 +390,7 @@
     "small": 665,
     "todo": 2259,
     "unplaced": 1069,
-    "unplaced_bytes": 602569,
+    "unplaced_bytes": 602574,
     "unwritten": 2259,
     "unwritten_bytes": 1076977
   }

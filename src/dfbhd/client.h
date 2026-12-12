@@ -282,7 +282,7 @@ public:
 #define NETCLIENT_FIELD(type, off) (*(type *)((char *)&g_Net + (off)))
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
-extern CNetClient g_Net;                                     // 0x71f4d4
+#include "blk_client.h"
 
 // Sends the len bytes of g_Msg to the server.
 inline void SendMsg(int type, int len)
@@ -420,7 +420,6 @@ struct SCORETEAMS {
     SCORETEAM teams[5];                         // (the size: up to 0x7c71c8)
 };
 
-extern SCORETEAMS g_ScoreTeams;                              // 0x7c7174
 
 // A player of the list of the server (0x2c bytes).
 struct PLAYERLIST;

@@ -25,8 +25,7 @@ void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fon
 }
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
-extern int g_TeamColor;                                      // 0x9f366c
-extern int g_ReportColor2;                                   // 0x9f3674
+#include "blk_colors.h"
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_GameType;                                       // 0x9f21a4
 

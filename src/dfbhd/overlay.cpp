@@ -4,7 +4,6 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x460550..0x464080).
 
 #include <stdio.h>
-#include "dfsrc_blocks.h"
 #include <string.h>
 #include "pilot.h"
 #include "hud.h"
@@ -52,8 +51,8 @@ extern int g_Unknown9f3700;                                  // 0x9f3700
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_9f25a4;                                         // 0x9f25a4
 extern int g_GameType;                                       // 0x9f21a4
-extern int g_OverlayMode;                                    // 0x7c6568
-extern int g_7c656c;                                         // 0x7c656c, the page of the list
+#include "blk_colors.h"
+#include "blk_client.h"
 extern int g_ShowHelp;                                       // 0x9f36b4
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f20f8;                                         // 0x9f20f8 (links.cpp)
@@ -104,7 +103,6 @@ extern int g_Unknown9fb3f8;                                  // 0x9fb3f8 (gamelo
 extern int g_ShotFlags;                                      // 0x95b9e8 (main.cpp)
 extern int g_95baf4;                                         // 0x95baf4 (main.cpp), save the scores
 extern int g_95d478;                                         // 0x95d478 (main.cpp; not defined yet)
-extern int g_7c7230;                                         // 0x7c7230 (client.cpp)
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern int g_7fab20;                                         // 0x7fab20, the editor of dlgmgr.cpp is on (not defined yet)
 // 0x96c768: a field of g_PlayerState (player.h)
@@ -289,11 +287,7 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
     case 0x0b:
         if (++g_9f2120 > 5)
             g_9f2120 = 0;
-#ifdef DFSRC_MODERN
-        g_FlagColor = *(int *)DfsrcBlockAt(0x9f3660, g_9f2120 * 4);
-#else
-        g_FlagColor = (&g_ReportColor)[g_9f2120];
-#endif
+        g_FlagColor = g_TextColors[g_9f2120];
         break;
     case 0x0c:
         g_Unknown9f3700 ^= 1;

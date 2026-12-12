@@ -199,7 +199,7 @@ extern DOOR g_Doors[];                                       // 0x87a7d8 (itemde
 extern int g_Unknown9f3730;                                  // 0x9f3730 (gameloop.cpp), a count of frames
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
-extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
+#include "blk_detail.h"
 
 // The test of a point against the static objects (0x20 bytes).
 struct STATICRAY {

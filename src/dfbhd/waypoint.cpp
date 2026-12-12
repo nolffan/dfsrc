@@ -61,7 +61,7 @@ extern OBJECT *g_ObjectsEnd;                                 // 0x715910 (items.
 extern int g_7fab10;                                         // 0x7fab10
 extern int g_GameType;                                       // 0x9f21a4
 extern OBJECT *g_LastCamera;                                 // 0x96d0d8
-extern char g_bf0058[];                                      // 0xbf0058
+#include "hudblock.h"
 
 extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 

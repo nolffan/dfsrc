@@ -199,9 +199,7 @@ extern unsigned char g_9f2150;                               // 0x9f2150, the ch
 extern int g_9f21a0;                                         // 0x9f21a0, the send rate
 extern int g_GameType;                                       // 0x9f21a4
 extern char g_PlayerName[];                                  // 0x9f1f28 (links.cpp)
-extern unsigned short g_7c7244;                              // 0x7c7244 (client.cpp)
-extern unsigned short g_7c7246;                              // 0x7c7246
-extern unsigned short g_7c7248;                              // 0x7c7248
+#include "blk_client.h"
 extern int g_7c725c;                                         // 0x7c725c (client.cpp)
 extern int g_a78f30;                                         // 0xa78f30 (mnucursor.cpp)
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)

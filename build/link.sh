@@ -73,10 +73,15 @@ tr -d '\r' < "$OUT/pass1.log" | grep 'unresolved external symbol' \
 rm -f "$OUT/pass1.exe"
 python3 build/mkstubs.py "$OUT/stubs.txt" "$OUT/stubs.obj" build/stubs-silent.txt
 
-# 3. the link
+# 3. the link, with the resources of the game (dfbhd.rc: the icon, the
+# dialogs of the video test and of the cinematic editor)
 rc=0
+# (a static library does not build its resources: compile the script here)
+( cd src/dfbhd && run_rc /l 0x409 /d NDEBUG /fo"$(dfsrc_wpath "$REPO/$OUT/dfbhd.res")" dfbhd.rc ) \
+  > "$OUT/rc.log" 2>&1 || { cat "$OUT/rc.log"; exit 1; }
+RES="$(dfsrc_wpath "$REPO/$OUT/dfbhd.res")"
 run_link $FLAGS /OUT:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.exe")" /MAP:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.map")" \
-  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" "$(dfsrc_wpath "$REPO/$OUT/stubs.obj")" $LIBS \
+  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" "$(dfsrc_wpath "$REPO/$OUT/stubs.obj")" $RES $LIBS \
   > "$OUT/link.log" 2>&1 || rc=$?
 tr -d '\r' < "$OUT/link.log" | grep -v '^$' || true
 if tr -d '\r' < "$OUT/link.log" | grep -qE 'LNK4006|LNK2005'; then
