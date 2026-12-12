@@ -1627,6 +1627,7 @@ dfbhd.exe	sub_413260
 dfbhd.exe	sub_413560
 dfbhd.exe	sub_413920
 dfbhd.exe	sub_413ca0
+dfbhd.exe	sub_413f30
 dfbhd.exe	sub_414560
 dfbhd.exe	sub_414640
 dfbhd.exe	sub_414840
@@ -5796,6 +5797,7 @@ dfbhdlc.exe	sub_413270
 dfbhdlc.exe	sub_413570
 dfbhdlc.exe	sub_413930
 dfbhdlc.exe	sub_413cb0
+dfbhdlc.exe	sub_413f40
 dfbhdlc.exe	sub_414570
 dfbhdlc.exe	sub_414650
 dfbhdlc.exe	sub_414850

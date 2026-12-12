@@ -82,8 +82,8 @@ dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	Post Menu
-dfbhd.exe	ours	mcia`DC
-dfbhd.exe	ours	pewe`2M
+dfbhd.exe	ours	hcmc0?C
+dfbhd.exe	ours	prgtpyF
 
 # Not text: bytes of the RTTI data of libcpmt (wlocale.obj) in .rdata that look like text at some layouts of our link
 dfbhd.exe	ours	aB3Ghja
@@ -93,7 +93,7 @@ dfbhdlc.exe	ours	Post Menu
 dfbhdlc.exe	ours	aB3G(\na
 dfbhdlc.exe	ours	import DSOUND.dll #1
 dfbhdlc.exe	ours	import WSOCK32.dll #15
-dfbhdlc.exe	ours	mcia AC
+dfbhdlc.exe	ours	pewe`%M
 dfbhdlc.exe	retail	Attached
 dfbhdlc.exe	retail	CMAP_WEAPON_AUX1
 dfbhdlc.exe	retail	CMAP_WEAPON_AUX2
