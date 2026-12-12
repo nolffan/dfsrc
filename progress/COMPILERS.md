@@ -23,7 +23,7 @@ library's.
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8; C 8799 ×13 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8799` for the xn library | **Proven** for both compilers (identical functions of each) |
 | `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | `msvc-7.00-9466` | Provisional |
 | `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | `msvc-7.00-9466` (`/O2 /Ob1`, `libc.lib`) | **Proven**: see the scoreboard |
-| `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | `msvc-7.00-9466`, plus D3DX from `dxsdk-8.1` | Provisional |
+| `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | `msvc-7.00-9466`, plus D3DX from `dxsdk-8.1` | **Proven** (`/O2 /Gy`, `libcmt.lib`, `libcpmt.lib`): see the scoreboard |
 | `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | **Proven** for its first files: 68 / 210 functions |
 | `TextTool.exe` | cl 12.00.**8966** C ×7 | (no row) | `msvc-6.00-8966` | **Proven**: 69 / 90 functions |
 | `nlascexp.dle` | cl 12.00.**8168** C++ ×6, C ×4 | link 6.00.8447 | `msvc-6.00-8168`, and the **3ds Max 5.1 SDK (not held)** | Needed |
@@ -78,6 +78,9 @@ The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
   (9466). It links D3DX (cl 13.00.9178, masm 6.14.8444, 8 objects without
   `@comp.id`) like the game. Three C++ objects of build 9044 (VC6 SP5 with
   the Processor Pack, `msvc-6.00-9044`) are possibly from a static library.
+  The game's C library and GLib2 compile identical with cl 13.00 at
+  `/O2` (`src/df4oed`); one function (VecToD3D) needs the float
+  consistency of `/Op`, and some call `cos` and `sin` as functions.
 * `TrnGen.exe`, the terrain generator (15 October 2003): an MFC
   application. The 55 C++ objects of build 8569 are the static MFC 6
   (`nafxcw.lib` of `msvc-6.00-8966` is 8569). NovaLogic's code is 8966

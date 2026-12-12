@@ -38,6 +38,8 @@ f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IB
 # cl 12.00.8799) are the projects of src/IBGL/IBGL.dsw
 proj=dfbhd; image=dfbhd.exe; mk=dfbhd; pdir=src/dfbhd; rev=; lc=
 case "$f" in
+  # df4oed/<file>: df4oed.exe, the object editor (cl 13.00)
+  *df4oed/*)   proj=df4oed; image=df4oed.exe; mk=df4oed; pdir=src/df4oed; rev=7.00 ;;
   *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe; mk=dfbhdmed; pdir=src/dfbhdmed ;;
   *IBGL/xn/*)  proj=xn; image=IBGL.dll; mk=IBGL; pdir=src/IBGL/xn; rev=8799 ;;
   *IBGL/*)     proj=IBGL; image=IBGL.dll; mk=IBGL; pdir=src/IBGL; rev=7.10 ;;
