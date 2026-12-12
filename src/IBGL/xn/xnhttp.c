@@ -11,6 +11,9 @@
  * gives the function a frame pointer (retail) */
 #define XN_BREAK() __asm nop
 
+/* 0x1001f2e0: the default of the URL options of xnhttp_Create */
+static const char *xnhttp_szEmpty = g_xnEmpty;
+
 /* 0x1000e3b0: splits a URL in its site, its file name and its parameters */
 int xnhttp_ParseUrl(const char *url, char *site, char *file, char *param)
 {
@@ -978,12 +981,12 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
     void *mutex;
     XNTHREAD *thread;
     XNHTTP *h;
-    int opt1 = 0;
-    XNHTTPCALLBACK callback = NULL;
-    XNCOOKIEJAR *cookies = NULL;
+    int opt1;
+    XNHTTPCALLBACK callback;
+    XNCOOKIEJAR *cookies;
     const char *url, *site, *file, *param;
-    XNLOG *log = NULL;
-    int cache = 0;
+    XNLOG *log;
+    int cache;
 
     if (g_xnet == NULL)
         return NULL;
@@ -995,24 +998,42 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
         xnmutex_Destroy(mutex);
         return NULL;
     }
-    url = site = file = param = g_xnEmpty;
+    url = xnhttp_szEmpty;
+    site = xnhttp_szEmpty;
+    file = xnhttp_szEmpty;
+    param = xnhttp_szEmpty;
+    log = NULL;
+    cache = 0;
+    opt1 = 0;
+    callback = NULL;
+    cookies = NULL;
     if (opts != NULL) {
-        for (; opts->type != 0; opts++) {
-            switch (opts->type) {
-            case 1: opt1 = opts->value; break;
-            case 2: callback = (XNHTTPCALLBACK)opts->value; break;
-            case XNHTTP_URL: url = (const char *)opts->value; break;
-            case XNHTTP_SITE: site = (const char *)opts->value; break;
-            case XNHTTP_FILE: file = (const char *)opts->value; break;
-            case XNHTTP_PARAM: param = (const char *)opts->value; break;
-            case 7: cookies = (XNCOOKIEJAR *)opts->value; break;
-            case 8: log = (XNLOG *)opts->value; break;
-            case 9: cache = opts->value; break;
-            default:
-                xnthread_Destroy(thread);
-                xnmutex_Destroy(mutex);
-                return NULL;
-            }
+        /* the list is pairs of ints: a type, then its value */
+        int *p = (int *)opts;
+        int type;
+
+        type = *p;
+        if (type != 0) {
+            p++;
+            do {
+                switch (type) {
+                case 1: opt1 = *p; break;
+                case 2: callback = (XNHTTPCALLBACK)*p; break;
+                case XNHTTP_URL: url = (const char *)*p; break;
+                case XNHTTP_SITE: site = (const char *)*p; break;
+                case XNHTTP_FILE: file = (const char *)*p; break;
+                case XNHTTP_PARAM: param = (const char *)*p; break;
+                case 7: cookies = (XNCOOKIEJAR *)*p; break;
+                case 8: log = (XNLOG *)*p; break;
+                case 9: cache = *p; break;
+                default:
+                    xnthread_Destroy(thread);
+                    xnmutex_Destroy(mutex);
+                    return NULL;
+                }
+                type = p[1];
+                p += 2;
+            } while (type != 0);
         }
     }
     h = (XNHTTP *)xnmem_Allocate(g_xnet->pool, sizeof(XNHTTP), XNMEM_ZERO,
@@ -1036,7 +1057,34 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
     h->log = log;
     h->tcp = NULL;
     h->state = 0;
-    memset(&h->start, 0, 0xb4 - 0x44);
+    h->start = 0;
+    h->elapsed = 0;
+    h->buffer = NULL;
+    h->bufferSize = 0;
+    h->length = 0;
+    h->header = NULL;
+    h->headerLength = 0;
+    h->headerDone = 0;
+    h->hd.flags = 0;
+    h->hd.version = 0;
+    h->hd.status = 0;
+    h->hd.statusText = NULL;
+    h->hd.date = NULL;
+    h->hd.server = NULL;
+    h->hd.mimeVersion = 0;
+    h->hd.location = NULL;
+    h->hd.lastModified = NULL;
+    h->hd.expires = NULL;
+    h->hd.etag = NULL;
+    h->hd.link = NULL;
+    h->hd.acceptRanges = 0;
+    h->hd.cacheControl = NULL;
+    h->hd.transferEncoding = NULL;
+    h->hd.contentLength = 0;
+    h->hd.connection = NULL;
+    h->hd.keepAlive = NULL;
+    h->hd.contentType = NULL;
+    h->hd.type = 0;
     h->message[0] = 0;
     h->cacheCount = 0;
     h->cache = cache;
@@ -1093,6 +1141,8 @@ void xnhttp_Destroy(XNHTTP *h)
 /* 0x100108e0 */
 int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
 {
+    int r;
+
     if (g_xnet == NULL || h == NULL)
         return -1;
     switch (type) {
@@ -1103,25 +1153,33 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
         h->callback = (XNHTTPCALLBACK)value;
         return 0;
     case XNHTTP_URL:
-        if (xnmem_SetString(g_xnet->pool, &h->url, "_XNHTTP url",
-                value ? (const char *)value : g_xnEmpty) < 0)
-            return -1;
-        return 0;
+        if (value != NULL)
+            r = xnmem_SetString(g_xnet->pool, &h->url, "_XNHTTP url",
+                                (const char *)value);
+        else
+            r = xnmem_SetString(g_xnet->pool, &h->url, "_XNHTTP url", g_xnEmpty);
+        break;
     case XNHTTP_SITE:
-        if (xnmem_SetString(g_xnet->pool, &h->site, "_XNHTTP site",
-                value ? (const char *)value : g_xnEmpty) < 0)
-            return -1;
-        return 0;
+        if (value != NULL)
+            r = xnmem_SetString(g_xnet->pool, &h->site, "_XNHTTP site",
+                                (const char *)value);
+        else
+            r = xnmem_SetString(g_xnet->pool, &h->site, "_XNHTTP site", g_xnEmpty);
+        break;
     case XNHTTP_FILE:
-        if (xnmem_SetString(g_xnet->pool, &h->file, "_XNHTTP filename",
-                value ? (const char *)value : g_xnEmpty) < 0)
-            return -1;
-        return 0;
+        if (value != NULL)
+            r = xnmem_SetString(g_xnet->pool, &h->file, "_XNHTTP filename",
+                                (const char *)value);
+        else
+            r = xnmem_SetString(g_xnet->pool, &h->file, "_XNHTTP filename", g_xnEmpty);
+        break;
     case XNHTTP_PARAM:
-        if (xnmem_SetString(g_xnet->pool, &h->param, "_XNHTTP paramstring",
-                value ? (const char *)value : g_xnEmpty) < 0)
-            return -1;
-        return 0;
+        if (value != NULL)
+            r = xnmem_SetString(g_xnet->pool, &h->param, "_XNHTTP paramstring",
+                                (const char *)value);
+        else
+            r = xnmem_SetString(g_xnet->pool, &h->param, "_XNHTTP paramstring", g_xnEmpty);
+        break;
     case 7:
         h->cookies = (XNCOOKIEJAR *)value;
         return 0;
@@ -1131,9 +1189,13 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
     case 9:
         /* (retail: it stores the value but returns -1) */
         h->cache = (int)value;
-        break;
+        return -1;
+    default:
+        return -1;
     }
-    return -1;
+    if (r < 0)
+        return -1;
+    return 0;
 }
 
 /* 0x10010a30: makes the receive buffer size + 1 bytes (keeps its data) */
@@ -1162,7 +1224,10 @@ int xnhttp_SetBuffer(XNHTTP *h, int size)
         return -1;
     memset(b, 0, size + 1);
     if (h->buffer != NULL) {
-        memcpy(b, h->buffer, size <= h->bufferSize ? size : h->bufferSize);
+        if (size <= h->bufferSize)
+            memcpy(b, h->buffer, size);
+        else
+            memcpy(b, h->buffer, h->bufferSize);
         xnmem_Free(h->buffer);
     }
     h->buffer = b;
