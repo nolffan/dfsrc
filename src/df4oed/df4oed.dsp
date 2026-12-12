@@ -139,6 +139,10 @@ SOURCE=.\gtexture.cpp
 
 SOURCE=.\gobject.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\gtarget.cpp
+# End Source File
 # End Group
 # Begin Group "C library"
 

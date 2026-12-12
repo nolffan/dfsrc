@@ -6,6 +6,7 @@
 // object of GLib2, after d3dx8.lib.
 
 #include <string.h>
+#include <math.h>
 #include <windows.h>
 #include <d3d8.h>
 #include "glib.h"
@@ -677,7 +678,7 @@ int Ghw_Startup()
     return r;
 }
 
-// 0x47c080
+// 0x47c430
 // dfbhd.exe 0x5ab370
 GTexture *Ghw_FindTexture(const char *name)
 {
@@ -799,4 +800,170 @@ void Ghw_StatAdd(int which, int n)
 {
     if (which >= 1 && which <= 9)
         g_Stat[which] += n;
+}
+
+// The functions of gsnap.cpp of the game: in this version of GLib2 they
+// are in glib.cpp too.
+
+extern GFOG g_Fog;                  // 0xe96748 (glib.cpp)
+extern GFOG g_Fog2;                 // 0xe96730
+extern DWORD g_BlendMode;           // 0xe96820
+extern DWORD g_BackColor;           // 0xe96848
+extern GHWCAPS g_Caps;              // 0xe96798 (glib.cpp)
+extern D3DGAMMARAMP g_GammaRamp;    // 0xe948b0 (glib.cpp)
+
+// The pixels of the snapshot go through the gamma ramp of the device.
+// The three parts of a 16-bit pixel are int values: the cast to DWORD
+// before the shift of the index stops VC6 from joining the two shifts
+// (retail: shl 8, shr 16, and 0xff).
+#define SNAP565R(c) ((int)((c & 0xfffff800) + (c >> 5 & 0x700)) << 8)
+#define SNAP565G(c) ((int)((c & 0xffffffe0) + (c >> 6 & 0x18)) << 5)
+#define SNAP565B(c) (c * 8 + (c >> 2 & 7))
+#define SNAP555R(c) ((int)((c & 0x7ffc00) + (c >> 5 & 0x380)) << 9)
+#define SNAP555G(c) ((int)((c & 0xffffffe0) + (c >> 5 & 0x1c)) << 6)
+#define SNAP555B(c) (c * 8 + (c >> 2 & 7))
+#define SNAPGAMMA3(r, g, b) (((g_GammaRamp.red[(DWORD)(r) >> 16 & 0xff] << 8) & 0xffff0000) \
+                      + (g_GammaRamp.green[(DWORD)(g) >> 8 & 0xff] & 0xffffff00) \
+                      + (g_GammaRamp.blue[(b) & 0xff] >> 8))
+#define SNAPGAMMA(p) (((g_GammaRamp.red[(p) >> 16 & 0xff] << 8) & 0xffff0000) \
+                      + (g_GammaRamp.green[(p) >> 8 & 0xff] & 0xffffff00) \
+                      + (g_GammaRamp.blue[(p) & 0xff] >> 8))
+
+// 0x47c080
+// dfbhd.exe 0x5aabd0
+void Ghw_Draw2D(int a, int b, int c)
+{
+    GMaterial_Draw2D(a, b, c);
+}
+
+// 0x47c090
+// dfbhd.exe 0x5aabf0. The modes 0..3 use g_Fog, 4..7 g_Fog2, 8..11 no fog; the
+// low two bits select the fog color.
+void Ghw_SetBlendMode(DWORD mode)
+{
+    if ((g_BlendMode ^ mode) & ~3) {
+        switch (mode & ~3) {
+        case 0:
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGTABLEMODE, g_Fog.tableMode);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGVERTEXMODE, g_Fog.vertexMode);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGSTART, *(DWORD *)&g_Fog.start);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGEND, *(DWORD *)&g_Fog.end);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGDENSITY, *(DWORD *)&g_Fog.density);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_RANGEFOGENABLE, g_Fog.rangeFog);
+            break;
+        case 4:
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGTABLEMODE, g_Fog2.tableMode);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGVERTEXMODE, g_Fog2.vertexMode);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGSTART, *(DWORD *)&g_Fog2.start);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGEND, *(DWORD *)&g_Fog2.end);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGDENSITY, *(DWORD *)&g_Fog2.density);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_RANGEFOGENABLE, g_Fog2.rangeFog);
+            break;
+        case 8:
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGTABLEMODE, D3DFOG_NONE);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_FOGVERTEXMODE, D3DFOG_NONE);
+            break;
+        }
+    }
+    switch (mode) {
+    case 0: case 4: case 8:
+        g_BlendMode = mode;
+        g_Ghw.m_ClearColor = g_BackColor;
+        return;
+    case 1: case 5: case 9:
+        g_BlendMode = mode;
+        g_Ghw.m_ClearColor = 0xff7f7f7f;
+        return;
+    case 2: case 6: case 10:
+        g_BlendMode = mode;
+        g_Ghw.m_ClearColor = 0xff000000;
+        return;
+    case 3: case 7: case 11:
+        g_Ghw.m_ClearColor = 0xffffffff;
+        break;
+    }
+    g_BlendMode = mode;
+}
+
+// 0x47c270
+// dfbhd.exe 0x5aadf0. start == end turns the fog off (linear from 1000 to 1001).
+// Else linear (from start to end), or exponential with the density
+// ln 64 / end.
+// near: retail keeps ln 64 in the slot of `start` and has the other
+// register for the constant 3 in the first branch.
+void Ghw_SetFog(float start, float end, int linear)
+{
+    float density;
+
+    if (start == end) {
+        g_Fog.tableMode = D3DFOG_NONE;
+        g_Fog.vertexMode = D3DFOG_LINEAR;
+        g_Fog.start = 1000.0f;
+        g_Fog.end = 1001.0f;
+        g_Fog.density = 0.0f;
+        g_Fog.rangeFog = 0;
+        g_Fog2.tableMode = D3DFOG_NONE;
+        g_Fog2.vertexMode = D3DFOG_LINEAR;
+        g_Fog2.start = 1000.0f;
+        g_Fog2.end = 1001.0f;
+        g_Fog2.density = 0.0f;
+        g_Fog2.rangeFog = 0;
+        return;
+    }
+    if (!linear) {
+        start = (float)log(64.0);
+        density = start / end;
+        end = start / (end * 3.0f);
+        if (g_Caps.tableFog) {
+            g_Fog.density = density;
+            g_Fog.vertexMode = D3DFOG_NONE;
+            g_Fog.tableMode = D3DFOG_EXP;
+            g_Fog.rangeFog = 0;
+            g_Fog2.tableMode = D3DFOG_EXP;
+            g_Fog2.vertexMode = D3DFOG_NONE;
+            g_Fog2.rangeFog = 0;
+            g_Fog2.density = end;
+            return;
+        }
+        g_Fog.tableMode = D3DFOG_NONE;
+        g_Fog.density = density;
+        g_Fog.vertexMode = D3DFOG_EXP;
+        g_Fog.rangeFog = 0;
+        g_Fog2.tableMode = D3DFOG_NONE;
+        g_Fog2.vertexMode = D3DFOG_EXP;
+        if (g_Caps.rangeFog) {
+            g_Fog2.rangeFog = 0;
+            g_Fog2.density = end;
+        } else {
+            g_Fog2.rangeFog = 0;
+            g_Fog2.density = end;
+        }
+        return;
+    }
+    g_Fog.start = start;
+    g_Fog.vertexMode = D3DFOG_LINEAR;
+    g_Fog.end = end;
+    g_Fog2.vertexMode = D3DFOG_LINEAR;
+    g_Fog2.end = end * 3.0f;
+    g_Fog.tableMode = D3DFOG_NONE;
+    g_Fog.density = 0.0f;
+    g_Fog.rangeFog = 1;
+    g_Fog2.tableMode = D3DFOG_NONE;
+    g_Fog2.start = start;
+    g_Fog2.density = 0.0f;
+    g_Fog2.rangeFog = 1;
+}
+
+// 0x47c3e0
+// dfbhd.exe 0x5aaf80
+IDirect3DDevice8 *Ghw_GetDevice()
+{
+    return g_Ghw.m_pDevice;
+}
+
+// 0x47c3f0
+// dfbhd.exe 0x5aafd0
+void Ghw_SetE9e6b4(int v)
+{
+    g_Ghw.m_154 = v;
 }
