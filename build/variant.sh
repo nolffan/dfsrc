@@ -23,6 +23,16 @@
 # SDL2.dll and README-SDL.txt in a modern variant (the sound output), and
 # linux-run.sh (build/game-scripts/), which runs it with Wine. The game
 # writes its settings and saves in that directory.
+#
+# DFSRC_NODISCS=1 (make NODISCS=1 ...): a build without the retail game, as
+# CI makes it. The compile and the link are the same. The game directory is
+# out/dfbhd-<variant>-nodiscs/. It has only what we built and the
+# open-source DLLs: no data of the game, thus the game does not start from
+# it. It has NOT-PLAYABLE.txt, which tells this to build/package.sh.
+#
+# DFSRC_PACKAGE=1 (make PACKAGE=1 ...; always with DFSRC_NODISCS=1): then
+# build/package.sh writes the public archive of the game directory,
+# out/dfbhd-<legacy|modern>-<release|debug>-public.tar.gz.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
@@ -58,22 +68,36 @@ fi
 LINK="$TREE/src/built/Release/dfbhd-link"
 
 # the game directory
-inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)
-[ -n "$inst" ] || { echo "variant.sh: no installed game in out/retail (make retail)" >&2; exit 1; }
-cd_dir=$(ls -d "${inst%/game}"/cd/* 2>/dev/null | head -1)
-GAME="out/dfbhd-$VARIANT"
-echo "== the game directory: $GAME/"
-mkdir -p "$GAME"
-# the retail files: hard links, made again each time (a link the game
-# replaced, by writing its settings, stays as the game wrote it)
-(cd "$inst" && find . -type f) | while read -r f; do
-    [ -e "$GAME/$f" ] || { mkdir -p "$GAME/$(dirname "$f")"; ln "$inst/$f" "$GAME/$f"; }
-done
-if [ -n "$cd_dir" ]; then
-    mkdir -p "$GAME/dfbhd"
-    for f in "$cd_dir"/*; do
-        [ -e "$GAME/dfbhd/$(basename "$f")" ] || ln "$f" "$GAME/dfbhd/"
+NODISCS="${DFSRC_NODISCS:-}"
+[ "$NODISCS" = 0 ] && NODISCS=
+if [ -n "$NODISCS" ]; then
+    GAME="out/dfbhd-$VARIANT-nodiscs"
+    echo "== the game directory: $GAME/ (without the retail game: not playable)"
+    mkdir -p "$GAME"
+    cat > "$GAME/NOT-PLAYABLE.txt" <<'EOF'
+This directory was built without the retail game (make NODISCS=1). It has
+none of the data of the game, thus the game does not start from it. Its
+public archive (build/package.sh) has install scripts that copy the data
+from your own copy of the game (docs/INSTALL.md).
+EOF
+else
+    inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)
+    [ -n "$inst" ] || { echo "variant.sh: no installed game in out/retail (make retail, or make NODISCS=1 ...)" >&2; exit 1; }
+    cd_dir=$(ls -d "${inst%/game}"/cd/* 2>/dev/null | head -1)
+    GAME="out/dfbhd-$VARIANT"
+    echo "== the game directory: $GAME/"
+    mkdir -p "$GAME"
+    # the retail files: hard links, made again each time (a link the game
+    # replaced, by writing its settings, stays as the game wrote it)
+    (cd "$inst" && find . -type f) | while read -r f; do
+        [ -e "$GAME/$f" ] || { mkdir -p "$GAME/$(dirname "$f")"; ln "$inst/$f" "$GAME/$f"; }
     done
+    if [ -n "$cd_dir" ]; then
+        mkdir -p "$GAME/dfbhd"
+        for f in "$cd_dir"/*; do
+            [ -e "$GAME/dfbhd/$(basename "$f")" ] || ln "$f" "$GAME/dfbhd/"
+        done
+    fi
 fi
 # the modern build: the open-source binkw32.dll and the FFmpeg DLLs in the
 # place of RAD's binkw32.dll (build/bink.sh, docs/MODERN.md)
@@ -110,4 +134,15 @@ for n in ("SDL2.dll", "README-SDL.txt"):
 fi
 sed "s/^MODERN=\$/MODERN=$modern/" build/game-scripts/linux-run.sh > "$GAME/linux-run.sh"
 chmod +x "$GAME/linux-run.sh"
-echo "== done: $GAME/linux-run.sh"
+echo "== done: $GAME/"
+# the public archive (build/package.sh), named legacy-release,
+# legacy-debug, modern-release or modern-debug
+if [ -n "$NODISCS" ] || [ "${DFSRC_PACKAGE:-0}" = 1 ]; then
+    case "$VARIANT" in
+    release) name="legacy-release" ;;
+    debug)   name="legacy-debug" ;;
+    modern)  name="modern-release" ;;
+    *)       name=$VARIANT ;;
+    esac
+    bash build/package.sh "$GAME" "dfbhd-$name"
+fi

@@ -10,6 +10,7 @@
 #include <string.h>
 #include <windows.h>
 #include "menu.h"
+#include "display.h"
 
 // DFSRC_LC: dfbhdlc.exe has no browser. Of this file it has only the
 // globals and the sensitivity of the mouse.
@@ -490,7 +491,11 @@ void browse_Mouse(UINT event, int buttons)
 
     if (!g_BrowseW || !g_BrowseH)
         return;
+#ifdef DFSRC_MODERN
+    x = (int)(((int)((g_MouseX - g_MnuOffsetX) * g_MouseScaleX) - g_BrowseX) * g_MnuScaleX + 0.5);
+#else
     x = (int)(((int)(g_MouseX * g_MouseScaleX) - g_BrowseX) * g_MnuScaleX + 0.5);
+#endif
     y = (int)(((int)(g_MouseY * g_MouseScaleY) - g_BrowseY) * g_MnuScaleY + 0.5);
     f = 0;
     switch (event) {

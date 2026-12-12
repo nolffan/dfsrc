@@ -163,3 +163,44 @@ change the sources of `dfbhd` while the farm runs: it compiles them.
 `make progress` scores our build against the retail binaries
 (`progress/README.md`). It copies the binaries into `out/reference/` the
 first time (`build/reference.sh`).
+
+## The game directories and the release archives
+
+`make modern` (also `debug`, `modern-debug`, and `game-dir` for the
+release build) builds a variant and its game directory
+`out/dfbhd-<variant>/` (`build/variant.sh`). The game directory has hard
+links of the installed retail game, our `dfbhd.exe`, and `linux-run.sh`.
+A modern variant also has the open-source Bink player and the FFmpeg
+DLLs (`build/bink.sh`) and `SDL2.dll`.
+
+`make NODISCS=1 <variant>` builds without the retail game, as CI does.
+It does not need `isos/` or `out/retail/`. The compile and the link are
+the same, thus the binaries are the same (but the time stamp in the PE
+header). The game directory is
+`out/dfbhd-<variant>-nodiscs/`: it has no data of the game, and it does
+not play.
+
+Each `NODISCS=1` build (and each build with `PACKAGE=1`) also writes the
+public archive of the variant, `out/dfbhd-<legacy|modern>-<release|debug>-public.tar.gz`
+(`build/package.sh`). The archive has only our files and the open-source
+libraries, and the install scripts `linux-install.sh`,
+`mac-install.command` and `windows-install.bat` (`build/mkinstall.py`,
+`build/game-scripts/`). These copy the data of the game from the discs,
+the disc images or an installed game of the player
+(`docs/INSTALL.md`). They find the bytes of each file with
+`build/retail-files.txt` (the `W` and `S` lines), and check the size and
+the SHA-256 of each file. `build/package.sh` stops if a file of the
+archive has the SHA-256 of a retail file.
+
+When the build puts a new file of ours into the game directory, add it to
+`OURS` in `build/package.sh`. Else the archive does not include it.
+
+## CI
+
+`.github/workflows/ci.yml` builds the four variants with `NODISCS=1`, runs
+`make progress-ci` after the legacy release build, and keeps the four
+public archives as artifacts. A push to `master` updates the pre-release
+`nightly`; a tag `v*` makes a release. Both have the archives of the
+modern build. The header of the workflow tells all of it.
+`build/ci-submodules.sh` gets the submodules without their history, and
+of `ext/toolchains` only the compilers that the build uses.

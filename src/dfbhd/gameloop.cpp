@@ -27,6 +27,7 @@
 #include "sky.h"
 #include "player.h"
 #include "menustack.h"
+#include "display.h"
 
 struct GImage;                                               // glib.h
 
@@ -1268,7 +1269,12 @@ void LoadGameFonts(int width)
         sprintf(big, "Arial12b.fnt");
         sprintf(normal, "Arial14n.fnt");
         base = 640;
+#ifdef DFSRC_MODERN
+    /* any width (retail has no fonts for a width of 641..799 or 801..1023) */
+    } else if (width < 1024) {
+#else
     } else if (width == 800) {
+#endif
         sprintf(big, "Arial14b.fnt");
         sprintf(normal, "Arial14n.fnt");
         base = 800;
@@ -1309,7 +1315,11 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     tx = x + 15;
     ty = y + 2;
     image = FindImage("stdbox");
+#ifdef DFSRC_MODERN
+    scale = display_Width43(g_Viewport.width, g_Viewport.height) * 0.000625f;   /* the 4:3 width (display.cpp) */
+#else
     scale = g_Viewport.width * 0.000625f;
+#endif
     ViewPoint(view, &px, &py);
     ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
@@ -1351,7 +1361,11 @@ void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
     tx = x + 20;
     ty = y + 2;
     image = FindImage("stdbox");
+#ifdef DFSRC_MODERN
+    scale = display_Width43(g_Viewport.width, g_Viewport.height) * 0.000625f;   /* the 4:3 width (display.cpp) */
+#else
     scale = g_Viewport.width * 0.000625f;
+#endif
     ViewPoint(view, &px, &py);
     ViewPoint(view, &qx, &qy);
     ViewPoint(view, &tx, &ty);
@@ -2001,7 +2015,11 @@ void DrawGameFrame(void)
             if (veh)
                 cam.pitch -= veh->pos.x;
         } else
+#ifdef DFSRC_MODERN
+            cam.fov = display_PlayerFov(g_b635a0);  /* the setting fov */
+#else
             cam.fov = g_b635a0;
+#endif
         g_9fb418 = 0;
     }
     t = (g_b63584 >> 16) + 1;
@@ -3710,7 +3728,11 @@ abort:
         RestoreModels();
         LoadMessage(g_NoText, 0xff8040, 79);
     }
+#ifdef DFSRC_MODERN
+    LoadGameFonts(display_Width43(g_Viewport.width, g_Viewport.height));   /* the size of a 4:3 screen (display.cpp) */
+#else
     LoadGameFonts(g_Viewport.width);
+#endif
     LoadMessage(g_NoText, 0xff8040, 90);
     LoadBoxImage(NewImage("stdbox"), "border.tga", "boxtile.tga", "monogram.tga");
     g_9f5298 = (int)Ghw_CreateMaterial(0, 0x600221);

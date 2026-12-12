@@ -11,6 +11,7 @@
 #include <ctype.h>
 #include <locale.h>
 #include "nlib.h"
+#include "display.h"
 #include "dfsrc_crash.h"    /* the debug build only */
 #ifdef DFSRC_MODERN
 #include "modern.h"
@@ -694,6 +695,11 @@ LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_RBUTTONUP:
     case WM_MBUTTONDOWN:
     case WM_MBUTTONUP:
+#ifdef DFSRC_MODERN
+        /* the pixels of the back buffer (a borderless window can be
+         * larger than it: display.cpp) */
+        lParam = display_MapMouse(lParam);
+#endif
         mouse_Event(wParam, lParam, msg, 1);
         return 0;
     case 0x20a:                         /* WM_MOUSEWHEEL */

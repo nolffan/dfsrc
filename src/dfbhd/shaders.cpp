@@ -11,6 +11,7 @@
 #include "player.h"
 #include "terrain.h"
 #include <d3dx8core.h>
+#include "display.h"
 
 extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
@@ -812,7 +813,11 @@ void DrawScopeLens(int r, int cx, int cy, float aspect)
     y2 = (int)(fy - ty);
     x3 = (int)(t + fcx);
     y3 = (int)(ty + fy);
+#ifdef DFSRC_MODERN
+    w = 2.0f * display_Width43(g_Viewport.width, g_Viewport.height) * 0.0015625f;
+#else
     w = 2.0f * g_Viewport.width * 0.0015625f;
+#endif
     for (v = s.v; v < &s.v[7]; v++) {
         v->z = 0.5f;
         v->rhw = 1.0f;
@@ -884,8 +889,13 @@ void DrawScopeLens(int r, int cx, int cy, float aspect)
     s.v[6].x = d;
     s.v[6].y = (float)y3;
     Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 7, (WORD *)ring, 0x12);
+#ifdef DFSRC_MODERN
+    w2 = 2.0f * display_Width43(g_Viewport.width, g_Viewport.height) * 0.0015625f;
+    w = 10.0f * display_Width43(g_Viewport.width, g_Viewport.height) * 0.0015625f;
+#else
     w2 = 2.0f * g_Viewport.width * 0.0015625f;
     w = 10.0f * g_Viewport.width * 0.0015625f;
+#endif
     s.v[0].diffuse = 0xff000000;
     s.v[1].diffuse = 0x10000000;
     s.v[2].diffuse = 0x10000000;

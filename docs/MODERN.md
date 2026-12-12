@@ -60,16 +60,13 @@ remove the behaviour; record the decision here.
   over the table of the HUD hits, and `UpdateHudHits` failed in the first
   frame of a mission. The modern build gives `g_bf0058` the 0x22c bytes,
   and each name of the block is a field at its retail offset.
-* The other blocks of globals (`dfsrc_blocks.h`, `src/dfbhd/blocks.c`,
-  `build/blocks.py`): `InitClient`, `ClearItems`, `StartMission`,
-  `InitGSys` and `ApplyGameOptions`. The modern build clears (or copies
-  into) each member of the block, at our address, in place of one
-  memset (or copy) from the first member. After the link,
-  `build/blocks.py` writes the table of the members into the exe; it finds
-  them from the retail address in the comment of each definition.
-  `build/blocks.py <exe> --list` shows the table. Before, the memset of
-  `InitClient` cleared 0xa7d94 bytes after our `g_ClientDone`, over the
-  globals of other modules.
+* The other blocks of globals: `InitClient`, `ClearItems`,
+  `StartMission`, `InitGSys` and `ApplyGameOptions` clear (or copy into)
+  their blocks of the table above. An earlier modern build cleared each
+  member at our address (`dfsrc_blocks.h`, `src/dfbhd/blocks.c`,
+  `build/blocks.py`). Those files are removed: each block is now one
+  object in all builds (the table above), thus the one memset (or copy)
+  of retail is correct.
 
 ## The sound mixer
 
@@ -630,3 +627,138 @@ boat and does not move. The AI fights on its own.
   of the game name keys, not the buttons of the pad.
 * After 200 s run a differs from runs b and c (above). The cause is not
   the frame rate; it was not found.
+## The display
+
+The modern build changes the display of the game: the screen modes, the
+window modes, the wide screen, the antialiasing and the anisotropic
+filter. The code is in `src/dfbhd/display.cpp` (with `display.h`). The
+game files call it only in `#ifdef DFSRC_MODERN`. The scored build does not
+change.
+
+### The settings
+
+The game writes its settings in `dfv.cfg`, in the directory of the game
+(the current directory: `linux-run.sh` and the game start there). The game
+does not use the registry or APPDATA. Its other files are also in that
+directory: `dfvplr.sav` (the players and their saves), `network.cfg`,
+`ghw.txt` (the log of GLib2). The modern build adds the section
+`// MODERN DISPLAY` to `dfv.cfg`. A retail `dfv.cfg` is correct for the
+modern build: the keys that are not in it get their defaults. Retail
+ignores the new keys (`ParseOptions2` does not know them).
+
+| Key | Default | Values |
+|---|---|---|
+| `windowed` (a retail key) | 2 | 0 full screen (exclusive), 1 a window with a frame, 2 a borderless window on all of the screen. The command line `/w` gives 1. |
+| `screen_width`, `screen_height` | 0, 0 | the size of the back buffer. 0 0 is the size of the desktop. A size that is not a mode of the adapter becomes the desktop. Options > General > Resolution sets them. |
+| `antialias_mode` (a retail key) | 1 | the samples of the multisampling: 1 (off), 2, 4 or 8. Options > General > Full Screen Antialias sets it. |
+| `anisotropy` | 16 | the anisotropic filter: 1 (off), 2, 4, 8 or 16. The device can make it smaller (`D3DCAPS8.MaxAnisotropy`). |
+| `fov` | 0 | the horizontal field of view of the normal view of the player, in degrees across a 4:3 screen (50..130). 0 is the field of view of the mission. |
+| `movies_4x3` | 1 | 1: the movies keep their aspect (black bars at the sides). 0: the movies fill the screen (retail). |
+| `menus_4x3` | 1 | 1: the menus are 4:3 in the centre (black bars at the sides). 0: the menus fill the screen (retail: they become wider). |
+| `hud_4x3` | 0 | 0: the HUD keeps its aspect, at the edges of the screen. 1: the HUD keeps its aspect, in a 4:3 part in the centre. |
+| `bit_depth` (a retail key) | 3 | always 3 (32-bit colour) in the modern build. |
+
+### The screen modes
+
+Retail gives the menu a fixed list of resolutions: 512 x 384 to
+2048 x 1536 (`game_res` 3..10, `SetVideoMode` 0x46aa10). The video test
+(`VideoResTest` 0x4c8210) starts a full-screen device of 640 x 480,
+800 x 600, 1024 x 768 and 1280 x 1024 (and 1600 x 1200 for some cards),
+and only the sizes that pass are in the menu. Thus the menu had at most
+1280 x 1024 (or 1600 x 1200), only 4:3 and 5:4 sizes. Also 1280 x 1024 and
+larger set the antialiasing to off (`menus_SetVideo` 0x4e6b10), and the
+button of the antialiasing was grey for them (`CB_FSAntiAlias` 0x4e6ca0).
+
+The modern build:
+
+* `game_res` is an index of the list of the screen modes of the adapter:
+  each size of the 32-bit modes (`IDirect3D8::EnumAdapterModes`,
+  `D3DFMT_X8R8G8B8`) one time, 640 x 480 or larger, smallest first, and
+  the desktop. `SetResolutions` makes the list from `screen_width` and
+  `screen_height`. The button of the resolution shows the size (for
+  example "1920x1080"): `display_ResString` gives `button_DrawAll` the
+  text in place of the strings `RES_*` of the menu file.
+* The video test does not test the sizes with a full-screen device. (A
+  system that cannot change the mode, as Wine on a virtual display, made
+  each test fail, and then the game stopped.) It makes its device in a
+  window. It sets the bit depth to 32 bits; the button of the bit depth is
+  grey (`hw3d_matchz` 1).
+* If a mode fails, `menus_SetVideo` tries the next smaller mode of the
+  list.
+* The antialiasing can be on at each size; the menu gives up to 8 samples
+  (`DefaultVideo2`: retail gives up to 4). `GHW::CheckAAModes` gives the
+  sample counts that the device can use.
+
+### The window modes
+
+`SetVideoMode` (modern) sets the style of the window for the mode, then
+makes the device:
+
+* Full screen: a window without a frame and an exclusive Direct3D device.
+* A window: a frame and a title, and a client area of the size of the
+  mode, in the centre of the work area. If the window is larger than
+  the work area, the client area becomes smaller, with the same aspect:
+  Present scales the back buffer to it. (Retail kept a client area of
+  640 x 480, and its clamp of the place was wrong: docs/RETAIL_BUGS.md.)
+  `Ghw_Init` sets the size of the window to the back buffer, thus
+  `SetVideoMode` places the window again after `Ghw_Init`.
+* A borderless window: a window without a frame on all of the primary
+  screen, and a Direct3D device in a window. Present scales the back
+  buffer to the window. Thus a mode that is smaller than the desktop is
+  scaled up. The positions of the mouse are given in pixels of the back
+  buffer (`display_MapMouse` in the window procedure).
+
+The multisampling works in each mode: in a window with multisampling
+`GHW::Init` uses `D3DSWAPEFFECT_DISCARD` (retail does this already), not
+`D3DSWAPEFFECT_COPY`.
+
+### The anisotropic filter
+
+Retail sets `D3DTSS_MAXANISOTROPY` 2, but it uses only the filters
+`D3DTEXF_POINT` and `D3DTEXF_LINEAR` (`GHW::Flush`), with mipmaps
+`D3DTEXF_POINT`. In the modern build `GHW::Flush` calls
+`display_SetFilter`: a stage with the linear filter gets
+`D3DTEXF_ANISOTROPIC` for the minification, `D3DTSS_MAXANISOTROPY` from
+`anisotropy` (not more than the caps of the device), and linear mipmaps.
+
+### The wide screen
+
+* The 3D view is Hor+: the vertical field of view is the one of a 4:3
+  view, and the horizontal field of view is wider. The field of view of
+  the game is horizontal. `SetViewMatrix` and `SetViewMatrixAt`
+  (`texcache.cpp`) calculate the vertical field of view with the factor
+  `display_Aspect` ((w / h) / (4 / 3), 1 for a view that is not wider than
+  4:3). `SetCamera` (`chardefs.cpp`) makes the planes of the view, which
+  remove the objects that are not in the view, with the same factor.
+  The scopes and the other views in render targets are square: they do
+  not change.
+* The menus (800 x 600 units) are 4:3 in the centre of the screen
+  (`menus_4x3`). `mnu_Init` gives them the scale of the height for x and
+  y. `mnu_Draw` moves the 2D vertices of GLib2 by the left bar
+  (`display_Begin2D`: `GVertexBuffer::Lock` and `Unlock` add it to the x
+  of each vertex of `g_VB`). The mouse of the menus (`button.c`,
+  `scrollbar.c`, `cursor.c`, `mnucursor.cpp`) subtracts it. The 3D models
+  of the menus (`menuctrl.cpp`) get the same offset.
+* The HUD (1024 x 768 units, `ViewPoint` and `DrawViewText` in
+  `vshaders.cpp`) uses the scale of the height for x and y. A point in the
+  left third of the units stays at the same distance from the left edge,
+  a point in the right third from the right edge, and the centre stays in
+  the centre (`display_HudPoint`). The x 0 and 1024 are the edges of the
+  screen: a picture of all of the screen (a fade, a flash) stays on all
+  of the screen. The fonts of the game (`LoadGameFonts`), the boxes of the
+  texts and the scope ring use the width of a 4:3 screen of the same
+  height (`display_Width43`).
+* `LoadGameFonts` had fonts only for a width of 640, 800 or 1024 and
+  more. A 4:3 width of 641..1023 (for example 960 for 1280 x 720) gets
+  the fonts of 800.
+* The movies (`VideoUpdate`, `credits.cpp`) keep their aspect in the
+  centre of the screen (`movies_4x3`).
+
+### Tests
+
+`build/run.sh` takes `RUN_SCREEN=<w>x<h>`, the size of the virtual
+display (default 1024x768). In the modern build it is the desktop.
+`build/run-steps/widescreen.txt` (the menus) and
+`build/run-steps/widescreen-scope.txt` (the steps of `scope.txt` for
+1920 x 1080: the view, the HUD, the scope, the night vision and the map)
+take the pictures at 1920 x 1080.

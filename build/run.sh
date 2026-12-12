@@ -17,6 +17,8 @@
 #   out/run/mem.bin       RUN_DUMP=1: the loaded image at the end of the run
 #   out/run/result.txt    how the run ended (exit code, or still running)
 # The game writes its settings and saves in out/run/game (they stay there).
+# RUN_SCREEN=<w>x<h> sets the size of the virtual display (default 1024x768).
+# RUN_LAUNCH=linux-run starts it with the directory's linux-run.sh.
 # RUN_DIR=<dir> puts the outputs in <dir> in place of out/run, and
 # RUN_PREFIX=<dir> sets the Wine prefix (default out/wineprefix-run): two
 # runs at the same time (build/run-mp.sh) need one of each.
@@ -90,11 +92,19 @@ if [ -n "${RUN_STEPS:-}" ] && grep -q '^pad ' "$RUN_STEPS"; then
 fi
 [ -d "$WINEPREFIX" ] || wineboot -i >/dev/null 2>&1
 
-Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 &
+# RUN_SCREEN=<w>x<h>: the size of the virtual display (default 1024x768;
+# the modern build uses it as the desktop: build/run-steps/widescreen.txt)
+Xvfb :99 -screen 0 "${RUN_SCREEN:-1024x768}x24" >/dev/null 2>&1 &
 xpid=$!
 export DISPLAY=:99
 sleep 2
-( cd "$game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
+# RUN_LAUNCH=linux-run: start the game with the game directory's
+# linux-run.sh (as a player does), in place of wine dfbhd.exe
+if [ "${RUN_LAUNCH:-}" = linux-run ]; then
+  ( cd "$game" && exec sh ./linux-run.sh ) > "$run/wine.log" 2>&1 &
+else
+  ( cd "$game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
+fi
 gpid=$!
 t=0; n=0
 if [ -n "${RUN_STEPS:-}" ]; then

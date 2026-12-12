@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# REMOVE=1 removes the worktree after its merge (do it when its agent is done)
 # Merge worktree branches into master, one at a time (on the host).
 #
 #   MERGE_TITLE="<text>" build/mergeq.sh <name>...
@@ -32,6 +33,12 @@ open(p, 'w', encoding='utf-8').write(s)
 PY
 }
 
+# disk: stop when less than 50 GB is free (the worktrees and their builds
+# filled the disk once)
+free=$(df -BG --output=avail . | tail -1 | tr -dc 0-9)
+if [ "$free" -lt 50 ]; then
+    echo "STOP: only ${free} GB free: remove finished worktrees first (build/worktree.sh --list)"; exit 1
+fi
 for name in "$@"; do
     b=wt/$name
     log=out/merge/$name.log
@@ -77,5 +84,10 @@ for name in "$@"; do
     printf "Merge branch '%s': %s\n\n%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" \
         "$b" "$title" "$(git log --format='- %s' master.."$b" | head -12)" | git commit -q -S -F -
     git log --oneline -1 | cat
+    # REMOVE=1: the agent of the branch has finished: remove its worktree
+    # now (never keep finished worktrees: they fill the disk)
+    if [ "${REMOVE:-}" = 1 ] && [ -d "../dfsrc-wt/$name" ]; then
+        git worktree remove --force "../dfsrc-wt/$name" && echo "removed ../dfsrc-wt/$name"
+    fi
 done
 echo ALLDONE
