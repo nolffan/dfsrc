@@ -162,11 +162,32 @@ void ServerReport(int a)
     char val[0x200];
 
     s2 = 0;
+#ifdef DFSRC_MODERN
+    // A server of another session type than NovaWorld reports to the
+    // master server of network.cfg (docs/MULTIPLAYER.md).
+    if (!g_Multiplayer)
+        return;
+    if (g_9f218c == 1) {
+        addr = *(int *)(g_StatusLobby + 0x20);
+        port = *(int *)(g_StatusLobby + 0x24);
+        strcpy(val, g_StatusLobby);
+    } else {
+        unsigned long ma;
+        unsigned short mp;
+
+        if (!DfsrcNetMaster(&ma, &mp))
+            return;
+        addr = (int)ma;
+        port = mp;
+        strcpy(val, DfsrcNetLobby());
+    }
+#else
     if (!g_Multiplayer || g_9f218c != 1)
         return;
     addr = *(int *)(g_StatusLobby + 0x20);
     port = *(int *)(g_StatusLobby + 0x24);
     strcpy(val, g_StatusLobby);
+#endif
     buf[0] = 0;
     sprintf(buf, "%s", val);
     if (a)

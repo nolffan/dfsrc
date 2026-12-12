@@ -4705,6 +4705,14 @@ New headers, one owner each:
 | `nlib.h` (C, `extern "C"` guards) | P12 | the C library: memory, files, PFF, text, config, input, window, audio, menu primitives, tokens |
 | `glib.h`, `netlib.h`, `gateapi.h` | P13 | GLib2, the network library, the browser interface |
 
+## Multiplayer
+
+`docs/MULTIPLAYER.md` gives how the network play works: the UDP socket of
+the network library, its datagrams and messages, the session types "LAN
+IP" and "NovaWorld" (the gate, the reports, the lobby of the in-game
+browser), and what the modern build adds (`network.cfg`,
+`tools/dfmaster.py`).
+
 ## The libraries after D3DX (0x5a89a0..0x5c1c1f)
 
 The link put three groups of code after `d3dx8.lib`:

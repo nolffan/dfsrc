@@ -38,6 +38,12 @@ for name in "$@"; do
     echo "=== $name"
     git merge --no-ff --no-commit "$b" > "$log" 2>&1
     u=$(git diff --name-only --diff-filter=U)
+    # the evidence and the hashes of the score are made again below
+    # (make progress-update): keep master's copy
+    for f in $(echo "$u" | grep -E '^progress/(evidence\.json|hashes/)'); do
+        git checkout --ours -- "$f" && git add -- "$f"
+    done
+    u=$(git diff --name-only --diff-filter=U)
     if [ -n "$u" ]; then
         if [ -n "$(echo "$u" | grep -v '^docs/')" ]; then
             echo "STOP: $name: conflicts outside docs/: $(echo $u)"; git merge --abort; exit 1
@@ -50,11 +56,15 @@ for name in "$@"; do
     fi
     make progress >> "$log" 2>&1
     grep -E '^dfbhd.exe  ' "$log" | tail -1
-    if grep -qE '^FAIL|no longer are' "$log"; then
-        grep -E '^FAIL|no longer are' "$log" | head -5
+    # ACCEPT_LOSSES=1: the losses of byte-identical functions are accepted
+    # (give the reason in MERGE_TITLE or the branch); other FAILs still stop
+    bad=$(grep -E '^FAIL|no longer are' "$log")
+    [ "${ACCEPT_LOSSES:-}" = 1 ] && bad=$(echo "$bad" | grep -v 'no longer are')
+    if [ -n "$bad" ]; then
+        echo "$bad" | head -5
         echo "STOP: $name: the score fails ($log)"; git merge --abort; exit 1
     fi
-    make progress-update >> "$log" 2>&1 || { echo "STOP: $name: progress-update failed ($log)"; git merge --abort; exit 1; }
+    make progress-update ${ACCEPT_LOSSES:+ACCEPT_LOSSES=1} >> "$log" 2>&1 || { echo "STOP: $name: progress-update failed ($log)"; git merge --abort; exit 1; }
     git add -A src docs progress build
     if git diff --cached | grep -qE '^\+.*(/home/|@[a-z0-9-]+\.(com|me|org|net))'; then
         echo "STOP: $name: identifying text staged"; git merge --abort; exit 1

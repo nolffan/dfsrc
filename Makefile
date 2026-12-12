@@ -70,6 +70,7 @@ help:
 
 TOOLCHAIN_FILES = ext/toolchains/msvc-6.00-8966/BIN/cl.exe ext/toolchains/msvc-6.00-8168/BIN/cl.exe \
 	ext/toolchains/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE ext/toolchains/msvc-7.10-3077/bin/cl.exe \
+	ext/toolchains/msvc-7.00-9466/bin/cl.exe \
 	ext/toolchains/dxsdk-8.1/include/d3d8.h
 
 game: check-toolchain check-tools image

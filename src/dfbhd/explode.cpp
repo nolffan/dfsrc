@@ -116,7 +116,7 @@ void StartDeathEffects(OBJECT *obj, int b);                  // 0x45bdb0
 int GroundHeight(int x, int y);                              // 0x5409a0
 void AddPointHoles(void *list, OBJECT *obj, MODEL *model, char *name, int a, int b, int c, int d); // 0x492ae0 (glass.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
-int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max); // 0x55d020 (ptlfiles.cpp)
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max); // 0x55d020 (ptlfiles.cpp)
 void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
 int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
@@ -1028,7 +1028,7 @@ void StartDeathEffects(OBJECT *obj, int b)
             StopEffect(obj->effect);
             obj->effect = 0;
         }
-        if (!SpawnPointEffectsN(obj, model, "Dead", (int)((char *)obj->def + 0x2c4), &OBJ_FIELD(obj, EFFECT *, 0x1ac), 4))
+        if (!SpawnPointEffectsN(obj, model, "Dead", (char *)obj->def + 0x2c4, &OBJ_FIELD(obj, EFFECT *, 0x1ac), 4))
             OBJ_FIELD(obj, EFFECT *, 0x1ac) = SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, (char *)obj->def + 0x2c4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1ac); i < 4; i++, e++)
             if (*e)
@@ -1036,13 +1036,13 @@ void StartDeathEffects(OBJECT *obj, int b)
         AddPointHoles(g_a0534c, obj, model, "KZ", 0, 0, 0, 0);
     }
     if (*((char *)obj->def + 0x2e4)) {
-        SpawnPointEffectsN(obj, model, "Fire", (int)((char *)obj->def + 0x2e4), &OBJ_FIELD(obj, EFFECT *, 0x19c), 4);
+        SpawnPointEffectsN(obj, model, "Fire", (char *)obj->def + 0x2e4, &OBJ_FIELD(obj, EFFECT *, 0x19c), 4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x19c); i < 4; i++, e++)
             if (*e)
                 SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
     }
     if (*((char *)obj->def + 0x304)) {
-        SpawnPointEffectsN(obj, model, "Other", (int)((char *)obj->def + 0x304), &OBJ_FIELD(obj, EFFECT *, 0x1bc), 4);
+        SpawnPointEffectsN(obj, model, "Other", (char *)obj->def + 0x304, &OBJ_FIELD(obj, EFFECT *, 0x1bc), 4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1bc); i < 4; i++, e++)
             if (*e)
                 SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);

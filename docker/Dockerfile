@@ -1,6 +1,8 @@
 # The build image: Ubuntu 24.04 with its distro Wine (32-bit) and Python 3,
 # objdump (binutils), which the reconstruction tools disassemble with, and
-# what the scripted playtest needs (Xvfb, xdotool, xwd, ImageMagick, Mesa).
+# what the scripted playtest needs (Xvfb, xdotool, xwd, ImageMagick, Mesa),
+# and the mingw-w64 cross compiler (32-bit, win32 threads) that builds the
+# modern build's binkw32.dll and its FFmpeg libraries (build/bink.sh).
 #
 # The Makefile builds it as `dfsrc-build` and runs every step in a throwaway
 # container with the checkout mounted at /repo, as the invoking user.
@@ -20,6 +22,7 @@ RUN dpkg --add-architecture i386 \
         xvfb xauth xdotool x11-apps imagemagick \
         libgl1:i386 libglu1-mesa:i386 libgl1-mesa-dri:i386 \
         procps make \
+        gcc-mingw-w64-i686-win32 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY entry.sh /usr/local/bin/dfsrc-entry

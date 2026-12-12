@@ -4,6 +4,9 @@
 #
 #   build/try.sh <file.cpp|file.c> [<tag>]
 #
+# (dfbhdmed/<file>, IBGL/<file> and IBGL/xn/<file> select the other
+# projects: see below.)
+#
 # It compiles src/dfbhd/<file> with the flags that the build uses for that
 # file (the rule in .build/dfbhd.mk, which any build writes), into
 # out/try/<tag>/, with the Wine prefix out/tools-wine-<tag>. It does not take
@@ -28,18 +31,24 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh [dfbhdmed/]<file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
-proj=dfbhd; image=dfbhd.exe
-case "$f" in *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe ;; esac
+# IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
+# cl 12.00.8799) are the projects of src/IBGL/IBGL.dsw
+proj=dfbhd; image=dfbhd.exe; mk=dfbhd; pdir=src/dfbhd; rev=
+case "$f" in
+  *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe; mk=dfbhdmed; pdir=src/dfbhdmed ;;
+  *IBGL/xn/*)  proj=xn; image=IBGL.dll; mk=IBGL; pdir=src/IBGL/xn; rev=8799 ;;
+  *IBGL/*)     proj=IBGL; image=IBGL.dll; mk=IBGL; pdir=src/IBGL; rev=7.10 ;;
+esac
 f=${f##*/}
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
 out=out/try/$tag
 mkdir -p "$out"
-rule=$(grep -F ",src/$proj,.\\$f," .build/$proj.mk 2>/dev/null | head -1)
-[ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/$proj.mk (add it to src/$proj/$proj.dsp and run a build once, or check the name)" >&2; exit 2; }
+rule=$(grep -F ",$pdir,.\\$f," .build/$mk.mk 2>/dev/null | head -1)
+[ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/$mk.mk (add it to $pdir/$proj.dsp and run a build once, or check the name)" >&2; exit 2; }
 # the flags: the 6th argument of the compile call, without the shared .pch
 # and with our own output
 flags=$(python3 -c '
@@ -51,20 +60,20 @@ fl = m.group(1) if m else ""
 fl = re.sub(r"\s/(YX|Yu\S*|Yc\S*|Fp\S+|Fo\S+)", "", " " + fl).strip()
 print(fl)' "$rule")
 rm -f "$out/$base.obj"
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home ${rev:+-e CL_REV=$rev} \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "
 cd /repo && source build/env.sh >/dev/null
-cd /repo/src/$proj && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" $f 2>&1 \
+cd /repo/$pdir && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" $f 2>&1 \
   | tr -d '\r' | grep -vx '$f' | grep -v 'warning C4' || true"
 [ -f "$out/$base.obj" ] || { echo "try.sh: $f did not compile" >&2; exit 1; }
 python3 -I ext/tools/exematch.py out/reference/$image "$out/$base.obj" > "$out/$base.match" 2>&1 || true
 grep -E '^ *MATCH' "$out/$base.match" | wc -l | xargs echo "identical:"
 grep -E '^ *(----|MISS|NOMATCH)' "$out/$base.match" | sed 's/^ *//' > "$out/$base.miss" || true
 # one fndiff line for each function that does not match and has an address
-TRY_PROJ=$proj TRY_IMAGE=$image python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
+TRY_PDIR=$pdir TRY_IMAGE=$image python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
 import os, re, subprocess, sys
 src, obj, miss = sys.argv[1:]
-lines = open('src/' + os.environ['TRY_PROJ'] + '/' + src, encoding='latin-1').read().split('\n')  # not splitlines(): string literals hold 0x1c-0x1e
+lines = open(os.environ['TRY_PDIR'] + '/' + src, encoding='latin-1').read().split('\n')  # not splitlines(): string literals hold 0x1c-0x1e
 names = {}
 shorts = {}
 # the scorer's sizes (the function table with its corrections), when there is a run
@@ -85,7 +94,7 @@ except OSError:
 # 0x433020") is not taken. An inline helper with no address
 # comment of its own gives the comment above it to the next definition.
 INLINE = re.compile(r'\b(inline|__inline|__forceinline)\b')
-ADDR = re.compile(r'^(?://|/\*) (0x[45][0-9a-f]{5})(?=\s*$|:|\s\(|\s\*/|\.\s|\.$)')   # a code address, as a header
+ADDR = re.compile(r'^(?://|/\*) (0x[45][0-9a-f]{5}|0x100[0-2][0-9a-f]{4})(?=\s*$|:|\s\(|\s\*/|\.\s|\.$)')   # a code address, as a header
 # each line without its string and character literals and its comments
 # (also the lines of a /* */ comment that spans lines), for the counts of
 # braces and parentheses

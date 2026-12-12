@@ -11,6 +11,7 @@
 #include <string.h>
 #include "world.h"
 #include "gateapi.h"
+#include "dfsrc_net.h"
 
 extern "C" {
 void ReverseBytes(char *p, int n);
@@ -375,6 +376,10 @@ void LoadNwConfig(void)
     char out[0x800];
     char buf[0x2000];
 
+#ifdef DFSRC_MODERN
+    // network.cfg can give the NovaWorld gate (else the master server)
+    DfsrcNetLoad(g_NwCfgServer, sizeof(g_NwCfgServer), &g_NwCfgPort);
+#endif
     src = g_FileSource;
     g_MultiPlayer = 0;
     file_SetDiskFirst(1);

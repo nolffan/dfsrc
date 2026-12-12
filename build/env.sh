@@ -47,7 +47,7 @@ dfsrc_make() {
 #   run_cl /nologo /O2 /c foo.c   cl 12.00.8966 (VC6 SP5), unless CL_REV=<rev>
 #                                 names another toolchain: 8168, 8447, 9044,
 #                                 9782 (ext/toolchains/msvc-6.00-<rev>) or
-#                                 7.10 (msvc-7.10-3077)
+#                                 7.00 (msvc-7.00-9466), 7.10 (msvc-7.10-3077)
 #   run_link, run_lib             the linker and librarian of the same
 #   run_rc                        RC from VC6 SP6
 #   dfsrc_wpath <path>            the Windows path the tools see
@@ -66,6 +66,7 @@ dfsrc_wpath() {
 }
 dfsrc_vc() {        # the toolchain directory, and its bin, include and lib names
     case "${CL_REV:-8966}" in
+        7.00) echo "$TC/msvc-7.00-9466 bin include lib atlmfc" ;;
         7.10) echo "$TC/msvc-7.10-3077 bin include lib atlmfc" ;;
         9782) echo "$TC/msvc-6.00-9782/VC98 Bin Include Lib MFC" ;;    # the portable SP6 tree's layout
         *)    [ -d "$TC/msvc-6.00-${CL_REV:-8966}" ] || { echo "error: CL_REV=$CL_REV: no $TC/msvc-6.00-$CL_REV" >&2; return 1; }

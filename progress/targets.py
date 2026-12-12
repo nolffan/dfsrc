@@ -62,6 +62,31 @@ runs on to the runtime.
 """
 
 REFERENCE = "out/reference"     # build/reference.sh writes it
+
+
+def _addr_comments(top, cpp=False):
+    """own_symbols from the source: a function of ours whose definition
+    follows a comment that starts with its shipped address
+    (`/* 0x1000d560 ...`) is placed there by name. For the small binaries
+    whose layout our partial link does not yet follow. With cpp: own_names
+    instead, the names of the C++ files' functions (the leaf of the
+    decorated name: `Class::Name` gives Name)."""
+    import os
+    import re
+    pat = re.compile(r"/\* (0x[0-9a-fA-F]{8})\b[^\n]*\n(?:[^\n]*\*/\n)?"
+                     r"[^\n(;]*?\b(\w+)\s*\(")
+    out = {}
+    root = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), top)
+    for d, _sub, files in os.walk(root):
+        for f in files:
+            if f.endswith(".cpp" if cpp else ".c"):
+                with open(os.path.join(d, f), errors="replace") as fh:
+                    text = re.sub(r"__declspec\([^)]*\)", "", fh.read())
+                    for m in pat.finditer(text):
+                        key = m.group(2) if cpp else "_" + m.group(2)
+                        out[key] = int(m.group(1), 16)
+    return out
 OUT = "out/progress"            # each run's functions.csv and summary.json
 DATA = "progress"               # the recorded baseline and the evidence
 README = "progress/README.md"   # the progress table (ext/tools/ratchet.py)
@@ -140,7 +165,9 @@ TARGETS = [
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
          built="src/built/Release/IBGL/IBGL.dll", optional=True,
          # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
-         app=[(0x10001000, 0x100117ce)]),
+         app=[(0x10001000, 0x100117ce)],
+         own_symbols=_addr_comments("src/IBGL"),
+         own_names=_addr_comments("src/IBGL", cpp=True)),
     dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
          shipped=REFERENCE + "/CMPRSSH1.DLL", stem="CMPRSSH1",
          built="src/built/Release/CMPRSSH1/CMPRSSH1.DLL", optional=True,
@@ -161,9 +188,9 @@ TARGETS = [
     dict(label="pack.exe", what="the PFF archive packer", kind="image",
          shipped=REFERENCE + "/pack.exe", stem="pack",
          built="src/built/Release/pack/pack.exe", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # chkstk.obj (0x403f90)
-         app=[(0x00401000, 0x00403f90)]),
+         # libc.lib (msvc-7.00-9466) from printf.obj (0x403f58); the
+         # four WSOCK32 import thunks before it (0x403f40) are the link's
+         app=[(0x00401000, 0x00403f40)]),
     # ---- the mod tools (the Team Sabre disc's MODTools folder) -----------
     dict(label="df4oed.exe", what="the object editor (mod tool)", kind="image",
          shipped=REFERENCE + "/df4oed.exe", stem="df4oed",
