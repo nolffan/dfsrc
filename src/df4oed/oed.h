@@ -168,18 +168,25 @@ typedef struct OEDVERT {
     VEC3 pos;                   // +0x00
     int bone0;                  // +0x0c, the objects the vertex is bound to
     int bone1;                  // +0x10
-    char unknown14[0x30 - 0x14];
+    char unknown14[0x2c - 0x14];
+    int bound;                  // +0x2c, 1: in a bone box (BindVerts)
 } OEDVERT;                      // 0x30 bytes
 
 typedef struct OEDOBJECT {
     char name[32];              // +0x00
-    char unknown20[0x30 - 0x20];
+    DWORD flags;                // +0x20, 1: bound to the bone boxes
+    char unknown24[4];
+    int parent;                 // +0x28, the parent object (from the attach point)
+    char unknown2c[4];
     int nverts;                 // +0x30
     OEDVERT *verts;             // +0x34
-    char unknown38[0x40 - 0x38];
+    int nuvs;                   // +0x38
+    float (*uvs)[2];            // +0x3c
     int npolys;                 // +0x40
     struct OEDPOLY *polys;      // +0x44
-    char unknown48[0x54 - 0x48];
+    int nuvs2;                  // +0x48
+    float (*uvs2)[2];           // +0x4c, of the second pass
+    char unknown50[4];
 } OEDOBJECT;                    // 0x54 bytes
 
 // A triangle of an object.
@@ -188,9 +195,15 @@ typedef struct OEDPOLY {
     char unknown04[4];
     int selected;               // +0x08
     int v[3];                   // +0x0c, the vertices
-    char unknown18[0x2c - 0x18];
+    char unknown18[4];
+    int t[3];                   // +0x1c, the texture coordinates (uvs)
+    char unknown28[4];
     int edge[3];                // +0x2c, 1: the edge v[i]-v[i+1] is shown
-    char unknown38[0x6c - 0x38];
+    char unknown38[4];
+    VEC3 normal;                // +0x3c
+    VEC3 uaxis;                 // +0x48, the texture axes
+    VEC3 vaxis;                 // +0x54
+    char unknown60[0x6c - 0x60];
 } OEDPOLY;                      // 0x6c bytes
 
 // The texture frame of a triangle (the model functions): the u and v
@@ -268,14 +281,19 @@ typedef struct MODEL {
     OEDUP *ups;                 // +0x1e17bc
     int nspheres;               // +0x1e17c0
     OEDSPHERE *spheres;         // +0x1e17c4
-    char unknown1e17c8[0x1e17d0 - 0x1e17c8];
+    int nasemats;               // +0x1e17c8
+    struct ASEMAT *asemats;     // +0x1e17cc, the materials of the .ase file
     int pmenable;               // +0x1e17d0, pm_enable
     int pmpolythresh;           // +0x1e17d4, pm_polythresh
     int fakeskinz;              // +0x1e17d8, fakeskin_z
     int polycollision;          // +0x1e17dc
     char unknown1e17e0[0x1e18a8 - 0x1e17e0];
     int partanimenable;         // +0x1e18a8, part_anim_enable
-    char unknown1e18ac[0x1eb2ac - 0x1e18ac];
+    struct MODELSLOT {          // +0x1e18ac, 0x268 bytes each
+        char unknown00[8];
+        int index;              // +0x08
+        char unknown0c[0x268 - 0x0c];
+    } slots[64];
 } MODEL;                        // 0x1eb2ac bytes
 typedef char MODEL_SIZE_CHECK[sizeof(MODEL) == 0x1eb2ac ? 1 : -1];
 
@@ -327,6 +345,26 @@ int Read3da(MODEL *m, char *file, float *scale);               // 0x425730
 void ChangeExt(char *file, char *ext);                          // 0x43fd50
 void LoadH3da(HWND hwnd, char *path, char *title);
 void LoadAse(HWND hwnd, char *path, char *title, MODEL *m);
+
+// A material of a .ase file (0xc8 bytes); [0] of the first pass, [1] of
+// the second.
+typedef struct ASEMAT {
+    char unknown00[4];
+    char name[64];              // +0x04
+    char subname[32];           // +0x44, the material of the second pass
+    char alpha[2][32];          // +0x64, the alpha bitmaps
+    float uoffset[2];           // +0xa4
+    float voffset[2];           // +0xac
+    float utiling[2];           // +0xb4
+    float vtiling[2];           // +0xbc
+    DWORD render;               // +0xc4
+} ASEMAT;
+
+// A face of a .ase file.
+typedef struct ASEFACE {
+    char unknown00[4];
+    int mat;                    // +0x04, of MODEL.asemats
+} ASEFACE;
 
 // A scene read from a .ase or .asc file.
 typedef struct ASESCENE {

@@ -1305,3 +1305,15 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `EditFuncPresetDlgProc` (0x437440), the OK button: `GetDlgItemText`
   reads up to 64 characters of the control register into a buffer of 32
   characters. A long name writes past the end of the preset.
+
+### The functions of a model (`oedmodel.cpp`)
+
+* `model_AddMaterial` (0x420a00) adds a material and then increments the
+  count of the materials. After that, it sets the defaults (the rate of
+  `rgbgen` and `alphagen` is 1, the reflect color is white) on the
+  material at the new count. Thus the defaults go to the next empty
+  material, not to the material that it added. The new material keeps
+  the rate 0 and the reflect color black.
+* `TexFrame` (0x41fb40) does not set the u and v gradients of an axis
+  when the triangle has no area in that axis. These values are then not
+  initialized.
