@@ -767,6 +767,17 @@ caller is byte-identical to retail, so retail has the same calls:
 * `objtype.cpp` passes `HitImpulse` (0x4755b0) a whole int where it takes a
   char and an unsigned char, and an int for the source object.
 
+### `IBGL.dll`
+
+Sources: `src/IBGL/` (docs/IBGL.md).
+
+* `xnfile_Read` (0x1000de20), a file in memory: the function limits the
+  read to the size of the buffer (`alloc`), not to the size of the data
+  (`size`). A read near the end of the data thus gives the bytes after
+  the data (zeros or old data) and moves the position past the end.
+* `xnhttp_SetOption` (0x100108e0), option 9: the function stores the
+  value, but then returns -1 (an error) and not 0.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

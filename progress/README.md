@@ -32,7 +32,7 @@ the part of the code of each binary, by size, that those functions make.
 | `dfbhdlc.exe` | the game, without the in-game browser | 3,827 / 4,907 | 805,380 / 1,578,546 bytes | `██████████░░░░░░░░░░` 51.0% | 308 | 403 |
 | `dfbhdmed.exe` | the mission editor | 514 / 650 | 210,457 / 385,606 bytes | `██████████░░░░░░░░░░` 54.5% | 24 | 660 |
 | `IBrowse.dll` | the in-game web browser | 0 / 666 | 0 / 156,692 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 666 | 0 |
-| `IBGL.dll` | the in-game browser's network library | 0 / 256 | 0 / 66,016 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 256 | 0 |
+| `IBGL.dll` | the in-game browser's network library | 52 / 249 | 5,494 / 66,015 bytes | `█░░░░░░░░░░░░░░░░░░░` 8.3% | 178 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
 | `UPDATE.EXE` | the online updater | 0 / 117 | 0 / 27,809 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 117 | 0 |
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
@@ -41,7 +41,7 @@ the part of the code of each binary, by size, that those functions make.
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **8,723 / 12,934** | **1,881,840 / 4,294,163 bytes** | `████████░░░░░░░░░░░░` **43.8%** | **2,440** | **1,069** |
+| **All** | | **8,775 / 12,927** | **1,887,334 / 4,294,162 bytes** | `████████░░░░░░░░░░░░` **43.9%** | **2,362** | **1,069** |
 <!-- progress:end -->
 
 ## What is scored
