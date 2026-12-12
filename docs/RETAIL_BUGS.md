@@ -861,6 +861,14 @@ Sources: `src/IBrowse/`.
 * `ibcache_Get` (0x10015130): when the memory is full while the function
   reads a file that did not change (HTTP 304), the function closes the
   file two times.
+* `CIbHttp::ParseCookie` (0x1000ee70): for the `expires` attribute, the
+  function copies 29 characters from the start of the attribute name
+  (`expires=...`), not from the value. Then it moves 29 characters past
+  the end of the value, and can read past the end of the header.
+* `CIbHttp::Fetch` (0x1000fe00): for a redirect (301 or 302), the function
+  does not free the header of the answer.
+* `CIbSocket::Recv` (0x10010500): on a socket error, and when the memory
+  is full, the function does not free its receive buffer (16 KB).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

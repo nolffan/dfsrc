@@ -105,7 +105,7 @@ int ib_IsSpace(char c)
 }
 
 /* 0x1001b0c0: "Sun, 01 Jan 2003 12:00:00 GMT" */
-int ib_HttpDate(time_t t, char *out)
+int ib_HttpDate(long t, char *out, unsigned size)
 {
     const char *months[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };

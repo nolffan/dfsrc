@@ -97,6 +97,14 @@ SOURCE=.\fonts.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\http.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\socket.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\draw.cpp
 # End Source File
 # Begin Source File

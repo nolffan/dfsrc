@@ -90,3 +90,9 @@ long IBTimer::Start(unsigned long period, IBTIMERPROC proc, int a, int b)
     }
     return 0;
 }
+
+/* the trace of the data that goes on the network (http.cpp): empty in the
+ * release build (the retail link folds it with the other empty functions) */
+void ib_Trace(const char *fmt, ...)
+{
+}

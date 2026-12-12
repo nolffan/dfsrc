@@ -725,11 +725,46 @@ typedef struct IBURL
 } IBURL;
 void ib_ParseUrl(const char *url, IBURL *u);                    /* 0x1001b4c0 */
 
+/* free the parts of a URL */
+static __forceinline void ibs_FreeUrl(IBURL *u)
+{
+    if (u->scheme)
+    {
+        delete u->scheme;
+        u->scheme = 0;
+    }
+    if (u->host)
+    {
+        delete u->host;
+        u->host = 0;
+    }
+    if (u->path)
+    {
+        delete u->path;
+        u->path = 0;
+    }
+    if (u->params)
+    {
+        delete u->params;
+        u->params = 0;
+    }
+    if (u->query)
+    {
+        delete u->query;
+        u->query = 0;
+    }
+    if (u->fragment)
+    {
+        delete u->fragment;
+        u->fragment = 0;
+    }
+}
+
 /* the answer to a request */
 typedef struct IBRESPONSE
 {
-    int a;
-    int b;
+    long mtime;                         /* the time of the page */
+    int cache;                          /* 1: keep the page in the cache */
     char *data;
     unsigned len;
     int status;                         /* the HTTP status (200) */
@@ -740,10 +775,10 @@ typedef struct IBCOOKIE
 {
     char *name;
     char *value;
-    char *domain;
+    char *expires;                      /* the first 29 characters */
     char *path;
-    char *expires;
-    int unused;
+    char *domain;
+    int secure;
 } IBCOOKIE;
 
 /* the cookies of one host */
@@ -789,14 +824,64 @@ long ib_ReadFile(const char *name, char **data, unsigned *len); /* 0x100139d0 */
 long ibcmd_GetData(const char *cmd, char **data, unsigned *len); /* 0x10013a60 */
 unsigned __stdcall ib_FetchProc(void *p);                        /* 0x10013c40 */
 
-/* the HTTP client */
+/* a socket of the HTTP client (0x198 bytes) */
+class CIbSocket
+{
+public:
+    WSADATA m_wsa;
+    int m_wsaOk;                        /* +0x190 */
+    SOCKET m_sock;                      /* +0x194 */
+
+    CIbSocket();                                                /* 0x100103b0 */
+    ~CIbSocket();                                               /* 0x10010a10 */
+    long Resolve(const char *host, unsigned long *addr);        /* 0x100103f0 */
+    long Close();                                               /* 0x10010460 */
+    long Send(const char *buf, int len);                        /* 0x10010490 */
+    long Recv(char **hdr, char **data, unsigned *len);          /* 0x10010500 */
+    long Connect(unsigned long *addr, unsigned short port);     /* 0x10010a40 */
+};
+
+/* a connection to a host */
+typedef struct IBCONN
+{
+    CIbSocket *sock;
+    HANDLE mutex;                       /* one request at a time */
+    char *host;
+    int refs;                           /* the requests that use it */
+} IBCONN;
+
+/* the HTTP client (0x1a0 bytes) */
 class CIbHttp
 {
 public:
+    WSADATA m_wsa;
+    int m_wsaOk;                        /* +0x190 */
+    HANDLE m_mutex;                     /* +0x194 */
+    IBList<IBCONN> m_conns;             /* +0x198 */
+
+    long ParseCookie(const char *s, IBCOOKIE *c);               /* 0x1000ee70 */
+    long Post(CIbSocket *s, const char *post, unsigned postlen, IBRESPONSE *r,
+              IBURL *u, const char *url);                       /* 0x1000f170 */
+    IBNode<IBCONN> *Connect(IBURL *u);                          /* 0x1000f6b0 */
+    CIbHttp *Init();                                            /* 0x1000f8d0 */
+    void Shutdown();                                            /* 0x1000f920 */
     long Get(const char *url, long mtime, IBRESPONSE *r);       /* 0x1000f950 */
     long Request(const char *url, const char *post, unsigned postlen, IBRESPONSE *r); /* 0x1000fba0 */
+    long Fetch(CIbSocket *s, const char *url, IBURL *u, long mtime, IBRESPONSE *r); /* 0x1000fe00 */
 };
 extern CIbHttp g_Http;                  /* 0x10048468 */
+long ibcookie_Set(const char *url, IBCOOKIE *list, unsigned count);     /* 0x10013d10 */
+long ibcookie_GetHost(const char *host, IBCOOKIE **list, unsigned *count); /* 0x100140d0 */
+const char *ib_StrIStr(const char *s, const char *pat);         /* 0x1001c5b0 */
+long ib_ParseDate(const char *date);                            /* 0x1001c750 */
+int ib_HttpDate(long t, char *out, unsigned size);              /* 0x1001b0c0 */
+int ib_StrDup(const char *s, char **out);                       /* 0x1001af00 */
+int ibcfg_FindFont(const char *name);                           /* 0x1001b480 */
+void ibcfg_AddFont(const char *name, int font);                 /* 0x1001cbd0 */
+void ib_ErrPrintf(const char *fmt, int arg);                    /* 0x100165e0 */
+extern int g_CacheAll;                  /* 0x10048644 */
+void ib_Trace(const char *fmt, ...);    /* empty (folded) */
+
 extern IBList<IBTHREAD> g_Threads;      /* 0x10048458 */
 extern IBList<IBCACHE> g_Cache;         /* 0x10048460 */
 extern IBCOOKIEHOST *g_Cookies[255];    /* 0x10048058 */
