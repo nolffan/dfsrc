@@ -2,7 +2,8 @@
 # Run the retail dfbhd.exe (or our legacy link) with a fake disc, to compare
 # it with our builds (inside the build container).
 #
-#   build/retail-run.sh [retail|ours] [seconds]   (RUN_STEPS, RUN_DUMP as build/run.sh)
+#   build/retail-run.sh [retail|ours|<game dir>] [seconds]   (RUN_STEPS, RUN_DUMP, RUN_DIR,
+#                    RUN_PREFIX, RUN_AUDIO as build/run.sh)
 #
 # Retail's CheckCD wants the drive of assets.cd to be a CDFS volume named
 # DFBHD with a dfbhd\dfbhdi.BIK of 300000000 bytes or more (docs/MODERN.md),
@@ -27,12 +28,19 @@ if [ ! -f "$disc/dfbhd/dfbhdi.BIK" ]; then
     truncate -s 310000000 "$disc/dfbhd/dfbhdi.BIK"
     ln -f "$inst/CC.BIN" "$disc/dfbhd/CC.BIN"
 fi
-export WINEPREFIX="$REPO/out/wineprefix-run" WINEDEBUG=-all
+export WINEPREFIX="${RUN_PREFIX:-$REPO/out/wineprefix-run}" WINEDEBUG=-all
 [ -d "$WINEPREFIX" ] || wineboot -i >/dev/null 2>&1
 wine reg add 'HKLM\Software\Wine\Drives' /v e: /d cdrom /f >/dev/null 2>&1
 wineserver -w
 ln -sfn "$REPO/$disc" "$WINEPREFIX/dosdevices/e:"
-mkdir -p out/run
-[ -d out/run/game ] || cp -al "$inst" out/run/game
-printf 'e:' > out/run/game/assets.cd
+run=${RUN_DIR:-out/run}
+mkdir -p "$run"
+game=$run/game
+if [ -d "$which" ]; then
+    game=$which     # a game directory (build/run-mp.sh)
+else
+    [ -d "$game" ] || cp -al "$inst" "$game"
+fi
+rm -f "$game/assets.cd"   # (a hard link of the install: do not write through it)
+printf 'e:' > "$game/assets.cd"
 exec bash build/run.sh "$which" "$@"

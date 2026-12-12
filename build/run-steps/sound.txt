@@ -1,0 +1,81 @@
+# The sound (docs/TOUR.md, the second tour): with RUN_AUDIO=1, the marks in
+# steps.log give the size of audio.raw at each step: the music of the menu,
+# the start of "Bandit's Crossing" (the pilot of build/cmp/unlock.py), and
+# gunfire (the player fires 3 s, 3 times).
+wait 14
+shot dialog
+key Return
+mark start
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+mark menu
+wait 20
+mark menu-end
+shot menu
+click 175 180
+wait 5
+shot single
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 120 411
+wait 3
+shot mission
+click 940 738
+wait 5
+shot loadout
+click 511 660
+wait 10
+shot load1
+wait 20
+shot brief
+mark brief
+click 511 741
+wait 15
+mark game
+shot game1
+wait 15
+mark fire
+down
+wait 3
+up
+wait 2
+down
+wait 3
+up
+wait 2
+down
+wait 3
+up
+wait 5
+mark fire-end
+shot game2
+wait 10
+mark end

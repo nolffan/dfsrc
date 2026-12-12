@@ -10,10 +10,31 @@
 #include "sound.h"
 #include "player.h"
 
+// The part of a dialog that is said (0x7fab58, 0x24 bytes). The volume
+// function of the dialogs (DialogVolume 0x4bd590, dbf.cpp) gets it as a
+// DLGVOLUME and writes +0x18, +0x1c and +0x20: these are the arguments of
+// the sound (g_RadioA, g_RadioCount, g_RadioB). Before, our source had
+// the three as globals of their own and g_DlgSay of 0x18 bytes: the volume
+// function wrote after g_DlgSay, and the speech of the missions played
+// with the pitch 0: no sound (docs/TOUR.md, the second tour).
+struct DLGSAY {
+    char *text;                                 // +0x00, the text of the part
+    void *sound;                                // +0x04
+    char unknown08;                             // +0x08
+    int unknown0c;                              // +0x0c
+    int unknown10;                              // +0x10
+    int unknown14;                              // +0x14
+    int radioa;                                 // +0x18 (0x7fab70)
+    unsigned int radiocount;                    // +0x1c (0x7fab74), the flags of the sound, then the volume
+    int radiob;                                 // +0x20 (0x7fab78), 0x10000
+};
+
+DLGSAY g_DlgSay;                                             // 0x7fab58
+#define g_RadioA (g_DlgSay.radioa)                           // 0x7fab70
+#define g_RadioCount (g_DlgSay.radiocount)                   // 0x7fab74
+#define g_RadioB (g_DlgSay.radiob)                           // 0x7fab78
+
 // The radio speech (dialog.h).
-int g_RadioA;                                                // 0x7fab70
-unsigned int g_RadioCount;                                   // 0x7fab74
-int g_RadioB;                                                // 0x7fab78
 void *g_RadioSound;                                          // 0x7fab7c
 // The speech sounds that play (0x7fab80) and their names (0x7faf80).
 void *g_SpeechSounds[256];                                   // 0x7fab80
@@ -276,18 +297,6 @@ void PlayerSay(int id, char *name, int unknown)
     }
 }
 
-// The part of a dialog that is said (0x7fab58, given to the volume
-// function; the radio globals of dialog.h follow it).
-struct DLGSAY {
-    char *text;                                 // +0x00, the text of the part
-    void *sound;                                // +0x04
-    char unknown08;                             // +0x08
-    int unknown0c;                              // +0x0c
-    int unknown10;                              // +0x10
-    int unknown14;                              // +0x14
-};
-
-DLGSAY g_DlgSay;                                             // 0x7fab58
 extern TEXTRES *g_GameTexts;                                 // 0x95b8dc
 extern int g_Unknowna033c0;                                  // 0xa033c0
 

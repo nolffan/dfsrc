@@ -2640,7 +2640,11 @@ struct SCRIPTFACE {
     int id;
     char unknown04[0x64 - 0x04];
 };
-extern SCRIPTFACE g_b63e34[];                                // 0xb63e34
+// 0xb63e34: the field +0x24 (the face) of GRMINST::all (0xb63e10, 0x64
+// bytes each, grminst.h). Before, our source had a name of its own, that
+// no file defines (a stub of zeros): the script variables "face" and
+// "nearface" were always 0.
+#define g_b63e34 ((SCRIPTFACE *)((char *)GRMINST::all + 0x24))
 extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
 extern "C" int SoldierFlag212(OBJECT *obj);                  // 0x481320 (bms.cpp)
 extern "C" int Distance(int dx, int dy, int dz);             // 0x55e6a0

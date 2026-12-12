@@ -16,6 +16,13 @@
 # MP_DFV=<file>: a dfv.cfg to give to both instances (the options);
 # MP_DFV_A, MP_DFV_B: one for each. MP_NETCFG=<file>: a network.cfg to give
 # to both (docs/MULTIPLAYER.md).
+# Mixed games (retail with our builds): MP_GAME_A, MP_GAME_B give another
+# game directory for one instance (for example out/retail/*/game), MP_EXE_A,
+# MP_EXE_B another dfbhd.exe (the retail exe, or our legacy link
+# src/built/Release/dfbhd-link/dfbhd.exe), and MP_CD_A=1, MP_CD_B=1 run the
+# instance through build/retail-run.sh (the fake disc of the CD check of
+# retail and of the legacy build). MP_PLR_A, MP_PLR_B: a dfvplr.sav (the
+# pilots) for one instance.
 # MP_MASTER=1 also runs the master server (tools/dfmaster.py) in a third
 # container on the same network, with the name "master".
 set -euo pipefail
@@ -31,20 +38,31 @@ net=$tag
 
 for x in a b; do
   d=out/mp/$x
-  rm -rf "$d/game" "$d"/shot-*.png "$d/wine.log" "$d/result.txt"
+  rm -rf "$d/game" "$d"/shot-*.png "$d/wine.log" "$d/result.txt" "$d/steps.log"
   mkdir -p "$d/game"
-  (cd "$src" && find . -type f) | while read -r f; do
+  g=$src
+  [ $x = a ] && g=${MP_GAME_A:-$g}
+  [ $x = b ] && g=${MP_GAME_B:-$g}
+  (cd "$g" && find . -type f) | while read -r f; do
     mkdir -p "$d/game/$(dirname "$f")"
-    if [ "$(stat -c %s "$src/$f")" -gt 1000000 ]; then
-      ln "$src/$f" "$d/game/$f"
+    if [ "$(stat -c %s "$g/$f")" -gt 1000000 ]; then
+      ln "$g/$f" "$d/game/$f"
     else
-      cp "$src/$f" "$d/game/$f"
+      cp "$g/$f" "$d/game/$f"
     fi
   done
+  exe=
+  [ $x = a ] && exe=${MP_EXE_A:-}
+  [ $x = b ] && exe=${MP_EXE_B:-}
+  [ -n "$exe" ] && { rm -f "$d/game/dfbhd.exe"; cp "$exe" "$d/game/dfbhd.exe"; }
   dfv=${MP_DFV:-}
   [ $x = a ] && dfv=${MP_DFV_A:-$dfv}
   [ $x = b ] && dfv=${MP_DFV_B:-$dfv}
-  [ -n "$dfv" ] && cp "$dfv" "$d/game/dfv.cfg"
+  [ -n "$dfv" ] && { rm -f "$d/game/dfv.cfg"; cp "$dfv" "$d/game/dfv.cfg"; }
+  plr=
+  [ $x = a ] && plr=${MP_PLR_A:-}
+  [ $x = b ] && plr=${MP_PLR_B:-}
+  [ -n "$plr" ] && { rm -f "$d/game/dfvplr.sav"; cp "$plr" "$d/game/dfvplr.sav"; }
   [ -n "${MP_NETCFG:-}" ] && cp "$MP_NETCFG" "$d/game/network.cfg"
 done
 
@@ -56,10 +74,13 @@ trap cleanup EXIT
 docker network create $net >/dev/null
 
 run() {   # <name> <steps>
+  local cmd="bash build/run.sh out/mp/$1/game $secs"
+  [ $1 = a ] && [ "${MP_CD_A:-0}" = 1 ] && cmd="bash build/retail-run.sh out/mp/$1/game $secs"
+  [ $1 = b ] && [ "${MP_CD_B:-0}" = 1 ] && cmd="bash build/retail-run.sh out/mp/$1/game $secs"
   docker run -d --init --name $tag-$1 --network $net --network-alias inst-$1 \
     -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
     -e RUN_STEPS="$2" -e RUN_DIR=out/mp/$1 -e RUN_PREFIX=/repo/out/mp/prefix-$1 \
-    -v "$REPO:/repo" -w /repo "$IMAGE" bash build/run.sh out/mp/$1/game "$secs" >/dev/null
+    -v "$REPO:/repo" -w /repo "$IMAGE" $cmd >/dev/null
 }
 if [ "${MP_MASTER:-0}" = 1 ]; then
   docker run -d --init --name $tag-m --network $net --network-alias master \
