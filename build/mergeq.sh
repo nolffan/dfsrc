@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Merge worktree branches into master, one at a time (on the host).
+#
+#   MERGE_TITLE="<text>" build/mergeq.sh <name>...
+#
+# For each <name>: merges wt/<name> (no fast-forward), links and scores
+# (make link, make progress). A conflict only in docs/ keeps both sides
+# (each block of facts of the two branches); any other conflict, a failed
+# link or a FAIL of the score stops the queue and aborts that merge.
+# Then make progress-update records the new scores, and the merge is
+# committed (signed) as "Merge branch 'wt/<name>': <MERGE_TITLE>", with
+# the subjects of the branch's commits. A lock lets one queue run at a
+# time. The logs are in out/merge/.
+set -uo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$REPO"
+mkdir -p out/merge
+exec 9>out/merge/lock
+flock 9
+title=${MERGE_TITLE:-near functions made identical}
+[ "$(git branch --show-current)" = master ] || { echo "mergeq.sh: not on master" >&2; exit 1; }
+
+union() {   # keep both sides of each conflict block of a file
+    python3 - "$1" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+def both(m):
+    a, b = m.group(1), m.group(2)
+    return a + ('' if not a or a.endswith('\n\n') else '\n') + b
+s = re.sub(r'<<<<<<< [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n', both, s, flags=re.S)
+open(p, 'w', encoding='utf-8').write(s)
+PY
+}
+
+for name in "$@"; do
+    b=wt/$name
+    log=out/merge/$name.log
+    echo "=== $name"
+    git merge --no-ff --no-commit "$b" > "$log" 2>&1
+    u=$(git diff --name-only --diff-filter=U)
+    if [ -n "$u" ]; then
+        if [ -n "$(echo "$u" | grep -v '^docs/')" ]; then
+            echo "STOP: $name: conflicts outside docs/: $(echo $u)"; git merge --abort; exit 1
+        fi
+        for f in $u; do union "$f"; git add "$f"; done
+        echo "docs conflicts kept both sides: $(echo $u)"
+    fi
+    if ! make link >> "$log" 2>&1; then
+        echo "STOP: $name: the link failed ($log)"; git merge --abort; exit 1
+    fi
+    make progress >> "$log" 2>&1
+    grep -E '^dfbhd.exe  ' "$log" | tail -1
+    if grep -qE '^FAIL|no longer are' "$log"; then
+        grep -E '^FAIL|no longer are' "$log" | head -5
+        echo "STOP: $name: the score fails ($log)"; git merge --abort; exit 1
+    fi
+    make progress-update >> "$log" 2>&1 || { echo "STOP: $name: progress-update failed ($log)"; git merge --abort; exit 1; }
+    git add -A src docs progress build
+    if git diff --cached | grep -qE '^\+.*(/home/|@[a-z0-9-]+\.(com|me|org|net))'; then
+        echo "STOP: $name: identifying text staged"; git merge --abort; exit 1
+    fi
+    printf "Merge branch '%s': %s\n\n%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n" \
+        "$b" "$title" "$(git log --format='- %s' master.."$b" | head -12)" | git commit -q -S -F -
+    git log --oneline -1 | cat
+done
+echo ALLDONE
