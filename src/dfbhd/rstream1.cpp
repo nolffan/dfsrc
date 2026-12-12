@@ -48,6 +48,10 @@ int RandomB(void);                                           // 0x55e780 (fixmat
 // 0x536b20: the tables of the waves of 256 steps: 0 square, 1 sine,
 // 2 cosine, 3 triangle, 4 and 5 saws, 6 smoothed noise, 7 half sine, 8 a
 // short pulse, 9 a sine modulated by a sine.
+// Table 9: VC6 loads the 0.1718 factor first in each
+// source order of the product (retail loads 0.01227 first). The values
+// are the same: the product of two doubles does not change with the order.
+// The factors are multiples of 3.14159265359 / 256.
 CWaveTables::CWaveTables()
 {
     int i;
