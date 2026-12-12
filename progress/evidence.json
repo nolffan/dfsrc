@@ -42,25 +42,39 @@
    "map": "94a646568c4695de26a00f1e7c8c23ce786f2415e72770c162d230a478b2e909",
    "rsp": "9443591bc9ee45ac18fa47d7c77d6bdd6d8ff9e2df1311c376c71fdbdecc1c3e"
   },
+  "UPDATE.EXE": {
+   "cmd": "caa4a650ef2ba66e8df1f4118f555c66ad6bf5f591662dc8cf6e74b4c8a0ae18",
+   "image": "cfb9c2fd86f42d3784ebe55e48e1d0ef04e96228f4eecfb758c86096aeab2f18",
+   "link_command": "cd src/UPDATE && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'comctl32.lib' 'wsock32.lib' 'lz32.lib' '/nologo' '/subsystem:windows' '/machine:I386' '/out:..\\built\\Release\\UPDATE\\UPDATE.EXE' '/map:s:\\built\\Release\\UPDATE\\UPDATE.map' '..\\built\\Release\\UPDATE\\ini.obj' '..\\built\\Release\\UPDATE\\novaftp.obj' '..\\built\\Release\\UPDATE\\wizard.obj' '..\\built\\Release\\UPDATE\\process.obj' '..\\built\\Release\\UPDATE\\xfer.obj' '..\\built\\Release\\UPDATE\\items.obj' '..\\built\\Release\\UPDATE\\update.obj' '..\\built\\Release\\UPDATE\\UPDATE.res' > /repo/src/built/Release/UPDATE/UPDATE.EXE.rsp; } && WINEPREFIX=/repo/.wine/drives WINEPATH='t:\\msvc-7.00-9466\\bin' INCLUDE='t:\\dxsdk-8.1\\include;t:\\msvc-7.00-9466\\include;t:\\msvc-7.00-9466\\atlmfc\\include;t:\\msvc-7.00-9466\\PlatformSDK\\include;s:\\dfsrc' LIB='t:\\dxsdk-8.1\\lib;t:\\msvc-7.00-9466\\lib;t:\\msvc-7.00-9466\\atlmfc\\lib;t:\\msvc-7.00-9466\\PlatformSDK\\lib' wine /repo/ext/toolchains/msvc-7.00-9466/bin/link.exe '@s:\\built\\Release\\UPDATE\\UPDATE.EXE.rsp'",
+   "map": "5d7893225df4d00916f9ee760fcd06e8d92402539ea3faeabc73023be596e407",
+   "rsp": "00a40775516d8a59a4426f74b2fc65baa09c649a435950110a78de4d967cc63c"
+  },
   "df4oed.exe": {
-   "image": "108d05abfd4447eb721747877199289a3eda597d374c2e9d61591c9b58599449",
-   "map": "721e1c17520e2b1a7694125ce4162dd051ceeed66aafb43bb7e38e165fbc8e69",
+   "image": "4c7a5611be694fb0c0331a74ac5880681d4b8b27482112a16bf648ad5c79edf8",
+   "map": "7d121af4da54d31d47e5feeea4b9c7fc6cf0e595868953e53468d91ebe16be2e",
    "rsp": "1b9932209f69be72c46b4f18e87c503acccf3b39ce11c9b6681cfce2ac1a44ee"
   },
   "dfbhd.exe": {
-   "image": "ba96313a1f3feeaed9cf3f9b75e9e1f6dd34ec3d246a2ad621905402394c0182",
-   "map": "0f90c28cf1ca90e0b08b4cbb3304981fb9cf6133b82adb069f94eeb90bd91b7c",
+   "image": "d5a458e9968b5df5cd6f6bd5a260ab1f4fa22dacf8ad68d6fcb541a4c11c8c83",
+   "map": "362c92ea294edd14082f5190f289a169a4b1894a9daf27ed0d6a17ad467f6614",
    "rsp": "a0884f4f2563ccefedfbc5a39b570adaee87c8aa3c57b3e6303cfc7e581f2773"
   },
   "dfbhdlc.exe": {
-   "image": "046e6f2d0dada1ccedfe421508c18f69d34cc93212cbc884dd7f9c3702eba21f",
-   "map": "d1f83ecc140ad2a8d2eab35076001970f5065cd33ce276ffff94e75c95bfcaf9",
+   "image": "b97ed33cfda7555defb808d9059e6a254e38c34d560fbbe58db5389edad92b06",
+   "map": "44a70103e47e3fa64615612783431b66208f999dff3014523a62c04ea0324c4b",
    "rsp": "57e8b28ad2d026c1d6334ba35f78b966e14ff3cdb593a108efb9f091237d1180"
   },
   "dfbhdmed.exe": {
-   "image": "7515ca755acb7ea14566633dc1739b4b5f586a9ba8c92424b1ed3d8a651a4b48",
-   "map": "a4380240d3ddfa36e3d47d19e7c946cee2b5a709fff155d134355a8fa4e6de3f",
+   "image": "cb99b5712f836d3ef4a53e7998745e5f6b3e37811f92f37ba427fea18d998108",
+   "map": "4b258efe8e7cd6fdeca05d2a6f142d71a889c0dcaaa3454e56d3fc171c6a74ad",
    "rsp": "2e656a4bf79c59fb42558bae21c3d15e44d4e63a650da4ba52691fc4d7d5debc"
+  },
+  "nlascexp.dle": {
+   "cmd": "a7b083902f3e9eb12e12709aaa9b4a56d8f32aea9ca19f6b4c8aec916f482dd6",
+   "image": "d318d9c5eb0ef1f358f6c772961403cfdecabe99154fe9c3ce45d738a3f16ebe",
+   "link_command": "cd src/nlascexp && { printf '%s\\n' 'comctl32.lib' 'kernel32.lib' 'user32.lib' 'maxutil.lib' 'geom.lib' 'core.lib' 'mesh.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/def:.\\nlascexp.def' '/libpath:t:\\maxsdk-5.1\\lib' '/out:..\\built\\Release\\nlascexp\\nlascexp.dle' '/def:.\\nlascexp.def' '/map:s:\\built\\Release\\nlascexp\\nlascexp.map' '..\\built\\Release\\nlascexp\\animout.obj' '..\\built\\Release\\nlascexp\\bones.obj' '..\\built\\Release\\nlascexp\\export.obj' '..\\built\\Release\\nlascexp\\nlascexp.obj' '..\\built\\Release\\nlascexp\\physique.obj' '..\\built\\Release\\nlascexp\\nlascexp.res' > /repo/src/built/Release/nlascexp/nlascexp.dle.rsp; } && WINEPREFIX=/repo/.wine/drives WINEPATH='t:\\msvc-6.00-8168\\BIN;t:\\msvc-6.00-9782\\Common\\MSDev98\\Bin' INCLUDE='t:\\dxsdk-8.1\\include;t:\\msvc-6.00-8168\\INCLUDE;t:\\msvc-6.00-8168\\MFC\\INCLUDE;s:\\dfsrc' LIB='t:\\dxsdk-8.1\\lib;t:\\msvc-6.00-8168\\LIB;t:\\msvc-6.00-8168\\MFC\\LIB' wine /repo/ext/toolchains/msvc-6.00-8447/BIN/link.exe '@s:\\built\\Release\\nlascexp\\nlascexp.dle.rsp'",
+   "map": "df4c8545da997c83f2a2a7f31255aa209bab6ae6e3bb47ba686c291546b4b650",
+   "rsp": "15146773046beea1adff9134e522d6599b605246f996be272ad33a77f71df95f"
   },
   "pack.exe": {
    "cmd": "70dcf91a9999edd4458d2ef0a7b4b3884d09fb2f7bdfe4d15d744ee6c989df36",
@@ -71,7 +85,7 @@
   }
  },
  "config": {
-  "progress/COMPILERS.md": "1f036abcfffca9582a145a81835711a44e4adf2d31ebb2c5cbde7ae8764f5d3f",
+  "progress/COMPILERS.md": "9880c2e65bd7a5dc0d091abbf4e50fb5c3f01bb041b9ec5025507c0da9d26a27",
   "progress/TrnGen-screen-exclude.csv": "16721e2710e31bf9df9da709d71e6835fabfe065afe391bad5a3bf3135b5955f",
   "progress/calls-known.txt": "45a583c677b32748b6c6e1cc176f84e95e5b099be56add4731a6f650e6ddbee8",
   "progress/data-known.txt": "a95151193a21cbe0c11b43f1a8c8bcf573796336308b1e25281f511c8b8d789d",
@@ -82,7 +96,7 @@
   "progress/dups-known.txt": "9a1aa0d1353cf4313408cb7ec1ba88207c8a92d6e0c9bed8a982d9127a24aa1d",
   "progress/extent-splits.csv": "2503d06878976102788a003aceaa8c8bdfac58ae97ba369c71f2b355fb30f4a0",
   "progress/reference.sha256": "d73aa6e1ff751fa042e8a27d0455e72fa0af32ccf668de7fa9fb7790f099b0e7",
-  "progress/targets.py": "1144365530cf1247668ee7d5330b4dc194f20ad4905d89fc463fc771b27c6a83"
+  "progress/targets.py": "f0520ade14e8fba250e51364c634c3cf77b50dc2a3d900e603cbd619fff28512"
  },
  "reference": {
   "out/reference/CMPRSSH1.DLL": "0aa0cd993e1e1def785cb8b6514c0dbddd9763a99c0f8e843284cc529b7cfb4c",
@@ -100,17 +114,27 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "a187df3f8ebd124edb679733b2d81eada2e9463a0773903eecefb4bf89e5d2bb",
-  "out/progress/summary.json": "92770f6923225e5e7218210d83deadef93c25cda4b75e17f6560e2b5ab6631e5"
+  "out/progress/functions.csv": "d97f68a878cfba23c76b988421b25539816b984563a2916678195f8af64b50fc",
+  "out/progress/summary.json": "e152a4f9bc35948e8240e7e52d605856cf53bf7312635d622597c79ef98786c5"
  },
  "source": {
   "revision": null
  },
  "toolchains": {
+  "msvc-5.00-7303": {
+   "computed": "a9256c6db678444e64a0cd5dfe776fc2a1987d945e480585026e3b64e90f6f8c",
+   "matches": true,
+   "pinned": "a9256c6db678444e64a0cd5dfe776fc2a1987d945e480585026e3b64e90f6f8c"
+  },
   "msvc-6.00-8168": {
    "computed": "17b81cd04ffa07047450a2f6c706f51f76b1610f30835e12e25d0b742b2c986a",
    "matches": true,
    "pinned": "17b81cd04ffa07047450a2f6c706f51f76b1610f30835e12e25d0b742b2c986a"
+  },
+  "msvc-6.00-8447": {
+   "computed": "a395f322bc376675f232fdf54d127b38f40383571715e968ecf7343bebf2890e",
+   "matches": true,
+   "pinned": "a395f322bc376675f232fdf54d127b38f40383571715e968ecf7343bebf2890e"
   },
   "msvc-6.00-8966": {
    "computed": "43aa462a12e7dfc72055ee8253a11a995d8c092f61a2ccc2985bb1150d39a3ca",

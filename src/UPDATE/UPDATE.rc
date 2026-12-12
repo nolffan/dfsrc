@@ -1,0 +1,90 @@
+// Microsoft Visual C++ generated resource script.
+//
+
+#define APSTUDIO_READONLY_SYMBOLS
+#include "afxres.h"
+#undef APSTUDIO_READONLY_SYMBOLS
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+106                     BITMAP  DISCARDABLE     "res\\wizard.bmp"
+
+101 DIALOG 0, 0, 294, 225
+STYLE WS_POPUP | WS_VISIBLE | WS_CAPTION | DS_SETFONT | DS_MODALFRAME
+CAPTION "NovaLogic Update Wizard"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "", 1002, 107, 10, 170, 45
+    CONTROL         106, IDC_STATIC, "Static", SS_BITMAP, 15, 7, 80, 159
+    LTEXT           "", 1003, 107, 156, 170, 8
+    LTEXT           "", 1004, 107, 62, 170, 19
+    LTEXT           "", 1005, 105, 87, 170, 8
+    AUTORADIOBUTTON "", 1022, 216, 123, 34, 8, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "", 1023, 250, 123, 37, 8, WS_TABSTOP
+    LTEXT           "", 1024, 108, 122, 104, 21
+    PUSHBUTTON      "Cancel", 1025, 78, 201, 50, 14
+    PUSHBUTTON      "Next", 1026, 168, 201, 50, 14
+    LTEXT           "Est1", 1033, 105, 95, 174, 8
+    LTEXT           "Est2", 1034, 105, 103, 174, 8
+END
+
+102 DIALOGEX 0, 0, 309, 226
+STYLE WS_POPUP | WS_VISIBLE | WS_CAPTION | DS_SETFONT | DS_MODALFRAME
+CAPTION "NovaLogic Update Wizard"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    LTEXT           "", 1004, 117, 6, 138, 8
+    CONTROL         106, IDC_STATIC, "Static", SS_BITMAP, 15, 7, 80, 159
+    LTEXT           "", 1005, 117, 177, 138, 24
+    CONTROL         "Progress1", 1010, "msctls_progress32", WS_BORDER, 117, 27, 138, 14, WS_EX_CLIENTEDGE
+    EDITTEXT        1011, 259, 31, 18, 14, ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP
+    CONTROL         "Progress1", 1012, "msctls_progress32", WS_BORDER, 117, 85, 138, 14, WS_EX_CLIENTEDGE
+    EDITTEXT        1013, 259, 89, 18, 14, ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP
+    LTEXT           "Current file:", 1014, 117, 53, 137, 8
+    LTEXT           "Total bytes left:", 1015, 117, 111, 142, 8
+    LTEXT           "Estimated time left:", 1016, 117, 158, 142, 8
+    LTEXT           "Transfer rate:", 1017, 117, 139, 142, 8
+    CONTROL         "Animate1", 1018, "SysAnimate32", WS_TABSTOP, 270, 167, 20, 20
+    CONTROL         "Animate1", 1019, "SysAnimate32", WS_TABSTOP, 269, 2, 20, 20
+    CONTROL         "Animate1", 1020, "SysAnimate32", WS_TABSTOP | 0x2, 270, 146, 20, 20, WS_EX_TRANSPARENT | WS_EX_CLIENTEDGE
+    LTEXT           "Time elapsed:", 1021, 117, 149, 142, 8
+    PUSHBUTTON      "Cancel", 1025, 70, 203, 50, 14
+    PUSHBUTTON      "Finish", 1026, 189, 203, 50, 14
+    LTEXT           "", 1028, 118, 42, 139, 8
+    LTEXT           "", 1029, 117, 100, 139, 8
+    GROUPBOX        "", IDC_STATIC, 114, 65, 176, 9
+    GROUPBOX        "", IDC_STATIC, 114, 123, 176, 9
+END
+
+110 DIALOGEX 0, 0, 201, 90
+STYLE WS_POPUP | WS_VISIBLE | WS_CAPTION | DS_SETFONT | DS_MODALFRAME
+CAPTION "NovaLogic Update Wizard"
+FONT 8, "MS Sans Serif", 0, 0, 0x0
+BEGIN
+    PUSHBUTTON      "Cancel", IDCANCEL, 77, 68, 50, 14
+    LTEXT           "", 1020, 7, 13, 156, 27
+    CONTROL         "Animate1", 1018, "SysAnimate32", WS_TABSTOP | 0x2, 174, 13, 20, 20, WS_EX_TRANSPARENT | WS_EX_CLIENTEDGE
+    EDITTEXT        1031, 7, 49, 187, 12, ES_READONLY | NOT WS_BORDER
+END
+
+LICENSE DIALOG 0, 0, 294, 189
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME
+CAPTION "NovaLogic User Agreement"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "Accept", IDOK, 237, 168, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 7, 168, 50, 14
+    EDITTEXT        1020, 7, 7, 280, 153, WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_OEMCONVERT | ES_READONLY
+END
+
+107                     AVI DISCARDABLE "res\\anim107.avi"
+
+108                     AVI DISCARDABLE "res\\anim108.avi"
+
+109                     AVI DISCARDABLE "res\\anim109.avi"
+
+#endif

@@ -251,9 +251,10 @@ TARGETS = [
     dict(label="UPDATE.EXE", what="the online updater", kind="image",
          shipped=REFERENCE + "/UPDATE.EXE", stem="UPDATE",
          built="src/built/Release/UPDATE/UPDATE.EXE", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # free.obj (0x407f14)
-         app=[(0x00401000, 0x00407f14)]),
+         # libcmt.lib (7.10, standing in for 7.00) from free.obj
+         # (0x407f14); the WSOCK32 and LZ32 import thunks before it
+         # (0x407e90) are the link's
+         app=[(0x00401000, 0x00407e90)]),
     dict(label="REVUPDAT.EXE", what="the update helper", kind="image",
          shipped=REFERENCE + "/REVUPDAT.EXE", stem="REVUPDAT",
          built="src/built/Release/REVUPDAT/REVUPDAT.EXE", optional=True,

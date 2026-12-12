@@ -34,14 +34,14 @@ the part of the code of each binary, by size, that those functions make.
 | `IBrowse.dll` | the in-game web browser | 254 / 642 | 53,596 / 156,692 bytes | `██████░░░░░░░░░░░░░░` 34.2% | 348 | 0 |
 | `IBGL.dll` | the in-game browser's network library | 151 / 214 | 24,306 / 65,985 bytes | `███████░░░░░░░░░░░░░` 36.8% | 0 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
-| `UPDATE.EXE` | the online updater | 0 / 117 | 0 / 27,809 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 117 | 0 |
+| `UPDATE.EXE` | the online updater | 77 / 83 | 24,737 / 27,677 bytes | `█████████████████░░░` 89.3% | 0 | 0 |
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
 | `pack.exe` | the PFF archive packer | 65 / 71 | 9,253 / 11,480 bytes | `████████████████░░░░` 80.6% | 0 | 0 |
 | `df4oed.exe` | the object editor (mod tool) | 192 / 798 | 27,008 / 353,046 bytes | `█░░░░░░░░░░░░░░░░░░░` 7.6% | 512 | 0 |
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
-| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **9,662 / 12,837** | **2,001,438 / 4,298,168 bytes** | `█████████░░░░░░░░░░░` **46.5%** | **1,153** | **17** |
+| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 149 / 168 | 44,495 / 53,237 bytes | `████████████████░░░░` 83.5% | 8 | 0 |
+| **All** | | **9,888 / 12,798** | **2,070,670 / 4,298,036 bytes** | `█████████░░░░░░░░░░░` **48.1%** | **871** | **17** |
 <!-- progress:end -->
 
 ## What is scored
