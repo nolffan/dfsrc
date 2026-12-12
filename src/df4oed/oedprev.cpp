@@ -136,3 +136,112 @@ void PreviewSetMaterial(MATERIAL *mat)
         g_PreviewColor = 0xff7f7f7f;
     MaterialWaves(m);
 }
+
+float *WaveMatrix(unsigned time, WAVE *u, WAVE *v);    // 0x42c850, the matrix of the texture
+DWORD FlickerRgb(COLORWAVE *w);                         // 0x417700 (texcache.cpp)
+float CtrlValueNow(struct CTRLSPEC *c);                 // 0x4179a0 (texcache.cpp)
+extern int g_Unknownb807bc;                             // 0x4e6c74 (texcache.cpp), the time of the frame
+
+// 0x4082f0: draws the preview of the material in the window (a square of
+// two triangles with the functions of time of the material).
+#pragma optimize("p", on)
+void PreviewDraw(HWND hwnd)
+{
+    RECT rc;
+    RECT vp;
+    GVERTEXDATA v[4];
+    float m1[16], m2[16];
+    BYTE c[4];
+    DWORD color;
+    int s, cx, cy, x1, y1;
+    float sx, sy;
+    float x0f, y0f, x1f, y1f;
+    float u, w;
+    GVERTEXDATA *p;
+    int i;
+
+    Ghw_SetPresentWindow(hwnd);
+    c[0] = c[1] = c[2] = 0x80;
+    Ghw_SetClearColor(*(GColor *)c);
+    Ghw_SetBackColor(*(GColor *)c);
+    Ghw_Clear(NULL, 3);
+    Ghw_BeginScene();
+    color = g_PreviewColor;
+    Ghw_SetColor(*(GColor *)&color);
+    Ghw_SetZ(0.5f);
+    Ghw_SelectMaterial(g_PreviewMat, 0x300000);
+    Ghw_SetAlphaRef(g_PreviewAlphaRef);
+    GetClientRect(hwnd, &rc);
+    s = rc.right - rc.left;
+    if (rc.bottom - rc.top < s)
+        s = rc.bottom - rc.top;
+    s /= 2;
+    cy = (rc.top + rc.bottom) / 2;
+    cx = (rc.right + rc.left) / 2;
+    Ghw_GetViewport(&vp);
+    sx = (float)(vp.right - vp.left) / (float)(rc.right - rc.left);
+    sy = (float)(vp.bottom - vp.top) / (float)(rc.bottom - rc.top);
+    x1 = cx + s;
+    y1 = cy + s;
+    x0f = (float)(cx - s) * sx;
+    y0f = (float)(cy - s) * sy;
+    x1f = (float)x1 * sx;
+    y1f = (float)y1 * sy;
+    v[0].x = x0f;
+    v[0].y = y0f;
+    v[1].x = x1f;
+    v[1].y = y0f;
+    v[2].x = x0f;
+    v[2].y = y1f;
+    v[3].x = x1f;
+    v[3].y = y1f;
+    v[0].u0 = g_PreviewMaterial->utiling * 0.0f;
+    v[2].u0 = g_PreviewMaterial->utiling * 0.0f;
+    v[1].u0 = g_PreviewMaterial->utiling;
+    v[3].u0 = g_PreviewMaterial->utiling;
+    v[0].v0 = g_PreviewMaterial->vtiling * 0.0f;
+    v[1].v0 = g_PreviewMaterial->vtiling * 0.0f;
+    v[2].v0 = g_PreviewMaterial->vtiling;
+    v[3].v0 = g_PreviewMaterial->vtiling;
+    if (g_PreviewMaterial->multitexture) {
+        v[0].u1 = g_PreviewMaterial[1].utiling * 0.0f;
+        v[2].u1 = g_PreviewMaterial[1].utiling * 0.0f;
+        v[1].u1 = g_PreviewMaterial[1].utiling;
+        v[3].u1 = g_PreviewMaterial[1].utiling;
+        v[0].v1 = g_PreviewMaterial[1].vtiling * 0.0f;
+        v[1].v1 = g_PreviewMaterial[1].vtiling * 0.0f;
+        v[2].v1 = g_PreviewMaterial[1].vtiling;
+        v[3].v1 = g_PreviewMaterial[1].vtiling;
+    }
+    v[3].z = v[2].z = v[1].z = v[0].z = 0.5f;
+    v[3].specular = v[2].specular = v[1].specular = v[0].specular = 0xff000000;
+    v[3].rhw = v[2].rhw = v[1].rhw = v[0].rhw = 1.0f;
+    g_Unknownb807bc = timeGetTime();
+    memcpy(m1, WaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, &g_MatWaves.u, &g_MatWaves.v), sizeof(m1));
+    memcpy(m2, WaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, &g_MatWaves.u2, &g_MatWaves.v2), sizeof(m2));
+    p = v;
+    for (i = 4; i; i--) {
+        u = p->u0;
+        w = p->v0;
+        p->u0 = m1[4] * w + m1[0] * u + m1[8];
+        p->v0 = m1[5] * w + m1[1] * u + m1[9];
+        u = p->u1;
+        w = p->v1;
+        p->u1 = m2[4] * w + m2[0] * u + m2[8];
+        p->v1 = m2[5] * w + m2[1] * u + m2[9];
+        p++;
+    }
+    if (g_MatWaves.rgb.style)
+        color = FlickerRgb(&g_MatWaves.rgb) | 0xff000000;
+    if (g_MatWaves.alpha.style)
+        ((BYTE *)&color)[3] = (BYTE)(int)CtrlValueNow((struct CTRLSPEC *)&g_MatWaves.alpha);
+    v[3].diffuse = color;
+    v[2].diffuse = color;
+    v[1].diffuse = color;
+    v[0].diffuse = color;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    Ghw_EndScene();
+    Ghw_Present();
+    Ghw_SetPresentWindow(g_hViewWnd);
+}
+#pragma optimize("", on)

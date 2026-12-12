@@ -513,6 +513,670 @@ void Shutdown(void)
     SaveFuncsFile();
 }
 
+// The window proc of the frame (0x4348e0).
+
+#pragma function(sin, cos)
+#define ID_DEVICE_DX6   40083
+#define ID_DEVICE_DX7   40084
+#define ID_DEVICE_DX8   40085
+extern "C" double __cdecl sin(double) throw();
+extern "C" double __cdecl cos(double) throw();
+extern float g_ViewYaw;                         // 0x14d57bc (oedcad.cpp)
+extern float g_ViewPitch;                       // 0x14d57c0 (oedcad.cpp)
+extern float g_ViewZoom;                        // 0x14d57cc (oedcad.cpp)
+extern int g_GridSize;                          // 0x14d5810 (oedcad.cpp)
+extern float g_Center[3];                       // 0x14d57d0 (oeddlg.cpp)
+extern int g_GSysMode;                          // 0x10fe7f0
+extern int g_RenderValuesRedo;                  // 0x4bf05c (oedmatdlg.cpp)
+extern HWND g_hItemInfo;                        // 0x10fe2f4 (oedstart.cpp)
+extern HWND g_hCenterInfo;                      // 0x10fe2f8 (oedstart.cpp)
+extern HWND g_hDeviceCombo;                     // 0x10fe3b0 (oedstart.cpp)
+HWND g_hGridText;                        // 0x10fe350, the size of the grid
+HWND g_hRenderCtrls;                     // 0x10fe3ac, the controls of the rendering
+int g_Render14d57b4;                     // 0x14d57b4
+int g_Render14d57b8;                     // 0x14d57b8
+int g_14d580c;                           // 0x14d580c
+int g_LightVec[3];                       // 0x14d57dc, the direction of the light
+int g_LightYaw;                          // 0x14d57e8
+int g_LightPitch;                        // 0x14d57ec
+int g_LightRoll;                         // 0x14d57f0
+void CreateFrameControls(HWND hwnd);            // 0x432600
+void OpenRecent(int n);                         // 0x434710
+void ImportPcxDlg(HWND hwnd);                   // 0x411530
+void ExportPcxDlg(HWND hwnd);                   // 0x4111c0
+void GsysSet417500(int n);                      // 0x417500 (gsys.cpp)
+void Gsys4170d0(void);                          // 0x4170d0 (gsys.cpp)
+void SetGSysFlags(int flags);                   // 0x417080 (gsys.cpp)
+BOOL RenderTemp(int mode);                      // 0x412660 (oedrender.cpp)
+BOOL RenderOpen3di(HWND hwnd);                  // 0x412830 (oedrender.cpp)
+void RenderStop(void);                          // 0x412880 (oedrender.cpp)
+void RenderRestart(void);                       // 0x4128c0 (oedrender.cpp)
+void Open3daDlg(HWND hwnd, MODEL *m);           // 0x4105c0 (oedfile.cpp)
+void OpenH3daDlg(HWND hwnd);                    // 0x410b20 (oedfile.cpp)
+void OpenAseDlg(HWND hwnd, MODEL *m);           // 0x410db0 (oedfile.cpp)
+BOOL Export3diDlg(HWND hwnd);                   // 0x410e30 (oedfile.cpp)
+BOOL Save3daDlg(HWND hwnd, MODEL *m);           // 0x410f20 (oedfile.cpp)
+BOOL SaveAllDlg(HWND hwnd);                     // 0x410fc0 (oedfile.cpp)
+void Toggle64b504(void);                        // 0x4193c0 (mdtcache.cpp)
+void OpenPresetsDlg(void);                      // 0x437f20 (oedfuncs.cpp)
+int ReloadMesh(MODEL *m, float scale);          // 0x4278f0 (oedase.cpp)
+BOOL CALLBACK OptionsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);          // 0x434580
+BOOL CALLBACK GenInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);          // 0x404760
+BOOL CALLBACK RenderValuesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);     // 0x4051f0
+BOOL CALLBACK EditMaterialsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);    // 0x40ae70
+BOOL CALLBACK EditLightingDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);     // 0x409e70
+BOOL CALLBACK PartAnimDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);         // 0x4087f0
+
+// The buttons of the frame send the commands of the menu again.
+#define FORWARD(id) \
+    SendMessage(g_hFrameWnd, WM_COMMAND, (id), 0); \
+    SetFocus(g_hFrameWnd); \
+    return 0
+
+// Toggles a flag of the view and its check box.
+#define VIEWFLAG(bit, n, box) \
+    g_ViewFlags ^= (bit); \
+    CheckDlgButton(hwnd, (box), (g_ViewFlags >> (n)) & 1); \
+    InvalidateRect(g_hViewWnd, NULL, TRUE); \
+    UpdateMenus(); \
+    return 0
+
+// Selects one of the four models (the levels of detail).
+#define SELMODEL(n) \
+    if (g_CurModel == (n)) \
+        return 0; \
+    g_CurModel = (n); \
+    CheckRadioButton(hwnd, 0x40a, 0x40d, 0x40a + (n)); \
+    UpdateMenus(); \
+    InvalidateRect(g_hItemInfo, NULL, TRUE); \
+    InvalidateRect(g_hViewWnd, NULL, TRUE); \
+    SetTitle(g_Models[g_CurModel].name); \
+    return 0
+
+// 0x4348e0: the retail code keeps the floats in memory (/Op).
+#pragma optimize("p", on)
+LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char text[100];
+    PAINTSTRUCT ps;
+    double grid;
+    float step;
+    float f;
+    float t1, t2, t3;
+    int mode;
+    int r;
+
+    switch (msg) {
+    case WM_CREATE:
+        CreateFrameControls(hwnd);
+        return 0;
+    case WM_ACTIVATE:
+        g_10fe1e8 = LOWORD(wParam) != 0;
+        break;
+    case WM_PAINT:
+        BeginPaint(hwnd, &ps);
+        EndPaint(hwnd, &ps);
+        InvalidateRect(g_hViewWnd, NULL, TRUE);
+        return 0;
+    case WM_DESTROY:
+        SaveSettings();
+        KillTimer(g_hFrameWnd, 1);
+        PostQuitMessage(0);
+        return 0;
+    case WM_CLOSE:
+    case WM_QUERYENDSESSION:
+        if (g_Models[0].nobjects || g_Models[1].nobjects || g_Models[2].nobjects
+            || g_Models[3].nobjects) {
+            if (MessageBox(hwnd, "Are you sure you wish to exit?", "Exit",
+                    MB_YESNO | MB_ICONQUESTION) == IDNO)
+                return 0;
+        }
+        break;
+    case WM_TIMER:
+        if (wParam == 1)
+            return 0;
+        break;
+    case WM_KEYDOWN:
+        switch (wParam) {
+        case VK_SPACE:
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case VK_F1:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 40014, 0);
+            return 0;
+        case VK_F2:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 40015, 0);
+            return 0;
+        case VK_F3:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 40016, 0);
+            return 0;
+        case VK_F4:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 40017, 0);
+            return 0;
+        case VK_LEFT:
+        case VK_RIGHT:
+            grid = g_GridSize;
+            step = (float)(grid / 16.0);
+            if (wParam == VK_LEFT)
+                step = -step;
+            switch (g_ViewMode) {
+            case 0:
+            case 1:
+                g_Center[0] -= step;
+                break;
+            case 2:
+                g_Center[1] -= step;
+                break;
+            case 4:
+                f = (float)sin(g_ViewYaw);
+                g_Center[0] += f * step;
+                f = (float)cos(g_ViewYaw);
+                g_Center[1] -= f * step;
+                break;
+            }
+            InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_UP:
+        case VK_DOWN:
+            grid = g_GridSize;
+            step = (float)(grid / 16.0);
+            if (wParam == VK_DOWN)
+                step = -step;
+            switch (g_ViewMode) {
+            case 0:
+                g_Center[1] -= step;
+                break;
+            case 1:
+            case 2:
+                g_Center[2] -= step;
+                break;
+            case 4:
+                f = (float)-(sin(g_ViewPitch) * cos(g_ViewYaw));
+                g_Center[0] -= f * step;
+                f = (float)-(sin(g_ViewPitch) * sin(g_ViewYaw));
+                g_Center[1] -= f * step;
+                f = (float)cos(g_ViewPitch);
+                g_Center[2] -= f * step;
+                break;
+            }
+            InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_NUMPAD4:
+            g_ViewYaw -= 0.1f;
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_NUMPAD6:
+            g_ViewYaw += 0.1f;
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_NUMPAD8:
+            g_ViewPitch -= 0.1f;
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_NUMPAD2:
+            g_ViewPitch += 0.1f;
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_PRIOR:
+        case VK_NUMPAD9:
+        case VK_ADD:
+            g_ViewZoom *= 1.1f;
+            if (g_ViewZoom > 1000.0f) {
+                g_ViewZoom = 1000.0f;
+                return 0;
+            }
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        case VK_NEXT:
+        case VK_NUMPAD3:
+        case VK_SUBTRACT:
+            g_ViewZoom *= 0.9f;
+            if (g_ViewZoom < 0.01) {
+                g_ViewZoom = 0.01f;
+                return 0;
+            }
+            InvalidateRect(g_hViewWnd, NULL, !g_RenderMode);
+            return 0;
+        }
+        break;
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case 0x6f:
+            g_14d580c ^= 1;
+            UpdateMenus();
+            return 0;
+        case 0x92:
+            if (g_GridSize < 1024)
+                g_GridSize <<= 1;
+            sprintf(text, "%i", g_GridSize);
+            SetWindowText(g_hGridText, text);
+            if (g_ShowNormals)
+                InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 0x93:
+            if (g_GridSize > 1)
+                g_GridSize >>= 1;
+            sprintf(text, "%i", g_GridSize);
+            SetWindowText(g_hGridText, text);
+            if (g_ShowNormals)
+                InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 0x73:
+            DialogBoxParam(g_hInstance, "GetCenter", g_hFrameWnd, GetCenterDlgProc, 0);
+            InvalidateRect(g_hCenterInfo, NULL, TRUE);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 0xd8:
+            if (!g_RenderMode)
+                return 0;
+            RenderStop();
+            CheckRadioButton(hwnd, 0x410, 0x412, 0x410);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 0xd0:
+            if (g_RenderMode != 1) {
+                RenderStop();
+                g_Render14d57b8 = 0;
+                g_Render14d57b4 = 0;
+                g_RenderMode = RenderTemp(2);
+                if (g_RenderMode) {
+                    g_RenderMode = 1;
+                    CheckRadioButton(hwnd, 0x410, 0x412, 0x411);
+                }
+            }
+            return 0;
+        case 0xe0:
+            if (g_RenderMode != 2) {
+                RenderStop();
+                g_Render14d57b8 = 0;
+                g_Render14d57b4 = 0;
+                g_RenderMode = RenderTemp(1);
+                if (g_RenderMode) {
+                    g_RenderMode = 2;
+                    CheckRadioButton(hwnd, 0x410, 0x412, 0x412);
+                }
+            }
+            return 0;
+        case 0xf0:
+            mode = g_RenderMode;
+            if (mode) {
+                RenderStop();
+                RenderTemp(3);
+                g_RenderMode = mode;
+            }
+            return 0;
+        case 0xe6:
+            if (ReloadMesh(&g_Models[g_CurModel], g_Scale))
+                MessageBox(hwnd, "Error loading ASE file.", "OED", MB_OK);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 0x3e9:
+            FORWARD(40014);
+        case 0x3ea:
+            FORWARD(40015);
+        case 0x3eb:
+            FORWARD(40016);
+        case 0x3ec:
+            FORWARD(40017);
+        case 1006:
+            FORWARD(40019);
+        case 1007:
+            FORWARD(40020);
+        case 1008:
+            FORWARD(40022);
+        case 1011:
+        case 1012:
+            SetFocus(g_hFrameWnd);
+            return 0;
+        case 1013:
+            FORWARD(0x93);
+        case 1014:
+            FORWARD(0x92);
+        case 1017:
+            FORWARD(40039);
+        case 1018:
+            FORWARD(40040);
+        case 1019:
+            FORWARD(40041);
+        case 1020:
+            FORWARD(40042);
+        case 1021:
+            FORWARD(40043);
+        case 1022:
+            FORWARD(40065);
+        case 1023:
+            FORWARD(40073);
+        case 1024:
+            FORWARD(40074);
+        case 1034:
+            FORWARD(40032);
+        case 1035:
+            FORWARD(40033);
+        case 1036:
+            FORWARD(40034);
+        case 1037:
+            FORWARD(40035);
+        case 1040:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xd8, 0);
+            ShowWindow(g_hRenderCtrls, SW_HIDE);
+            SetFocus(g_hFrameWnd);
+            return 0;
+        case 1041:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xd0, 0);
+            ShowWindow(g_hRenderCtrls, SW_SHOW);
+            SetFocus(g_hFrameWnd);
+            return 0;
+        case 1042:
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xe0, 0);
+            ShowWindow(g_hRenderCtrls, SW_SHOW);
+            SetFocus(g_hFrameWnd);
+            return 0;
+        case 1044:
+            FORWARD(0xe6);
+        case 1045:
+            FORWARD(40060);
+        case 1046:
+            if (g_Scale == 1.0) {
+                g_Scale = 0.3084f;
+                CheckDlgButton(hwnd, 0x416, 0);
+            } else {
+                g_Scale = 1.0f;
+                CheckDlgButton(hwnd, 0x416, 1);
+            }
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 1047:
+            FORWARD(0xf0);
+        case 1500:
+            if (HIWORD(wParam) != CBN_SELCHANGE)
+                return 0;
+            FORWARD(ComboGetData(g_hDeviceCombo));
+        case 40001:
+            ModelClear(&g_Models[0]);
+            ModelClear(&g_Models[1]);
+            ModelClear(&g_Models[2]);
+            ModelClear(&g_Models[3]);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            return 0;
+        case 40002:
+            OpenH3daDlg(hwnd);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40003:
+            SaveAllDlg(hwnd);
+            UpdateMenus();
+            return 0;
+        case 40004:
+            ModelClear(&g_Models[g_CurModel]);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            return 0;
+        case 40007:
+            ModelClear(&g_Models[g_CurModel]);
+            g_Models[g_CurModel].version = 2;
+            OpenAseDlg(hwnd, &g_Models[g_CurModel]);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40008:
+            // The retail code gives the current model too.
+            ((BOOL (*)(HWND, MODEL *))Export3diDlg)(hwnd, &g_Models[g_CurModel]);
+            UpdateMenus();
+            return 0;
+        case 40009:
+            if (g_RenderMode)
+                return 0;
+            g_Render14d57b8 = 0;
+            g_Render14d57b4 = 0;
+            g_RenderMode = RenderOpen3di(g_hFrameWnd);
+            if (!g_RenderMode)
+                return 0;
+            g_RenderMode = 1;
+            CheckRadioButton(hwnd, 0x410, 0x412, 0x411);
+            return 0;
+        case 40013:
+            SendMessage(g_hFrameWnd, WM_CLOSE, 0, 0);
+            return 0;
+        case 40014:
+            g_ViewMode = 0;
+            CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3e9);
+            UpdateMenus();
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40015:
+            g_ViewMode = 1;
+            CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3ea);
+            UpdateMenus();
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40016:
+            g_ViewMode = 2;
+            CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3eb);
+            UpdateMenus();
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40017:
+            g_ViewMode = 4;
+            CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3ec);
+            UpdateMenus();
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40018:
+            g_ShowNormals ^= 1;
+            UpdateMenus();
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40019:
+            g_LayerMode = 0;
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40020:
+            g_LayerMode = 1;
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40022:
+            g_LayerMode = 2;
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40026:
+            DialogBoxParam(g_hInstance, "GenInfo", g_hFrameWnd, GenInfoDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40027:
+            r = DialogBoxParam(g_hInstance, "EditMaterials", g_hFrameWnd, EditMaterialsDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            if (r)
+                RenderRestart();
+            return 0;
+        case 40028:
+            DialogBoxParam(g_hInstance, "RenderValues", g_hFrameWnd, RenderValuesDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            if (g_RenderValuesRedo)
+                RenderRestart();
+            return 0;
+        case 40029:
+            DialogBoxParam(g_hInstance, "MemoryStack", g_hFrameWnd, MemoryStackDlgProc, 0);
+            return 0;
+        case 40030:
+            DialogBoxParam(g_hInstance, "ObjectInformation", g_hFrameWnd, ModelInfoDlgProc, 0);
+            return 0;
+        case 40031:
+            ImportPcxDlg(hwnd);
+            return 0;
+        case 40032:
+            SELMODEL(0);
+        case 40033:
+            SELMODEL(1);
+        case 40034:
+            SELMODEL(2);
+        case 40035:
+            SELMODEL(3);
+        case 40036:
+            Open3daDlg(hwnd, &g_Models[g_CurModel]);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+            return 0;
+        case 40037:
+            Save3daDlg(hwnd, &g_Models[g_CurModel]);
+            UpdateMenus();
+            return 0;
+        case 40038:
+            PrintPage();
+            return 0;
+        case 40039:
+            VIEWFLAG(0x100, 8, 0x3f9);
+        case 40040:
+            VIEWFLAG(0x200, 9, 0x3fa);
+        case 40041:
+            VIEWFLAG(0x800, 11, 0x3fb);
+        case 40042:
+            VIEWFLAG(0x1000, 12, 0x3fc);
+        case 40043:
+            VIEWFLAG(0x2000, 13, 0x3fd);
+        case 40050:
+            DialogBoxParam(g_hInstance, "LayerVisibility", g_hFrameWnd, LayerDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40053:
+            g_LightStyle = 0;
+            UpdateMenus();
+            return 0;
+        case 40054:
+            g_LightStyle = 2;
+            UpdateMenus();
+            return 0;
+        case 40055:
+            g_LightStyle = 1;
+            UpdateMenus();
+            return 0;
+        case 40059:
+            ExportPcxDlg(hwnd);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            return 0;
+        case 40060:
+            VIEWFLAG(0x400, 10, 0x415);
+        case 40061:
+            OpenRecent(0);
+            return 0;
+        case 40062:
+            OpenRecent(1);
+            return 0;
+        case 40063:
+            OpenRecent(2);
+            return 0;
+        case 40064:
+            OpenRecent(3);
+            return 0;
+        case 40065:
+            VIEWFLAG(0x4000, 14, 0x3fe);
+        case 40066:
+            r = DialogBoxParam(g_hInstance, "EditLighting", g_hFrameWnd, EditLightingDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            if (r)
+                RenderRestart();
+            return 0;
+        case 40067:
+            r = DialogBoxParam(g_hInstance, "EditPartAnimation", g_hFrameWnd, PartAnimDlgProc, 0);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            if (r)
+                RenderRestart();
+            return 0;
+        case 40073:
+            VIEWFLAG(0x8000, 15, 0x3ff);
+        case 40074:
+            VIEWFLAG(0x10000, 16, 0x400);
+        case 40075:
+            GsysSet417500(1);
+            return 0;
+        case 40076:
+            GsysSet417500(2);
+            return 0;
+        case 40077:
+            OpenDestroyDlg();
+            return 0;
+        case 40078:
+            OpenCtrlTestDlg();
+            return 0;
+        case 40079:
+            DialogBoxParam(g_hInstance, "Options", g_hFrameWnd, OptionsDlgProc, 0);
+            return 0;
+        case 40080:
+            OpenPresetsDlg();
+            return 0;
+        case 40081:
+            GsysSet417500(3);
+            return 0;
+        case ID_DEVICE_DX6:
+            SetGSysFlags(7);
+            if (g_GSysMode == 1)
+                return 0;
+            g_GSysMode = 1;
+            if (!g_RenderMode)
+                return 0;
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xf0, 0);
+            return 0;
+        case ID_DEVICE_DX7:
+            SetGSysFlags(1);
+            if (g_GSysMode == 2)
+                return 0;
+            g_GSysMode = 2;
+            if (!g_RenderMode)
+                return 0;
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xf0, 0);
+            return 0;
+        case ID_DEVICE_DX8:
+            SetGSysFlags(0);
+            if (g_GSysMode == 3)
+                return 0;
+            g_GSysMode = 3;
+            if (!g_RenderMode)
+                return 0;
+            SendMessage(g_hFrameWnd, WM_COMMAND, 0xf0, 0);
+            return 0;
+        case 40086:
+            Toggle64b504();
+            return 0;
+        case 40087:
+            g_LightStyle = 3;
+            f = (100.0f / g_ViewZoom + 0.1f) * 65536.0f;
+            t1 = (float)(cos(g_ViewPitch) * cos(g_ViewYaw));
+            t2 = (float)(cos(g_ViewPitch) * sin(g_ViewYaw));
+            t3 = (float)sin(g_ViewPitch);
+            g_LightVec[0] = (int)(t1 * f);
+            g_LightVec[1] = (int)(t2 * f);
+            g_LightVec[2] = (int)(t3 * f);
+            g_LightYaw = (int)((g_ViewYaw + 3.14159265) * 0.5 / 3.1415926539 * 65535.0) << 16;
+            g_LightPitch = (int)(-g_ViewPitch * 0.5 / 3.1415926539 * 65535.0) << 16;
+            g_LightRoll = 0;
+            UpdateMenus();
+            return 0;
+        case 40088:
+            Gsys4170d0();
+            return 0;
+        }
+        break;
+    }
+    return DefWindowProc(hwnd, msg, wParam, lParam);
+}
+#pragma optimize("", on)
+
 // 0x436b40
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmd, int show)
 {

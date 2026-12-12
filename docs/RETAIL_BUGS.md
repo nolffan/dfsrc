@@ -1453,6 +1453,41 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
   (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
   line writes to address 0.
+* `AseObjFree` (0x4279e0) does not free the bone weights and the colour
+  vertices of the object.
+* `AseReadLine` (0x428a90), `*SUBMATERIAL`: the editor shows "Too many
+  submaterials!" for the first submaterial 64 or more only. It keeps the
+  number, and the submaterial then writes after the 64 submaterials of
+  its material.
+
+### The materials of a model (`oedconv.cpp`)
+
+* `ModelMaterials` (0x421d40) sets only x and y of the boxes of the
+  materials and of their tree lights before it adds the vertices. z
+  keeps its last value.
+* `AseToModel` (0x422600) clears the vertices, the texture coordinates,
+  the triangles and the colours of an object with the counts of its last
+  .ase object, not with the counts of all its .ase objects.
+* `AseToModel` (0x422600) adds a plane for each face of a part that has
+  a new plane. It does not test the limit of 32 planes of the part.
+* `AseToModel` (0x422600) uses the name of an up point after the space
+  as the format of `sprintf`. A `%` in the name reads the stack.
+* `AseToModel` (0x422600) keeps the .ase object of a subobject before it
+  tests the limit of 1000 .ase objects.
+
+### The edit dialogs (`oededit.cpp`)
+
+* `PartAnimDlgProc` (0x4087f0) and `EditLightingDlgProc` (0x409e70) use
+  the name of an object or of a light as the format of `sprintf`. A `%`
+  in the name reads the stack.
+* `EditMaterialsDlgProc` (0x40ae70) adds the control registers of the
+  selected material only, once for each material. It does not add the
+  registers of the other materials.
+* `EditMaterialsDlgProc` (0x40ae70) gives the u function of the second
+  pass to the register of the v function of the second pass (0x44e).
+* `EditMaterialsDlgProc` (0x40ae70) gives a size of 0x64 bytes (the size
+  of an RGBGEN) to the registers of the functions of time (0x54 bytes).
+  A paste into such a register writes 0x10 bytes past the function.
 
 ### The start of the editor (`oedstart.cpp`)
 

@@ -81,9 +81,14 @@ typedef struct MATERIAL {
     int projyaw;                // +0x280
     int projpitch;              // +0x284
     int shader;                 // +0x288, shader_type
-    char unknown28c[0x2b0 - 0x28c];
+    VEC3 bmin;                  // +0x28c, the box of the triangles
+    VEC3 bmax;                  // +0x298
+    VEC3 center;                // +0x2a4
     int treelights;             // +0x2b0, shown as "Magic Tree Light (%ld)"
-    char unknown2b4[0x7b4 - 0x2b4];
+    int treeids[32];            // +0x2b4
+    VEC3 treemin[32];           // +0x334, the boxes of the tree lights
+    VEC3 treemax[32];           // +0x4b4
+    VEC3 treecenter[32];        // +0x634
 } MATERIAL;                     // 0x7b4 bytes
 
 // MATERIAL.render
@@ -185,25 +190,27 @@ typedef struct OEDOBJECT {
     int npolys;                 // +0x40
     struct OEDPOLY *polys;      // +0x44
     int nuvs2;                  // +0x48
-    float (*uvs2)[2];           // +0x4c, of the second pass
-    char unknown50[4];
+    DWORD (*uvs2)[3];           // +0x4c, the colours of the corners of the triangles
+    int nparts;                 // +0x50, the parts of the object
 } OEDOBJECT;                    // 0x54 bytes
 
 // A triangle of an object.
 typedef struct OEDPOLY {
     int mat;                    // +0x00, the material
-    char unknown04[4];
+    int asemat;                 // +0x04, of MODEL.asemats
     int selected;               // +0x08
     int v[3];                   // +0x0c, the vertices
-    char unknown18[4];
+    int v3;                     // +0x18, v[0] again
     int t[3];                   // +0x1c, the texture coordinates (uvs)
-    char unknown28[4];
+    int t3;                     // +0x28
     int edge[3];                // +0x2c, 1: the edge v[i]-v[i+1] is shown
-    char unknown38[4];
+    int edge3;                  // +0x38
     VEC3 normal;                // +0x3c
     VEC3 uaxis;                 // +0x48, the texture axes
     VEC3 vaxis;                 // +0x54
-    char unknown60[0x6c - 0x60];
+    int plane;                  // +0x60, of the part
+    int treeid;                 // +0x64, the tree light of the triangle
+    int tree;                   // +0x68, its index in MATERIAL.treeids
 } OEDPOLY;                      // 0x6c bytes
 
 // The texture frame of a triangle (the model functions): the u and v
@@ -221,29 +228,28 @@ void RotateFrame(FRAME4 *f, int yaw, int pitch);        // 0x41fa60
 typedef struct OEDPOINT {
     char name[32];              // +0x00
     VEC3 pos;                   // +0x20
-    VEC3 axis[3];               // +0x2c, of a center point
-    char unknown50[0x5c - 0x50];
+    VEC3 axis[4];               // +0x2c, of a center point
 } OEDPOINT;                     // 0x5c bytes
 
 // An "up" point of the model ("UP", "UPL", "UPG", "UPS").
 typedef struct OEDUP {
     char name[32];              // +0x00
     VEC3 pos;                   // +0x20
-    char unknown2c[4];
+    int number;                 // +0x2c, "UPxnn"
     int kind;                   // +0x30, 'L', 'G', 'S' or other
-    VEC3 axis[3];               // +0x34
-    char unknown58[0x64 - 0x58];
+    VEC3 axis[4];               // +0x34
 } OEDUP;                        // 0x64 bytes
 
 // A light of the model ("begin light").
 typedef struct OEDLIGHT {
     char name[32];              // +0x00
     VEC3 pos;                   // +0x20
-    char unknown2c[0x3c - 0x2c];
+    float asecolor[3];          // +0x2c, of the .ase file
+    float intens;               // +0x38
     float radius1;              // +0x3c, the inner and the outer sphere
     float radius2;              // +0x40
     RGBGEN color;               // +0x44, colorgen
-    char unknowna8[0xac - 0xa8];
+    int number;                 // +0xa8, "LPnn"
 } OEDLIGHT;                     // 0xac bytes
 
 // The animation of a part (an object) of the model ("begin
@@ -271,11 +277,25 @@ typedef struct OEDPART {
     DWORD flags;                // +0x20, 1: shown as "!name"
     int type;                   // +0x24, 0: none
     int object;                 // +0x28, the object of the part
-    char unknown2c[0x74 - 0x2c];
+    int opobject;               // +0x2c, of an "OP" part
+    VEC3 center;                // +0x30
+    float radius;               // +0x3c
+    float radius2d;             // +0x40, in x and y
+    float height;               // +0x44
+    float hx, hy, hz;           // +0x48, the half sizes
+    int unknown54;
+    float xmin, xmax;           // +0x58
+    float ymin, ymax;           // +0x60
+    float zmin, zmax;           // +0x68
+    int nverts;                 // +0x70
     OEDVERT *verts;             // +0x74
     int npolys;                 // +0x78
     struct OEDPOLY *polys;      // +0x7c
-    char unknown80[0x284 - 0x80];
+    struct {
+        VEC3 n;
+        float d;
+    } planes[32];               // +0x80
+    int nplanes;                // +0x280
 } OEDPART;                      // 0x284 bytes
 
 // A model of the editor (one of g_Models).
@@ -285,7 +305,10 @@ typedef struct MODEL {
     DWORD attributes;           // +0x24
     char renderfunc[32];        // +0x28, render_function
     float threshold;            // +0x48
-    char unknown4c[0x70 - 0x4c];
+    char unknown4c[0x64 - 0x4c];
+    float radius;               // +0x64, of the vertices
+    float radius2d;             // +0x68, in x and y
+    int unknown6c;
     int nmats;                  // +0x70, num_materials
     MATERIAL mats[1000];        // +0x74
     int nobjects;               // +0x1e1794
@@ -294,7 +317,7 @@ typedef struct MODEL {
     OEDPOINT *attach;           // +0x1e17a0
     int ncenters;               // +0x1e17a4, the center points
     OEDPOINT *centers;          // +0x1e17a8
-    char unknown1e17ac[4];
+    int totalplanes;            // +0x1e17ac, the planes of all the parts
     int nparts;                 // +0x1e17b0
     OEDPART *parts;             // +0x1e17b4
     int nups;                   // +0x1e17b8
@@ -367,7 +390,8 @@ void LoadAse(HWND hwnd, char *path, char *title, MODEL *m);
 // the second.
 typedef struct ASEMAT {
     char unknown00[4];
-    char name[64];              // +0x04
+    char name[32];              // +0x04
+    char bitmap[32];            // +0x24
     char subname[32];           // +0x44, the material of the second pass
     char alpha[2][32];          // +0x64, the alpha bitmaps
     float uoffset[2];           // +0xa4
@@ -385,43 +409,83 @@ typedef struct ASEFACE {
 
 // A face of an object of a .ase or .asc file.
 typedef struct ASEOBJFACE {
-    char unknown00[8];
+    int mtlid;                  // +0x00, *MESH_MTLID: the submaterial
+    int mat;                    // +0x04, the index in ASESCENE.mats
     DWORD smooth;               // +0x08, the smoothing groups
     int v[4];                   // +0x0c, the vertices (v[3] = v[0])
     BYTE edge[4];               // +0x1c, AB, BC, CA, AB
     int t[4];                   // +0x20, the texture vertices
-    char unknown30[0x44 - 0x30];
+    int c[3];                   // +0x30, the colour vertices
+    int unknown3c;
+    int plane;                  // +0x40, of the part (AseToModel)
 } ASEOBJFACE;                   // 0x44 bytes
+
+// The bones of a vertex of a .ase file (*MESH_WEIGHTSVERTEX).
+typedef struct ASEWEIGHT {
+    int bone[4];                // +0x00, -1: none
+    float weight[4];            // +0x10
+} ASEWEIGHT;                    // 0x20 bytes
 
 // An object of a .ase or .asc file.
 typedef struct ASEOBJ {
-    char name[0x48];            // +0x00
+    char name[0x40];            // +0x00
+    int bone;                   // +0x40, *NODE_BONENUMBER (-1: none)
+    int matref;                 // +0x44, *MATERIAL_REF
     int trimesh;                // +0x48
-    char unknown4c[0x90 - 0x4c];
+    int unknown4c;
+    char parent[0x40];          // +0x50, *NODE_PARENT
     int nverts;                 // +0x90
     VEC3 *verts;                // +0x94
-    char unknown98[0xa0 - 0x98];
+    int nweights;               // +0x98
+    ASEWEIGHT *weights;         // +0x9c
     int ntverts;                // +0xa0
     VEC3 *tverts;               // +0xa4
     int nfaces;                 // +0xa8
     ASEOBJFACE *faces;          // +0xac
-    char unknownb0[0xec - 0xb0];
-    DWORD flags;                // +0xec
+    int ncverts;                // +0xb0
+    DWORD *cverts;              // +0xb4, 0xRRGGBB
+    int ncvfaces;               // +0xb8
+    VEC3 tm1;                   // +0xbc, *TM_ROW1 (negated)
+    VEC3 tm0;                   // +0xc8, *TM_ROW0
+    VEC3 tm2;                   // +0xd4, *TM_ROW2
+    VEC3 tm3;                   // +0xe0, *TM_ROW3
+    DWORD flags;                // +0xec, 1: *MESH_WEIGHTS
 } ASEOBJ;                       // 0xf0 bytes
 
-// A material of a .ase file as it is read (0x64 bytes).
-typedef struct ASEMATDEF {
-    char unknown00[0x64];
-} ASEMATDEF;
+// A light of a .ase file (*LIGHTOBJECT).
+typedef struct ASELIGHT {
+    char name[0x40];            // +0x00
+    VEC3 pos;                   // +0x40, *TM_POS
+    float color[3];             // +0x4c, *LIGHT_COLOR
+    float intens;               // +0x58
+    float attnstart;            // +0x5c
+    float attnend;              // +0x60
+} ASELIGHT;                     // 0x64 bytes
+
+// A material (or a submaterial) of a .ase file.
+typedef struct ASEMTL {
+    DWORD mapflags;             // +0x00, 2: a bitmap of a *MAP_SUBNO
+    char name[0x20];            // +0x04
+    char bitmap[2][0x20];       // +0x24, *MAP_DIFFUSE
+    char opacity[2][0x20];      // +0x64, *MAP_OPACITY
+    float uoffset[2];           // +0xa4
+    float voffset[2];           // +0xac
+    float utiling[2];           // +0xb4
+    float vtiling[2];           // +0xbc
+    DWORD flags;                // +0xc4, 1: *MATERIAL_TWOSIDED
+    int used;                   // +0xc8, a face uses it
+} ASEMTL;                       // 0xcc bytes
 
 // A scene read from a .ase or .asc file.
 typedef struct ASESCENE {
     char name[64];              // +0x00, the file without its extension
     int nobjects;               // +0x40
-    char unknown44[0x50 - 0x44];
+    int nlights;                // +0x44
+    int nmats;                  // +0x48
+    DWORD unknown4c;            // +0x4c, 1: read from a .ase file
     ASEOBJ *objects;            // +0x50
-    void *mats;                 // +0x54
-    void *unknown58;            // +0x58
+    ASELIGHT *lights;           // +0x54
+    ASEMTL *mats;               // +0x58
     DWORD flags;                // +0x5c, the flags of the objects
 } ASESCENE;                     // 0x60 bytes
 void AseInit(ASESCENE *s);                                      // 0x427a40
