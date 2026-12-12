@@ -1317,3 +1317,17 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `TexFrame` (0x41fb40) does not set the u and v gradients of an axis
   when the triangle has no area in that axis. These values are then not
   initialized.
+
+### The .3da file (`oed3da.cpp`)
+
+* `Read3da` (0x425730) closes the file, and then, if all the sections
+  end, it closes the file a second time.
+* `Read3da` (0x425730) writes 0 at the end of line of each line that it
+  reads (`*strchr(line, '\n') = 0`). A line without an end of line (the
+  last line of the file, or a line of more than 699 characters) makes
+  `strchr` give 0, and the reader writes to address 0.
+* `Read3da` (0x425730) reads the keys `default_texture` and
+  `alpha_texture` into the same field (the alpha texture).
+* `Write3da` (0x421120) writes the number of the part animations as the
+  number of the `ambientlight` and `directlight` sections. The reader
+  does not use the number.

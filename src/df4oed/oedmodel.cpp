@@ -240,7 +240,7 @@ void ModelInit(MODEL *m)
     memset(m, 0, sizeof(*m));
     strcpy(m->renderfunc, "gnrc");
     for (i = 0; i < 64; i++)
-        m->slots[i].index = i;
+        m->partanims[i].transformas = i;
 }
 
 // 0x420180: frees the data of the model and makes it empty.

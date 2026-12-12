@@ -141,6 +141,10 @@ SOURCE=.\oedmodel.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oed3da.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oed.h
 # End Source File
 # End Group

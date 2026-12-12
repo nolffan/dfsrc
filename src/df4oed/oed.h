@@ -235,15 +235,35 @@ typedef struct OEDUP {
     char unknown58[0x64 - 0x58];
 } OEDUP;                        // 0x64 bytes
 
-// A sphere of the model (two radii).
-typedef struct OEDSPHERE {
+// A light of the model ("begin light").
+typedef struct OEDLIGHT {
     char name[32];              // +0x00
     VEC3 pos;                   // +0x20
     char unknown2c[0x3c - 0x2c];
-    float radius1;              // +0x3c
+    float radius1;              // +0x3c, the inner and the outer sphere
     float radius2;              // +0x40
-    char unknown44[0xac - 0x44];
-} OEDSPHERE;                    // 0xac bytes
+    RGBGEN color;               // +0x44, colorgen
+    char unknowna8[0xac - 0xa8];
+} OEDLIGHT;                     // 0xac bytes
+
+// The animation of a part (an object) of the model ("begin
+// part_animation").
+typedef struct PARTANIM {
+    int rotatetype;             // +0x000, rotate_type
+    int scaletype;              // +0x004, scale_type
+    int transformas;            // +0x008, transform_as
+    float yawrate;              // +0x00c
+    float pitchrate;            // +0x010
+    float rollrate;             // +0x014
+    FUNCGEN yaw;                // +0x018
+    FUNCGEN pitch;              // +0x06c
+    FUNCGEN roll;               // +0x0c0
+    int reverserotate;          // +0x114
+    FUNCGEN scale;              // +0x118
+    FUNCGEN scalex;             // +0x16c
+    FUNCGEN scaley;             // +0x1c0
+    FUNCGEN scalez;             // +0x214
+} PARTANIM;                     // 0x268 bytes
 
 // A part of the model (the third kind of layer).
 typedef struct OEDPART {
@@ -260,7 +280,7 @@ typedef struct OEDPART {
 
 // A model of the editor (one of g_Models).
 typedef struct MODEL {
-    char unknown00[4];
+    int version;                // +0x00, 3di_version
     char name[32];              // +0x04
     DWORD attributes;           // +0x24
     char renderfunc[32];        // +0x28, render_function
@@ -279,21 +299,18 @@ typedef struct MODEL {
     OEDPART *parts;             // +0x1e17b4
     int nups;                   // +0x1e17b8
     OEDUP *ups;                 // +0x1e17bc
-    int nspheres;               // +0x1e17c0
-    OEDSPHERE *spheres;         // +0x1e17c4
+    int nlights;                // +0x1e17c0
+    OEDLIGHT *lights;           // +0x1e17c4
     int nasemats;               // +0x1e17c8
     struct ASEMAT *asemats;     // +0x1e17cc, the materials of the .ase file
     int pmenable;               // +0x1e17d0, pm_enable
     int pmpolythresh;           // +0x1e17d4, pm_polythresh
     int fakeskinz;              // +0x1e17d8, fakeskin_z
     int polycollision;          // +0x1e17dc
-    char unknown1e17e0[0x1e18a8 - 0x1e17e0];
+    RGBGEN ambient;             // +0x1e17e0, ambientlight
+    RGBGEN direct;              // +0x1e1844, directlight
     int partanimenable;         // +0x1e18a8, part_anim_enable
-    struct MODELSLOT {          // +0x1e18ac, 0x268 bytes each
-        char unknown00[8];
-        int index;              // +0x08
-        char unknown0c[0x268 - 0x0c];
-    } slots[64];
+    PARTANIM partanims[64];     // +0x1e18ac
 } MODEL;                        // 0x1eb2ac bytes
 typedef char MODEL_SIZE_CHECK[sizeof(MODEL) == 0x1eb2ac ? 1 : -1];
 
@@ -378,7 +395,7 @@ void ModelClear(MODEL *m);                                      // 0x420180
 void AseToModel(MODEL *m, ASESCENE *s, float scale);            // 0x422600
 void ModelFixup(MODEL *m);                                      // 0x420980
 BOOL Export3di(char *file, MODEL *h, MODEL *m, MODEL *l, MODEL *t, int flags); // 0x4488f0
-void Write3da(MODEL *m, char *file, float scale);               // 0x421120
+int Write3da(MODEL *m, char *file, float scale);                // 0x421120
 void AddRecentFile(char *file, int type);                       // 0x433260
 
 // oeddestroy.cpp

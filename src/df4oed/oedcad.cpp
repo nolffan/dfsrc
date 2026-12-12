@@ -764,8 +764,8 @@ void DrawProjectors(MODEL *m, OEDOBJECT *o, HDC hdc)
         c0 = co; \
     }
 
-// 0x40f110: draws the two spheres of a sphere of the model.
-void DrawSpheres(OEDSPHERE *pt, HDC hdc)
+// 0x40f110: draws the two spheres of a light of the model.
+void DrawSpheres(OEDLIGHT *pt, HDC hdc)
 {
     HGDIOBJ old;
     int i;
@@ -846,7 +846,7 @@ void DrawPart(OEDPART *pt, HDC hdc)
 #define VF_CENTERS      0x00800
 #define VF_ATTACH       0x01000
 #define VF_PARTS        0x02000
-#define VF_SPHERES      0x04000
+#define VF_LIGHTS       0x04000
 #define VF_UPS          0x08000
 #define VF_NAMES        0x10000
 
@@ -944,9 +944,9 @@ void DrawPage(RECT rc, HDC hdc, MODEL *m, int mode)
                 DrawPart(&m->parts[i], hdc);
         }
     }
-    if (g_ViewFlags & VF_SPHERES) {
-        for (i = 0; i < m->nspheres; i++)
-            DrawSpheres(&m->spheres[i], hdc);
+    if (g_ViewFlags & VF_LIGHTS) {
+        for (i = 0; i < m->nlights; i++)
+            DrawSpheres(&m->lights[i], hdc);
     }
     if (g_ViewFlags & VF_UPS) {
         pen1 = CreatePen(PS_SOLID, 1, RGB(0x90, 0x90, 0));
