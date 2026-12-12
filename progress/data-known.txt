@@ -106,6 +106,7 @@ IBGL.dll	ours	import KERNEL32.dll GetUserDefaultLCID
 IBGL.dll	ours	import KERNEL32.dll IsBadWritePtr
 IBGL.dll	ours	import KERNEL32.dll IsValidCodePage
 IBGL.dll	ours	import KERNEL32.dll IsValidLocale
+IBGL.dll	ours	import KERNEL32.dll SetConsoleCtrlHandler
 IBGL.dll	ours	irish-english
 IBGL.dll	ours	italian-swiss
 IBGL.dll	ours	new-zealand

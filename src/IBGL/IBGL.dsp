@@ -85,6 +85,14 @@ SOURCE=.\buf.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\crypt.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\gl.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibgl.cpp
 # End Source File
 # End Group

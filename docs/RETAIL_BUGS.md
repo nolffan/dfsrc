@@ -811,6 +811,20 @@ Sources: `src/IBGL/` (docs/IBGL.md).
   the data (zeros or old data) and moves the position past the end.
 * `xnhttp_SetOption` (0x100108e0), option 9: the function stores the
   value, but then returns -1 (an error) and not 0.
+* `xnhttp_Receive` (0x1000e9e0): when the header of the reply is complete,
+  the function adds `4 - headerLength` to the count of received bytes.
+  The count of the body is thus wrong by the size of the header (less 4).
+* `xnhttp_GetAsset` (0x1000ee20), the time in the log: the function
+  calculates the days as `hours % 24` and uses this value for the days
+  and for the hours. The days in the log are thus always wrong.
+* `xnhttp_ParseHeader` (0x1000fcf0), the line `Content-Type`: when the
+  type is not `text/html` or `image/gif`, the function sets
+  `acceptRanges` to 0, not the type. The type of the last reply stays.
+* `BUF_ReplaceNoCase` (0x100011a0): after a replacement, the function
+  also moves past the next character. Two matches with no character
+  between them are thus not both replaced.
+* `BUF_Reset` (0x100013f0): the function frees the data but does not set
+  the length to 0.
 
 ### `IBrowse.dll`
 

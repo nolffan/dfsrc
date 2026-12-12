@@ -3,8 +3,13 @@
  * callback in the caller's thread. */
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "xn.h"
+
+/* a place for a breakpoint: an empty statement, but the inline assembly
+ * gives the function a frame pointer (retail) */
+#define XN_BREAK() __asm nop
 
 /* 0x1000e3b0: splits a URL in its site, its file name and its parameters */
 int xnhttp_ParseUrl(const char *url, char *site, char *file, char *param)
@@ -144,7 +149,7 @@ int xnhttp_BuildRequest(XNHTTP *h, char *out, int size)
 }
 
 /* 0x1000e880: sends the request (512 bytes at a time) */
-int xnhttp_Send(const char *req, XNHTTP *h)
+int xnhttp_Send(XNHTTP *h, const char *req)
 {
     char num[512];
     char msg[512];
@@ -192,6 +197,415 @@ int xnhttp_Send(const char *req, XNHTTP *h)
     xnhttp_SetMessage(h, msg);
     h->error = 1;
     return -1;
+}
+
+/* 0x1000e9e0: reads the reply into the receive buffer until the server
+ * closes the connection */
+int xnhttp_Receive(XNHTTP *h, char *buf, int size)
+{
+    char num2[512];
+    char err[512];
+    char num[512];
+    char msg[512];
+    DWORD last;
+    XNTHREAD *t;
+    int len;
+    int total, r, need, n;
+    DWORD now;
+
+    total = 0;
+    t = h->thread;
+    h->length = 0;
+    last = GetTickCount();
+    while (!t->stop) {
+        if (h->callback != NULL)
+            h->callback(h, 8, NULL, 0);
+        len = size;
+        r = xntcp_Recv(h->tcp, buf, &len);
+        if (r < 0) {
+            h->state = -1;
+            t->stop = 1;
+            xntcp_SetError();
+            sprintf(err, "recv() returned \"%s\".", g_xnError);
+            xnhttp_SetMessage(h, err);
+            h->error = 1;
+            return -1;
+        }
+        if (r > 0) {
+            Sleep(1);
+            continue;
+        }
+        if (len == 0) {
+            n = h->length;
+            if (n != h->bufferSize && xnhttp_SetBuffer(h, n) < 0) {
+                h->state = -1;
+                t->stop = 1;
+                sprintf(err, "Unable to allocate %s bytes for buffer.",
+                        xnstr_FormatNumber(num, sizeof(num), n));
+                xnhttp_SetMessage(h, err);
+                h->error = 1;
+                return -1;
+            }
+            if (h->buffer != NULL)
+                h->buffer[h->length] = 0;
+            if (h->hd.contentLength != 0)
+                sprintf(msg, "%ld%% (%s bytes [%ldK]) of %s bytes [%ldK] received.",
+                        total * 100 / h->hd.contentLength,
+                        xnstr_FormatNumber(num, sizeof(num), total),
+                        (total + 1023) >> 10,
+                        xnstr_FormatNumber(num2, sizeof(num2),
+                                           h->hd.contentLength),
+                        (h->hd.contentLength + 1023) >> 10);
+            else if (total == 1)
+                sprintf(msg, "%s byte received.",
+                        xnstr_FormatNumber(num, sizeof(num), total));
+            else
+                sprintf(msg, "%s bytes [%ldK] received.",
+                        xnstr_FormatNumber(num, sizeof(num), total),
+                        (total + 1023) >> 10);
+            xnhttp_SetMessage(h, msg);
+            return 0;
+        }
+        need = h->length + len;
+        h->state = 4;
+        if (h->bufferSize < need) {
+            n = h->bufferSize + 0x8000;
+            if (n < need)
+                n += (unsigned)(need - n + 0x7fff) / 0x8000 * 0x8000;
+            if (xnhttp_SetBuffer(h, n) < 0) {
+                h->state = -1;
+                t->stop = 1;
+                sprintf(err, "Unable to allocate %s bytes for buffer.",
+                        xnstr_FormatNumber(num, sizeof(num), n));
+                xnhttp_SetMessage(h, err);
+                h->error = 1;
+                return -1;
+            }
+        }
+        memcpy(h->buffer + h->length, buf, len);
+        h->length += len;
+        total += len;
+        now = GetTickCount();
+        if (now - last > 50 && h->buffer != NULL) {
+            h->buffer[h->length] = 0;
+            if (xnhttp_SplitHeader(h)) {
+                h->buffer[h->length] = 0;
+                total += 4 - h->headerLength;
+            }
+            xnhttp_SetProgress(h);
+            last = now;
+            if (h->hd.contentLength != 0)
+                sprintf(msg, "%ld%% (%s bytes [%ldK]) of %s bytes [%ldK] received.",
+                        total * 100 / h->hd.contentLength,
+                        xnstr_FormatNumber(num, sizeof(num), total),
+                        (total + 1023) >> 10,
+                        xnstr_FormatNumber(num2, sizeof(num2),
+                                           h->hd.contentLength),
+                        (h->hd.contentLength + 1023) >> 10);
+            else if (total == 1)
+                sprintf(msg, "%s byte received.",
+                        xnstr_FormatNumber(num, sizeof(num), total));
+            else
+                sprintf(msg, "%s bytes [%ldK] received.",
+                        xnstr_FormatNumber(num, sizeof(num), total),
+                        (total + 1023) >> 10);
+            xnhttp_SetMessage(h, msg);
+        }
+    }
+    return -1;
+}
+
+/* The task of the worker thread: gets the asset (a local file, or an HTTP
+ * request and its reply) into the receive buffer. buf (size bytes) holds the
+ * request and the data of each recv(). */
+/* 0x1000ee20 */
+void xnhttp_GetAsset(XNHTTP *h, char *buf, int size)
+{
+    XNFILE *f;
+    XNTHREAD *t;
+    char time[64];
+    char msg[512];
+    XNTCPOPT opts[32];
+    char site[512];
+    char file[512];
+    char param[512];
+    char num[512];
+    char name[512];
+    int r;
+    unsigned long addr;
+    unsigned long ms, sec, min, days, el;
+    XNLOG *log;
+
+    if (g_xnet == NULL)
+        return;
+    if (h->state == -1 || h->state == 5)
+        return;
+    t = h->thread;
+    if (t->stop)
+        return;
+    h->start = GetTickCount();
+    sprintf(msg, "Looking up URL \"%s\"", h->url);
+    xnhttp_SetMessage(h, msg);
+    if (!xnhttp_ParseUrl(h->url, site, file, param)) {
+        h->state = -1;
+        t->stop = 1;
+        sprintf(msg, "Unable to parse URL \"%s\"", h->url);
+        xnhttp_SetMessage(h, msg);
+        h->error = 1;
+        return;
+    }
+    if (t->stop)
+        return;
+    if (xnhttp_SetOption(h, XNHTTP_SITE, site) < 0) {
+        h->state = -1;
+        t->stop = 1;
+        sprintf(msg, "Unable to set site var to \"%s\"", site);
+        xnhttp_SetMessage(h, msg);
+        h->error = 1;
+        return;
+    }
+    if (xnhttp_SetOption(h, XNHTTP_FILE, file) < 0) {
+        h->state = -1;
+        t->stop = 1;
+        sprintf(msg, "Unable to set filename var to \"%s\"", file);
+        xnhttp_SetMessage(h, msg);
+        h->error = 1;
+        return;
+    }
+    if (xnhttp_SetOption(h, XNHTTP_PARAM, param) < 0) {
+        h->state = -1;
+        t->stop = 1;
+        sprintf(msg, "Unable to set param string var to \"%s\"", param);
+        xnhttp_SetMessage(h, msg);
+        h->error = 1;
+        return;
+    }
+    if (t->stop)
+        return;
+    if (*h->site == 0) {
+        /* a local file */
+        int fsize;
+        char *p;
+        int left;
+
+        sprintf(msg, "Loading \"%s\"", h->file);
+        xnhttp_SetMessage(h, msg);
+        f = xnfile_Open(g_xnet->pool, h->file, XNFILE_READ | XNFILE_SHARE, 0);
+        if (f == NULL) {
+            h->state = -1;
+            t->stop = 1;
+            sprintf(msg, "Unable to open file \"%s\".", file);
+            xnhttp_SetMessage(h, msg);
+            h->error = 1;
+            return;
+        }
+        fsize = f->size;
+        buf = (char *)xnmem_Allocate(g_xnet->pool, fsize + 1, XNMEM_ZERO,
+                                      "XNFILE buffer");
+        if (buf == NULL) {
+            xnfile_Close(f);
+            h->state = -1;
+            t->stop = 1;
+            sprintf(msg, "Unable to allocate memory for file \"%s\".", file);
+            xnhttp_SetMessage(h, msg);
+            h->error = 1;
+            return;
+        }
+        left = fsize;
+        p = buf;
+        if (t->stop)
+            return;
+        for (;;) {
+            if (left == 0)
+                break;
+            size = left;
+            if (size > 512)
+                size = 512;
+            r = xnfile_Read(f, p, size);
+            if (r != size) {
+                xnmem_Free(buf);
+                xnfile_Close(f);
+                h->state = -1;
+                t->stop = 1;
+                sprintf(msg, "Unable to read from file \"%s\".", file);
+                xnhttp_SetMessage(h, msg);
+                h->error = 1;
+                return;
+            }
+            p += r;
+            left -= r;
+            Sleep(1);
+            if (t->stop)
+                return;
+        }
+        xnfile_Close(f);
+        buf[fsize] = 0;
+        if (t->stop)
+            return;
+        if (xnhttp_SetBuffer(h, fsize) < 0) {
+            h->state = -1;
+            t->stop = 1;
+            sprintf(msg, "Unabled to set buffer size to %s bytes.",
+                    xnstr_FormatNumber(num, sizeof(num), fsize));
+            xnhttp_SetMessage(h, msg);
+            xnmem_Free(buf);
+            h->error = 1;
+            return;
+        }
+        memcpy(h->buffer, buf, fsize);
+        h->length = fsize;
+        xnmem_Free(buf);
+        h->state = 5;
+        t->stop = 1;
+    } else {
+        /* HTTP */
+        h->state = 1;
+        sprintf(msg, "Contacting \"%s\"", h->site);
+        xnhttp_SetMessage(h, msg);
+        if (t->stop)
+            return;
+        opts[0].type = 1;
+        opts[0].value = 0;
+        opts[1].type = 0;
+        h->tcp = xntcp_Create(opts);
+        if (h->tcp == NULL) {
+            h->state = -1;
+            t->stop = 1;
+            sprintf(msg, "xntcp_Create() failed.");
+            xnhttp_SetMessage(h, msg);
+            h->error = 1;
+            return;
+        }
+        sprintf(msg, "Looking up site \"%s\"", site);
+        xnhttp_SetMessage(h, msg);
+        if (t->stop)
+            return;
+        addr = xntcp_Resolve(h->site, 1);
+        if (t->stop)
+            return;
+        sprintf(msg, "Connecting to \"%s\"", site);
+        xnhttp_SetMessage(h, msg);
+        if (t->stop)
+            return;
+        for (;;) {
+            r = xntcp_Connect(h->tcp, addr, 80);
+            if (r < 0) {
+                h->state = -1;
+                t->stop = 1;
+                sprintf(msg, "connect() returned \"%s\".", g_xnError);
+                xnhttp_SetMessage(h, msg);
+                xntcp_Destroy(h->tcp);
+                h->tcp = NULL;
+                h->error = 1;
+                return;
+            }
+            if (r <= 0)
+                break;
+            if (t->stop)
+                return;
+        }
+        if (t->stop) {
+            h->error = 1;
+            return;
+        }
+        sprintf(msg, "Connected to \"%s\"", site);
+        xnhttp_SetMessage(h, msg);
+        r = xnhttp_BuildRequest(h, buf, size);
+        if (h->method == XNHTTP_POST)
+            XN_BREAK();
+        if (r < 0) {
+            sprintf(msg, "Page request buffer is too small.");
+            xnhttp_SetMessage(h, msg);
+            xntcp_Destroy(h->tcp);
+            h->tcp = NULL;
+            return;
+        }
+        log = h->log;
+        if (log != NULL && (log->flags & XNLOG_ON)) {
+            xnlog_Write(log, "------------------");
+            xnlog_Write(log, "Sending:");
+            xnlog_Write(log, "------------------");
+            xnlog_Write(log, buf);
+            xnlog_Write(log, g_xnEmpty);
+        }
+        r = xnhttp_Send(h, buf);
+        if (t->stop)
+            return;
+        if (r < 0) {
+            xntcp_Destroy(h->tcp);
+            h->tcp = NULL;
+            return;
+        }
+        h->state = 3;
+        if (t->stop)
+            return;
+        sprintf(msg, "Waiting for reply from \"%s\"", site);
+        xnhttp_SetMessage(h, msg);
+        r = xnhttp_Receive(h, buf, size);
+        if (t->stop)
+            return;
+        if (r < 0) {
+            xntcp_Destroy(h->tcp);
+            h->tcp = NULL;
+            return;
+        }
+        xntcp_Destroy(h->tcp);
+        h->tcp = NULL;
+        h->state = 5;
+        t->stop = 1;
+        log = h->log;
+        if (log != NULL && (log->flags & XNLOG_ON)) {
+            xnlog_Write(log, "------------------");
+            xnlog_Write(log, "Retrieved:");
+            xnlog_Write(log, "------------------");
+            xnlog_Write(log, h->buffer);
+            xnlog_Write(log, g_xnEmpty);
+        }
+        xnhttp_SplitHeader(h);
+    }
+    /* the time that the get took. (retail: "days" is the hours modulo 24,
+     * and it also gives the hours field) */
+    el = GetTickCount() - h->start;
+    h->elapsed = el;
+    time[0] = 0;
+    ms = (long)el % 1000;
+    el = (long)el / 1000;
+    sec = (long)el % 60;
+    el = (long)el / 60;
+    min = (long)el % 60;
+    el = (long)el / 60;
+    days = (long)el % 24;
+    if ((long)days > 1)
+        sprintf(msg, "%ld days ", days);
+    else if ((long)days > 0)
+        sprintf(msg, "%ld day ", days);
+    else
+        msg[0] = 0;
+    strcat(time, msg);
+    if ((long)days > 1)
+        sprintf(msg, "%2.2ld:", days);
+    else
+        msg[0] = 0;
+    strcat(time, msg);
+    sprintf(msg, "%2.2ld:", min);
+    strcat(time, msg);
+    sprintf(msg, "%2.2ld:", sec);
+    strcat(time, msg);
+    sprintf(msg, "%3.3ld", ms);
+    strcat(time, msg);
+    sprintf(msg, "Done (%s bytes [%ldK]) %s",
+            xnstr_FormatNumber(num, sizeof(num), h->length),
+            (h->length + 1023) >> 10, time);
+    xnhttp_SetMessage(h, msg);
+    if (h->cache) {
+        if (++h->cacheCount == 0)
+            h->cacheCount = 1;
+        if (!xndir_Exists("cache"))
+            xndir_Create("cache");
+        sprintf(name, "cache\\%8.8lx.bin", h->cacheCount);
+        xnfile_Save(name, h->buffer, h->bufferSize);
+    }
+    xnhttp_SetDone(h);
 }
 
 /* 0x1000f8a0: the text of the status, for the callback */
@@ -354,28 +768,168 @@ int xnhttp_SplitHeader(XNHTTP *h)
     return 1;
 }
 
+/* 0x1000fcf0: reads the fields of the header */
+void xnhttp_ParseHeader(XNHTTP *h)
+{
+    const char *p;
+    char word[512];
+    char name[512];
+    char line[8192];
+    char value[4096];
+    const char *rest;
+    char *q;
+    int n;
+    XNCOOKIEJAR *jar;
+
+    if (g_xnet == NULL)
+        return;
+    xnhttp_ClearHeader(&h->hd);
+    if (!h->headerDone)
+        return;
+    p = h->header;
+    if (p == NULL)
+        return;
+    if (xnstr_GetLine(p, &p, line, sizeof(line) - 1) < 0)
+        return;
+    rest = line;
+    if (!xnstr_MatchNoCase(line, "HTTP/", &rest))
+        return;
+    h->hd.flags |= 1;
+    q = word;
+    while (*rest && *rest != ' ')
+        *q++ = *rest++;
+    *q = 0;
+    if (*rest)
+        rest++;
+    h->hd.version = (float)atof(word);
+    q = word;
+    while (*rest && *rest != ' ')
+        *q++ = *rest++;
+    *q = 0;
+    if (*rest)
+        rest++;
+    h->hd.status = atoi(word);
+    xnmem_SetString(g_xnet->pool, &h->hd.statusText, "_XNHTTPHEADER getstring",
+                    rest);
+    while (xnstr_GetLine(p, &p, line, sizeof(line) - 1) >= 0) {
+        if (line[0] == 0)
+            continue;
+        rest = line;
+        if (xnstr_MatchNoCase(line, "Date: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.date,
+                            "_XNHTTPHEADER datestring", rest);
+        else if (xnstr_MatchNoCase(line, "Server: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.server,
+                            "_XNHTTPHEADER serverstring", rest);
+        else if (xnstr_MatchNoCase(line, "MIME-Version: ", &rest))
+            h->hd.mimeVersion = (float)atof(rest);
+        else if (xnstr_MatchNoCase(line, "Content-Location: ", &rest)
+                 || xnstr_MatchNoCase(line, "Location: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.location,
+                            "_XNHTTPHEADER contentlocationstring", rest);
+        else if (xnstr_MatchNoCase(line, "Last-Modified: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.lastModified,
+                            "_XNHTTPHEADER lastmodifiedstring", rest);
+        else if (xnstr_MatchNoCase(line, "Expires: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.expires,
+                            "_XNHTTPHEADER expiresstring", rest);
+        else if (xnstr_MatchNoCase(line, "ETag: ", &rest)) {
+            xnstr_Unquote((char *)rest);
+            xnmem_SetString(g_xnet->pool, &h->hd.etag,
+                            "_XNHTTPHEADER etagstring", rest);
+        } else if (xnstr_MatchNoCase(line, "Link: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.link,
+                            "_XNHTTPHEADER linkstring", rest);
+        else if (xnstr_MatchNoCase(line, "Accept-Ranges: ", &rest)) {
+            if (xnstr_MatchNoCase(rest, "bytes", &rest))
+                h->hd.acceptRanges = 1;
+            else
+                h->hd.acceptRanges = 0;
+        } else if (xnstr_MatchNoCase(line, "Cache-Control: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.cacheControl,
+                            "_XNHTTPHEADER cachecontrolstring", rest);
+        else if (xnstr_MatchNoCase(line, "Transfer-Encoding: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.transferEncoding,
+                            "_XNHTTPHEADER transferencodingstring", rest);
+        else if (xnstr_MatchNoCase(line, "Content-Length: ", &rest))
+            h->hd.contentLength = atoi(rest);
+        else if (xnstr_MatchNoCase(line, "Connection: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.connection,
+                            "_XNHTTPHEADER connectionstring", rest);
+        else if (xnstr_MatchNoCase(line, "Keep-Alive: ", &rest))
+            xnmem_SetString(g_xnet->pool, &h->hd.keepAlive,
+                            "_XNHTTPHEADER keepalivestring", rest);
+        else if (xnstr_MatchNoCase(line, "Content-Type: ", &rest)) {
+            xnmem_SetString(g_xnet->pool, &h->hd.contentType,
+                            "_XNHTTPHEADER contenttypestring", rest);
+            if (xnstr_MatchNoCase(rest, "text/html", &rest))
+                h->hd.type = 1;
+            else if (xnstr_MatchNoCase(rest, "image/gif", &rest))
+                h->hd.type = 2;
+            else
+                h->hd.acceptRanges = 0;   /* retail: not h->hd.type */
+        } else if (xnstr_MatchNoCase(line, "Set-Cookie: ", &rest)) {
+            jar = h->cookies;
+            if (jar != NULL) {
+                n = sizeof(name) - 1;
+                q = name;
+                while (*rest && *rest != '=') {
+                    if (n > 0) {
+                        *q = *rest;
+                        n--;
+                        q++;
+                    }
+                    rest++;
+                }
+                *q = 0;
+                xnstr_Unquote(name);
+                if (*rest == '=') {
+                    rest++;
+                    n = sizeof(value) - 1;
+                    q = value;
+                    while (*rest && *rest != ';') {
+                        if (n > 0) {
+                            *q = *rest;
+                            n--;
+                            q++;
+                        }
+                        rest++;
+                    }
+                    *q = 0;
+                    xnstr_Unquote(value);
+                    if (xncookie_Set(jar, name, value) < 0) {
+                        XN_BREAK();
+                    } else {
+                        XN_BREAK();
+                    }
+                }
+            }
+        }
+    }
+}
+
 /* 0x10010350: frees the strings of the parsed header */
 void xnhttp_ClearHeader(XNHTTPHEADER *hd)
 {
+    hd->flags = 0;
     hd->version = 0;
     hd->status = 0;
-    hd->unused8 = 0;
-    xnmem_SetString(NULL, &hd->get, NULL, NULL);
+    xnmem_SetString(NULL, &hd->statusText, NULL, NULL);
     xnmem_SetString(NULL, &hd->date, NULL, NULL);
     xnmem_SetString(NULL, &hd->server, NULL, NULL);
-    hd->mime = 0;
+    hd->mimeVersion = 0;
+    xnmem_SetString(NULL, &hd->location, NULL, NULL);
     xnmem_SetString(NULL, &hd->lastModified, NULL, NULL);
     xnmem_SetString(NULL, &hd->expires, NULL, NULL);
     xnmem_SetString(NULL, &hd->etag, NULL, NULL);
-    xnmem_SetString(NULL, &hd->cacheControl, NULL, NULL);
     xnmem_SetString(NULL, &hd->link, NULL, NULL);
-    hd->contentLength = 0;
-    xnmem_SetString(NULL, &hd->transferEncoding, NULL, NULL);
-    xnmem_SetString(NULL, &hd->connection, NULL, NULL);
     hd->acceptRanges = 0;
+    xnmem_SetString(NULL, &hd->cacheControl, NULL, NULL);
+    xnmem_SetString(NULL, &hd->transferEncoding, NULL, NULL);
+    hd->contentLength = 0;
+    xnmem_SetString(NULL, &hd->connection, NULL, NULL);
     xnmem_SetString(NULL, &hd->keepAlive, NULL, NULL);
     xnmem_SetString(NULL, &hd->contentType, NULL, NULL);
-    xnmem_SetString(NULL, &hd->contentLocation, NULL, NULL);
     hd->type = 0;
 }
 
@@ -428,7 +982,8 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
     XNHTTPCALLBACK callback = NULL;
     XNCOOKIEJAR *cookies = NULL;
     const char *url, *site, *file, *param;
-    int opt8 = 0, opt9 = 0;
+    XNLOG *log = NULL;
+    int cache = 0;
 
     if (g_xnet == NULL)
         return NULL;
@@ -451,8 +1006,8 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
             case XNHTTP_FILE: file = (const char *)opts->value; break;
             case XNHTTP_PARAM: param = (const char *)opts->value; break;
             case 7: cookies = (XNCOOKIEJAR *)opts->value; break;
-            case 8: opt8 = opts->value; break;
-            case 9: opt9 = opts->value; break;
+            case 8: log = (XNLOG *)opts->value; break;
+            case 9: cache = opts->value; break;
             default:
                 xnthread_Destroy(thread);
                 xnmutex_Destroy(mutex);
@@ -478,13 +1033,13 @@ XNHTTP *xnhttp_Create(XNHTTPOPT *opts)
     h->param = NULL;
     h->method = 0;
     h->cookies = cookies;
-    h->opt8 = opt8;
+    h->log = log;
     h->tcp = NULL;
     h->state = 0;
-    memset(&h->unused44, 0, 0xb4 - 0x44);
+    memset(&h->start, 0, 0xb4 - 0x44);
     h->message[0] = 0;
-    h->unused2bc = 0;
-    h->opt9 = opt9;
+    h->cacheCount = 0;
+    h->cache = cache;
     if (xnhttp_SetOption(h, XNHTTP_URL, url) < 0) {
         xnhttp_Destroy(h);
         return NULL;
@@ -571,11 +1126,11 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
         h->cookies = (XNCOOKIEJAR *)value;
         return 0;
     case 8:
-        h->opt8 = (int)value;
+        h->log = (XNLOG *)value;
         return 0;
     case 9:
         /* (retail: it stores the value but returns -1) */
-        h->opt9 = (int)value;
+        h->cache = (int)value;
         break;
     }
     return -1;
