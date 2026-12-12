@@ -1797,6 +1797,17 @@ file.
   * nearcheck CONST and CALL findings in a function with instructions
     in another order can be alignment noise: the source has the right
     constants (`DrawShaderPass`, `DrawTeamScores`).
+  * A nearcheck STRING finding on the immediate 0x640000 is not a
+    string: it is the integer 100.0 in 16.16 (the range of a target or
+    of a speech). The value is the same in both images; only the
+    strings at the address 0x640000 are different (`FindTarget`,
+    `FindPlaneTarget`, `FindVehicleTarget`, `RankTarget`,
+    `ScSSNRadio`).
+  * A word that VC6 extends with `xor %eax,%eax; mov 0x282(%edi),%ax`
+    and then tests as a short (`test %ax,%ax`, `cmp $0x10,%ax; jge`) is
+    an `unsigned int` local that gets the word, with the test
+    `if ((unsigned short)h)`. An `unsigned short` local gives no `xor`
+    (`FindVehicleTarget`, `FindPlaneTarget`).
 
 * (wave 5) A copy of a parameter in a local with an initializer
   (`_AITeamTask *t = task;`) is loaded at the entry, before the first
@@ -4704,6 +4715,45 @@ retail address.
   and not in a section of its own. Its bytes are the same.
 * Some bytes in the tables can be code that no entry point reaches. They
   are `db` lines.
+
+### How the mixer works
+
+These are the facts for the C replacement of the modern build.
+
+* The mixer has 24 channels. It mixes at 22050 Hz: the byte at 0x60d9f8
+  is a shift of 1, and `g_DsRate` is 44100 >> 1. `g_DsBlockAlign` is
+  `g_DsChannels` * 2 (16-bit samples).
+* `mix_Load` changes a wave file in its memory into an "AUD1" sound: +4
+  the number of samples, +8 the step (the rate of the file * 2^29 /
+  44100, rounded), +0xc a shift, +0xf 1 for 16-bit samples and 0 for
+  8-bit samples, +0x10 the samples. 8-bit samples become signed. Of a
+  stereo file it keeps one channel. It decodes IMA ADPCM ('fact' chunk)
+  into a new block. After the last sample it copies the first samples:
+  the interpolation reads past the end.
+* Each channel has a "current" sound (0x60ae40: sound, pitch, pan,
+  volume, reverb send) and a queue of 16 entries (0x60b080). At the end of
+  a sound the channel takes the next entry of the queue. If the queue is
+  empty, it starts the current sound again: for a sound that plays one
+  time the current sound is the silent sound 0x60c2f0, for a loop it is
+  the sound. The music uses channels 1 and 2 and their queues.
+* The pitch is 16.16 (0x10000 is the rate of the file). The position is a
+  negative 23.9 count to the end of the sample. Each output sample is the
+  mean of 4 reads: at the position and at the position + 1/4, 1/2 and 3/4
+  of the step (1/2 is not less than 0x100).
+* The gains of a channel are 8 words: the volume squared times the pan
+  table (0x60da00 for 2 channels, 0x60e200 for 6 channels; 256 pan steps:
+  0 front, 64 left, 128 rear with the two sides in opposite phase, 192
+  right). Words 6 and 7 use the reverb send in place of the volume.
+* The output stage: a 64-sample delay of the mix, a 128-sample mean (the
+  low band; for 2 channels the output is the mix minus its low band plus
+  the low band of the LFE word), and a two-tap echo in a 4096-sample
+  ring. reverb.def (in localres.pff) gives the parameters of each
+  `g_SndMode` (4 settings in the retail file).
+* Each 1024 samples the level of channel 0 goes into `g_Ticks60a924` and
+  `g_Unknown60a928`, which the game reads.
+* The mixer changes its own code: at each fill it puts a `jmp` over each
+  channel that is silent, and it writes the step, the end address of the
+  sample and the sample size into the code of the channel.
 
 ## The enumeration
 

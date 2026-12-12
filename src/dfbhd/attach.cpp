@@ -926,7 +926,9 @@ extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
 // (shared with s2) and n at -0x8; ours has dx at -0x8 (shared with s2)
 // and dz at -0x34 (shared with s1). Tried: the order of the declarations
 // (s1/s2, d/dist, dx/dy/dz, n or h first), the names of s1 and s2
-// exchanged: no change.
+// exchanged: no change. At the end of the first pass retail sets air
+// before second (the nearcheck SLOT finding "-0x10 and -0xc are
+// crossed" was the other order).
 // 0x44de30: the target of a plane: for each of the four priorities of its
 // definition (def+0x28: 0 the planes, then the objects of g_Objects; 1 the
 // static objects; 2 g_Objects; 3 the vehicles) the enemy in one of its two
@@ -1099,8 +1101,8 @@ OBJECT *FindPlaneTarget(OBJECT *obj)
                 break;
             n = g_NumObjects;
             o = g_Objects;
-            second = 1;
             air = 1;
+            second = 1;
         }
     }
     return best;
