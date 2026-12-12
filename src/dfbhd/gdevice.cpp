@@ -394,7 +394,11 @@ int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
         return 0xffff8000;
     if (!m_pD3D)
         return 0xffff8003;
+#ifdef DFSRC_MODERN
+    if ((unsigned)adapter >= m_NumAdapters)     // retail: > (RETAIL_BUGS.md)
+#else
     if ((unsigned)adapter > m_NumAdapters)
+#endif
         return 0xffff0100;
     if (windowed) {
         dc2 = GetDC(hwnd);
@@ -865,6 +869,9 @@ int GHW::ValidateDisplayMode(unsigned adapter, int width, int height, int mode)
     }
     sprintf(g_GhwLine, "ValidateDisplayMode:  device:%ld   %ldx%ld  %s\n", adapter, width,
             height, Ghw_DepthModeName(mode));
+#ifdef DFSRC_MODERN
+    Log(g_GhwLine);     // retail does not send the line (RETAIL_BUGS.md)
+#endif
     for (fix = g_CardFix; fix->vendor != 0xffffffff; fix++) {
         if (g_ModeId.VendorId == fix->vendor && g_ModeId.DeviceId >= fix->devLo
             && g_ModeId.DeviceId <= fix->devHi) {
@@ -952,7 +959,11 @@ int GHW::GetCaps(GHWCAPS *caps, unsigned adapter)
     int aa;
 
     memset(caps, 0, sizeof(GHWCAPS));
+#ifdef DFSRC_MODERN
+    if (adapter >= m_NumAdapters)               // retail: > (RETAIL_BUGS.md)
+#else
     if (adapter > m_NumAdapters)
+#endif
         return 0xffff0100;
     memset(&dc, 0, sizeof(dc));
     m_pD3D->GetDeviceCaps(adapter, g_DevType, &dc);

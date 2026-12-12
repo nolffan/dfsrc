@@ -101,7 +101,11 @@ int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
 {
     if (!action)
         return 0;
+#ifdef DFSRC_MODERN
+    StartFade(action, 0);   // retail: the weapon pointer (RETAIL_BUGS.md)
+#else
     StartFade(action, (int)weapon);
+#endif
     if (!target)
         return 0;
     SoundSetAction(action, weapon, target, &target->pos);

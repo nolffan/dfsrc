@@ -505,7 +505,11 @@ void SortNodes(VECTOR *pos, unsigned short *nodes, int count)
 TEAMNODES *GetTeamNodes(int team)
 {
     // RETAIL BUG: the test lets 256 through, one past the table.
+#ifdef DFSRC_MODERN
+    if (team < 0 || team >= 256)
+#else
     if (team < 0 || team > 256)
+#endif
         return 0;
     return &g_TeamNodes[team];
 }
@@ -567,6 +571,10 @@ int LoadAINodes(char *name)
             }
             fmem_TempFree(nodes0);
         }
+#ifdef DFSRC_MODERN
+        else
+            return 0;   // retail goes on with the count of the file (RETAIL_BUGS.md)
+#endif
     } else {
         old = (AINODEOLD *)fmem_TempAlloc(magic * sizeof(AINODEOLD));
         if (old) {
@@ -583,6 +591,10 @@ int LoadAINodes(char *name)
                 g_AINodes.data[i].team2 = old[i].team;
                 g_AINodes.data[i].users = old[i].users;
                 g_AINodes.data[i].numlinks = old[i].numlinks;
+#ifdef DFSRC_MODERN
+                if (g_AINodes.data[i].numlinks > 10)    // the size of links
+                    g_AINodes.data[i].numlinks = 10;
+#endif
                 for (j = 0; j < g_AINodes.data[i].numlinks; j++) {
                     g_AINodes.data[i].links[j] = old[i].links[j].node;
                     g_AINodes.data[i].linkflags[j] = (unsigned char)old[i].linkflags[j];
@@ -591,11 +603,21 @@ int LoadAINodes(char *name)
             }
             fmem_TempFree(old);
         }
+#ifdef DFSRC_MODERN
+        else
+            return 0;
+#endif
     }
     memset(g_NodeVars, 0, sizeof(g_NodeVars));
     if (magic * sizeof(AINODE) + 4 < size) {
+#ifdef DFSRC_MODERN
+        // the count comes from the file: at most the 256 variables
+        if (file_ReadEx(&count, 4) > 0 && count > 0)
+            file_ReadEx(g_NodeVars, (count > 256 ? 256 : count) * sizeof(g_NodeVars[0]));
+#else
         if (file_ReadEx(&count, 4) > 0)
             file_ReadEx(g_NodeVars, count * sizeof(g_NodeVars[0]));
+#endif
     } else {
         count = 0;
     }

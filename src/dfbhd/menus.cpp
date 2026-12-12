@@ -1297,7 +1297,11 @@ void LoadPlayers(void)
     }
     g_Options.player_index = index;
     // Retail bug: index 5 is not a player (g_Players has 5).
+#ifdef DFSRC_MODERN
+    if (g_Options.player_index < 0 || g_Options.player_index >= 5)  // 5 players (RETAIL_BUGS.md)
+#else
     if (g_Options.player_index < 0 || g_Options.player_index > 5)
+#endif
         g_Options.player_index = 0;
     g_Pilot = &g_Players[g_Options.player_index];
 }

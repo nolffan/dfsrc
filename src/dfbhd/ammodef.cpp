@@ -112,6 +112,9 @@ void LoadAmmoDefs(char *file)
         if (!g_AmmoDefs) {
             if (n > 256) {
                 n = 256;
+#ifdef DFSRC_MODERN
+                g_NumAmmoDefs = n;      // the count of the allocation
+#endif
                 Error("D:\\NC\\df4\\code\\ammodef.cpp Attempted to allocate too many AMMODEFS");
             }
             g_AmmoDefs = (AMMODEF *)fmem_AllocAlign(n * sizeof(AMMODEF), 0x10, 0, "Ammo Defs", 0x4000);

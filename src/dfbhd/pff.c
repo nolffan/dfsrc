@@ -53,12 +53,44 @@ PFF *pff_Load(char *name)
     pff->handle = file_Open(name);
     if (pff->handle == HFILE_ERROR) {
         fmem_SysFree(pff);
+#ifndef DFSRC_MODERN
         /* retail bug: a write to the freed block */
         pff->error = 1;
+#endif
         return 0;
     }
     file_Read(&size, 4);
     file_Seek(0, 0);
+#ifdef DFSRC_MODERN
+    /* retail reads the header and each entry with the sizes that the file
+     * gives, into a header of 0x14 bytes and entries of 0x24 bytes
+     * (RETAIL_BUGS.md). The modern build reads at most these sizes, and
+     * skips the rest. */
+    if (size < 0 || size > (int)sizeof(PFFHEADER))
+        size = sizeof(PFFHEADER);
+    file_Read(&pff->hdr, size);
+    if (pff->hdr.count > 0x100000 || pff->hdr.entrySize < 0) {
+        file_Close();
+        fmem_SysFree(pff);
+        return 0;
+    }
+    pff->entries = fmem_SysAlloc(pff->hdr.count * sizeof(PFFENTRY), "PFF ENTRIES");
+    if (!pff->entries && pff->hdr.count) {
+        file_Close();
+        fmem_SysFree(pff);
+        return 0;
+    }
+    file_Seek(pff->hdr.offset, 0);
+    e = pff->entries;
+    for (i = 0; i < pff->hdr.count; e++, i++) {
+        memset(e, 0, sizeof(PFFENTRY));
+        if (pff->hdr.entrySize > (int)sizeof(PFFENTRY)) {
+            file_Read(e, sizeof(PFFENTRY));
+            file_Seek(pff->hdr.entrySize - sizeof(PFFENTRY), 1);
+        } else
+            file_Read(e, pff->hdr.entrySize);
+    }
+#else
     file_Read(&pff->hdr, size);
     pff->entries = fmem_SysAlloc(pff->hdr.count * sizeof(PFFENTRY), "PFF ENTRIES");
     file_Seek(pff->hdr.offset, 0);
@@ -67,6 +99,7 @@ PFF *pff_Load(char *name)
         memset(e, 0, sizeof(PFFENTRY));
         file_Read(e, pff->hdr.entrySize);
     }
+#endif
     pff->loaded = 1;
     pff->error = 0;
     pff_Sort(pff);
@@ -81,8 +114,10 @@ void pff_Free(PFF *pff)
         file_Close();
         fmem_SysFree(pff->entries);
         fmem_SysFree(pff);
+#ifndef DFSRC_MODERN
         /* retail bug: a write to the freed block */
         pff->error = 0;
+#endif
     }
 }
 
@@ -93,6 +128,14 @@ static PFFENTRY *pff_Find(char *name, PFF *pff)
     int n;
     PFFENTRY *e;
 
+#ifdef DFSRC_MODERN
+    /* a name has at most 16 characters: a longer one is not in the
+     * archive (retail copies it into the 32 bytes without a limit) */
+    if (strlen(name) >= sizeof(buf)) {
+        pff->error = 1;
+        return 0;
+    }
+#endif
     strcpy(buf, name);
     _strupr(buf);
     n = strlen(buf);

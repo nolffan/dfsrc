@@ -7469,7 +7469,13 @@ int PengFn4(OBJIO *io)
             if (!g_Replay)
                 obj->flags = obj->flags & ~0xff | (unsigned char)f;
             obj->wantyaw = IOREAD(io, char) << 24;
+#ifdef DFSRC_MODERN
+            // one byte, as the save writes it (retail reads four bytes:
+            // RETAIL_BUGS.md)
+            obj->state = IOREAD(io, char);
+#else
             obj->state = IOREAD(io, int);
+#endif
             break;
         case 12:
             obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;

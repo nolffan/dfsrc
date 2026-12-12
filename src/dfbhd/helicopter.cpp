@@ -2115,7 +2115,11 @@ void FlyHeli(OBJECT *obj)
                 h->flags = (h->flags & ~0x80000) | 0x10000;
         } else {
             // Retail bug: the speed x is made from the speed y.
+#ifdef DFSRC_MODERN
+            obj->vel.x = abs(obj->vel.x * 120) >> 7;
+#else
             obj->vel.x = abs(obj->vel.y * 120) >> 7;
+#endif
             obj->vel.y = abs(obj->vel.x * 120) >> 7;
             obj->vel.z = abs(obj->vel.z * 120) >> 7;
         }
@@ -2301,7 +2305,11 @@ void FlyHeli(OBJECT *obj)
                 // Retail bug: the test is of the sound 0x24c, the sound is 0x248.
                 snd.unknown0c = (int)obj->motion;
                 snd.channel = 6;
+#ifdef DFSRC_MODERN
+                snd.sound = OBJ_FIELD(obj->def, int, 0x24c);    // as UpdateHeli
+#else
                 snd.sound = OBJ_FIELD(obj->def, int, 0x248);
+#endif
                 snd.volume = 0x10000;
                 snd.unknown1c = (short)0xffff;
                 PlayDialog(&snd);

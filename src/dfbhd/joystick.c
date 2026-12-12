@@ -232,6 +232,9 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
         d = malloc(size + strlen(product) + 1);
         if (!d) {
             IDirectInputDevice8_Release(g_JoyDevice);
+#ifdef DFSRC_MODERN
+            g_JoyDevice = 0;    /* as the other failure paths (RETAIL_BUGS.md) */
+#endif
             return 0;
         }
         d->name = (char *)(d + 1);

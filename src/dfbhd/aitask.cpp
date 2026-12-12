@@ -405,7 +405,11 @@ int _AITaskFollow::Update()
                     break;
                 }
                 // RETAIL BUG: the test is for node 0, not for no node.
+#ifdef DFSRC_MODERN
+                if (node == 0xffff || node >= g_AINodes.count)  // as the first test
+#else
                 if (node == 0)
+#endif
                     FaceTo(brain->obj, &p);
                 st = saved;
                 if (Near(&p, dist, &st))
@@ -1212,6 +1216,9 @@ _AITeamTask *NewAutoAttackRoom(CAITeam *team)
                     if (room != -1) {
                         task = new _AITeamTaskAutoAttackRoom(team, node, room);
                         // RETAIL BUG: no test of the new task.
+#ifdef DFSRC_MODERN
+                        if (task)
+#endif
                         task->Update();
                         return task;
                     }
@@ -1532,6 +1539,10 @@ void UpdateTeam(CAITeam *team)
         return;
     g_PendingRoom = 0xffff;
     // RETAIL BUG: node is not tested against 0xffff and the node count.
+#ifdef DFSRC_MODERN
+    if (node == 0xffff || node >= g_AINodes.count)
+        return;
+#endif
     if (g_AINodes.data[node].kind != 2)
         return;
     room = &g_AINodes.data[node].team2;
@@ -1604,6 +1615,9 @@ _AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t)
         goto done;
     }
     // RETAIL BUG: no test of the new task.
+#ifdef DFSRC_MODERN
+    if (task)
+#endif
     task->Load(s, b, t);
 done:
     return task;

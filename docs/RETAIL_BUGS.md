@@ -19,10 +19,14 @@ Sources: `src/dfbhd/`.
   speed x is calculated from the speed y (`vel.x = abs(vel.y * 120) >> 7`),
   then the speed y from that new speed x. The speed x of the helicopter is
   thus lost.
+  Fixed in the modern build (`helicopter.cpp`): the new speed x is
+  calculated from the speed x.
 * `FlyHeli` (0x438150): for the gun sound of a helicopter that is not the
   player's (or in the external view), the code tests the sound +0x24c of
   the object definition but plays the sound +0x248. `UpdateHeli`
   (0x433300) tests and plays +0x24c.
+  Fixed in the modern build (`helicopter.cpp`): the code plays the sound
+  +0x24c, as `UpdateHeli` does.
 
 * `ScriptCompile` (0x496f00): after the error "Unknown '%s'" (a word
   that is not a condition or a command), the code goes to the end of an
@@ -31,237 +35,378 @@ Sources: `src/dfbhd/`.
   next argument is then written to a bad address. This occurs only when
   no error was found before in the script. Our source goes to the next
   word.
+  Fixed in all builds: our source goes to the next word (the function is
+  not identical to retail).
 * `FarpMenuKey` (0x448130): the key of the FARP option 1 (0x152) tests
   the setting of option 2 (`g_817450[2]`), not that of option 1. The
   select key (0x14e) plays the sound `FARP_INCDEC` two times when an
   option changes.
+  Fixed in the modern build (`farp.cpp`): the key of option 1 tests the
+  setting of option 1. Kept: the second play of the sound of the select
+  key. The two plays start at the same time, thus the only effect is a
+  louder sound, and the fix changes eight cases of the function.
 * `ParsePlane` (0x449900) compares the key with "tether_dist" two times
   (one of the two names is probably a different word in the original).
+  Kept: the second name of the original is not known.
 * `DefaultAction` (0x401100) starts the control-register fade of the
   action with the weapon pointer as the start value (`StartFade(action,
   (int)weapon)`). With a weapon the fade thus starts at the clamp value
   0xffff, not at 0.
+  Fixed in the modern build (`action.cpp`): the fade starts at 0.
 * `BombUpdate` ("ibom", 0x4023b0) sets the delay of a destroyed bomb to
   0x1000000 and then to 0x20 (a missing `return`). The bomb is thus
   updated one time more.
+  Fixed in the modern build (`objtype.cpp`): the function returns after it
+  sets the delay 0x1000000.
 * `CraneUpdate` ("cran", 0x404217): the "scrane2" search reads
   `o->model->name` without a check of `o->model`. The "scrane" search
   (0x4041b6) has the check.
+  Fixed in the modern build (`objtype.cpp`): the search tests `o->model`.
 * `TowerUpdate` ("towr"): it reads `def->sound` (0x404b96) before it
   checks `def`. When the world does not run (0x404a85), it writes
   `damage[part]` without the check of `part` against `numparts` that the
   other branch has.
+  Fixed in the modern build (`objtype.cpp`): `def` is tested first, and
+  the branch of the world that does not run tests `part` against
+  `numparts` and the size of `damage`.
 * `SlgtThink` (0x405b60) and `PrnhThink` (0x4060f1) calculate
   `FixedMul(range, info->chance)` and do not use the result: they compare
   the raw range with `Random()`, thus `chance` has no effect.
+  Kept: this has no effect. `FindTarget` (0x405620) and `FindTargetLow`
+  (0x405850) already multiply the score that they give in `range` by
+  `info->chance`. A second multiplication would square the factor.
 * `PrnhThink` (0x4060e4): when the random test fails after a target was
   found, the target stays set; `timer` and `firedelay` still change.
+  Kept: the intended behaviour is not clear, and the change is in the
+  behaviour of the AI objects.
 * `SetTeamOrder` (0x40658e) stores the order before it checks the range
   0..3: an order out of range is stored, with no message.
+  Fixed in the modern build (`objtype.cpp`): an order that is not 0..3 is
+  not stored.
 * `EnvSoundUpdate` ("envs", 0x403830) plays `def->sound` without a check
   for 0.
+  Fixed in the modern build (`objtype.cpp`): a sound of 0 is not played.
 * `GetTeamNodes` (0x407540) accepts the team 256 (`team > 256` is the
   test). The table has 256 entries, thus team 256 gives the address after
   the table (the node array `g_AINodes`).
+  Fixed in the modern build (`ainode.cpp`): the test is `team >= 256`.
 * `LoadAINodes` (0x407570), the old formats ("NAI0" and the format with no
   magic): when the temporary buffer is not available, the function does
   not read the nodes but continues. The size test for the node variables
   then uses the node count of the file, thus it reads the start of the
   node records as the count of the variables.
+  Fixed in the modern build (`ainode.cpp`): the load stops when the buffer
+  is not available. Also, the count of the node variables is limited to
+  the 256 variables of `g_NodeVars` (retail reads the count of the file
+  into the array without a limit), and the count of the links of a node of
+  the first format is limited to the 10 links of `AINODE`.
 * `FindNodePath` (0x408620), the A* search: the estimate f of a node
   adds the cost g two times (`NodeCost` adds g to an estimate that
   already has it), and the distance to the goal is from the current
   node, not from the next node. The search thus is not a correct A*: the
   path that it finds is not always the shortest.
+  Kept: the search finds a path, and the missions were tuned with the
+  paths that it finds. The fix changes where the AI soldiers go.
 * `CoverCost` (0x4090a0) uses the index of the search record as the
   index of an AI node (`g_AINodes.data[rec]`). The node that the move
   comes from is `g_Search.records.data[rec].node`.
+  Fixed in the modern build (`aipath.cpp`): the node is the node of the
+  record. The index of a record can be after the end of the nodes, thus
+  retail can read after the array.
 * `AddLinkCost` (0x4094d0) sets the cost of a new entry to 0 only when
   the bucket grows. Else the new entry adds to the cost of the entry
   that `DecayLinkCosts` (0x4095b0) removed from that position before.
+  Fixed in the modern build (`aipath.cpp`): each new entry starts at 0.
 * `_AITaskFollow::Update` (0x40a671): before it goes to the second
   target, it tests the node of the first target against 0, not against
   "no node" (0xffff) as the first test (0x40a5b3) does.
+  Fixed in the modern build (`aitask.cpp`): the test is the test of the
+  first target.
 * `NewAutoAttackRoom` (0x40c430) and `CreateTask` (0x40d530) do not test
   the result of `new`: with no memory they call a virtual function of a
   null pointer.
+  Fixed in the modern build (`aitask.cpp`): a task of 0 is not used.
 * `UpdateTeam` (0x40d2f0) uses the node of the leader with no test
   against "no node" (0xffff) and the node count.
+  Fixed in the modern build (`aitask.cpp`): the function returns for "no
+  node" and for a node after the count.
 * `LoadAmmoDefs` (0x40f2e0): with more than 256 "ammo" records it
   allocates 256 definitions, but `g_NumAmmoDefs` keeps the count of the
   file. The `memset` and the parse then write after the end of the
   allocation.
+  Fixed in the modern build (`ammodef.cpp`): `g_NumAmmoDefs` gets the
+  count of the allocation.
 * `que_Free` (0x5c1960), the message queues of the network library: it
   sets the lock of the queue and releases it only when the queue has
   entries. After a second `que_Free` (or one of a queue that was not
   initialised), the lock stays set, and the next `que_Add` or `que_Get`
   of that queue waits for ever.
+  Fixed in the modern build (`que.cpp`): the lock is released also for a
+  queue without entries.
 * `netsock_GetPlayerAddrPort` (0x5be840), the socket layer of the
   network library: it checks `addr` for 0 but not `port`. With a player
   that has no connection, it writes 0 to `*port` also when `port` is 0.
+  Fixed in the modern build (`netsock.cpp`): `port` can be 0.
 * `connect_HandleCreateReply` (0x5c0d30): it sets the result of the
   creation of the player before it checks the key of the answer. An
   answer with a wrong key thus also ends the wait of
   `netsock_JoinPlayer`, with the result of that answer.
+  Fixed in the modern build (`connect.cpp`): an answer of success with a
+  wrong key is ignored. An answer of failure ends the wait, as in retail,
+  because it can have no key.
 * `inet_GetPlayerName` (0x5bd360), the socket driver of the network
   library: it copies the name of the player (up to 0x80 bytes) with
   `strcpy` into `g_InetName` (0xecdf88), which has 0x40 bytes. A name of
   64 characters or more writes into `g_NetSock` (0xecdfc8), the state of
   the socket layer.
+  Fixed in the modern build (`inet.cpp`): the copy is limited to the 0x40
+  bytes of `g_InetName`.
 * `dplay_FindError` (0x5bbbb0), the DirectPlay driver of the network
   library: it reads the table of the DPERR names (`g_DPlayErrors`,
   0x65dd08, 59 entries) up to an entry without a name, but the table has
   no such end entry. For an error that is not in the table, it reads past
   the table (into the driver table and the strings after it) until it
   finds a zero dword at a name position.
+  Fixed in the modern build (`dplay.cpp`): the table has an end entry with
+  no name.
 * `sprite_Add` (0x577a00), the sprites of the menus: it looks for the
   window of the sprite only when the name of the window is "NULL"
   (`!_stricmp(wnd, "NULL")`). A sprite with a real window is thus never
   added to the primitives of that window, and `sprite_DrawAll` and
   `sprite_AnimateAll` of the window do not see it.
+  Kept: the fix makes sprites show in the menus that retail never showed
+  (the menus were not made with them). Also the list of the window and the
+  list of the sprites would both free the same sprite (`prim_Destroy`
+  frees the data of each entry).
 * `elem_Add` (0x577590), the elements of the menus: it gives `Print`
   (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
   prints the name of each element as a format string before it frees it.
+  Fixed in the modern build (`elements.c`): the element has no destroy
+  function.
 * `FreeAnimObj` (`animmap.c`, 0x4148e0) does not test the map file that it finds for the anim object of the object: when the object has no anim object, or one that is in no map file, it reads the list of the map file at the address 0x444 and the game stops.
+  Fixed in the modern build (`animmap.c`): the function returns when there
+  is no anim object or no map file.
 * `LoadAnimSeq` (`animmap.c`, 0x413630) returns a variable that has no value when the name of the animation file is empty. In practice the variable is in the stack slot of the name, thus the caller gets the name as an animation and later reads its data at +0x40.
+  Fixed in the modern build (`animmap.c`): the function returns 0. (Its
+  only caller does not give an empty name.)
 * `LoadAnimMap` (`animmap.c`, 0x413260) does not test the map file that it finds for the new anim object after the parse: if the parse made no map file, it copies the name to the address 0.
+  Fixed in the modern build (`animmap.c`): the name is copied only when
+  there is a map file.
 * `MsgObject` (`dcb.cpp`, 0x41b950): the object is `g_Objects[id]`, and
   the handler counts it in `g_NumObjectsB` (0x70dddc) with its index in
   `g_ObjectsB` (`g_Objects + 256`). It divides the distance as an
   unsigned value: for an id below 256 the index is very large, and
   `g_NumObjectsB` gets that value.
+  Fixed in the modern build (`dcb.cpp`): an object before `g_ObjectsB`
+  does not change `g_NumObjectsB`. Also the id, the goal and the carrier
+  come from the network: an id that is not in the three lists of objects
+  makes the client ignore the message, and a goal or a carrier that is not
+  in the lists becomes 0 (retail writes the object at any address). The
+  name of the object is limited to its 0x18 bytes at OBJECT+0xc8.
 * `MsgSoldier` (`clientutil.cpp`, 0x41ccd0): it counts an object with
   the id 255..1454 in `g_NumObjectsB` as the index `id - 255`, and one
   with the id 1455..2654 in `g_NumObjects2` as `id - 1455`. The lists
   start at 256 and 1456 (`AllocObjects` 0x416e10), thus both counts are
   one too large, and the id 255 counts as an object of `g_ObjectsB`.
+  Fixed in the modern build (`clientutil.cpp`): the lists start at 256 and
+  1456. Also, as in `MsgObject`, the ids of the message are checked, and
+  the name is limited to 0x18 bytes.
 * `MsgArty` (`clientmsg.cpp`, 0x420a00): the object id of the message
   is a signed `short`, and the handler compares it with 0xffff
   (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1
   gives `&g_Objects[-1]`, not "no object", as the shooter of the round.
+  Fixed in the modern build (`clientmsg.cpp`): an id that is not in the
+  three lists of objects (also -1) gives no object.
 * `BuildShot` (`clientmsg.cpp`, 0x423190): the key of the shot is set
   only when the object has a weapon key (`obj+0x10c` is not -1). Else
   the message gets the value that is on the stack.
+  Fixed in the modern build (`clientmsg.cpp`): without a weapon key, the
+  key is 0 (a key is never 0). The message has the same size and the same
+  fields; a retail client does not use the key of a shot without a weapon
+  key.
 * `ReplaceText` (`clientmsg.cpp`, 0x4238d0): when it moves the end of the
   text for a longer or a shorter value, it copies one byte more than the
   rest of the text and its 0. It reads and writes one byte after the end
   of the text.
+  Fixed in the modern build (`clientmsg.cpp`): `ReplaceText` makes the
+  text again in a buffer, and cuts it at the 0x100 bytes of `g_ExpandBuf`.
+  Retail also has no limit: the names of the players come from the
+  network, and a long text wrote after `g_ExpandBuf`. `ExpandAB` and
+  `ExpandNames` copy the text with the same limit.
 * `PlayBells` (`client.cpp`, 0x426020): after it removes a bell code (7
   and two hexadecimal digits), it goes on at the old place of the next
   letter, three letters too far. It does not see a bell code in the
   three letters after a removed one, and when fewer than three letters
   follow, it reads the old tail after the new end of the text.
+  Fixed in the modern build (`client.cpp`): the search goes on at the
+  letter after the removed code.
 * `AddPowerup` (0x48c5b0, `powerup.cpp`) tests `count <= g_NumPowerups`:
   the parse of one definition more than the first pass counted writes the
   record after the end of the table "PowerUp Defs".
+  Fixed in the modern build (`powerup.cpp`): the test is `<`.
 * `DrawWeapon` ("ewpn", 0x48cd90, `effects.cpp`) multiplies the matrix of
   the turret with a local matrix that it does not set (`0x55d780`).
+  Fixed in the modern build (`effects.cpp`): the turn of the gun is
+  multiplied with the matrix of the object (`g_DrawMatrices[0]`), as the
+  parts of the soldiers are (`bms.cpp`).
 * `HexValue` (0x4c6090) calls `strlen(s)` before it checks `s` for 0: a
   null string crashes.
+  Fixed in the modern build (`tokfile.cpp`).
 * `ParseTextFile` (0x4c63f0) writes 0 at `strchr(buffer, '\n')` without a
   check: a last line without an end of line, or a line longer than 1023
   characters, writes to address 0.
+  Fixed in the modern build (`tokfile.cpp`): the end of line is removed
+  only when there is one.
 * `QueueRadio` (0x4be3f0) moves the queue with `i <= count`: it reads one
   entry past the last one (the array has 9 entries for at most 8
   messages, thus it stays in the array).
+  Fixed in the modern build (`dbf.cpp`): the test is `i < count`.
 * `PrecacheWeaponSounds` (`weapon.cpp`, 0x4cac40): when an action of a
   weapon has an end sound set, it loads `soundset` again, not
   `soundsetend`.
+  Fixed in the modern build (`weapon.cpp`).
 * `SetupWeaponDefs` (`weapon.cpp`, 0x4ccb40) clears the user point of an
   action (`point`, `fppoint`) before it checks the action pointer for 0.
   `FinishWeaponDef` fills all nine actions, thus the pointer is not 0.
+  Fixed in the modern build (`weapon.cpp`): an action of 0 is skipped
+  before the store.
 * `SetAmmo` (`weapon.cpp`, 0x4cd7e0): for the class 1 (`CLASS_MANA`, the short at
   OBJECT+0xe4) it clamps the value to the maximum, but it stores the value that is not
   clamped.
+  Fixed in the modern build (`weapon.cpp`): the clamped value is stored.
 
 * `sys_CreateWindow` (`sysmgr.c`, 0x568df0) writes the title of the
   window ("%s %s", the title and the version) only when both are set.
   Without them, `CreateWindowEx` gets an uninitialised stack buffer as the
   title.
+  Fixed in the modern build (`sysmgr.c`): the title is always made, with a
+  limit of the buffer size.
 * `sys_DumpStack` (`sysmgr.c`, 0x569060) makes the name of the map file
   from the command line: it cuts it at the first "." (`strstr`). A
   directory name with a "." gives a wrong name.
+  Fixed in the modern build (`sysmgr.c`): the name comes from
+  `GetModuleFileName`, and it is cut at the last "." after the last "\".
+  The copy has a limit.
 * `sys_DumpException` (`sysmgr.c`, 0x5694c0) writes "an invalid
   dispostion" (a spelling error) for `EXCEPTION_INVALID_DISPOSITION`.
+  Fixed in the modern build (`sysmgr.c`).
 
 * `mouse_AddHandler` (`input.c`, 0x567660): when `fmem_Realloc` fails,
   it keeps the old array and still writes the new handler after its end.
+  Fixed in the modern build (`input.c`): the function returns when the
+  allocation fails.
 * `cfg_ParseText` (`config.c`, 0x565b20) allocates `valueStrSize` bytes
   for the value strings ("data strings"), but it clears `numValues` bytes
   of them. A file with more values than bytes of value strings (for
   example many numbers and few words) writes zeros after the end of the
   block.
+  Fixed in the modern build (`config.c`): it clears `valueStrSize` bytes.
 * `CfgGetFirst` (`config.c`, 0x5671f0) compares the first character of
   the key name with `==` before it calls `_stricmp`: the search for a key
   of a text file is case-insensitive only after the first character.
+  Fixed in the modern build (`config.c`): the search uses only `_stricmp`.
 * `pff_Load` (`pff.c`, 0x56c970) sets the error flag of the archive after
   it frees the archive (when the file does not open), and `pff_Free`
   (0x56caf0) clears it after the free. It also reads the header with the
   size that the file gives, into a header of 0x14 bytes.
+  Fixed in the modern build (`pff.c`): there are no writes to the freed
+  archive. The header is read with at most its 0x14 bytes, and each entry
+  with at most its 0x24 bytes (the rest is skipped). An archive with a bad
+  count or entry size, or one for which the memory is not available, is
+  not loaded. Also `pff_Find` (0x56cb70) copies the name into a buffer of
+  32 bytes without a limit; the modern build does not find a name that is
+  too long.
 * `fmem_Stats` (`fastmem.c`, 0x563b40) starts at the first block of the
   heap by address (`first`), but it goes to the next block with the link
   of the used or free list (`next`), not with the link by address
   (`anext`, `memmap.c`). Thus it counts the wrong blocks, and the "wasted"
   bytes between two blocks of a list are not the gaps of the heap.
+  Fixed in the modern build (`fastmem.c`): the function goes to the next
+  block with `anext`.
 * `screen_Parse` (`screen.c`, 0x56fe70) reads the default button of a
   GROUP from the key "GROUP_DEFAULT_BUTTON", but it skips the key
   "GROUP_DEF_BUTTON" as a companion key. Thus each "GROUP_DEFAULT_BUTTON"
   pair also becomes an item of type 0 of the screen.
+  Fixed in the modern build (`screen.c`): the function also skips
+  "GROUP_DEFAULT_BUTTON".
 * `screen_Close` (`screen.c`, 0x570720) calls `cursor_Clear` (0x5774c0)
   with the name of the cursor, but `cursor_Clear` has no parameter.
+  Kept: the argument has no effect (the caller removes it from the stack).
 * `button_SetGroup` (`button.c`, 0x5724e0) selects the default button
   of a group by its name and then calls the CALLBACK of that button
   without a test for 0. A default button without a callback thus makes
   a call to address 0.
+  Fixed in the modern build (`button.c`): the callback is tested for 0.
 
 * `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
   port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus
   the test is always false: when no port is free, the function does not
   stop (it tries the ports again and again).
+  Fixed in the modern build (`gateapi.c`): the test is `++localport >=
+  0xffff`.
 * `gate_Open` (`gateapi.c`, 0x5b9870): `gate_Init` returns 0 also when
   `WSAStartup` fails, thus the test `gate_Init() < 0` never stops the
   request. Then `gate_SockOpen` returns 0 (Winsock not started), and the
   port search above does not stop.
+  Fixed in the modern build (`gateapi.c`): `gate_Init` returns -1 when the
+  start of Winsock fails.
 * `Ghw_DrawPrimitive` (`glib.cpp`, 0x5aa0d0), GLib2: when the vertex
   buffer does not lock, the function draws from the memory of the caller.
   For a primitive type that it does not know (a point list), it returns a
   value that it did not set. When the buffer locks, the same type draws
   nothing and the function returns 0.
+  Fixed in the modern build (`glib.cpp`): an unknown type returns 0. Kept:
+  the draw from the memory of the caller when the lock fails. It is a
+  correct fallback.
 * `Ghw_DrawRect` (`glib.cpp`, 0x5aa550), GLib2: when the vertex buffer
   does not lock, the function writes the four vertices to a static array
   and draws nothing.
+  Fixed in the modern build (`glib.cpp`): the function draws the rectangle
+  from the static array.
 * `GImage::DrawFrame` (`gimage.cpp`, 0x5ac5b0) and `GImage::DrawScaled`
   (0x5ac820), GLib2: to find the row of tiles that holds the frame, the
   loop adds the height of the next row of tiles, not the height of the
   row that it steps over. When the rows have different heights (the last
   row is smaller), a frame in the last row is drawn from the wrong part
   of the texture.
+  Fixed in the modern build (`gimage.cpp`): the loop adds the height of
+  the row that it steps over. A frame at the exact start of a row is also
+  found in that row (retail: `<` in the test).
 * `GMaterial::SetTextures` (`gpermute.cpp`, 0x5b27e0), GLib2: the
   messages of the texture overrides 1, 2 and 3 ("Override 1 - %8x") show
   the texture of stage 0, not the texture of the override. The messages
   go only to a buffer, thus the bug has no effect that a user sees.
+  Fixed in the modern build (`gpermute.cpp`).
 * `GTarget_New` and `GTarget_NewDepth` (`gtarget.cpp`, 0x5b5850,
   0x5b58e0), GLib2: when `new` fails, the functions call `Create` on a
   NULL target. The game then stops with an access violation instead of
   getting NULL.
+  Fixed in the modern build (`gtarget.cpp`): the target is tested before
+  the call.
 * `GHW::GetCaps` (`gdevice.cpp`, 0x5b13e0), GLib2: the test of the
   adapter is `adapter > m_NumAdapters`, not `>=`. For the adapter number
   that is equal to the count, `GetDeviceCaps` fails and the function gives
   the default capabilities (256x256 textures) with the result 0.
+  Fixed in the modern build (`gdevice.cpp`): the test is `>=`.
 * `GHW::ValidateDisplayMode` (`gdevice.cpp`, 0x5b1180), GLib2: the
   function writes "ValidateDisplayMode: ..." into its line buffer, but it
   does not send the line to the log. The next line overwrites it.
+  Fixed in the modern build (`gdevice.cpp`): the line goes to the log.
 * `GHW::Init` (`gdevice.cpp`, 0x5b0050), GLib2: the test of the adapter
   is `adapter > m_NumAdapters`, not `>=` (as in `GHW::GetCaps`). For the
   adapter number that is equal to the count, `GetDeviceCaps` fails and the
   function tries to make a device on an adapter that does not exist.
+  Fixed in the modern build (`gdevice.cpp`): the test is `>=`.
 * `GHW::Init` (`gdevice.cpp`, 0x5b0050), GLib2: for a full screen, the
   swap effect is set to `D3DSWAPEFFECT_FLIP` and then immediately to
   `D3DSWAPEFFECT_DISCARD`. The first value has no effect.
+  Kept: the first value has no effect.
 * `MakeAlphaPermutation` (`gpermute.cpp`, 0x5b3770), GLib2: a forced
   "DS" permutation uses the blend with the flag 0x80000 only when the
   blend of the entry has that flag. But the entry matches only a blend
   without the flag, thus the flag is always removed.
+  Kept: the permutation is forced only for the workarounds of some old
+  video cards, and the intended blend is not clear.
 
 * `ParseOptions` (0x4d8c30, `menus.cpp`) sets the bit of 1600x1200 for
   the keys `hw3d_res1920x1440` and `hw3d_res2048x1536` of dfv.cfg (the
@@ -270,10 +415,14 @@ Sources: `src/dfbhd/`.
 * `LoadPlayers` (0x4da560, `menus.cpp`) accepts a `player_index` of 5
   from dfv.cfg (the test is `> 5`), but there are only five players
   (0..4). The current player is then the memory after the players.
+  Fixed in the modern build (`menus.cpp`): the test is `>= 5` (and below
+  0).
 * `CB_Resolution` (0x4e6c20, `keyremap.cpp`) goes from resolution 0 to
   resolution 11 when the player steps down. The table of the available
   resolutions (`g_ResAvail`, 0x95b858) has 11 entries (0..10). The game
   thus reads the word after the table.
+  Fixed in the modern build (`keyremap.cpp`): the step goes to resolution
+  10.
 * `MSense_slider` (0x4e2730, `mnucursor.cpp`) compares the stored
   sensitivity with the position of the scroll bar, but it stores the
   position + 4. The test is thus nearly always true, and the text of the
@@ -436,6 +585,8 @@ Sources: `src/dfbhd/`.
   does not find a target that it added, and it adds the target again at
   each call. The entry 0 is never used, and the 64th target goes after
   the end of the array (to 0xbeaf48).
+  Fixed in the modern build (`hudmisc.cpp`): the target goes at the index
+  count, and only when the count is below 64.
 * `CActor::CActor` (0x4f03f0, P9 `cinema.cpp`) puts the actor into the
   list of the scene, which is sorted by time, before the constructor of
   the derived class sets the time (`CTextFade` 0x4f2440, `CTeletype`
@@ -459,6 +610,8 @@ Sources: `src/dfbhd/`.
   the counter of the loop over the 128 hits for this. Thus it marks no
   sector when the index of the hit is 12 or more, and the loop then skips
   the hits up to index 12.
+  Fixed in the modern build (`hudmisc.cpp`): the hit of the kind 0xff
+  marks the twelve sectors with a counter of its own.
 * `CCameraMove::CCameraMove` (0x4f15f0, P9 `cinema.cpp`) has the same
   bug as the constructors above: the camera move is sorted before its
   time is set.
@@ -487,6 +640,7 @@ Sources: `src/dfbhd/`.
   chat down with `h[j] = h[j + 1]` for j up to 15, thus it reads one
   entry (0x44 bytes) after the end of the history. The last entry is
   then written again, so nothing is lost.
+  Fixed in the modern build (`overlay.cpp`): the loops stop at 15.
 * `ErrorText` (0x469ce0, P4 `main.cpp`) uses a message pointer that
   has no value for an error code other than 1, 2 or 3.
 * `CmdActive` (0x462830, P4) does not test for a command without a
@@ -514,6 +668,10 @@ Sources: `src/dfbhd/`.
   slots (`SVRPLAYER::slotammo`): the classes 10..29 get the 20 ints after
   the array (the class of the soldier, its CRC, ...). `ReadAmmoSection`
   (0x46f0d0) gives these values back to `SetSlotAmmo` for the 30 classes.
+  Fixed in the modern build (`mapfile.cpp`): the classes 10..29 get the
+  clips of the slot 0, and `ReadAmmoSection` and `ReadWeaponsSection` read
+  no more than the size of their buffers. The format of the file does not
+  change.
 * `WriteBanned` (0x4a30d0, P6 `server.cpp`) opens `banned.txt` and writes
   the addresses, but it does not close the file.
 * `ServerShutdown` (0x4a4530, P6 `srvgame.cpp`) writes each line of the
@@ -521,7 +679,11 @@ Sources: `src/dfbhd/`.
   format. A `%` in a line (for example in the name of a player) reads
   arguments that are not there. `ServerLogLine` (0x499080) writes the
   same lines with `fwrite`.
+  Fixed in the modern build (`srvgame.cpp`): the line is written with
+  `fputs`.
 * `ServerPingTime` (0x49c2e0, P6 `server.cpp`) keeps the last pings of a player in an array of 10 entries, but its index goes from 0 to 10: the ping 10 is written over the index (`SVRPLAYER::pingindex`, the next field), thus the next index is the ping time plus 1.
+  Fixed in the modern build (`server.cpp`): the index starts again at 0
+  when it is 10 or more.
 
 * `FallMove` (0x457ea0, P3 `explode.cpp`) starts the splash where a falling wreck enters the water at a local position that it never sets.
 * `GroundVehicleUpdate` (0x455050, `explode.cpp`), on a client: the
@@ -538,12 +700,19 @@ Sources: `src/dfbhd/`.
   the owner of a saved round also when the record has no owner (number
   0), thus at address 0x24. It also does not free its buffer ("temp
   rounds") when the read of the section fails.
+  Fixed in the modern build (`mapfile.cpp`): a round without an owner, or
+  with an owner that is not in the lists of objects, does not read a
+  definition. The buffer is freed when the read fails. The size of a
+  record must be the size of `ROUNDSAVE`, and the count is limited to 512.
 * `FlickerColorAt` (0x4fc170, `texcache.cpp`) does not set the alpha of
   the colour that it returns, and it sets nothing when the flicker has no
   kind (the high four bits of the kind are 0). The caller then uses the values that are
   on the stack.
 * `WriteRoundsSection` (0x470ab0, `mapfile.cpp`) does not free its buffer
   ("temp rounds") when the write of the section fails.
+  Fixed in the modern build (`mapfile.cpp`): the buffer is always freed.
+  Also a round without an owner wrote the side of the object at address 0;
+  it now writes 0.
 * `TroopCommand` (0x489cc0, `player.cpp`), the command 220 (back from the
   grenades to the weapon that the player had): when the saved weapon has
   no definition, the code plays the "dry" sound and then reads the slot
@@ -557,6 +726,8 @@ Sources: `src/dfbhd/`.
 * `FireCone` (0x48eb90, `rounds.cpp`) sets the flags of the ammunition in
   the shooter without a test of the shooter for 0 (its rounds test it).
 * `hostgame_weapavail` (0x4dedb0, `mnumain.cpp`), the buttons of the weapons of the host: with "ALL" and a PARAM2 that is not "ALWAYS", "NEVER" or "ARMORY", the availability that it writes to all the weapons is not set (it is the stack slot of the button pointer). For one line, it tests the line number, not the found slot, for -1: a line that is not in the list writes to `g_Options.avail[-1]`.
+  Fixed in the modern build (`mnumain.cpp`): an unknown PARAM2 changes
+  nothing, and the test is on the found slot.
 * `MissionHover` (0x4e0010, `mnusingle.cpp`): in state 0 it reads the name of the mission of the line without a test of the pointer, which is 0 when the line is after the last mission.
 * `CSCORE::Build` (0x4c2550, `score.cpp`) writes the pairs of the score
   with `i <= count`: one pair more than the count that it writes before
@@ -572,6 +743,9 @@ Sources: `src/dfbhd/`.
   is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
   (0x4be3f0) moves `sounds[i + 1]` to `sounds[i]` for `i <= count`, thus
   it also reads the ninth.
+  Fixed in the modern build (`dbf.cpp`): the radio function moves the
+  sounds with `i < count`. Kept: the clear of 9 entries at the load.
+  `g_FireReadyFrame` is thus still set to 0 at the load, as in retail.
 * `DrawMissionScore` (0x519600, `scores.cpp`) writes the last value of
   each line of the score of a mission (the points, the units, the save
   bonus) into its text buffer, but it does not draw the text. The next
@@ -593,15 +767,22 @@ Sources: `src/dfbhd/`.
 * `PengFn4` (0x482a90, `bms.cpp`), the save and the load of a penguin:
   the save writes OBJECT+0x19c as one byte, but the load reads four
   bytes. The load thus reads three bytes after the record of the object.
+  Fixed in the modern build (`bms.cpp`): the load reads one byte. The
+  network messages do not change (they use the same save function).
 * `ResetWeaponSway` (0x4892f0, `player.cpp`): with the object flag
   0x80000 it copies only 24 bytes (a `PLACE`) of the matrix at
   OBJECT+0x88 into the 64-byte matrix of the weapon. The other 40 bytes
   keep the values of the frame before.
+  Fixed in the modern build (`player.cpp`): the function copies the full
+  matrix.
 * `RoundHitWater` (0x490d60, `glass.cpp`) reads the ammunition type of
   the round (OBJECT+0x16c) before it tests the round for 0.
 * `WriteTriggerSections` (0x470c70, `mapfile.cpp`) writes only the first
   half (0x400 bytes) of the three blocks of trigger bits of 0x800 bytes
   (0x7fbcc4, 0x80c8c8, 0x80e0d4). A loaded game loses the other half.
+  Fixed in the modern build (`mapfile.cpp`): the three blocks are written
+  in full. `ReadTriggerSections` reads the old half blocks and the new
+  full blocks.
 * `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
@@ -616,6 +797,9 @@ Sources: `src/dfbhd/`.
   The names of the vertices, the gestures and the parameters go to
   `sprintf` as the format: a `%` in a name reads arguments that are not
   there.
+  Fixed in the modern build (`eyes.cpp`): the indices are tested against
+  the count and the size of the arrays, and the names are copied with a
+  limit (not as a format).
 * `DrawHudRectBox` (0x507650, `hudmisc.cpp`): the ring of the twelve
   sectors has three bands, but the table of colours has values for two
   bands only. The third band reads two colours from the stack that are

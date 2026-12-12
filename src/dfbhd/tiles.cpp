@@ -890,7 +890,20 @@ int FileFind::Find(char *file, int size)
     memset(unknown00, 0, n * 4);
     strcpy(name, file);
     flen = TgaFileSize(file);
+#ifdef DFSRC_MODERN
+    // the decoders read as many bytes as the header asks for: at most 5
+    // bytes for each pixel (an RLE packet of 4 bytes), the colour map
+    // and the identification after the header. A short file then gives
+    // zeros, not a read after the buffer.
+    {
+        int extra = n * 5 + hdr.cmaplen * 3 + 0x400;
+
+        buf = new unsigned char[flen + extra];
+        memset(buf + flen, 0, extra);
+    }
+#else
     buf = new unsigned char[flen];
+#endif
     fread(buf, 1, flen, f);
     fclose(f);
     p = buf + hdr.idlen + 0x12;
@@ -999,7 +1012,12 @@ done:
     delete buf;
     for (y = 0; y < unknown14 >> 1; y++) {
         row = (unsigned int *)unknown00 + unknown10 * y;
+#ifdef DFSRC_MODERN
+        // a row has the width of the texture (retail: the height)
+        row2 = (unsigned int *)unknown00 + (unknown14 - y - 1) * unknown10;
+#else
         row2 = (unsigned int *)unknown00 + (unknown14 - y - 1) * unknown14;
+#endif
         for (x = 0; x < unknown10; x++) {
             row[x] ^= row2[x];
             row2[x] ^= row[x];
@@ -1042,6 +1060,12 @@ std::string TrimString(const std::string &in)
     std::string::iterator i;
     while ((i = s.begin()) != s.end() && *i == ' ')
         s.erase(i);
+#ifdef DFSRC_MODERN
+    // the blanks at the end; retail starts at end() - 1 also for an empty
+    // text (RETAIL_BUGS.md)
+    while (!s.empty() && (s[s.size() - 1] == ' ' || s[s.size() - 1] == '\t'))
+        s.erase(s.size() - 1);
+#else
     for (i = s.end() - 1; i != s.end(); --i) {
         if (*i == ' ')
             s.erase(i);
@@ -1049,6 +1073,7 @@ std::string TrimString(const std::string &in)
             break;
         s.erase(i);
     }
+#endif
     return s;
 }
 

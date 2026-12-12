@@ -473,6 +473,18 @@ void _PtlEmitterA::Move(float dt)
                         w = PF(p, D3DXVECTOR3, 0x18) + PF(p, D3DXVECTOR3, 0x24) * dt - *(D3DXVECTOR3 *)&hit;
                         k = -(w.y * normal.y) + -(w.z * normal.z) + -(w.x * normal.x);
                         r = w + *(D3DXVECTOR3 *)&normal * k;
+#ifdef DFSRC_MODERN
+                        // the slide: the velocity along the surface (the
+                        // part into the surface removed), times the bounce
+                        // factor. Retail keeps the direction into the
+                        // surface (RETAIL_BUGS.md).
+                        {
+                            D3DXVECTOR3 &v = PF(p, D3DXVECTOR3, 0x24);
+                            float kv = -(v.y * normal.y) + -(v.z * normal.z) + -(v.x * normal.x);
+
+                            v = v + *(D3DXVECTOR3 *)&normal * kv;
+                        }
+#endif
                         PF(p, D3DXVECTOR3, 0x24) *= PF(this, float, 0x13c);
                         PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
                     }
@@ -594,6 +606,18 @@ moved1:
                         w = PF(p, D3DXVECTOR3, 0x18) + PF(p, D3DXVECTOR3, 0x24) * dt - *(D3DXVECTOR3 *)&hit;
                         k = -(w.y * normal.y) + -(w.z * normal.z) + -(w.x * normal.x);
                         r = w + *(D3DXVECTOR3 *)&normal * k;
+#ifdef DFSRC_MODERN
+                        // the slide: the velocity along the surface (the
+                        // part into the surface removed), times the bounce
+                        // factor. Retail keeps the direction into the
+                        // surface (RETAIL_BUGS.md).
+                        {
+                            D3DXVECTOR3 &v = PF(p, D3DXVECTOR3, 0x24);
+                            float kv = -(v.y * normal.y) + -(v.z * normal.z) + -(v.x * normal.x);
+
+                            v = v + *(D3DXVECTOR3 *)&normal * kv;
+                        }
+#endif
                         PF(p, D3DXVECTOR3, 0x24) *= PF(this, float, 0x13c);
                         PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
                     }

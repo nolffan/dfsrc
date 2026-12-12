@@ -1216,7 +1216,11 @@ void QueueRadio(OBJECT *obj, int sound)
         if (g_9f2194)
             PlayRadio((SOUNDFILE *)g_Radio.sounds[0], &obj->pos);
         if (--g_Radio.count)
+#ifdef DFSRC_MODERN
+            for (i = 0; i < g_Radio.count; i++)     // retail: <= (RETAIL_BUGS.md)
+#else
             for (i = 0; i <= g_Radio.count; i++)
+#endif
                 g_Radio.sounds[i] = g_Radio.sounds[i + 1];
         g_Radio.time = g_Frame;
     }

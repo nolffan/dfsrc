@@ -1972,7 +1972,11 @@ int CB_Resolution(BUTTONPRIM *b, int state)
             if (res >= 11)
                 res = 0;
             else if (res < 0)
+#ifdef DFSRC_MODERN
+                res = 10;       // the last of the 11 entries (RETAIL_BUGS.md)
+#else
                 res = 11;
+#endif
             if (res == old)
                 break;
             if (g_ResAvail[res]) {

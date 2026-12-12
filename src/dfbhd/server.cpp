@@ -1515,7 +1515,11 @@ void ServerPingTime(SVRPLAYER *pl, char *msg)
     pl->ping = GetTickCount() - t;
     if (pl->bot)
         pl->ping = 0;
+#ifdef DFSRC_MODERN
+    if (++pl->pingindex >= 10)  // pings has 10 entries (RETAIL_BUGS.md)
+#else
     if (++pl->pingindex > 10)
+#endif
         pl->pingindex = 0;
     pl->pings[pl->pingindex] = pl->ping;
     if (!g_Multiplayer || pl->bot || pl->unknownaddd4)

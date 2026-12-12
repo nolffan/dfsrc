@@ -89,8 +89,16 @@ void mouse_AddHandler(MOUSEHANDLER h, unsigned int *slot)
         p = fmem_Realloc(g_Mouse.handlers, (g_Mouse.count + 1) * sizeof(MOUSEHANDLER), 4);
         if (p)
             g_Mouse.handlers = p;
+#ifdef DFSRC_MODERN
+        else
+            return;     /* retail writes after the end of the old array */
+#endif
     } else
         g_Mouse.handlers = fmem_Alloc(sizeof(MOUSEHANDLER), 4, 0);
+#ifdef DFSRC_MODERN
+    if (!g_Mouse.handlers)
+        return;
+#endif
     g_Mouse.handlers[g_Mouse.count] = h;
     if (slot)
         *slot = g_Mouse.count;

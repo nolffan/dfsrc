@@ -1766,7 +1766,11 @@ int ChatFilter(char *text)
         if (!strcmp(text, g_ChatHist[i].text)) {
             now = g_Time7c72c8;
             if (now - g_ChatHist[i].time > 0x500) {
+#ifdef DFSRC_MODERN
+                for (j = i; j < 15; j++)    // 16 entries (RETAIL_BUGS.md)
+#else
                 for (j = i; j < 16; j++)
+#endif
                     g_ChatHist[j] = g_ChatHist[j + 1];
                 g_ChatHist[15].time = now;
                 strcpy(g_ChatHist[15].text, text);
@@ -1775,7 +1779,11 @@ int ChatFilter(char *text)
             return 0;
         }
     }
+#ifdef DFSRC_MODERN
+    for (j = 0; j < 15; j++)
+#else
     for (j = 0; j < 16; j++)
+#endif
         g_ChatHist[j] = g_ChatHist[j + 1];
     g_ChatHist[15].time = g_Time7c72c8;
     strcpy(g_ChatHist[15].text, text);

@@ -787,7 +787,11 @@ extern "C" int FarpMenuKey(int key, int b, int c, int d, int e)
         g_81734c = 0;
         FARPDONE(g_WingSound);
     case 0x152:
+#ifdef DFSRC_MODERN
+        if (!g_817450[1])   // option 1 (retail tests option 2: RETAIL_BUGS.md)
+#else
         if (!g_817450[2])
+#endif
             break;
         if (g_81734c == 1) {
             if (FarpBays(obj, 1))

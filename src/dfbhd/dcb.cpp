@@ -1048,6 +1048,17 @@ void MsgObject(int from, char *msg)
     MSGTRACE(p);
     uf4 = MSGREAD(p, short);
     MSGTRACE(p);
+#ifdef DFSRC_MODERN
+    // the id, the goal and the carrier come from the network: an object
+    // of the three lists (g_Objects, g_ObjectsB, g_Objects2: 256 + 1200 +
+    // 1200), or the message is ignored (RETAIL_BUGS.md)
+    if (id < 0 || id >= 256 + 1200 + 1200)
+        return;
+    if (goal < 0 || goal > 256 + 1200 + 1200)
+        goal = 0;
+    if (carrier < 0 || carrier > 256 + 1200 + 1200)
+        carrier = 0;
+#endif
     obj = &g_Objects[id];
     memset(obj, 0, sizeof(OBJECT));
     OBJF(obj, short, 0xf4) = uf4;
@@ -1082,11 +1093,28 @@ void MsgObject(int from, char *msg)
         OBJF(obj, OBJFN, 0x228) = OBJF(&g_ObjDefs[obj->used], OBJFN, 0x130);
     if (obj->def->flags & 0x100000) {
         NewObjInfo(obj);
+#ifdef DFSRC_MODERN
+        // the name has 0x18 bytes (+0xc8..+0xdf, before the group)
+        strncpy(&OBJF(obj, char, 0xc8), name, 0x17);
+        OBJF(obj, char, 0xdf) = 0;
+#else
         strcpy(&OBJF(obj, char, 0xc8), name);
+#endif
     }
+#ifdef DFSRC_MODERN
+    // an object before g_ObjectsB does not count in g_NumObjectsB; retail
+    // divides as an unsigned value, and an id below 256 gives a very
+    // large count (RETAIL_BUGS.md)
+    if (obj >= g_ObjectsB) {
+        n = obj - g_ObjectsB;
+        if (n >= g_NumObjectsB)
+            g_NumObjectsB = n + 1;
+    }
+#else
     n = ((char *)obj - (char *)g_ObjectsB) / sizeof(OBJECT);
     if (n >= g_NumObjectsB)
         g_NumObjectsB = n + 1;
+#endif
     TouchObject(obj);
     FindObjectPlane(obj);
 }

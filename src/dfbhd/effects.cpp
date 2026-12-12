@@ -240,7 +240,13 @@ void DrawWeapon(GMODEL *model, int unused, OBJECT *obj)
         place.pos.y = (int)(-pivot[4] * 65536.0);
         place.pos.z = (int)(-pivot[5] * 65536.0);
         FPlaceMatrix2(&m, &place);
+#ifdef DFSRC_MODERN
+        // the turn of the gun in the matrix of the object (retail: a local
+        // matrix that is not set, RETAIL_BUGS.md)
+        g_DrawMatrices[1] = *FMulMatrix(&m, &g_DrawMatrices[0]);
+#else
         g_DrawMatrices[1] = *FMulMatrix(&m, r);
+#endif
     } else
         g_DrawMatrices[1] = g_DrawMatrices[0];
     g_DrawMatrices[2] = g_DrawMatrices[1];

@@ -630,7 +630,13 @@ void ResetWeaponSway(void)
         else
             PlaceMatrix(&g_PlayerState.weaponmatrix, &pl->place);
     } else
+#ifdef DFSRC_MODERN
+        // the whole matrix (retail copies the 24 bytes of a PLACE:
+        // RETAIL_BUGS.md)
+        memcpy(&g_PlayerState.weaponmatrix, &FIELD(pl, 0x88, char), sizeof(g_PlayerState.weaponmatrix));
+#else
         *(PLACE *)&g_PlayerState.weaponmatrix = FIELD(pl, 0x88, PLACE);
+#endif
     pl->roll = roll;
     pl->pitch -= g_PlayerState.player->spin << 1;
     p = &FIELD(w->def, 0x64, PLACE);

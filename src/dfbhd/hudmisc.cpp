@@ -1985,8 +1985,17 @@ void UpdateHudHits(int frame)
                 else if (h->arg == 1)
                     g_HitSectors[1][(dir >> 16) * 12 >> 16] |= 1;
                 else if (h->arg == 0xff) {
+#ifdef DFSRC_MODERN
+                    // all the 12 sectors, with a counter of its own
+                    // (retail uses the counter of the hits: RETAIL_BUGS.md)
+                    int j;
+
+                    for (j = 0; j < 12; j++)
+                        g_HitSectors[0][j] |= 1;
+#else
                     for (; i < 12; i++)
                         g_HitSectors[0][i] |= 1;
+#endif
                 }
             } else
                 h->time = 0;
@@ -2255,8 +2264,13 @@ void AddHudTarget(OBJECT *obj)
             }
         }
     }
+#ifdef DFSRC_MODERN
+    if (g_NumHudTargets < 64) {
+        t = &g_HudTargets[g_NumHudTargets++];
+#else
     if (g_NumHudTargets != 64) {
         t = &g_HudTargets[++g_NumHudTargets];
+#endif
         t->obj = obj;
         t->pos = obj->pos;
     }

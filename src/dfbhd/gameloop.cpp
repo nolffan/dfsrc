@@ -3198,7 +3198,11 @@ void StartMission(int restart)
     char crc[0x80];
     char script[0x80];
     struct {
+#ifdef DFSRC_MODERN
+        char hdr[0x268];    /* a full MAPHEADER (RETAIL_BUGS.md) */
+#else
         char hdr[0x68];     /* retail: too small for ReadMapHeader */
+#endif
         char line[0x100];   /* (retail writes the rest of the header here) */
         char mus[0x100];
     } hm;

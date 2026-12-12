@@ -268,7 +268,11 @@ blocked:
     if (hit) {
         hit->x = bx - 0x10000 + fx;
         hit->z = cz;
+#ifdef DFSRC_MODERN
+        hit->y = 0x10000 - fy - by;     // the inverse of ay (RETAIL_BUGS.md)
+#else
         hit->y = -0x10000 - fy - by;
+#endif
         g_TerrainStep.x = sx;
         g_TerrainStep.y = sy;
         g_TerrainStep.z = sz;
@@ -1336,8 +1340,15 @@ extern "C" int PolytrnLine(TOKENS *t)
         }
         if (!_stricmp(t->token[0], "match")) {
             for (i = 1; i < t->count; i++) {
+#ifdef DFSRC_MODERN
+                // match has 4 bytes; retail keeps up to 7 values, over the
+                // name of the stampdown_file (RETAIL_BUGS.md)
+                if (i > (int)sizeof(g_Polytrn.foliage[0].match))
+                    break;
+#else
                 if (i >= 8)
                     break;
+#endif
                 g_Polytrn.foliage[g_PolytrnCount].match[i - 1] = (char)atoi(t->token[i]);
             }
         } else if (!_stricmp(t->token[0], "attrib")) {

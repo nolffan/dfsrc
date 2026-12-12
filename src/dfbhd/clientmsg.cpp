@@ -438,9 +438,17 @@ extern int g_Snd_PSP_THREATVX_OT;                            // 0xa021c0
 // The text with $A and $B replaced: the code of ExpandAB (0x423a30), but
 // always inline. The cases 1 to 20 of MsgCanned, and one line of the case
 // 47, have this code inline; the other cases call ExpandAB.
+#ifdef DFSRC_MODERN
+// g_ExpandBuf has 0x100 bytes; the names come from the network
+// (RETAIL_BUGS.md, ReplaceText): the text and the names are cut there.
+#define EXPANDSIZE 0x100
+#define EXPANDCOPY(t) (strncpy(g_ExpandBuf, (t), EXPANDSIZE - 1), g_ExpandBuf[EXPANDSIZE - 1] = 0)
+#else
+#define EXPANDCOPY(t) strcpy(g_ExpandBuf, (t))
+#endif
 static inline char *ExpandNames(char *text, char *a, char *b)
 {
-    strcpy(g_ExpandBuf, text);
+    EXPANDCOPY(text);
     if (a)
         ReplaceText(g_ExpandBuf, "$A", a);
     else
@@ -1190,8 +1198,13 @@ void MsgArty(int from, char *msg)
         MSGTRACE(p);
         // The retail compares the sign-extended id with 0xffff: an id of
         // -1 never gives "no object" (docs/RETAIL_BUGS.md).
+#ifdef DFSRC_MODERN
+        if (id < 0 || id >= 256 + 1200 + 1200)
+            obj = 0;
+#else
         if (id == 0xffff)
             obj = 0;
+#endif
         else
             obj = &g_Objects[id];
         pos.x = x;
@@ -2711,6 +2724,10 @@ int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1
             OBJF(obj, int, 0x110) = RandomB();
         key = OBJF(obj, int, 0x110);
     }
+#ifdef DFSRC_MODERN
+    else
+        key = 0;    // no key (a key is never 0); retail sends the stack
+#endif
     multi = g_Multiplayer ? 0x2b98 : 0x9150;
     p = buf;
     end = buf + size;
@@ -2974,6 +2991,37 @@ void NetSend(int type, int a, int to, void *data, int len)
 // character of p first, and has grow at -8 and count at -4). Tried: an
 // index for the compare loop (worse), the operands of != the other way
 // round (no change).
+#ifdef DFSRC_MODERN
+// The modern build: each key (case-insensitive) replaced by the value, in
+// the text of a buffer of EXPANDSIZE bytes (all callers give g_ExpandBuf).
+// The result is cut at the end of the buffer. Retail moves one byte more
+// than the rest of the text, and has no limit (RETAIL_BUGS.md).
+int ReplaceText(char *text, char *key, char *value)
+{
+    char out[EXPANDSIZE];
+    int klen = strlen(key);
+    int vlen = strlen(value);
+    int count = 0;
+    int o = 0;
+    char *p = text;
+    int i;
+
+    if (!klen)
+        return 0;
+    while (*p && o < EXPANDSIZE - 1) {
+        if (!_strnicmp(p, key, klen)) {
+            count++;
+            for (i = 0; i < vlen && o < EXPANDSIZE - 1; i++)
+                out[o++] = value[i];
+            p += klen;
+        } else
+            out[o++] = *p++;
+    }
+    out[o] = 0;
+    memcpy(text, out, o + 1);
+    return count;
+}
+#else
 int ReplaceText(char *text, char *key, char *value)
 {
     int grow = strlen(value) - strlen(key);
@@ -3010,13 +3058,14 @@ int ReplaceText(char *text, char *key, char *value)
     }
     return count;
 }
+#endif
 
 // 0x423a30: the text with $A and $B replaced (0: an empty text), in a
 // buffer of the client.
 #pragma auto_inline(off)
 char *ExpandAB(char *text, char *a, char *b)
 {
-    strcpy(g_ExpandBuf, text);
+    EXPANDCOPY(text);
     if (a)
         ReplaceText(g_ExpandBuf, "$A", a);
     else

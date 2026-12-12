@@ -1781,6 +1781,10 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
             mode = 0;
         else if (!_stricmp(b->param2, "ARMORY"))
             mode = 2;
+#ifdef DFSRC_MODERN
+        else
+            return;     // retail: mode has no value (RETAIL_BUGS.md)
+#endif
         atoi(b->param1);
         for (i = 0; i < 60; i++) {
             if (g_Loadouts[i].selectable)
@@ -1788,7 +1792,11 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
         }
         return;
     }
+#ifdef DFSRC_MODERN
+    if (slot == -1)     // retail tests n (RETAIL_BUGS.md)
+#else
     if (n == -1)
+#endif
         return;
     if (g_Options.avail[slot] == 1)
         g_Options.avail[slot] = 0;

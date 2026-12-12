@@ -78,7 +78,13 @@ inline unsigned long PtlLook(_PtlEmitter *e, char *p, float *size)
         if (PTLF(p, char, 4) & 0x10) {
             t = PTLF(p, float, 0x30) - (float)age;
             s = (unsigned char *)PTLF(p, PTLPARTDEF *, 0x14)->table0.table + a;
+#ifdef DFSRC_MODERN
+            // t to the next entry (retail interpolates the other way:
+            // RETAIL_BUGS.md)
+            h = h * (s[1] * t + s[0] * (1.0f - t)) * 0.0078125f;
+#else
             h = h * (s[1] * (1.0f - t) + s[0] * t) * 0.0078125f;
+#endif
         }
     }
     *size = h * 0.5f;
