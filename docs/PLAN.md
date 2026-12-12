@@ -86,7 +86,9 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
    (file system and PFF archives, rendering, input, sound, network, game
    logic). Pin each `app` boundary from our `.map` when the link is ours.
 4. `dfbhdmed.exe` (`docs/DFBHDMED.md` has its plan), then `IBrowse.dll`
-   and `IBGL.dll`.
+   and `IBGL.dll`. `IBrowse.dll`: every function is written and the DLL
+   links without unresolved symbols; 499 of 632 functions are identical
+   (`docs/IBROWSE.md` lists the near functions).
 5. The modern build (the features in the project's requirements:
    widescreen, borderless window, unlocked frame rate, raw mouse input,
    XInput, an open-source Bink player, settings beside the executable,
