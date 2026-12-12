@@ -57,7 +57,13 @@ extern int g_9f20f8;                                         // 0x9f20f8 (links.
 extern int g_9f2100;                                         // 0x9f2100 (links.cpp)
 extern int g_9f2108;                                         // 0x9f2108 (links.cpp: not defined yet)
 extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
-extern char g_ChatMacros[10][0x28];                          // 0x9f22d8, the texts of the keys F1..F10 (not defined yet)
+// 0x9f22d8: the texts of the keys F1..F10 (not defined yet). menus.cpp
+// copies the macros of the pilot into it (g_9f22d8, MACROS). Before, this
+// file had a name of its own for it (a stub of zeros): the chat macros
+// were empty in our link.
+struct MACROS;
+extern MACROS g_9f22d8;                                      // 0x9f22d8
+#define g_ChatMacros ((char (*)[0x28])&g_9f22d8)
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern "C" int SaveGame(int slot, int unknown);                         // 0x43c170 (savegame.cpp)
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
