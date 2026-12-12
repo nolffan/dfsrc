@@ -306,9 +306,18 @@ int GImage::DrawFrame(int *rect, GColor color, int frame)
     row = 0;
     // Retail bug: y gets the height of the next row, not of the row that
     // it steps over (see docs/RETAIL_BUGS.md).
+#ifdef DFSRC_MODERN
+    // step over each row that ends at or before the top of the frame, with
+    // the height of that row (retail: the height of the next row, and a
+    // frame at the start of a row stays in the row before)
+    while ((int)tile->height + y <= top) {
+        y += tile->height;
+        tile += m_TilesX;
+#else
     while ((int)tile->height + y < top) {
         tile += m_TilesX;
         y += tile->height;
+#endif
         row++;
         if (row >= m_TilesY)
             break;
@@ -375,9 +384,18 @@ int GImage::DrawScaled(int *rect, GColor color, int frame)
     if (bottom > (int)m_Height)
         return 0xffff0100;
     row = 0;
+#ifdef DFSRC_MODERN
+    // step over each row that ends at or before the top of the frame, with
+    // the height of that row (retail: the height of the next row, and a
+    // frame at the start of a row stays in the row before)
+    while ((int)tile->height + y <= top) {
+        y += tile->height;
+        tile += m_TilesX;
+#else
     while ((int)tile->height + y < top) {
         tile += m_TilesX;
         y += tile->height;
+#endif
         row++;
         if (row >= m_TilesY)
             break;

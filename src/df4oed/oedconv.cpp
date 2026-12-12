@@ -1052,7 +1052,7 @@ void AseToModel(MODEL *m, ASESCENE *s, float scale)
     // The radii of the model.
     m->radius = 0.0f;
     m->radius2d = 0.0f;
-    m->unknown6c = 0;
+    m->height = 0;
     for (i = 0; i < m->nobjects; i++) {
         for (j = 0; j < m->objects[i].nverts; j++) {
             v = m->objects[i].verts[j].pos;

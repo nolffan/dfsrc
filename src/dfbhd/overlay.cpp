@@ -1073,6 +1073,10 @@ int CmdActive(int i)
     if (g_KeyCmdDefs[i].key2 & g_JoyButtons)
         return 1;
     b = g_KeyCmdDefs[i].button;
+#ifdef DFSRC_MODERN
+    if (b < 1)      // no mouse button (RETAIL_BUGS.md)
+        return 0;
+#endif
     return (g_JoyState.bits[(b - 1) >> 5] & (1 << ((b - 1) & 31))) != 0;
 }
 
@@ -1520,12 +1524,23 @@ extern "C" void KeyCommands(int target)
         if (((char *)g_CmdBuf)[i] && !g_KeyDown[i]) {
             for (j = 0; j < 768; j++) {
                 if (g_KeyCmdDefs[j].key == i && (g_KeyCmdDefs[j].flags & 0x800000)) {
+#ifdef DFSRC_MODERN
+                    // the flags of the command j, the time of the key i
+                    // (retail exchanges the indices: RETAIL_BUGS.md)
+                    if (g_KeyDown[0x10] || (g_KeyCmdDefs[j].flags & 0x200))
+                        hi = 0x80000000;
+                    else
+                        hi = 0;
+                    if (!ask)
+                        QueueCommand(g_KeyCmdDefs[j].id | hi, target, ask, g_KeyTime[i], ask);
+#else
                     if (g_KeyDown[0x10] || (g_KeyCmdDefs[i].flags & 0x200))
                         hi = 0x80000000;
                     else
                         hi = 0;
                     if (!ask)
                         QueueCommand(g_KeyCmdDefs[j].id | hi, target, ask, g_KeyTime[j], ask);
+#endif
                     ((char *)g_CmdBuf)[i] = 0;
                     break;
                 }
@@ -1766,7 +1781,11 @@ int ChatFilter(char *text)
         if (!strcmp(text, g_ChatHist[i].text)) {
             now = g_Time7c72c8;
             if (now - g_ChatHist[i].time > 0x500) {
+#ifdef DFSRC_MODERN
+                for (j = i; j < 15; j++)    // 16 entries (RETAIL_BUGS.md)
+#else
                 for (j = i; j < 16; j++)
+#endif
                     g_ChatHist[j] = g_ChatHist[j + 1];
                 g_ChatHist[15].time = now;
                 strcpy(g_ChatHist[15].text, text);
@@ -1775,7 +1794,11 @@ int ChatFilter(char *text)
             return 0;
         }
     }
+#ifdef DFSRC_MODERN
+    for (j = 0; j < 15; j++)
+#else
     for (j = 0; j < 16; j++)
+#endif
         g_ChatHist[j] = g_ChatHist[j + 1];
     g_ChatHist[15].time = g_Time7c72c8;
     strcpy(g_ChatHist[15].text, text);

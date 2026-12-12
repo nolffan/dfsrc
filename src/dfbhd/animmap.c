@@ -888,6 +888,9 @@ int LoadAnimMap(char *name, int magic, ANIMOBJ **out)
                 if (file_ExistsEx(path)) {
                     ok = ParseFile(path, AnimMapLine, magic);
                     map = MapOfObj(g_AnimMaps->cur);
+#ifdef DFSRC_MODERN
+                    if (map)    /* the parse can make no map file */
+#endif
                     strcpy(map->name, path);
                 } else {
                     ok = 0;
@@ -991,7 +994,11 @@ ANIMSEQ *LoadAnimSeq(char *name)
                 }
             }
         } else
+#ifdef DFSRC_MODERN
+            return 0;   /* retail: seq has no value (RETAIL_BUGS.md) */
+#else
             return seq;
+#endif
     }
     if (!path[0])
         return seq;
@@ -1439,6 +1446,11 @@ void FreeAnimObj(void *obj)
     if (g_AnimMaps) {
         a = *(ANIMOBJ **)((char *)obj + 0x27c);
         map = FindAnimMap(a);
+#ifdef DFSRC_MODERN
+        /* no anim object, or one in no map file (RETAIL_BUGS.md) */
+        if (!a || !map)
+            return;
+#endif
         prev = 0;
         for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
             if (o == a)

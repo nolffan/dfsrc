@@ -642,6 +642,14 @@ D3DCOLORVALUE FlickerColorAt(FLICKER *f, unsigned time)
     DWORD lo, hi;
     int r, g, b, dr, dg, db, v;
 
+#ifdef DFSRC_MODERN
+    // the alpha is 1; without a kind, the colour is white: the callers
+    // multiply the light by it (retail sets nothing: RETAIL_BUGS.md)
+    c.a = 1.0f;
+    c.r = 1.0f;
+    c.g = 1.0f;
+    c.b = 1.0f;
+#endif
     if (f->kind & 0xf0) {
         lo = f->lo;
         r = (lo >> 16) & 0xff;

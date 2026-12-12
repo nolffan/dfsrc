@@ -1,0 +1,5 @@
+addr,reason
+0x00434e45,"NOT A FUNCTION: interior block of 0x004348e0: 0x00434e43 is `push 0x9c67` (68 67 9c 00 00), so 0x00434e45 is inside it; the two copies of the address in the file are the CRT locale string ""ENC"" (45 4e 43 00) in .rdata"
+0x00435246,"NOT A FUNCTION: interior block of 0x004348e0: 0x00435243 is `mov eax,dword ptr [0x10fe2ec]` (a1 ec e2 0f 01), so 0x00435246 is inside it; the two copies of the address in the file are the CRT locale string ""FRC"" (46 52 43 00) in .rdata"
+0x00435345,"NOT A FUNCTION: interior block of 0x004348e0: 0x00435343 is `push 0x3ec` (68 ec 03 00 00), so 0x00435345 is inside it; the two copies of the address in the file are the CRT locale string ""ESC"" (45 53 43 00) in .rdata"
+0x0041726f,"NOT A FUNCTION: interior block of 0x00417110: 0x0041726c is `fstp dword ptr [esp+0x20]` (d9 5c 24 20), so 0x0041726f is inside it; the copies of the address in the file are ASCII text (""orA"", 6f 72 41 00), as in the import name ""LoadCursorA"""

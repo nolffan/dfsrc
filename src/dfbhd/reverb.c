@@ -55,8 +55,16 @@ void ff_SetSpring(int x, int y, unsigned int time, int shake);
 /* 0x56bbd0: loads the reverb file. */
 void *reverb_Load(char *name)
 {
+#ifdef DFSRC_MODERN
+    /* retail tests the file with file_Exists, which does not look in the
+     * PFF archives: the retail reverb.def (localres.pff) is never read
+     * (docs/RETAIL_BUGS.md) */
+    if (!file_ExistsEx(name))
+        return 0;
+#else
     if (!file_Exists(name))
         return 0;
+#endif
     g_RevSize = file_RawLoaderEx(name, 0);
     if (g_RevSize == -1)
         return 0;

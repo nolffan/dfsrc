@@ -263,7 +263,11 @@ int GetLodTile(int i, int id, int detail, LODINFO *out)
                 n = s->tiles[k].numlevels;
                 l = n * detail / 16;
                 if (l > n - 1)
+#ifdef DFSRC_MODERN
+                    l = n - 1;  // the last level (RETAIL_BUGS.md)
+#else
                     l = n;
+#endif
                 out->vb = s->vb;
                 out->ib = s->ib;
                 out->base = s->numverts * k;

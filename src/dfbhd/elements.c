@@ -28,7 +28,13 @@ ELEMPRIM *elem_Add(ELEMPRIM *e, int type)
     p = fmem_Alloc(sizeof(ELEMPRIM), 1, 0);
     if (p) {
         *p = *e;
+#ifdef DFSRC_MODERN
+        /* no destroy function: retail gives Print, which prints the name
+         * of the element as a format (RETAIL_BUGS.md) */
+        prim_Add(&g_Elements, p->name, p, type, 0);
+#else
         prim_Add(&g_Elements, p->name, p, type, (void (*)(void *))Print);
+#endif
     }
     return p;
 }

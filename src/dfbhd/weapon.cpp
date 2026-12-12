@@ -1505,7 +1505,11 @@ void PrecacheWeaponSounds(void)
                 PrecacheSoundSet(action->soundset, g_SoundBank);
             // Retail bug: it loads soundset again, not soundsetend.
             if (action->soundsetend)
+#ifdef DFSRC_MODERN
+                PrecacheSoundSet(action->soundsetend, g_SoundBank);
+#else
                 PrecacheSoundSet(action->soundset, g_SoundBank);
+#endif
         }
     }
 }
@@ -1928,10 +1932,25 @@ int ParseWeapon(TOKENS *tokens, int line)
         p[2] = atoi(tokens->token[3]);
         line = atoi(tokens->token[4]);
         p[3] = (int)(line * 11930464.0f);
+#ifdef DFSRC_MODERN
+        // the yaw, the pitch and the roll are the tokens 4, 5 and 6
+        // (retail takes the token 4 three times: RETAIL_BUGS.md). The
+        // file gives some angles as 352 or 359: they are -8 and -1 (an
+        // angle over 180 does not fit in the int of the conversion).
+        line = atoi(tokens->token[5]);
+        if (line > 180)
+            line -= 360;
+        p[4] = (int)(line * 11930464.0f);
+        line = atoi(tokens->token[6]);
+        if (line > 180)
+            line -= 360;
+        p[5] = (int)(line * 11930464.0f);
+#else
         line = atoi(tokens->token[4]);
         p[4] = (int)(line * 11930464.0f);
         line = atoi(tokens->token[4]);
         p[5] = (int)(line * 11930464.0f);
+#endif
         memcpy(&WDF(def, int, 0x7c), &WDF(def, int, 0x64), 0x18);
         return 0;
     }
@@ -1946,10 +1965,25 @@ int ParseWeapon(TOKENS *tokens, int line)
         p[2] = atoi(tokens->token[3]);
         line = atoi(tokens->token[4]);
         p[3] = (int)(line * 11930464.0f);
+#ifdef DFSRC_MODERN
+        // the yaw, the pitch and the roll are the tokens 4, 5 and 6
+        // (retail takes the token 4 three times: RETAIL_BUGS.md). The
+        // file gives some angles as 352 or 359: they are -8 and -1 (an
+        // angle over 180 does not fit in the int of the conversion).
+        line = atoi(tokens->token[5]);
+        if (line > 180)
+            line -= 360;
+        p[4] = (int)(line * 11930464.0f);
+        line = atoi(tokens->token[6]);
+        if (line > 180)
+            line -= 360;
+        p[5] = (int)(line * 11930464.0f);
+#else
         line = atoi(tokens->token[4]);
         p[4] = (int)(line * 11930464.0f);
         line = atoi(tokens->token[4]);
         p[5] = (int)(line * 11930464.0f);
+#endif
         return 0;
     }
     if (!_stricmp(key, "renderfov")) {
@@ -2262,6 +2296,10 @@ void SetupWeaponDefs(void)
                 def->scopepoint = (char)(p - model->points + 1);
             for (j = 0; j < 9; j++) {
                 action = def->actions[j];
+#ifdef DFSRC_MODERN
+                if (!action)    // the test before the store (RETAIL_BUGS.md)
+                    continue;
+#endif
                 action->point = 0;
                 if (action && action->userpoint[0] && (p = FindUserPoint(model, action->userpoint)) != 0)
                     action->point = (char)(p - model->points + 1);
@@ -2271,6 +2309,10 @@ void SetupWeaponDefs(void)
         if (model) {
             for (j = 0; j < 9; j++) {
                 action = def->actions[j];
+#ifdef DFSRC_MODERN
+                if (!action)    // the test before the store (RETAIL_BUGS.md)
+                    continue;
+#endif
                 action->fppoint = 0;
                 if (action && action->userpoint[0] && (p = FindUserPoint(model, action->userpoint)) != 0)
                     action->fppoint = (char)(p - model->points + 1);
@@ -2675,7 +2717,11 @@ int SetAmmo(int n, int cls, OBJECT *obj)
         if (v > g_MaxAmmo[1])
             v = g_MaxAmmo[1];
         // Retail bug: it sets OBJECT+0xe4 to n, not to the clamped v.
+#ifdef DFSRC_MODERN
+        OBJMANA(obj) = v;
+#else
         OBJMANA(obj) = n;
+#endif
         return v;
     }
     if (obj->def->flags & 0x20)

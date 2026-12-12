@@ -305,10 +305,12 @@ typedef struct MODEL {
     DWORD attributes;           // +0x24
     char renderfunc[32];        // +0x28, render_function
     float threshold;            // +0x48
-    char unknown4c[0x64 - 0x4c];
+    float xmin, xmax;           // +0x4c, the box of the vertices (exp3di.cpp)
+    float ymin, ymax;           // +0x54
+    float zmin, zmax;           // +0x5c
     float radius;               // +0x64, of the vertices
     float radius2d;             // +0x68, in x and y
-    int unknown6c;
+    float height;               // +0x6c, zmax - zmin
     int nmats;                  // +0x70, num_materials
     MATERIAL mats[1000];        // +0x74
     int nobjects;               // +0x1e1794

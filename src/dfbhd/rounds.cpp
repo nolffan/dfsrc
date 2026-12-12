@@ -485,6 +485,10 @@ int FireCone(PLACE *place, OBJECT *owner, int type, short id)
         r->def = 0;
         r->model = 0;
     }
+#ifdef DFSRC_MODERN
+    if (!owner)     // the test of the shooter (RETAIL_BUGS.md)
+        return g_RoundIndex;
+#endif
     if (ammo->unknown00 & 4)
         owner->flags |= 0x800;
     if (ammo->unknown00 & 8)

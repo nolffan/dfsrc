@@ -968,6 +968,11 @@ int _ParticleManager::ResolveTable(PTLTABLEREF *r)
 {
     _PtlTableDef *t;
 
+#ifdef DFSRC_MODERN
+    // the test of r before the store (RETAIL_BUGS.md)
+    if (!r)
+        return 0;
+#endif
     r->table = 0;
     if (r && r->name[0]) {
         t = FindTable(r->name, r->unknown40);
@@ -2105,7 +2110,11 @@ int _PtlParticleDef::Save(void *file)
     if (PDF(this, char, 0xe34)) {
         // Retail bug: the flags of scale_func (+0xee4), not those of this
         // table (+0xe74). See docs/RETAIL_BUGS.md.
+#ifdef DFSRC_MODERN
+        TableFlagText(buf, PDF(this, int, 0xe74));
+#else
         TableFlagText(buf, PDF(this, int, 0xee4));
+#endif
         fprintf(f, "\temit_rate_func\t= %s%s;\n", (char *)this + 0xe34, buf);
     }
     fprintf(f, "\temit_delay\t= %5.3f;\n", PDF(this, float, 0xe7c));
@@ -2202,27 +2211,47 @@ int _PtlParticleDef::Save(void *file)
         fprintf(f, "scale_adj\t= %5.3f;\n", GFX(float, 0x14c));
         // Retail bug: the five tests read the names of the tables of the
         // definition, not those of the part. See docs/RETAIL_BUGS.md.
+#ifdef DFSRC_MODERN
+        if (GFX(char, 0x150)) {   // the table of the part
+#else
         if (PDF(this, char, 0xea4)) {
+#endif
             fprintf(f, pre);
             TableFlagText(buf, GFX(int, 0x190));
             fprintf(f, "scale_func\t= %s%s;\n", &GFX(char, 0x150), buf);
         }
+#ifdef DFSRC_MODERN
+        if (GFX(char, 0x19c)) {   // the table of the part
+#else
         if (PDF(this, char, 0xcf0)) {
+#endif
             fprintf(f, pre);
             TableFlagText(buf, GFX(int, 0x1dc));
             fprintf(f, "alpha_func\t= %s%s;\n", &GFX(char, 0x19c), buf);
         }
+#ifdef DFSRC_MODERN
+        if (GFX(char, 0x1e4)) {   // the table of the part
+#else
         if (PDF(this, char, 0xd38)) {
+#endif
             fprintf(f, pre);
             TableFlagText(buf, GFX(int, 0x224));
             fprintf(f, "red_func\t= %s%s;\n", &GFX(char, 0x1e4), buf);
         }
+#ifdef DFSRC_MODERN
+        if (GFX(char, 0x22c)) {   // the table of the part
+#else
         if (PDF(this, char, 0xd80)) {
+#endif
             fprintf(f, pre);
             TableFlagText(buf, GFX(int, 0x26c));
             fprintf(f, "green_func\t= %s%s;\n", &GFX(char, 0x22c), buf);
         }
+#ifdef DFSRC_MODERN
+        if (GFX(char, 0x274)) {   // the table of the part
+#else
         if (PDF(this, char, 0xdc8)) {
+#endif
             fprintf(f, pre);
             TableFlagText(buf, GFX(int, 0x2b4));
             fprintf(f, "blue_func\t= %s%s;\n", &GFX(char, 0x274), buf);
@@ -3278,8 +3307,14 @@ int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int
                     c.b = c.b * ((unsigned char *)part->table4.table)[i] >> 8;
                 if (PDF(sp, char, 4) & 0x10) {
                     t = PDF(sp, float, 0x30) - (float)age;
+#ifdef DFSRC_MODERN
+                    // t to the next entry (RETAIL_BUGS.md)
+                    size = size * (((unsigned char *)part->table0.table)[i + 1] * t
+                                 + ((unsigned char *)part->table0.table)[i] * (1.0f - t)) * 0.0078125f;
+#else
                     size = size * (((unsigned char *)part->table0.table)[i + 1] * (1.0f - t)
                                  + ((unsigned char *)part->table0.table)[i] * t) * 0.0078125f;
+#endif
                 }
             }
             light = PDF(this, PTLCOLOR, 0xc8);

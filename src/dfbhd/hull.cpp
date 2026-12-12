@@ -409,7 +409,11 @@ void HullUpdate(HULL *h)
     h->place.pos.y = h->matrix.m[7];
     pos = &h->place.pos;
     RotateMatrix(&h->matrix, h->spin[0], h->spin[1], h->spin[2]);
+#ifdef DFSRC_MODERN
+    ground = GroundHeight(h->matrix.m[3], h->matrix.m[7]) + 0x666;  // (x, y) (RETAIL_BUGS.md)
+#else
     ground = GroundHeight(h->matrix.m[3], h->matrix.m[3]) + 0x666;
+#endif
     if (h->place.pos.z < g_Sky.water) {
         if (h->place.pos.z - h->vel.z > g_Sky.water && h->waterEffect)
             SpawnEffect(0, 0, pos, h->waterEffect);

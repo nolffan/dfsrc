@@ -706,7 +706,11 @@ void ServerShutdown(void)
     EndSession();
     if (g_LogOn && (f = fopen("_svrlog.txt", "a")) != 0) {
         for (i = 0; i < g_LogCount; i++) {
+#ifdef DFSRC_MODERN
+            fputs(g_LogLines[i], f);    // retail: the line is the format (RETAIL_BUGS.md)
+#else
             fprintf(f, g_LogLines[i]);
+#endif
             GetLocalTime(&st);
             fprintf(f, " - %i/%i/%i, %i:%02i:%02i\n", st.wMonth, st.wDay, st.wYear, st.wHour,
                     st.wMinute, st.wSecond);

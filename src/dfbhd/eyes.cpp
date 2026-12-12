@@ -189,6 +189,16 @@ int g_Gesture;                                               // 0xb79e20
 // `__forceinline`) is not inlined here (too large: 24 bytes and a call);
 // the locals in a block after the test and `return (int)t;` change
 // nothing. A new declaration before the function changes its registers.
+#ifdef DFSRC_MODERN
+// The modern build: the indexes are tested against the count and the size
+// of each array, and the names are copied (with their size), not given to
+// sprintf as the format (RETAIL_BUGS.md).
+#define GRM_BAD(i, b) ((i) < 0 || (i) >= (b).unknown08 || (i) >= (b).unknown04 || !(b).data)
+#define GRM_NAME(d, s) (strncpy((d), (s), sizeof(d) - 1), (d)[sizeof(d) - 1] = 0)
+#else
+#define GRM_BAD(i, b) ((i) > (b).unknown08)
+#define GRM_NAME(d, s) sprintf((d), (s))
+#endif
 int GRMMESH::ParseLine(TOKENS *t, int line)
 {
     int i;
@@ -217,12 +227,12 @@ int GRMMESH::ParseLine(TOKENS *t, int line)
     }
     if (!_stricmp(t->token[0], "vertex")) {
         i = atoi(t->token[1]);
-        if (i > buf[0].unknown08)
+        if (GRM_BAD(i, buf[0]))
             return 0;
         ((GRMFACE *)buf[0].data)[i].u = (float)atof(t->token[2]);
         ((GRMFACE *)buf[0].data)[i].v = (float)atof(t->token[3]);
         ((GRMFACE *)buf[0].data)[i].unknown08 = 0;
-        sprintf(((GRMFACE *)buf[0].data)[i].name, t->token[4]);
+        GRM_NAME(((GRMFACE *)buf[0].data)[i].name, t->token[4]);
         return 0;
     }
     if (!_stricmp(t->token[0], "triangles")) {
@@ -233,7 +243,7 @@ int GRMMESH::ParseLine(TOKENS *t, int line)
     }
     if (!_stricmp(t->token[0], "tri")) {
         i = atoi(t->token[1]);
-        if (i > buf[1].unknown08)
+        if (GRM_BAD(i, buf[1]))
             return 0;
         ((int *)buf[1].data)[i * 3 + 0] = atoi(t->token[2]);
         ((int *)buf[1].data)[i * 3 + 1] = atoi(t->token[3]);
@@ -248,23 +258,45 @@ int GRMMESH::ParseLine(TOKENS *t, int line)
     }
     if (!_stricmp(t->token[0], "gesture")) {
         i = atoi(t->token[1]);
-        sprintf(((GRMPART *)buf[2].data)[i].name, t->token[2]);
+#ifdef DFSRC_MODERN
+        if (GRM_BAD(i, buf[2]))
+            return 0;
+#endif
+        GRM_NAME(((GRMPART *)buf[2].data)[i].name, t->token[2]);
         g_Gesture = i;
         return 0;
     }
     if (!_stricmp(t->token[0], "parameters")) {
+#ifdef DFSRC_MODERN
+        if (GRM_BAD(g_Gesture, buf[2]))
+            return 0;
+        i = atoi(t->token[1]);
+        ((GRMPART *)buf[2].data)[g_Gesture].numentries = i < 0 ? 0 : i > 32 ? 32 : i;
+#else
         ((GRMPART *)buf[2].data)[g_Gesture].numentries = atoi(t->token[1]);
+#endif
         return 0;
     }
     if (!_stricmp(t->token[0], "parm")) {
+#ifdef DFSRC_MODERN
+        GRMPART *p;
+
+        if (GRM_BAD(g_Gesture, buf[2]))
+            return 0;
+        p = &((GRMPART *)buf[2].data)[g_Gesture];
+        i = atoi(t->token[1]);
+        if (i < 0 || i >= p->numentries || i >= 32)
+            return 0;
+#else
         GRMPART *p = &((GRMPART *)buf[2].data)[g_Gesture];
 
         i = atoi(t->token[1]);
         if (i > p->numentries)
             return 0;
+#endif
         p->entries[i].u = (float)atof(t->token[2]);
         p->entries[i].v = (float)atof(t->token[3]);
-        sprintf(p->entries[i].name, t->token[4]);
+        GRM_NAME(p->entries[i].name, t->token[4]);
         return 0;
     }
     if (!_stricmp(t->token[0], "eyes"))

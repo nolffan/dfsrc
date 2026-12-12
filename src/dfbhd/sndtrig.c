@@ -528,7 +528,11 @@ int PrecacheSoundSet(SNDSET *set, SNDBANK *bank)
         l = *layer;
         if (l->count) {
             for (j = 0; j < l->count; j++) {
+#ifdef DFSRC_MODERN
+                e = l->members[j]->entry;   /* each member (RETAIL_BUGS.md) */
+#else
                 e = l->members[l->current]->entry;
+#endif
                 if (e && !e->loaded) {
                     if (bank->loader)
                         bank->loader(e, bank, 0);

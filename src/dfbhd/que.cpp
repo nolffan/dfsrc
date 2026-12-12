@@ -49,6 +49,9 @@ void que_Free(QUE *q)
         q->tail = 0;
         q->lock = 0;
     }
+#ifdef DFSRC_MODERN
+    q->lock = 0;    // also for a queue without entries (RETAIL_BUGS.md)
+#endif
 }
 
 // 0x5c19e0: adds a copy of data. With limit 1, a queue of 0x800 or more

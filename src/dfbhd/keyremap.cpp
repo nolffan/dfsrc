@@ -551,7 +551,11 @@ void Unknown4e39e0(int pos, char *name)
                     b->state = 0;
                 // RETAIL BUG: the selection of the line that the button
                 // showed before, not of the new line.
+#ifdef DFSRC_MODERN
+                if (l->sel[1])
+#else
                 if (g_RemapLines[b->unknown2ec].sel[1])
+#endif
                     b->state = 2;
             }
             b->unknown2ec = pos + i;
@@ -1997,7 +2001,11 @@ int CB_Resolution(BUTTONPRIM *b, int state)
             if (res >= 11)
                 res = 0;
             else if (res < 0)
+#ifdef DFSRC_MODERN
+                res = 10;       // the last of the 11 entries (RETAIL_BUGS.md)
+#else
                 res = 11;
+#endif
             if (res == old)
                 break;
             if (g_ResAvail[res]) {

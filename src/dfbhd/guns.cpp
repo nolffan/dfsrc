@@ -1220,7 +1220,12 @@ done:
                                 AIFIELD(int, 0xdc)--;
                             ShotEffects(&pl, obj, WANTAMMO);
                             AIFIELD(int, 0xd4) &= 0xffff;
+#ifdef DFSRC_MODERN
+                        // the rate of the secondary weapon (RETAIL_BUGS.md)
+                        } else if (d >= (unsigned int)pa->weap[1].rate - ((unsigned int)pa->weap[1].rate >> 2))
+#else
                         } else if (d >= (unsigned int)pa->weap[0].rate - ((unsigned int)pa->weap[0].rate >> 2))
+#endif
                             goto clear;
                     }
                     break;

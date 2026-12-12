@@ -465,7 +465,11 @@ void AddPowerup(POWERUPDEF *def)
     POWERUPDEF *p;
     ACTION *a;
 
+#ifdef DFSRC_MODERN
+    if (g_PowerupCount < g_NumPowerups) {
+#else
     if (g_PowerupCount <= g_NumPowerups) {
+#endif
         p = &g_Powerups[g_PowerupCount++];
         if (!def->pickup) {
             a = FindAction("powerup_pickup");

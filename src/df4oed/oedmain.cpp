@@ -14,7 +14,7 @@
 
 extern HACCEL g_hAccel;                         // 0x10fe31c
 extern char g_ExeDir[];                         // 0x10ff040
-extern char g_TexturePath[];                    // 0x10fed2c
+char g_EdTexturePath[256];                      // 0x10fed2c, the path of the textures of the editor
 extern char g_IniFile[];                        // 0x10fef38
 extern int g_HardwareDevice;                    // 0x10fe7e8
 extern char g_FuncsName[];                      // 0x10fe090
@@ -388,11 +388,11 @@ void LoadSettings(void)
     key = OpenSettingsKey();
     if (key) {
         RegGetValue(key, "ExportPath", g_ExportDir);
-        RegGetValue(key, "TexturePath", g_TexturePath);
+        RegGetValue(key, "TexturePath", g_EdTexturePath);
         RegGetValue(key, "RenderCubeMap", g_CubeMap);
     }
     RegCloseSettings(key);
-    SetTexturePath(g_TexturePath);
+    SetTexturePath(g_EdTexturePath);
     UpdateMenus();
 }
 
@@ -432,7 +432,7 @@ void SaveSettings(void)
     if (key) {
         RegSetInt(key, "MyValue", 45);
         RegSetString(key, "ExportPath", g_ExportDir);
-        RegSetString(key, "TexturePath", g_TexturePath);
+        RegSetString(key, "TexturePath", g_EdTexturePath);
         RegSetString(key, "RenderCubeMap", g_CubeMap);
     }
     RegCloseSettings(key);
@@ -531,8 +531,21 @@ extern int g_RenderValuesRedo;                  // 0x4bf05c (oedmatdlg.cpp)
 extern HWND g_hItemInfo;                        // 0x10fe2f4 (oedstart.cpp)
 extern HWND g_hCenterInfo;                      // 0x10fe2f8 (oedstart.cpp)
 extern HWND g_hDeviceCombo;                     // 0x10fe3b0 (oedstart.cpp)
+extern int g_Indent;                            // 0x10fe320 (oedinfo.cpp)
+extern int g_LineHeight;                        // 0x10fe324 (oedinfo.cpp)
+HWND g_hViewBtn[4];                      // 0x10fe328: XY, XZ, YZ, 3D
+HWND g_hLayerBox;                        // 0x10fe338: "Layer By:"
+HWND g_hLayerBtn[3];                     // 0x10fe33c: Objects, Materials, Bounding Obj
+HWND g_hGridBox;                         // 0x10fe34c: "Grid:"
 HWND g_hGridText;                        // 0x10fe350, the size of the grid
-HWND g_hRenderCtrls;                     // 0x10fe3ac, the controls of the rendering
+HWND g_hGridDown;                        // 0x10fe354: "-"
+HWND g_hGridUp;                          // 0x10fe358: "+"
+HWND g_hShowBox;                         // 0x10fe360: "Show:"
+HWND g_hShowBtn[9];                      // 0x10fe364: Polys .. Text
+HWND g_hRenderBtn[3];                    // 0x10fe38c: Wire, Render, Render All
+HWND g_hLodBtn[4];                       // 0x10fe398: H, M, L, T
+HWND g_hUnitBtn;                         // 0x10fe3a8: "1unit = 1m"
+HWND g_hRenderCtrls;                     // 0x10fe3ac: "Update Textures"
 int g_Render14d57b4;                     // 0x14d57b4
 int g_Render14d57b8;                     // 0x14d57b8
 int g_14d580c;                           // 0x14d580c
@@ -540,13 +553,11 @@ int g_LightVec[3];                       // 0x14d57dc, the direction of the ligh
 int g_LightYaw;                          // 0x14d57e8
 int g_LightPitch;                        // 0x14d57ec
 int g_LightRoll;                         // 0x14d57f0
-void CreateFrameControls(HWND hwnd);            // 0x432600
-void OpenRecent(int n);                         // 0x434710
-void ImportPcxDlg(HWND hwnd);                   // 0x411530
-void ExportPcxDlg(HWND hwnd);                   // 0x4111c0
-void GsysSet417500(int n);                      // 0x417500 (gsys.cpp)
-void Gsys4170d0(void);                          // 0x4170d0 (gsys.cpp)
-void SetGSysFlags(int flags);                   // 0x417080 (gsys.cpp)
+void ImportPcxDlg(HWND hwnd);                   // 0x411530 (oedfile.cpp)
+BOOL ExportPcxDlg(HWND hwnd);                   // 0x4111c0 (oedfile.cpp)
+void SetUnknown4b819c(int v);                   // 0x417500 (texcache.cpp)
+void ToggleGSysGray(void);                      // 0x4170d0 (gsys.cpp)
+extern "C" void SetGSysFlags(int flags);        // 0x417080 (gsys.cpp)
 BOOL RenderTemp(int mode);                      // 0x412660 (oedrender.cpp)
 BOOL RenderOpen3di(HWND hwnd);                  // 0x412830 (oedrender.cpp)
 void RenderStop(void);                          // 0x412880 (oedrender.cpp)
@@ -593,11 +604,173 @@ BOOL CALLBACK PartAnimDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     SetTitle(g_Models[g_CurModel].name); \
     return 0
 
-// 0x4348e0: the retail code keeps the floats in memory (/Op).
+// 0x434710: opens a file of the list of the recent files.
+void OpenRecent(int n)
+{
+    char title[256];
+    char dir[256];
+    char *p;
+
+    if (g_Recent[n].name[0]) {
+        p = g_Recent[n].name;
+        while (strstr(p, "\\"))
+            p = strstr(p, "\\") + 1;
+        strcpy(title, p);
+        strcpy(dir, g_Recent[n].name);
+        dir[p - g_Recent[n].name] = 0;
+        SetCurrentDirectory(dir);
+        if (g_Recent[n].type == 1) {
+            Load3da(g_hFrameWnd, g_Recent[n].name, title, &g_Models[g_CurModel]);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+        } else if (g_Recent[n].type == 2) {
+            LoadH3da(g_hFrameWnd, g_Recent[n].name, title);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+        } else if (g_Recent[n].type == 3) {
+            LoadAse(g_hFrameWnd, g_Recent[n].name, title, &g_Models[g_CurModel]);
+            SetTitle(g_Models[g_CurModel].name);
+            InvalidateRect(g_hViewWnd, NULL, TRUE);
+            InvalidateRect(g_hItemInfo, NULL, TRUE);
+            UpdateMenus();
+        }
+    }
+    SetCursor(LoadCursor(NULL, IDC_ARROW));
+}
+
+// 0x432600: the controls of the frame (WM_CREATE).
+#define FRAMEBTN(text, style, x, y, w, h, id) \
+    CreateWindowEx(0, "button", text, style, x, y, w, h, hwnd, (HMENU)(id), g_hInstance, NULL)
+#define SETFONT(h) SendMessage(h, WM_SETFONT, (WPARAM)GetStockObject(ANSI_VAR_FONT), 0)
+void CreateFrameControls(HWND hwnd)
+{
+    HDC dc;
+    TEXTMETRIC tm;
+    int cw, lh, y, h, x;
+
+    dc = GetDC(hwnd);
+    SelectObject(dc, GetStockObject(SYSTEM_FIXED_FONT));
+    GetTextMetrics(dc, &tm);
+    g_Indent = cw = tm.tmAveCharWidth;
+    g_LineHeight = lh = tm.tmExternalLeading + tm.tmHeight;
+    ReleaseDC(hwnd, dc);
+
+    y = lh / 2;
+    h = lh * 7 / 4;
+    x = cw;
+    g_hViewBtn[0] = FRAMEBTN("XY", 0x50021009, x, y, cw * 3, h, 1001);
+    g_hViewBtn[1] = FRAMEBTN("XZ", 0x50001009, x + cw * 3, y, cw * 3, h, 1002);
+    g_hViewBtn[2] = FRAMEBTN("YZ", 0x50001009, x + cw * 6, y, cw * 3, h, 1003);
+    g_hViewBtn[3] = FRAMEBTN("3D", 0x50001009, x + cw * 9, y, cw * 3, h, 1004);
+    SETFONT(g_hViewBtn[0]);
+    SETFONT(g_hViewBtn[1]);
+    SETFONT(g_hViewBtn[2]);
+    SETFONT(g_hViewBtn[3]);
+    g_ViewMode = 0;
+    CheckRadioButton(hwnd, 1001, 1004, 1001);
+
+    x = cw * 15;
+    g_hLodBtn[0] = FRAMEBTN("H", 0x50021009, x, y, cw * 3, h, 1034);
+    g_hLodBtn[1] = FRAMEBTN("M", 0x50001009, x + cw * 3, y, cw * 3, h, 1035);
+    g_hLodBtn[2] = FRAMEBTN("L", 0x50001009, x + cw * 6, y, cw * 3, h, 1036);
+    g_hLodBtn[3] = FRAMEBTN("T", 0x50001009, x + cw * 9, y, cw * 3, h, 1037);
+    SETFONT(g_hLodBtn[0]);
+    SETFONT(g_hLodBtn[1]);
+    SETFONT(g_hLodBtn[2]);
+    SETFONT(g_hLodBtn[3]);
+    g_CurModel = 0;
+    CheckRadioButton(hwnd, 1034, 1037, 1034);
+
+    x = cw * 45;
+    g_hRenderBtn[0] = FRAMEBTN("Wire", 0x50021009, x, y, cw * 8, h, 1040);
+    g_hRenderBtn[1] = FRAMEBTN("Render", 0x50001009, x + cw * 8, y, cw * 8, h, 1041);
+    g_hRenderBtn[2] = FRAMEBTN("Render All", 0x50001009, x + cw * 16, y, cw * 9, h, 1042);
+    g_RenderMode = 0;
+    SETFONT(g_hRenderBtn[0]);
+    SETFONT(g_hRenderBtn[1]);
+    SETFONT(g_hRenderBtn[2]);
+    CheckRadioButton(hwnd, 1040, 1042, 1040);
+
+    g_hUnitBtn = FRAMEBTN("1unit = 1m", 0x50000002, x + cw * 28, y, cw * 12, h, 1046);
+    SETFONT(g_hUnitBtn);
+    g_Scale = 0.3084f;
+    g_hRenderCtrls = FRAMEBTN("Update Textures", 0x50020000, x + cw * 66, y, cw * 14, h, 1047);
+    SETFONT(g_hRenderCtrls);
+    ShowWindow(g_hRenderCtrls, SW_HIDE);
+
+    g_hDeviceCombo = CreateWindowEx(0, "combobox", "Compatibility Mode", 0x50020003,
+                                    x + cw * 40, y, cw * 24, lh * 70 / 4, hwnd, (HMENU)1500,
+                                    g_hInstance, NULL);
+    SETFONT(g_hDeviceCombo);
+    ShowWindow(g_hDeviceCombo, SW_SHOW);
+
+    g_hLayerBox = FRAMEBTN("Layer By:", 0x50020007, cw, y + lh * 2, cw * 19, lh * 9 / 2, 1005);
+    g_hLayerBtn[0] = FRAMEBTN("Objects", 0x50000009, cw * 2, y + lh * 2 + lh, cw * 16, lh, 1006);
+    g_hLayerBtn[1] = FRAMEBTN("Materials", 0x50000009, cw * 2, y + lh * 2 + lh * 2, cw * 16, lh, 1007);
+    g_hLayerBtn[2] = FRAMEBTN("Bounding Obj", 0x50000009, cw * 2, y + lh * 2 + lh * 3, cw * 16, lh, 1008);
+    SETFONT(g_hLayerBox);
+    SETFONT(g_hLayerBtn[0]);
+    SETFONT(g_hLayerBtn[1]);
+    SETFONT(g_hLayerBtn[2]);
+    g_LayerMode = 0;
+    CheckRadioButton(hwnd, 1006, 1008, 1006);
+
+    x = y + lh * 7 - lh / 4;
+    g_hGridBox = FRAMEBTN("Grid:", 0x50020007, cw, x, cw * 19, lh * 3, 1011);
+    x += lh / 4 + lh;
+    g_hGridText = CreateWindowEx(0, "Static", "1", 0x50000000, cw * 2, x, cw * 4, lh,
+                                 hwnd, (HMENU)1012, g_hInstance, NULL);
+    g_hGridDown = FRAMEBTN("-", 0x50000000, cw * 6, x, cw * 3, lh, 1013);
+    g_hGridUp = FRAMEBTN("+", 0x50000000, cw * 9, x, cw * 3, lh, 1014);
+    g_GridSize = 1;
+    g_14d580c = 1;
+    SETFONT(g_hGridBox);
+    SETFONT(g_hGridText);
+    SETFONT(g_hGridDown);
+    SETFONT(g_hGridUp);
+
+    // Retail gives the box its top as its height.
+    y += lh * 10;
+    g_hShowBox = FRAMEBTN("Show:", 0x50020007, cw, y, cw * 19, y, 1016);
+    g_hShowBtn[0] = FRAMEBTN("Polys", 0x50000003, cw * 2, y + lh, cw * 12, lh, 1017);
+    g_hShowBtn[1] = FRAMEBTN("Faces", 0x50000003, cw * 2, y + lh * 2, cw * 12, lh, 1018);
+    g_hShowBtn[2] = FRAMEBTN("Only Smooth", 0x50000003, cw * 2, y + lh * 3, cw * 14, lh, 1045);
+    g_hShowBtn[3] = FRAMEBTN("Center pts", 0x50000003, cw * 2, y + lh * 4, cw * 15, lh, 1019);
+    g_hShowBtn[4] = FRAMEBTN("Attach pts", 0x50000003, cw * 2, y + lh * 5, cw * 15, lh, 1020);
+    g_hShowBtn[5] = FRAMEBTN("Bounding", 0x50000003, cw * 2, y + lh * 6, cw * 15, lh, 1021);
+    g_hShowBtn[6] = FRAMEBTN("Lights", 0x50000003, cw * 2, y + lh * 7, cw * 12, lh, 1022);
+    g_hShowBtn[7] = FRAMEBTN("UserPoints", 0x50000003, cw * 2, y + lh * 8, cw * 12, lh, 1023);
+    g_hShowBtn[8] = FRAMEBTN("Text", 0x50000003, cw * 2, y + lh * 9, cw * 12, lh, 1024);
+    SETFONT(g_hShowBox);
+    SETFONT(g_hShowBtn[0]);
+    SETFONT(g_hShowBtn[1]);
+    SETFONT(g_hShowBtn[2]);
+    SETFONT(g_hShowBtn[3]);
+    SETFONT(g_hShowBtn[4]);
+    SETFONT(g_hShowBtn[5]);
+    SETFONT(g_hShowBtn[6]);
+    SETFONT(g_hShowBtn[7]);
+    SETFONT(g_hShowBtn[8]);
+    g_ViewFlags = 0x5b00;
+    CheckDlgButton(hwnd, 1017, BST_CHECKED);
+    CheckDlgButton(hwnd, 1018, BST_CHECKED);
+    CheckDlgButton(hwnd, 1019, BST_CHECKED);
+    CheckDlgButton(hwnd, 1020, BST_CHECKED);
+    CheckDlgButton(hwnd, 1022, BST_CHECKED);
+}
+#undef FRAMEBTN
+#undef SETFONT
+
+// 0x4348e0: the retail code keeps the floats in memory (/Op) and aligns
+// its frame to 8 bytes (here: text is aligned to 8).
 #pragma optimize("p", on)
 LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    char text[100];
+    __declspec(align(8)) char text[100];
     PAINTSTRUCT ps;
     double grid;
     float step;
@@ -1103,10 +1276,10 @@ LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 40074:
             VIEWFLAG(0x10000, 16, 0x400);
         case 40075:
-            GsysSet417500(1);
+            SetUnknown4b819c(1);
             return 0;
         case 40076:
-            GsysSet417500(2);
+            SetUnknown4b819c(2);
             return 0;
         case 40077:
             OpenDestroyDlg();
@@ -1121,7 +1294,7 @@ LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             OpenPresetsDlg();
             return 0;
         case 40081:
-            GsysSet417500(3);
+            SetUnknown4b819c(3);
             return 0;
         case ID_DEVICE_DX6:
             SetGSysFlags(7);
@@ -1168,7 +1341,7 @@ LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             UpdateMenus();
             return 0;
         case 40088:
-            Gsys4170d0();
+            ToggleGSysGray();
             return 0;
         }
         break;

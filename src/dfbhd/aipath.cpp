@@ -356,7 +356,13 @@ static int CoverCost(unsigned short node, unsigned short rec, int cost, VECTOR *
     n = &g_AINodes.data[node];
     if (n->users > 3)
         g = (n->users - 3) * g;
+#ifdef DFSRC_MODERN
+    // the node of the record (retail takes the node of index rec, which
+    // can be after the end of the nodes: RETAIL_BUGS.md)
+    from = &g_AINodes.data[g_Search.records.data[rec].node];
+#else
     from = &g_AINodes.data[rec];
+#endif
     a.x = threat->x - from->x;
     a.y = threat->y - from->y;
     a.z = threat->z - from->z;
@@ -471,6 +477,9 @@ void AddLinkCost(unsigned short a, unsigned short b, int cost)
             c->data = p;
             c->data[i].cost = 0;
         }
+#ifdef DFSRC_MODERN
+        c->data[i].cost = 0;    // also when the bucket does not grow
+#endif
         c->count++;
     }
     c->data[i].a = a;

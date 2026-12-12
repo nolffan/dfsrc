@@ -839,6 +839,9 @@ int AddIdKey(IDTABLE *t, int id, int key)
         k->key = key;
         k->count = 0;
         k->prev = 0;
+#ifdef DFSRC_MODERN
+        k->next = e->head;  // link the old head (RETAIL_BUGS.md)
+#endif
         e->head = k;
         if (k->next)
             k->next->prev = k;
@@ -1135,7 +1138,11 @@ void ReleaseFileReq(FILEREQ **pr, int del)
         return;
     }
     (*pr)->owner = l;
+#ifdef DFSRC_MODERN
+    (*pr)->prev = l->done.tail;     // retail: the pending tail (RETAIL_BUGS.md)
+#else
     (*pr)->prev = l->pending.tail;
+#endif
     (*pr)->next = 0;
     if ((*pr)->prev)
         (*pr)->prev->next = *pr;

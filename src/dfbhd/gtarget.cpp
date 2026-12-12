@@ -315,6 +315,9 @@ GTarget *GTarget_New(int width, int height)
     GTarget *t;
 
     t = new GTarget(width, height, 1);
+#ifdef DFSRC_MODERN
+    if (t)      // retail calls Create on NULL (RETAIL_BUGS.md)
+#endif
     t->Create();
     return t;
 }
@@ -325,6 +328,9 @@ GTarget *GTarget_NewDepth(int width, int height, int depth)
     GTarget *t;
 
     t = new GTarget(width, height, depth);
+#ifdef DFSRC_MODERN
+    if (t)      // retail calls Create on NULL (RETAIL_BUGS.md)
+#endif
     t->Create();
     return t;
 }

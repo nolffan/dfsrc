@@ -370,6 +370,18 @@ found:
 // count and the size of the records.
 #define SEC_OFS(h, o) FIELD(h, o, int)
 #define SEC_LEN(h, o) (FIELD(h, (o) + 4, int) * FIELD(h, (o) + 8, int))
+#ifdef DFSRC_MODERN
+// The sizes of the sections come from the file. Retail reads them into
+// its buffers without a test; the modern build stops the load when a size
+// is larger than the buffer (RETAIL_BUGS.md).
+#define SAVEFITS(m, cap) if ((DWORD)(m) > (DWORD)(cap)) goto done;
+#define TRIGHALF(n) (n)
+#define SAVEFITS0(m, cap) if ((DWORD)(m) > (DWORD)(cap)) return 0;
+#else
+#define SAVEFITS(m, cap)
+#define TRIGHALF(n) ((n) / 2)   // retail writes the first half of 3 blocks
+#define SAVEFITS0(m, cap)
+#endif
 
 // 0x46e4a0: the load of the saved game name: its header (the size first,
 // the magic "701B" at +4, the version of the game at +0x38, the state of
@@ -426,6 +438,7 @@ int ReadSaveGame(char *name)
     if (n != 4)
         goto done;
     SetFilePointer(f, 0, 0, FILE_BEGIN);
+    SAVEFITS(size, sizeof(header))
     ReadFile(f, header, size, &n, 0);
     if (n != size)
         goto done;
@@ -456,11 +469,13 @@ int ReadSaveGame(char *name)
         goto done;
     m = SEC_LEN(header, 0x238);
     SetFilePointer(f, SEC_OFS(header, 0x238), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(g_PathNodeBits))
     ReadFile(f, g_PathNodeBits, m, (DWORD *)&disk, 0);
     if ((DWORD)disk != m)
         goto done;
     m = SEC_LEN(header, 0x248);
     SetFilePointer(f, SEC_OFS(header, 0x248), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(g_PathScriptBits))
     ReadFile(f, g_PathScriptBits, m, (DWORD *)&disk, 0);
     if ((DWORD)disk != m)
         goto done;
@@ -470,6 +485,7 @@ int ReadSaveGame(char *name)
     SetFilePointer(f, SEC_OFS(header, 0x208), 0, FILE_BEGIN);
     for (disk = FIELD(header, 0x20c, int); disk; disk--) {
         memcpy(trig, p, sizeof(trig));
+        SAVEFITS(FIELD(header, 0x210, int), sizeof(trig))
         ReadFile(f, p, FIELD(header, 0x210, int), &n, 0);
         if (n != FIELD(header, 0x210, DWORD))
             goto done;
@@ -490,6 +506,7 @@ int ReadSaveGame(char *name)
         goto done;
     SetFilePointer(f, SEC_OFS(header, 0x258), 0, FILE_BEGIN);
     m = SEC_LEN(header, 0x258);
+    SAVEFITS(m, sizeof(doors))
     ReadFile(f, doors, m, &n, 0);
     if (m != n)
         goto done;
@@ -497,6 +514,7 @@ int ReadSaveGame(char *name)
         DOOR *d = g_Doors;
         unsigned char *s = doors;
 
+        SAVEFITS(FIELD(header, 0x25c, int), sizeof(doors))
         for (cnt = FIELD(header, 0x25c, int); cnt > 0; cnt--, d++, s++)
             if (d->obj)
                 d->state = *s;
@@ -505,24 +523,28 @@ int ReadSaveGame(char *name)
         goto done;
     m = SEC_LEN(header, 0x278);
     SetFilePointer(f, SEC_OFS(header, 0x278), 0, FILE_BEGIN);
+    SAVEFITS(m, 0x84)   // g_Stats (GAMESTATS, items.cpp)
     ReadFile(f, &g_Stats, m, &n, 0);
     FIELD(&g_Stats, 0x7e, char)++;
     if (n != m)
         goto done;
     m = SEC_LEN(header, 0x288);
     SetFilePointer(f, SEC_OFS(header, 0x288), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(script))
     ReadFile(f, script, m, &n, 0);
     if (n != m)
         goto done;
     ScriptLoad(script);
     m = SEC_LEN(header, 0x2a8);
     SetFilePointer(f, SEC_OFS(header, 0x2a8), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(radio))
     ReadFile(f, radio, m, &n, 0);
     if (n != m)
         goto done;
     LoadRadio((RADIOMSG *)radio);
     m = SEC_LEN(header, 0x298);
     SetFilePointer(f, SEC_OFS(header, 0x298), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(music))
     ReadFile(f, music, m, &n, 0);
     if (n != m)
         goto done;
@@ -546,6 +568,7 @@ int ReadSaveGame(char *name)
         goto done;
     m = SEC_LEN(header, 0x2d8);
     SetFilePointer(f, SEC_OFS(header, 0x2d8), 0, FILE_BEGIN);
+    SAVEFITS(m, sizeof(sky))
     ReadFile(f, sky, m, &n, 0);
     if (n != m)
         goto done;
@@ -622,6 +645,7 @@ int ReadLightsSection(HANDLE f, char *header)
 
     n = FIELD(header, 0x320, int) * FIELD(header, 0x31c, int);
     SetFilePointer(f, FIELD(header, 0x318, int), 0, FILE_BEGIN);
+    SAVEFITS0(n, sizeof(scales))
     ReadFile(f, scales, n, (DWORD *)&header, 0);
     if ((int)header != n)
         return 0;
@@ -690,22 +714,47 @@ int ReadRoundsSection(HANDLE f, char *header)
     int n;
     int k;
 
+#ifdef DFSRC_MODERN
+    // the records are ROUNDSAVE, at most the 512 rounds (the file gives
+    // the size and the count)
+    if (FIELD(header, 0x140, int) != sizeof(ROUNDSAVE)
+        || FIELD(header, 0x13c, unsigned int) > 512)
+        return 0;
+#endif
     n = FIELD(header, 0x140, int) * FIELD(header, 0x13c, int);
     buf = (char *)fmem_AllocNamed(n, 0x10, 0, "temp rounds");
     if (!buf)
         return 0;
     SetFilePointer(f, FIELD(header, 0x138, int), 0, FILE_BEGIN);
     ReadFile(f, buf, n, &got, 0);
+#ifdef DFSRC_MODERN
+    if (got != (DWORD)n) {
+        fmem_Free(buf);         // retail does not free it (RETAIL_BUGS.md)
+        return 0;
+    }
+#else
     if (got != (DWORD)n)
         return 0;
+#endif
     for (i = 0; i < FIELD(header, 0x13c, unsigned int); i++) {
         r = (ROUNDSAVE *)buf + i;
+#ifdef DFSRC_MODERN
+        if (r->owner < 0 || r->owner > 256 + 1200 + 1200)
+            continue;
+#endif
         if (r->owner)
             owner = &g_Objects[r->owner - 1];
         else
             owner = 0;
+#ifdef DFSRC_MODERN
+        // a record without an owner (retail reads its definition at the
+        // address 0x24: RETAIL_BUGS.md)
+        if (!owner || !owner->def)
+            continue;
+#else
         if (!owner->def)
             continue;
+#endif
         memset(&req, 0, sizeof(req));
         req.c = 0;
         g_RoundId = 0xffff;
@@ -742,61 +791,73 @@ int ReadTriggerSections(HANDLE f, char *header)
 
     size = FIELD(header, 0x150, int) * FIELD(header, 0x14c, int);
     SetFilePointer(f, FIELD(header, 0x148, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80dad0))
     ReadFile(f, g_TrigBits80dad0, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x160, int) * FIELD(header, 0x15c, int);
     SetFilePointer(f, FIELD(header, 0x158, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80d0c8))
     ReadFile(f, g_TrigBits80d0c8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x170, int) * FIELD(header, 0x16c, int);
     SetFilePointer(f, FIELD(header, 0x168, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits816cd8))
     ReadFile(f, g_TrigBits816cd8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x180, int) * FIELD(header, 0x17c, int);
     SetFilePointer(f, FIELD(header, 0x178, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits816ed8))
     ReadFile(f, g_TrigBits816ed8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x190, int) * FIELD(header, 0x18c, int);
     SetFilePointer(f, FIELD(header, 0x188, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80dcd0))
     ReadFile(f, g_TrigBits80dcd0, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1a0, int) * FIELD(header, 0x19c, int);
     SetFilePointer(f, FIELD(header, 0x198, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits7fc4c8))
     ReadFile(f, g_TrigBits7fc4c8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1b0, int) * FIELD(header, 0x1ac, int);
     SetFilePointer(f, FIELD(header, 0x1a8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80d2c8))
     ReadFile(f, g_TrigBits80d2c8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1c0, int) * FIELD(header, 0x1bc, int);
     SetFilePointer(f, FIELD(header, 0x1b8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80d6c8))
     ReadFile(f, g_TrigBits80d6c8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1d0, int) * FIELD(header, 0x1cc, int);
     SetFilePointer(f, FIELD(header, 0x1c8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80e8d8))
     ReadFile(f, g_TrigBits80e8d8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1e0, int) * FIELD(header, 0x1dc, int);
     SetFilePointer(f, FIELD(header, 0x1d8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits7fbcc4))
     ReadFile(f, g_TrigBits7fbcc4, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x1f0, int) * FIELD(header, 0x1ec, int);
     SetFilePointer(f, FIELD(header, 0x1e8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80c8c8))
     ReadFile(f, g_TrigBits80c8c8, size, &n, 0);
     if (n != size)
         return 0;
     size = FIELD(header, 0x200, int) * FIELD(header, 0x1fc, int);
     SetFilePointer(f, FIELD(header, 0x1f8, int), 0, FILE_BEGIN);
+    SAVEFITS0(size, sizeof(g_TrigBits80e0d4))
     ReadFile(f, g_TrigBits80e0d4, size, &n, 0);
     return n == size;
 }
@@ -815,6 +876,11 @@ int ReadAmmoSection(HANDLE f, char *header)
     pl = FindPlayer(g_PlayerState.player);
     SetFilePointer(f, FIELD(header, 0x128, int), 0, FILE_BEGIN);
     size = FIELD(header, 0x130, int) * FIELD(header, 0x12c, int);
+#ifdef DFSRC_MODERN
+    // the size comes from the file: at most the record
+    if (size < 0 || size > (int)sizeof(s))
+        return 0;
+#endif
     ReadFile(f, &s, size, &n, 0);
     if (n != (DWORD)size)
         return 0;
@@ -842,6 +908,12 @@ int ReadWeaponsSection(HANDLE f, char *header)
 
     SetFilePointer(f, FIELD(header, 0x308, int), 0, FILE_BEGIN);
     size = FIELD(header, 0x310, int) * FIELD(header, 0x30c, int);
+#ifdef DFSRC_MODERN
+    // the size comes from the file: at most the array (the save game
+    // sections do not test it in retail)
+    if (size < 0 || size > (int)sizeof(s))
+        return 0;
+#endif
     ReadFile(f, s, size, &n, 0);
     if (n != (DWORD)size)
         return 0;
@@ -1222,6 +1294,10 @@ int ReadPlayerSection(HANDLE f, char *header)
     weapons = g_PlayerState.weapons;
     unknown0c = g_PlayerState.unknown0c;
     SetFilePointer(f, FIELD(header, 0x108, int), 0, FILE_BEGIN);
+#ifdef DFSRC_MODERN
+    if (FIELD(header, 0x110, DWORD) > sizeof(s))  // the size comes from the file
+        return 0;
+#endif
     ReadFile(f, &s, FIELD(header, 0x110, int), &n, 0);
     if (n != FIELD(header, 0x110, DWORD))
         return 0;
@@ -1516,7 +1592,11 @@ int WriteRoundsSection(HANDLE f, char *header)
     for (i = 0; i < 512; i++, r++) {
         if (r->delay && r->func224) {
             p->owner = ObjectNumber(FIELD(r, 0x134, OBJECT *));
+#ifdef DFSRC_MODERN
+            p->side = FIELD(r, 0x134, OBJECT *) ? FIELD(r, 0x134, OBJECT *)->side : 0;
+#else
             p->side = FIELD(r, 0x134, OBJECT *)->side;
+#endif
             p->kind = r->def->kind;
             p->flags = r->flags;
             p->unknown10 = FIELD(r, 0xd8, int);
@@ -1528,10 +1608,15 @@ int WriteRoundsSection(HANDLE f, char *header)
         }
     }
     WriteFile(f, buf, size, &n, 0);
+#ifdef DFSRC_MODERN
+    fmem_Free(buf);             // also when the write fails (RETAIL_BUGS.md)
+    return n == (DWORD)size;
+#else
     if (n != (DWORD)size)
         return 0;
     fmem_Free(buf);
     return 1;
+#endif
 }
 
 // 0x470c70: the twelve blocks of the bits of the triggers at the end of f
@@ -1599,22 +1684,34 @@ int WriteTriggerSections(HANDLE f, char *header)
     if (n != sizeof(g_TrigBits80e8d8))
         return 0;
     FIELD(header, 0x1d8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+#ifdef DFSRC_MODERN
+    FIELD(header, 0x1dc, int) = sizeof(g_TrigBits7fbcc4) / 4;   // all of it (retail: the first half)
+#else
     FIELD(header, 0x1dc, int) = sizeof(g_TrigBits7fbcc4) / 8;
+#endif
     FIELD(header, 0x1e0, int) = 4;
-    WriteFile(f, g_TrigBits7fbcc4, sizeof(g_TrigBits7fbcc4) / 2, &n, 0);
-    if (n != sizeof(g_TrigBits7fbcc4) / 2)
+    WriteFile(f, g_TrigBits7fbcc4, TRIGHALF(sizeof(g_TrigBits7fbcc4)), &n, 0);
+    if (n != TRIGHALF(sizeof(g_TrigBits7fbcc4)))
         return 0;
     FIELD(header, 0x1e8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+#ifdef DFSRC_MODERN
+    FIELD(header, 0x1ec, int) = sizeof(g_TrigBits80c8c8) / 4;   // all of it (retail: the first half)
+#else
     FIELD(header, 0x1ec, int) = sizeof(g_TrigBits80c8c8) / 8;
+#endif
     FIELD(header, 0x1f0, int) = 4;
-    WriteFile(f, g_TrigBits80c8c8, sizeof(g_TrigBits80c8c8) / 2, &n, 0);
-    if (n != sizeof(g_TrigBits80c8c8) / 2)
+    WriteFile(f, g_TrigBits80c8c8, TRIGHALF(sizeof(g_TrigBits80c8c8)), &n, 0);
+    if (n != TRIGHALF(sizeof(g_TrigBits80c8c8)))
         return 0;
     FIELD(header, 0x1f8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+#ifdef DFSRC_MODERN
+    FIELD(header, 0x1fc, int) = sizeof(g_TrigBits80e0d4) / 4;   // all of it (retail: the first half)
+#else
     FIELD(header, 0x1fc, int) = sizeof(g_TrigBits80e0d4) / 8;
+#endif
     FIELD(header, 0x200, int) = 4;
-    WriteFile(f, g_TrigBits80e0d4, sizeof(g_TrigBits80e0d4) / 2, &n, 0);
-    return n == sizeof(g_TrigBits80e0d4) / 2;
+    WriteFile(f, g_TrigBits80e0d4, TRIGHALF(sizeof(g_TrigBits80e0d4)), &n, 0);
+    return n == TRIGHALF(sizeof(g_TrigBits80e0d4));
 }
 
 // Retail calls this function from WriteSaveGame.
@@ -1658,7 +1755,13 @@ int WriteAmmoSection(HANDLE f, char *header)
     FIELD(header, 0x12c, int) = 1;
     FIELD(header, 0x130, int) = sizeof(s);
     for (i = 0; i < 30; i++) {
+#ifdef DFSRC_MODERN
+        // 10 ammo slots; retail writes the 20 ints after them, which
+        // SetSlotAmmo does not use (RETAIL_BUGS.md)
+        s.classes[i].slot = i < 10 ? pl->slotammo[i] : 0;
+#else
         s.classes[i].slot = pl->slotammo[i];
+#endif
         s.classes[i].ammo = pl->ammo[i];
         s.classes[i].unknown00 = i;
     }

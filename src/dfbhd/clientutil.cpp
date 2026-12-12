@@ -192,6 +192,18 @@ void MsgSoldier(int from, char *msg)
     MSGTRACE(p);
     u284 = MSGREAD(p, char);
     MSGTRACE(p);
+#ifdef DFSRC_MODERN
+    // the ids come from the network: an object of the three lists, or the
+    // message is ignored (RETAIL_BUGS.md)
+    if (id < 0 || id >= 256 + 1200 + 1200)
+        return;
+    if (goal > 256 + 1200 + 1200)
+        goal = 0;
+    if (carrier > 256 + 1200 + 1200)
+        carrier = 0;
+    if (attach > 256 + 1200 + 1200)
+        attach = 0;
+#endif
     n = id;
     obj = &g_Objects[n];
     FreeObject(obj);
@@ -231,7 +243,13 @@ void MsgSoldier(int from, char *msg)
     OBJF(obj, short, 0xe4) = OBJF(obj->def, short, 0x15e);
     if (obj->def->flags & 0x100000) {
         NewObjInfo(obj);
+#ifdef DFSRC_MODERN
+        // the name has 0x18 bytes (+0xc8..+0xdf, before the group)
+        strncpy(&OBJF(obj, char, 0xc8), name, 0x17);
+        OBJF(obj, char, 0xdf) = 0;
+#else
         strcpy(&OBJF(obj, char, 0xc8), name);
+#endif
         OBJF(obj->info, char, 0x10a) = i10a;
         OBJF(obj->info, char, 0x10b) = i10b;
         OBJF(obj->info, char, 0x10c) = i10c;
@@ -257,6 +275,20 @@ void MsgSoldier(int from, char *msg)
         break;
     }
     TouchObject(obj);
+#ifdef DFSRC_MODERN
+    // the lists start at 256 and 1456 (AllocObjects); retail takes
+    // 255 and 1455 (RETAIL_BUGS.md)
+    if (id < 0x100) {
+        if (n >= g_NumObjects)
+            g_NumObjects = n + 1;
+    } else if (id < 0x5b0) {
+        if (n - 0x100 >= g_NumObjectsB)
+            g_NumObjectsB = n - 0xff;
+    } else if (id < 0xa60) {
+        if (n - 0x5b0 >= g_NumObjects2)
+            g_NumObjects2 = n - 0x5af;
+    }
+#else
     if (id < 0xff) {
         if (n >= g_NumObjects)
             g_NumObjects = n + 1;
@@ -267,6 +299,7 @@ void MsgSoldier(int from, char *msg)
         if (n - 0x5af >= g_NumObjects2)
             g_NumObjects2 = n - 0x5ae;
     }
+#endif
     SetupObject(obj);
     if (OBJF(obj->def, OBJFN1, 0x11c))
         OBJF(obj->def, OBJFN1, 0x11c)(obj);

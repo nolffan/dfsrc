@@ -111,6 +111,9 @@ DPLAYERROR g_DPlayErrors[] = {
     { DPERR_CANTLOADCAPI, "DPERR_CANTLOADCAPI" },
     { DPERR_NOTLOGGEDIN, "DPERR_NOTLOGGEDIN" },
     { DPERR_LOGONDENIED, "DPERR_LOGONDENIED" },
+#ifdef DFSRC_MODERN
+    { 0, 0 },   // the end of the table (RETAIL_BUGS.md)
+#endif
 };
 
 // 0x65dee0: the driver of DirectPlay.

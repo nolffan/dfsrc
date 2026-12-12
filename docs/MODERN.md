@@ -96,9 +96,17 @@ its own code. The modern build uses a C version of it,
   SDL calls `mixc_Fill`. A critical section keeps the state of the mixer.
   (The assembly used two flags, and a fill wrote nothing while a flag
   was set.)
-* The output is the same as the output of the assembly.
+* The modern build fixes the retail bugs of the mixer
+  (docs/RETAIL_BUGS.md, "The sound mixer"): `reverb.def` is read from
+  `localres.pff`, the gains of its echoes are on the correct taps, the
+  ADPCM music is not swapped, the guard of a 16-bit sound is correct,
+  `mixc_Count` counts the channels of a sound, and an ADPCM file is not
+  freed two times. `/D DFSRC_MIX_RETAIL` gives `mixc.c` without these
+  fixes, with the output of the assembly.
+* The retail form of `mixc.c` gives the same output as the assembly.
   `make mixtest` (`build/mixtest.sh`) builds one scenario
-  (`build/mixtest.c`) two times, with `mixer.obj` and with `mixc.c`:
+  (`build/mixtest.c`) two times, with `mixer.obj` and with `mixc.c`
+  (`/D DFSRC_MIX_RETAIL`):
   sounds of each format, loops, stops, changes of the parameters, music
   blocks, the 4 reverb settings of the retail `reverb.def`, 2 and 6
   output channels. The output samples and the levels must be identical,
@@ -114,6 +122,9 @@ its own code. The modern build uses a C version of it,
   * A fault in `reverb.def`: the assembly shows a fatal error. `mixc.c`
     stops the parse and keeps the settings that it has. (The retail game
     does not read `reverb.def`: docs/RETAIL_BUGS.md.)
+* `make mixtest` then builds `build/mixtest.c` with `/D FIXTEST` and
+  `mixc.c` as the modern build has it. This program checks each fix of
+  the mixer, and prints one line for each check.
 * `build/link.sh` removes `mixer.obj` from the objects of the link when
   `DFSRC_CFLAGS` has `/D DFSRC_MODERN`, and does not give
   `/SECTION:_text,ERW`. In the scored build `mixc.c` has no code: its

@@ -2167,6 +2167,12 @@ extern "C" void LoadTerrainTextures(void)
             for (j = 0, k = 0; k < 0x1000; j++, k += 0x400) {
                 d = dcol[j];
                 for (i = 0; i < 4; i++) {
+#ifdef DFSRC_MODERN
+                    // the depth of each texel of the 4x4 block (the rows
+                    // of the depth map are 0x400 bytes, as k steps); retail
+                    // reads dcol[j], the first row (RETAIL_BUGS.md)
+                    d = dcol[k + i];
+#endif
                     if (d > thr) {
                         pp = cp + (k + i) * 4;
                         r += pp[2];

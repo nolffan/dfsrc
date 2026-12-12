@@ -276,6 +276,18 @@ int ParseItemDef(TOKENS *t, int line)
             old = g_ObjDefs;
             g_MaxObjDefs += 50;
             g_ObjDefs = (OBJDEF *)fmem_Realloc(g_ObjDefs, g_MaxObjDefs * sizeof(OBJDEF), 0x10);
+#ifdef DFSRC_MODERN
+            // retail writes the name into the old array, and does not test
+            // the result (RETAIL_BUGS.md)
+            if (!g_ObjDefs) {
+                g_ObjDefs = old;
+                g_MaxObjDefs -= 50;
+                g_NumObjDefs--;
+                g_95b7e0 = 0;
+                return 0;
+            }
+            defs = g_ObjDefs;
+#endif
             sprintf(msg, "Items: item memory expanded, allocated %i, used %i", g_MaxObjDefs, g_NumObjDefs);
             Error(msg);
             if (old != g_ObjDefs)
@@ -649,7 +661,12 @@ int ParseItemDef(TOKENS *t, int line)
     } else if (!_stricmp(t->token[0], "addeweap")) {
         for (k = 0; k < 4; k++) {
             if (!PCHAR(0x250 + k * 11)) {
+#ifdef DFSRC_MODERN
+                // 11 bytes for each name (RETAIL_BUGS.md)
+                strncpy(PSTR(0x250 + k * 11), t->token[1], 10);
+#else
                 strcpy(PSTR(0x250 + k * 11), t->token[1]);
+#endif
                 PINT(0x27c + k * 4) = atoi(t->token[2]) - 100000;
                 break;
             }

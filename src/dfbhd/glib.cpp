@@ -771,7 +771,11 @@ int Ghw_DrawPrimitive(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned count)
         return g_Ghw.m_pDevice->DrawPrimitiveUP(D3DPT_LINELIST, count / 2, v, sizeof(GVERTEX));
     if (type == D3DPT_LINESTRIP)
         return g_Ghw.m_pDevice->DrawPrimitiveUP(D3DPT_LINESTRIP, count - 1, v, sizeof(GVERTEX));
+#ifdef DFSRC_MODERN
+    return 0;       // as when the buffer locks (retail: hr has no value)
+#else
     return hr;
+#endif
 }
 
 // 0x5aa320
@@ -896,5 +900,13 @@ int Ghw_DrawRect(const float *uv, const float *pos)
         g_Ghw.m_pDevice->SetStreamSource(0, g_VB.m_pVB, sizeof(GVERTEX));
         g_Ghw.m_pDevice->DrawPrimitive(D3DPT_TRIANGLESTRIP, start, 2);
     }
+#ifdef DFSRC_MODERN
+    else {
+        // draw from the static array, as Ghw_DrawPrimitive does when the
+        // buffer does not lock (retail draws nothing: RETAIL_BUGS.md)
+        g_Ghw.m_pDevice->SetVertexShader(GVERTEX_FVF);
+        g_Ghw.m_pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(GVERTEX));
+    }
+#endif
     return 0;
 }

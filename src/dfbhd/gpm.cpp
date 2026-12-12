@@ -244,6 +244,12 @@ fail:
         return -1;
     }
     memcpy((char *)this + 4, &hdr, 0xec);
+#ifdef DFSRC_MODERN
+    if (numobjs > 4) {      // the 4 objects of objs[] (RETAIL_BUGS.md)
+        numobjs = 0;
+        goto fail;
+    }
+#endif
     mesh = 0;
     objs[0] = 0;
     objs[1] = 0;
@@ -472,6 +478,10 @@ fail:
     unknown100 = 0;
     for (i = 0; i < numobjs; i++) {
         o = objs[i];
+#ifdef DFSRC_MODERN
+        if (!o)         // the test before the write (RETAIL_BUGS.md)
+            continue;
+#endif
         OBJI(o, 0x70) = unknownfc;
         if (!o)
             continue;
@@ -1650,8 +1660,15 @@ GPMOCC *CModel::ReadOccluders()
     for (i = 0, o = tmp; i < unknownd4; i++, o++)
         total += o->num1c * 16 + (o->numpoints + o->num24) * 12;
     occ = (GPMOCC *)fmem_AllocAlign(total, 16, 0, "GPM OccData", 0xaaaa);
+#ifdef DFSRC_MODERN
+    if (!occ) {
+        operator delete(tmp);   // RETAIL_BUGS.md
+        return 0;
+    }
+#else
     if (!occ)
         return 0;
+#endif
     memcpy(occ, tmp, n);
     p = (char *)occ + n;
     file_ReadEx(p, total - n);

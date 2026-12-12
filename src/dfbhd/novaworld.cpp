@@ -217,7 +217,11 @@ void SubtractKey(char *p, int n, char *key)
     int i;
 
     if (p && n >= 1) {
+#ifdef DFSRC_MODERN
+        len = key ? strlen(key) : 0;    // NwDecode can give 0 (RETAIL_BUGS.md)
+#else
         len = strlen(key);
+#endif
         if (len > 0) {
             for (i = 0; i < n; i++)
                 p[i] -= key[i % len];

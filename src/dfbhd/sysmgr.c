@@ -747,8 +747,15 @@ int sys_CreateWindow(HINSTANCE hInst, int nCmdShow)
     char title[128];
     HWND desk;
 
+#ifdef DFSRC_MODERN
+    /* retail sets the title only when both are set (RETAIL_BUGS.md) */
+    _snprintf(title, sizeof(title) - 1, "%s %s", g_Sys.title ? g_Sys.title : "",
+              g_Sys.version ? g_Sys.version : "");
+    title[sizeof(title) - 1] = 0;
+#else
     if (g_Sys.title && g_Sys.version)
         sprintf(title, "%s %s", g_Sys.title, g_Sys.version);
+#endif
     desk = GetDesktopWindow();
     GetWindowRect(desk, &r);
     r.left = ((r.right - r.left) >> 1) - 320;
@@ -859,6 +866,22 @@ static __inline void sys_MapName(char *out)
 
     if (!out)
         return;
+#ifdef DFSRC_MODERN
+    /* the name of the executable, without its extension. Retail copies the
+     * command line (without a limit) and cuts it at the first ".", also
+     * in a directory name (RETAIL_BUGS.md). */
+    {
+        char *s;
+
+        buf[0] = 0;
+        GetModuleFileName(0, buf, 500);
+        buf[500] = 0;
+        p = strrchr(buf, '.');
+        s = strrchr(buf, '\\');
+        if (p && (!s || p > s))
+            *p = 0;
+    }
+#else
     p = GetCommandLine();
     if (*p == '"')
         p++;
@@ -866,6 +889,7 @@ static __inline void sys_MapName(char *out)
     p = strstr(buf, ".");
     if (p)
         *p = 0;
+#endif
     strcat(buf, ".MAP");
     for (p = buf; p && *p; p++)
         if (isupper(*p))
@@ -995,7 +1019,11 @@ void sys_DumpException(EXCEPTION_POINTERS *info, char *file)
         strcpy(v4, "a denormal float operand");
         break;
     case EXCEPTION_INVALID_DISPOSITION:
+#ifdef DFSRC_MODERN
+        strcpy(v4, "an invalid disposition");
+#else
         strcpy(v4, "an invalid dispostion");
+#endif
         break;
     case EXCEPTION_NONCONTINUABLE_EXCEPTION:
         strcpy(v4, "a noncontinuable");

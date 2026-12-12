@@ -581,7 +581,11 @@ void MissionHover(BUTTONPRIM *b, int state, int *pos, int kind)
     s = 0;
 found:
     if (!state) {
+#ifdef DFSRC_MODERN
+        if (!s || !s->name[0])  // no mission on the line (RETAIL_BUGS.md)
+#else
         if (!s->name[0])
+#endif
             b->state = 3;
         return;
     }

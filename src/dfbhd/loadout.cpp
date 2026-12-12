@@ -365,6 +365,11 @@ void SelectLoadout(BUTTONPRIM *b, int i)
         text = g_LOSecondary;
         desc = g_LOSecondaryDesc;
         break;
+#ifdef DFSRC_MODERN
+    default:        // a grenade: no text of its own (RETAIL_BUGS.md)
+        LoadoutNames(g_LoadoutNames);
+        return;
+#endif
     }
     src = w->text;
     if (!src)
@@ -440,6 +445,10 @@ void LoadoutButtonName(BUTTONPRIM *b)
         i = g_LoadoutSecondary;
     else if (c == 'A')
         i = g_LoadoutAccessory;
+#ifdef DFSRC_MODERN
+    else
+        return;     // RETAIL_BUGS.md
+#endif
     sprintf(b->image, "i%s", g_Loadouts[i].name);
 }
 

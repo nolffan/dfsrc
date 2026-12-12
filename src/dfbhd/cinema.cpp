@@ -370,6 +370,43 @@ int g_Unknownb5b8f0[3];                                    // 0xb5b8f0
 int g_Unknownb5b030[3];                                    // 0xb5b030
 int g_Unknownb5b02c;                                         // 0xb5b02c
 
+#ifdef DFSRC_MODERN
+// The constructor of CActor sorts the actor into the list before the
+// derived class sets the time (RETAIL_BUGS.md). This sorts the list by
+// time again (stable: equal times keep their order).
+static void SortActors(void)
+{
+    CActor *a, *n, *p, *head, *tail;
+
+    head = tail = 0;
+    for (a = g_Actors; a; a = n) {
+        n = a->next;
+        if (!tail || a->time >= tail->time) {
+            a->prev = tail;
+            a->next = 0;
+            if (tail)
+                tail->next = a;
+            else
+                head = a;
+            tail = a;
+            continue;
+        }
+        for (p = tail; p->prev && a->time < p->prev->time; p = p->prev)
+            ;
+        // a goes before p
+        a->next = p;
+        a->prev = p->prev;
+        if (p->prev)
+            p->prev->next = a;
+        else
+            head = a;
+        p->prev = a;
+    }
+    g_Actors = head;
+    g_LastActor = tail;
+}
+#endif
+
 // 0x4f0500: the next frame of the scene. The two arrays are cleared in
 // one loop (VC6 unrolls it).
 void UpdateActors(void)
@@ -377,6 +414,9 @@ void UpdateActors(void)
     CActor *a;
     int i;
 
+#ifdef DFSRC_MODERN
+    SortActors();
+#endif
     g_CinemaTime++;
     for (i = 0; i < 3; i++) {
         g_Unknownb5b030[i] = 0;
@@ -1338,6 +1378,10 @@ void CCineText::Load()
     CINEFONT *f;
     void *data;
 
+#ifdef DFSRC_MODERN
+    if (font < 0 || font >= 16)     // a font of the game, or none
+        return;
+#endif
     if (g_CinemaFonts[font].font)
         return;
     f = &g_CinemaFonts[font];
@@ -1348,7 +1392,9 @@ void CCineText::Load()
         fmem_Free(data);
         return;
     }
-    f->font = new GFont;
+#ifndef DFSRC_MODERN
+    f->font = new GFont;    // the first font is lost (RETAIL_BUGS.md)
+#endif
     f->font->Create(f->name, f->height, f->flags);
 }
 
@@ -1577,6 +1623,10 @@ void CTextFade::Draw()
     int a = (int)(alpha * 255.0f) << 24;
     GAMEFONT gf, *f;
 
+#ifdef DFSRC_MODERN
+    if (font >= 16)     // the 16 fonts of the scripts
+        return;
+#endif
     if (font >= 0) {
         gf.sx = s;
         gf.sy = s;
@@ -1594,6 +1644,10 @@ void CTextFade::Draw()
     case -3:
         f = &g_GameFonts[3];
         break;
+#ifdef DFSRC_MODERN
+    default:            // no font (RETAIL_BUGS.md)
+        return;
+#endif
     }
     Unknown4f7120(text, f, (int)fx, (int)fy, (int)(fx + fw), (int)(fy + fh), 4, a + 0xffffff, 0);
 }
@@ -2206,12 +2260,19 @@ int CinemaToken(TOKENS *tokens, int line)
             new CTextFade(g_CineStart, g_CineLength, "CineText", g_CineText, g_CineX, g_CineY,
                           g_CineArgA, g_CineArgB, g_CineArgC, g_CineW, g_CineH, g_CineFlags);
             break;
+#ifdef DFSRC_MODERN
+        case 12:    // MOVEOBJECT: no actor, but the parse goes on (RETAIL_BUGS.md)
+            break;
+#endif
         default:
             return 1;
         }
         g_CineStart = 0;
         g_CineLength = 0;
         g_CineType = -1;
+#ifdef DFSRC_MODERN
+        g_CineFlags = 0;    // the FLAGS are of one block
+#endif
         return 0;
     }
     if (!_stricmp(tokens->token[0], "TICKS_START")) {

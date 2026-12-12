@@ -112,6 +112,9 @@ void LoadAmmoDefs(char *file)
         if (!g_AmmoDefs) {
             if (n > 256) {
                 n = 256;
+#ifdef DFSRC_MODERN
+                g_NumAmmoDefs = n;      // the count of the allocation
+#endif
                 Error("D:\\NC\\df4\\code\\ammodef.cpp Attempted to allocate too many AMMODEFS");
             }
             g_AmmoDefs = (AMMODEF *)fmem_AllocAlign(n * sizeof(AMMODEF), 0x10, 0, "Ammo Defs", 0x4000);
@@ -401,6 +404,10 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         AmmoDefaults(CURAMMO);
+#ifdef DFSRC_MODERN
+        if (g_Parse683bd4 >= 2)     // before the clear (RETAIL_BUGS.md)
+            AmmoError(CURAMMO->name, 0, 0, "loaded");
+#endif
         g_Parse683bc8 = 0;
         g_Parse683bcc = 0;
         g_AmmoLine = 0;
@@ -412,8 +419,10 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             g_ParsedEffects[i].sound = 0;
             g_ParsedEffects[i].particle = 0;
         }
+#ifndef DFSRC_MODERN
         if (g_Parse683bd4 >= 2)
             AmmoError(CURAMMO->name, 0, 0, "loaded");
+#endif
         return 0;
     }
     if (!CURAMMO)

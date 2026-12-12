@@ -327,10 +327,17 @@ void UpdateOceanWaves(void)
                 dx = 0;
             else if (dx > 0xff)
                 dx = 0xff;
+#ifdef DFSRC_MODERN
+            if (dy < 0)         // RETAIL_BUGS.md
+                dy = 0;
+            else if (dy > 0xff)
+                dy = 0xff;
+#else
             if (dy < 0)
                 dx = 0;
             else if (dy > 0xff)
                 dx = 0xff;
+#endif
             g_OceanNormals[i] = ((dx << 8) + dy << 8) + 0xff;
         }
     }
