@@ -151,7 +151,10 @@ inline int RemapJoy(int b)
 // line g_a78fcc, the key, the mouse button or axis, or the joystick button,
 // axis or hat that the player presses for the column that is selected.
 // When the remap ends, the menu gets the mouse and the focus again.
-extern "C" int pumpctrlremap(BUTTONPRIM *b, int a)
+// Retail sets no result (the screen pump ignores it), thus void. With int
+// and no return at the end, VC6 drops the epilogue: the end falls into the
+// loop of sel[2] and the game hangs when a remap starts.
+extern "C" void pumpctrlremap(BUTTONPRIM *b, int a)
 {
     int key;
     int i;
@@ -160,7 +163,7 @@ extern "C" int pumpctrlremap(BUTTONPRIM *b, int a)
     REMAPLINE *line;
 
     if (!g_a78fb8)
-        return 0;
+        return;
     key = key_Any();
     if ((char)key == 27) {
         g_a78fb8 = 0;
