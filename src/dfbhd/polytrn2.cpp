@@ -2042,6 +2042,11 @@ static inline GMaterial *PermMaterial(int c1, int c2, int c3, int c4, GPERM perm
 // detail map, the colour map (in four quarters, and premultiplied by its
 // alpha), the shaded colour map of 256x256 (the terrain under the water
 // is darker and blue), the noise, the craters and the tile sets.
+// near: the registers and the loops. The sums r, g and b of the shaded
+// colour map are unsigned (retail divides them with `shr`). The nearcheck
+// findings are not errors: the FIELD at 0x53dbae is the same four bytes of
+// the depth map from another base pointer, and the TWIN calls are
+// RandomD (0x55e870, the seed 0xe934f4), as in retail.
 extern "C" void LoadTerrainTextures(void)
 {
     unsigned char *depth;
@@ -2064,7 +2069,7 @@ extern "C" void LoadTerrainTextures(void)
     unsigned char *cp;
     unsigned char *pp;
     unsigned char d;
-    int r, g, b;
+    unsigned int r, g, b;
     int j, k;
     unsigned char *o;
     unsigned int *buf;
