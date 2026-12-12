@@ -247,7 +247,7 @@
       "encrypted_bytes": 0,
       "funcs": 4982,
       "identical": 4168,
-      "identical_unproven": 1130,
+      "identical_unproven": 1129,
       "kind": "image",
       "middleware": 866,
       "middleware_bytes": 197965,
@@ -287,7 +287,7 @@
       "unlinked": 0,
       "unlinked_bytes": 0,
       "unplaced": 403,
-      "unplaced_bytes": 424996,
+      "unplaced_bytes": 425008,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
       "unwritten": 308,
@@ -390,7 +390,7 @@
     "small": 665,
     "todo": 2259,
     "unplaced": 1069,
-    "unplaced_bytes": 602557,
+    "unplaced_bytes": 602569,
     "unwritten": 2259,
     "unwritten_bytes": 1076977
   }

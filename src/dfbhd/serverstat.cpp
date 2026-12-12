@@ -94,11 +94,7 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 int SameWord(char *a, char *b);                              // 0x431c10
 }
-#ifdef DFSRC_MODERN
-#include "dfsrc_net.h"      // g_StatusLobby: a field of novaworld.cpp's g_NwGate
-#else
-extern char g_StatusLobby[0x6c];                             // 0x9ddc10 (serverlog.cpp): +0x20 the address, +0x24 the port
-#endif
+#include "nwgate.h"                                     // g_StatusLobby: +0x20 the address, +0x24 the port
 extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
 extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
 extern int g_9f2194;                                         // 0x9f2194

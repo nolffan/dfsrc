@@ -22,7 +22,8 @@ struct STATTEXT {
 };
 
 extern int g_PlayersFlag;                                    // 0xa346f4 (menus.cpp)
-extern int g_95b804;                                         // 0x95b804
+extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cpp)
+#define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
 extern int g_AutoRes;                                        // 0x95d4ac
 
 // The globals of this file.

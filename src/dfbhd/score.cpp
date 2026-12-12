@@ -107,8 +107,8 @@ void GetScoreFields(void);
 int ScoreValue(int unused, int i);
 }
 
-// The values of the score file (.data 0x641718).
-SCOREVAR g_ScoreVars[29] = {
+// The values of the score file (.data 0x641718; a NULL name ends it).
+SCOREVAR g_ScoreVars[30] = {
     { 0, "CAPTUREDFLAG", 0 },
     { 1, "SAVEDFLAG", 0 },
     { 2, "DESTROYEDTARGET", 0 },
@@ -138,6 +138,7 @@ SCOREVAR g_ScoreVars[29] = {
     { 26, "SNIPERSKILLKILLDISTANCEMIN", 1 },
     { 27, "SNIPERSKILLKILLDISTANCEMAX", 1 },
     { 28, "SNIPERENEMYKILLBONUS", 0 },
+    { -1, 0, 0 },
 };
 
 // The fields of the score file (.data 0x641880; -1 ends it).

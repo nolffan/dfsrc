@@ -283,9 +283,9 @@ show.
 * `g_NwGate` (0x9ddb10, `novaworld.cpp`) is one structure of 0x194
   bytes, as in retail. `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel`
   and `g_StatusAddr` (0x9ddc10..0x9ddca0) are its fields at
-  +0x100..+0x190 (`src/dfsrc/dfsrc_net.h`). Before, our source declared
-  them as separate globals, and a NovaWorld server sent its reports to the
-  address 0. The scored build keeps the separate globals.
+  +0x100..+0x190 (`src/dfbhd/nwgate.h`, in all builds). Before, our
+  source declared them as separate globals, and a NovaWorld server sent
+  its reports to the address 0.
 * No reserved slot (`netsock_HandleJoin` 0x5befe0, `netsock_ReuseConn`
   0x5bef00). Retail gives the slot 1 of a full server to a join request
   from 65.211.238.x with the port 0xdead (NovaLogic's network), and
