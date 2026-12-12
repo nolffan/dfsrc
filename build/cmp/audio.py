@@ -3,6 +3,10 @@
 little-endian stereo at 44100 Hz).
 
     audio.py [--from S] [--to S] a.raw [b.raw ...]
+    audio.py --seg <mark a> <mark b> a.raw [b.raw ...]
+
+--seg takes the part between two marks of the steps.log next to each file
+(the step `mark` of build/run.sh).
 
 For each file: the length, the peak, the RMS level, the time of the first
 sound, the RMS of each second (left + right) and the energy in 8 octave
@@ -32,13 +36,24 @@ def fft(x):
 def main():
     args = sys.argv[1:]
     t0, t1 = 0.0, None
+    seg = None
     while args and args[0].startswith('--'):
         if args[0] == '--from':
             t0 = float(args[1])
         elif args[0] == '--to':
             t1 = float(args[1])
+        elif args[0] == '--seg':
+            seg = args[1:3]
+            args = args[1:]
         args = args[2:]
     for path in args:
+        if seg:
+            marks = {}
+            for line in open(path.rsplit('/', 1)[0] + '/steps.log'):
+                f = line.split()
+                if f and f[0] == 'mark':
+                    marks[f[1]] = int(f[2]) / 4 / RATE
+            t0, t1 = marks[seg[0]], marks[seg[1]]
         d = open(path, 'rb').read()
         n = len(d) // 4
         s = struct.unpack('<%dh' % (2 * n), d[:4 * n])

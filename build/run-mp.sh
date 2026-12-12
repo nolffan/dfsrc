@@ -21,7 +21,8 @@
 # MP_EXE_B another dfbhd.exe (the retail exe, or our legacy link
 # src/built/Release/dfbhd-link/dfbhd.exe), and MP_CD_A=1, MP_CD_B=1 run the
 # instance through build/retail-run.sh (the fake disc of the CD check of
-# retail and of the legacy build).
+# retail and of the legacy build). MP_PLR_A, MP_PLR_B: a dfvplr.sav (the
+# pilots) for one instance.
 # MP_MASTER=1 also runs the master server (tools/dfmaster.py) in a third
 # container on the same network, with the name "master".
 set -euo pipefail
@@ -57,7 +58,11 @@ for x in a b; do
   dfv=${MP_DFV:-}
   [ $x = a ] && dfv=${MP_DFV_A:-$dfv}
   [ $x = b ] && dfv=${MP_DFV_B:-$dfv}
-  [ -n "$dfv" ] && cp "$dfv" "$d/game/dfv.cfg"
+  [ -n "$dfv" ] && { rm -f "$d/game/dfv.cfg"; cp "$dfv" "$d/game/dfv.cfg"; }
+  plr=
+  [ $x = a ] && plr=${MP_PLR_A:-}
+  [ $x = b ] && plr=${MP_PLR_B:-}
+  [ -n "$plr" ] && { rm -f "$d/game/dfvplr.sav"; cp "$plr" "$d/game/dfvplr.sav"; }
   [ -n "${MP_NETCFG:-}" ] && cp "$MP_NETCFG" "$d/game/network.cfg"
 done
 

@@ -51,15 +51,29 @@ else
 fi
 
 # RUN_AUDIO=1: the sound output of Wine (ALSA) goes into $run/audio.raw
-# (16-bit little-endian, stereo, 44100 Hz; the ALSA "null" device has no
-# clock: the file is not exactly in time with the game)
+# (16-bit little-endian, stereo, 44100 Hz). The ALSA "null" device has no
+# clock: Wine plays the sound faster than real time. RUN_AUDIO=pulse (in the
+# image dfsrc-audio, docker/audio): a PulseAudio server with a null sink,
+# which has a clock; parec records its monitor into $run/audio.raw in real
+# time, in the same format.
 rm -f "$run/audio.raw"
+apid=
 if [ "${RUN_AUDIO:-0}" = 1 ]; then
   mkdir -p "$HOME"
   cat > "$HOME/.asoundrc" <<EOF
 pcm.!default { type plug; slave { pcm "capture"; format S16_LE; rate 44100; channels 2 } }
 pcm.capture { type file; slave.pcm "null"; file "$REPO/$run/audio.raw"; format "raw" }
 EOF
+elif [ "${RUN_AUDIO:-0}" = pulse ]; then
+  export XDG_RUNTIME_DIR=/tmp/pulse-$$
+  mkdir -p "$XDG_RUNTIME_DIR" "$HOME"
+  pulseaudio -n --daemonize=no --exit-idle-time=-1 --disallow-exit \
+    --load="module-native-protocol-unix" \
+    --load="module-null-sink sink_name=cap rate=44100" >/dev/null 2>&1 &
+  sleep 2
+  pactl set-default-sink cap
+  parec -d cap.monitor --format=s16le --rate=44100 --channels=2 --raw > "$run/audio.raw" &
+  apid=$!
 fi
 export WINEPREFIX="${RUN_PREFIX:-$REPO/out/wineprefix-run}"
 export WINEDEBUG=${RUN_WINEDEBUG:-+seh}      # (the image sets WINEDEBUG=-all)
@@ -77,11 +91,15 @@ if [ -n "${RUN_STEPS:-}" ]; then
   # RUN_STEPS=<file>: the steps of the run, one a line, in place of the
   # screenshots every 10 seconds (# starts a comment):
   #   wait <seconds>     click <x> <y>     key <xdotool key name>
+  #   kdown <key> / kup <key>  (a key held / released: move)
   #   down / up          (the left mouse button held / released: fire)
   #   move <dx> <dy>     (the mouse moved by dx, dy: turn and aim)
   #   shot <name>        (out/run/shot-<name>.png)
   #   patch <pat> <rep>  (change bytes of the running game: build/cmp/memhack.py)
+  #   getpos <file>, setpos <file> <metres>  (the place of the player: memhack.py)
+  #   chan <hex address> (steps.log: the sounds of the mixer channels: memhack.py)
   #   copy <file> <name> (a copy of <file> of the game directory: out/run/<name>)
+  #   mark <name>        (steps.log: the name, the size of audio.raw and the time)
   # The run ends after the last step, or after <seconds> when the game
   # stops first.
   while read -r cmd a b; do
@@ -92,16 +110,24 @@ if [ -n "${RUN_STEPS:-}" ]; then
            # the game reads the button: press and release apart
            xdotool mousedown 1; sleep 0.3; xdotool mouseup 1 ;;
     key)   xdotool key "$a" ;;
+    kdown) xdotool keydown "$a" ;;
+    kup)   xdotool keyup "$a" ;;
     down)  xdotool mousedown 1 ;;
     up)    xdotool mouseup 1 ;;
     move)  xdotool mousemove_relative -- "$a" "$b" ;;
     shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
-    patch) pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
+    patch|getpos|setpos|chan)
+           pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
                    grep -q 'dfbhd.exe' /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
            exec 3<> "/proc/$pid/mem" &&
-           python3 build/cmp/memhack.py "$game/dfbhd.exe" "$a" "$b" >> "$run/steps.log" 2>&1
+           if [ $cmd = patch ]; then
+             python3 build/cmp/memhack.py "$game/dfbhd.exe" "$a" "$b" >> "$run/steps.log" 2>&1
+           else
+             python3 build/cmp/memhack.py "$game/dfbhd.exe" --$cmd $a $b >> "$run/steps.log" 2>&1
+           fi
            exec 3<&- ;;
     copy)  cp "$game/$a" "$run/$b" 2>/dev/null ;;
+    mark)  echo "mark $a $(stat -c %s "$run/audio.raw" 2>/dev/null || echo 0) $(date +%s.%N)" >> "$run/steps.log" ;;
     ''|\#*) ;;
     *)     echo "run.sh: unknown step: $cmd" >&2 ;;
     esac
@@ -163,5 +189,6 @@ else
   wait $gpid; echo "exited with code $? after about ${t}s" > "$run/result.txt"
 fi
 kill $xpid 2>/dev/null
+if [ -n "$apid" ]; then kill $apid 2>/dev/null; pulseaudio -k 2>/dev/null; fi
 cat "$run/result.txt"
 grep -E "EXCEPTION|exception code|Unhandled|err:" "$run/wine.log" | head -20 || true

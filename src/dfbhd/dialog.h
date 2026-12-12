@@ -344,9 +344,8 @@ extern MISSIONDLG g_MissionDlg;                              // 0x7fb380
 extern unsigned int g_DialogNames;                           // 0x7fb570
 extern char *g_DialogNameList[];                             // 0x7fb578
 extern void *g_RadioSound;                                   // 0x7fab7c
-extern int g_RadioA;                                         // 0x7fab70
-extern unsigned int g_RadioCount;                                    // 0x7fab74
-extern int g_RadioB;                                         // 0x7fab78
+// g_RadioA, g_RadioCount and g_RadioB (0x7fab70..0x7fab78) are fields of
+// g_DlgSay (missiondlg.cpp).
 
 extern "C" {
 void CloseSoundBank(struct SNDBANK *bank);                   // 0x562700
