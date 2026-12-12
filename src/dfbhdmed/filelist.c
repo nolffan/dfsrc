@@ -43,15 +43,29 @@ STRLIST *strlist_Create(void);                              /* 0x444a50 */
 void strlist_Free(STRLIST *l);                              /* 0x444a80 */
 STRENTRY *strlist_Add(STRLIST *l, char *s);                 /* 0x444ae0 */
 STRENTRY *strlist_Find(STRLIST *l, char *s);                /* 0x444ba0 */
-DIRLIST *med_421490(char *pattern, int flags);              /* 0x421490: the files of the directory */
-void med_4218d0(DIRLIST *d);                                /* 0x4218d0: frees the list */
-void med_421ce0(char *name);                                /* 0x421ce0: the name without its path */
-int med_421d30(char *name, char *pattern);                  /* 0x421d30: not 0 if the name matches */
+DIRLIST *ReadDirList(char *pattern, int flags);              /* 0x421490: the files of the directory */
+void FreeDirList(DIRLIST *d);                                /* 0x4218d0: frees the list */
+void StrLower(char *name);                                /* 0x421ce0: the name without its path */
+int StrMatch(char *name, char *pattern);                  /* 0x421d30: not 0 if the name matches */
 
-extern int g_8c0a274;                                       /* 0x8c0a274: the files of the directories */
-extern ARCHIVE *g_8c0a268;                                  /* 0x8c0a268: the archive of the game */
-extern ARCHIVE *g_8c0a280[16];                              /* 0x8c0a280: the archives of the mods */
-extern int g_8c0a2cc;                                       /* 0x8c0a2cc: there are archives of mods */
+/* The open file and the archives to search (file.c; the FILESTATE of
+ * the game's nlib.h, with the archives as ARCHIVE). */
+typedef struct FILESTATE {
+    int handle;                                 /* +0x00 */
+    int size;                                   /* +0x04 */
+    ARCHIVE *pff;                               /* +0x08, the archive of the game */
+    int noPath;                                 /* +0x0c */
+    int inPff;                                  /* +0x10 */
+    int diskFirst;                              /* +0x14, the files of the directories */
+    int error;                                  /* +0x18 */
+    int showErrors;                             /* +0x1c */
+    ARCHIVE *pffs[16];                          /* +0x20, the archives of the mods */
+    int inPffs;                                 /* +0x60 */
+    int index;                                  /* +0x64 */
+    ARCHIVE **slot;                             /* +0x68 */
+    int numPffs;                                /* +0x6c, there are archives of mods */
+} FILESTATE;
+extern FILESTATE g_File;                                    /* 0x8c0a260 */
 
 /* 0x444060: the names (without path, each one time) of the files that
  * match the pattern; 0 if there are none or there is no memory.
@@ -80,42 +94,42 @@ STRLIST *FindFiles(char *pattern)
     l = strlist_Create();
     if (!l)
         return 0;
-    if (g_8c0a274 || (!g_8c0a268 && !g_8c0a2cc)) {
-        d = med_421490(pattern, 0x400);
+    if (g_File.diskFirst || (!g_File.pff && !g_File.numPffs)) {
+        d = ReadDirList(pattern, 0x400);
         if (d) {
             for (f = d->first; f; f = f->next) {
                 strcpy(path, f->name);
-                med_421ce0(path);
+                StrLower(path);
                 if (!strlist_Find(l, path) && !strlist_Add(l, path)) {
-                    med_4218d0(d);
+                    FreeDirList(d);
                     strlist_Free(l);
                     return 0;
                 }
             }
-            med_4218d0(d);
+            FreeDirList(d);
         }
     }
-    if (g_8c0a268) {
-        a = g_8c0a268;
+    if (g_File.pff) {
+        a = g_File.pff;
         e = a->entries;
         for (i = 0; i < a->count; i++, e++) {
-            if (med_421d30(e->name, pattern)) {
+            if (StrMatch(e->name, pattern)) {
                 strcpy(name, e->name);
-                med_421ce0(name);
+                StrLower(name);
                 if (!strlist_Find(l, name) && !strlist_Add(l, name))
                     goto fail;
             }
         }
     }
-    if (g_8c0a2cc) {
-        for (j = 0, pa = g_8c0a280; j < 16; j++, pa++) {
+    if (g_File.numPffs) {
+        for (j = 0, pa = g_File.pffs; j < 16; j++, pa++) {
             a = *pa;
             if (a) {
                 e = a->entries;
                 for (i = 0; i < a->count; i++, e++) {
-                    if (med_421d30(e->name, pattern)) {
+                    if (StrMatch(e->name, pattern)) {
                         strcpy(name, e->name);
-                        med_421ce0(name);
+                        StrLower(name);
                         if (!strlist_Find(l, name) && !strlist_Add(l, name))
                             goto fail;
                     }

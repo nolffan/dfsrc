@@ -12,7 +12,7 @@
 #include <commctrl.h>
 #include "e05med.h"
 
-#define DOC ((char *)med_425ae0())
+#define DOC ((char *)GetMed())
 #define DOCHWND(off) (*(HWND *)(DOC + (off)))
 
 #define MISSION_SIZE 0x1951ec8
@@ -27,15 +27,15 @@ extern int g_8498344;                   // 0x8498344
 extern void (*g_8498220)(HINSTANCE inst, HWND hwnd, int a, int w, int h,
 	int b, int c, int bits, int d);      // 0x8498220
 
-void med_417100(void *mission);         // 0x417100
-void med_4439a0(int a);                 // 0x4439a0
+void DrawMap(void *mission);         // 0x417100
+void SetModelDetail(int a);                 // 0x4439a0
 void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510
 void DrawItemInfo(HWND hwnd, HDC hdc);  // 0x41d100
 
 extern char g_5fe7e0[];                // 0x5fe7e0
 extern char g_6b46340[];                // 0x6b46340
 
-void med_4196f0(void *obj, int a, int x, int y, int z, int b); // 0x4196f0
+void DrawSelection(void *obj, int a, int x, int y, int z, int b); // 0x4196f0
 
 int g_selType;                          // 0x8c09838
 int g_selCount;                         // 0x8c09820
@@ -126,16 +126,16 @@ typedef struct INFDEF {
 extern INFDEF *g_8c082c0;               // 0x8c082c0: the item definitions
 
 #define MISSIONS ((INFMISSION *)g_38a25a0)
-#define MTEXT(key) med_444c60("Med Selection", key)
+#define MTEXT(key) textbin_Find("Med Selection", key)
 #define LINEH (*(int *)(DOC + 0x80))
 #define INDENT (*(int *)(DOC + 0x7c))
 #define TILES (*(void **)(DOC + 0x76cb78 + g_849833c * 4))
 #define DRAWBUF DrawText(hdc, buf, -1, &rc, DT_SINGLELINE | DT_NOCLIP)
 
-void med_4257a0(HDC hdc, void *tiles, int n, int x, int y); // 0x4257a0: draws a tile
-void med_42c120(char *name, HDC hdc, int x, int y);    // 0x42c120: draws the picture of an item
-int med_423a70(int type);                               // 0x423a70: the definition of a type
-int med_424f90(INFMISSION *m, int x, int y);            // 0x424f90: the height of the ground
+void DrawTileImage(HDC hdc, void *tiles, int n, int x, int y); // 0x4257a0: draws a tile
+void med_LoadButtonImage(char *name, HDC hdc, int x, int y);    // 0x42c120: draws the picture of an item
+int FindObjDef(int type);                               // 0x423a70: the definition of a type
+int GroundHeight(INFMISSION *m, int x, int y);            // 0x424f90: the height of the ground
 
 // 0x41d100: the item information window: the page of the tab control.
 // near: the multiplications by 0x358 (the definitions): retail uses
@@ -197,12 +197,12 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 		EnableWindow(DOCHWND(0x76cba0), FALSE);
 		EnableWindow(DOCHWND(0x76cba4 + g_849833c * 4), FALSE);
 		if (TILES && m->items[item].type == 0x65 && m->items[item].sub >= 3) {
-			med_4257a0(hdc, TILES, m->items[item].sub - 3, rc.left + 1, rc.top);
+			DrawTileImage(hdc, TILES, m->items[item].sub - 3, rc.left + 1, rc.top);
 			return;
 		}
 		strcpy(name, g_8c082c0[m->items[item].def].name2);
 		if (name[0])
-			med_42c120(name, hdc, rc.left + 1, rc.top);
+			med_LoadButtonImage(name, hdc, rc.left + 1, rc.top);
 	} else if (tab == 0) {
 		if (TILES && g_selType == 16)
 			g_selType = 0;
@@ -252,7 +252,7 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 			}
 			return;
 		}
-		sprintf(buf, MTEXT("ITEM_NAME"), g_8c082c0[med_423a70(m->items[item].sub)].name);
+		sprintf(buf, MTEXT("ITEM_NAME"), g_8c082c0[FindObjDef(m->items[item].sub)].name);
 		DRAWBUF;
 		rc.top += LINEH;
 		sprintf(buf, MTEXT("SSN#"), m->items[item].ssn);
@@ -278,7 +278,7 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 		DRAWBUF;
 		rc.left -= INDENT;
 		rc.top += LINEH;
-		az = m->items[item].z + med_424f90(m, m->items[item].x, m->items[item].y);
+		az = m->items[item].z + GroundHeight(m, m->items[item].x, m->items[item].y);
 		sprintf(buf, MTEXT("AZ-D-5D"), az >> 16, az & 0xffff);
 		DRAWBUF;
 		rc.left += INDENT;
@@ -314,7 +314,7 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 			sprintf(buf, MTEXT("LAYER_NUM"), g + 1);
 		DRAWBUF;
 		model = *(INFMODEL **)g_8c082c0[m->items[item].def].model;
-		elev = med_424f90(m, m->items[item].x, m->items[item].y);
+		elev = GroundHeight(m, m->items[item].x, m->items[item].y);
 		if (model) {
 			b = model->box;
 			rc.top += LINEH / 2 + LINEH;
@@ -343,8 +343,8 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 		DRAWBUF;
 	} else if (tab == 2) {
 		if (TILES) {
-			med_425ae0();
-			med_425ae0();
+			GetMed();
+			GetMed();
 			if (!g_selType)
 				g_selType = 16;
 			ShowWindow(DOCHWND(0x76cb80), SW_SHOW);
@@ -407,19 +407,19 @@ void DrawItemInfo(HWND hwnd, HDC hdc)
 }
 
 // 0x41e460
-void DrawSelection(void)
+void DrawCurrentSelection(void)
 {
 	if (!g_selType && !g_selCount)
 		return;
 	switch (g_selType) {
 	case 9:
-		med_4196f0(g_38a25a0 + g_849833c * MISSION_SIZE, 1, g_selX, g_selY, g_selZ, 1);
+		DrawSelection(g_38a25a0 + g_849833c * MISSION_SIZE, 1, g_selX, g_selY, g_selZ, 1);
 		break;
 	case 11:
-		med_4196f0(g_5fe7e0, 1, g_selX, g_selY, g_selZ, 1);
+		DrawSelection(g_5fe7e0, 1, g_selX, g_selY, g_selZ, 1);
 		break;
 	case 17:
-		med_4196f0(g_6b46340, 1, g_selX, g_selY, g_selZ, 1);
+		DrawSelection(g_6b46340, 1, g_selX, g_selY, g_selZ, 1);
 		break;
 	}
 }
@@ -448,18 +448,18 @@ extern int g_8c09884;                   // 0x8c09884: the offset of the context 
 extern int g_8c09888;                   // 0x8c09888
 extern int g_8c09894;                   // 0x8c09894
 
-int med_401d00(int px, int py, int *x, int *y, int *z); // 0x401d00: the place on the map
-void med_401c70(int *x, int *y, int *z);                // 0x401c70: snap to the grid
-void med_401000(INFMISSION *m, int x0, int y0, int x1, int y1, int add); // 0x401000: select in a rectangle
-void med_401250(INFMISSION *m, int x, int y);           // 0x401250: select at a point
-void med_401430(INFMISSION *m, int x0, int y0, int a, int x1, int y1); // 0x401430: insert
-void med_443bd0(HWND hwnd, INFMISSION *m, int brush, int x, int y); // 0x443bd0: paint
+int ScreenToWorld(int px, int py, int *x, int *y, int *z); // 0x401d00: the place on the map
+void SnapToGrid(int *x, int *y, int *z);                // 0x401c70: snap to the grid
+void SelectItemsInRect(INFMISSION *m, int x0, int y0, int x1, int y1, int add); // 0x401000: select in a rectangle
+void ToggleItemAt(INFMISSION *m, int x, int y);           // 0x401250: select at a point
+void PlaceItems(INFMISSION *m, int x0, int y0, int a, int x1, int y1); // 0x401430: insert
+void SetMapPoint(HWND hwnd, INFMISSION *m, int brush, int x, int y); // 0x443bd0: paint
 int med_425790(void *tiles, int tile, int x, int y);    // 0x425790
-void med_42dd40(void *doc, int x, int y, int z, int abs, int a); // 0x42dd40: move the selection
-void med_43e0f0(INFMISSION *dst, void *src, int x, int y, int z, int a, int b); // 0x43e0f0: paste
-void med_4198d0(void);                                  // 0x4198d0: draw the map again
-void med_417ba0(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417ba0: a rectangle
-void med_417c40(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417c40: a line
+void med_SaveUndoMove(void *doc, int x, int y, int z, int abs, int a); // 0x42dd40: move the selection
+void PasteItems(INFMISSION *dst, void *src, int x, int y, int z, int a, int b); // 0x43e0f0: paste
+void BlitMap(void);                                  // 0x4198d0: draw the map again
+void DrawXorRect(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417ba0: a rectangle
+void DrawXorEllipse(HDC hdc, int x0, int y0, int x1, int y1, int c); // 0x417c40: a line
 
 #define CUR (&MISSIONS[g_849833c])
 #define PX (lParam & 0xffff)
@@ -509,13 +509,13 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 				g_8c09840 = g_8c09848 = PY;
 				SetCapture(hwnd);
 			} else if (g_8498320) {
-				med_401430(CUR, PX, PY, 0, 0, 0);
+				PlaceItems(CUR, PX, PY, 0, 0, 0);
 			} else if (g_8498324) {
 				g_selCount = 0xf;
-				med_443bd0(hwnd, CUR, CUR->brush, PX, PY);
+				SetMapPoint(hwnd, CUR, CUR->brush, PX, PY);
 				CUR->painted = 1;
 			} else {
-				med_401250(CUR, PX, PY);
+				ToggleItemAt(CUR, PX, PY);
 				InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			}
 		} else if (g_selType == 8) {
@@ -526,14 +526,14 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			g_8c0984c = m->items[i].x;
 			g_8c09850 = m->items[i].y;
 			g_8c09854 = m->items[i].z;
-			if (!med_401d00(PX, PY, &x, &y, &z))
+			if (!ScreenToWorld(PX, PY, &x, &y, &z))
 				return;
-			med_401c70(&x, &y, &z);
+			SnapToGrid(&x, &y, &z);
 			g_selX = x - g_8c0984c;
 			g_selY = y - g_8c09850;
 			g_selZ = 0;
 			hdc = GetDC(hwnd);
-			med_4196f0(CUR, 1, g_selX, g_selY, g_selZ, 1);
+			DrawSelection(CUR, 1, g_selX, g_selY, g_selZ, 1);
 			ReleaseDC(hwnd, hdc);
 			g_selType = 9;
 		} else if (g_selType == 9) {
@@ -546,37 +546,37 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 				 && med_425790(TILES, m->items[m->sel[i]].tile, g_selX, g_selY))
 					return;
 			}
-			med_42dd40(DOC, g_selX, g_selY, g_selZ, abs, 0);
-			med_417100(CUR);
+			med_SaveUndoMove(DOC, g_selX, g_selY, g_selZ, abs, 0);
+			DrawMap(CUR);
 			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			g_selType = 0;
 		} else if (g_selType == 0xb) {
 			if (g_selCount)
 				return;
-			if (med_401d00(PX, PY, &x, &y, &z)) {
-				med_401c70(&x, &y, &z);
+			if (ScreenToWorld(PX, PY, &x, &y, &z)) {
+				SnapToGrid(&x, &y, &z);
 			} else {
 				z = 0;
 				y = 0;
 				x = 0;
 			}
-			med_43e0f0(CUR, g_5fe7e0, x, y, z, g_8498340, g_8c09894);
-			med_417100(CUR);
+			PasteItems(CUR, g_5fe7e0, x, y, z, g_8498340, g_8c09894);
+			DrawMap(CUR);
 			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 			g_selType = 0;
 		} else if (g_selType == 0x11) {
 			if (g_selCount)
 				return;
-			if (med_401d00(PX, PY, &x, &y, &z)) {
-				med_401c70(&x, &y, &z);
+			if (ScreenToWorld(PX, PY, &x, &y, &z)) {
+				SnapToGrid(&x, &y, &z);
 			} else {
 				z = 0;
 				y = 0;
 				x = 0;
 			}
-			med_43e0f0(CUR, g_6b46340, x, y, z, g_8498340, g_8c09894);
-			med_417100(CUR);
+			PasteItems(CUR, g_6b46340, x, y, z, g_8498340, g_8c09894);
+			DrawMap(CUR);
 			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 			g_selType = 0;
@@ -597,7 +597,7 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 				SetCapture(hwnd);
 			} else {
 				hdc = GetDC(hwnd);
-				med_401250(CUR, PX, PY);
+				ToggleItemAt(CUR, PX, PY);
 				ReleaseDC(hwnd, hdc);
 				InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			}
@@ -618,12 +618,12 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		} else if (wParam & MK_CONTROL) {
 			if (g_selCount)
 				return;
-			if (!med_401d00(PX, PY, &x, &y, &z))
+			if (!ScreenToWorld(PX, PY, &x, &y, &z))
 				return;
 			g_8498310 = x >> 8;
 			g_8498314 = y >> 8;
 			g_8498318 = z;
-			med_417100(CUR);
+			DrawMap(CUR);
 			InvalidateRect(DOCHWND(0x64), NULL, TRUE);
 			InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 		} else if (g_selType == 0) {
@@ -669,88 +669,88 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 					g_849830c = f;
 			}
 			if (last)
-				med_417100(CUR);
+				DrawMap(CUR);
 		} else if (g_selType == 9) {
 			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
-			if (!med_401d00(PX, PY, &x, &y, &z))
+			if (!ScreenToWorld(PX, PY, &x, &y, &z))
 				return;
-			med_401c70(&x, &y, &z);
+			SnapToGrid(&x, &y, &z);
 			hdc = GetDC(hwnd);
 			g_selX = x - g_8c0984c;
 			g_selY = y - g_8c09850;
 			if (last) {
-				med_4196f0(CUR, 1, g_selX, g_selY, g_selZ, 1);
-				med_4198d0();
+				DrawSelection(CUR, 1, g_selX, g_selY, g_selZ, 1);
+				BlitMap();
 				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 				UpdateWindow(DOCHWND(0x58));
 			}
 			ReleaseDC(hwnd, hdc);
 		} else if (g_selType == 0xb) {
 			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
-			if (!med_401d00(PX, PY, &x, &y, &z))
+			if (!ScreenToWorld(PX, PY, &x, &y, &z))
 				return;
-			med_401c70(&x, &y, &z);
+			SnapToGrid(&x, &y, &z);
 			g_selX = x - g_8c0984c;
 			g_selY = y - g_8c09850;
 			if (last) {
-				med_4196f0(g_5fe7e0, 1, g_selX, g_selY, g_selZ, 1);
-				med_4198d0();
+				DrawSelection(g_5fe7e0, 1, g_selX, g_selY, g_selZ, 1);
+				BlitMap();
 				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 				UpdateWindow(DOCHWND(0x58));
 			}
 		} else if (g_selType == 0x11) {
 			last = !(GetQueueStatus(QS_MOUSEMOVE) & (QS_MOUSEMOVE << 16));
-			if (!med_401d00(PX, PY, &x, &y, &z))
+			if (!ScreenToWorld(PX, PY, &x, &y, &z))
 				return;
-			med_401c70(&x, &y, &z);
+			SnapToGrid(&x, &y, &z);
 			g_selX = x - g_8c0984c;
 			g_selY = y - g_8c09850;
 			if (last) {
-				med_4196f0(g_6b46340, 1, g_selX, g_selY, g_selZ, 1);
-				med_4198d0();
+				DrawSelection(g_6b46340, 1, g_selX, g_selY, g_selZ, 1);
+				BlitMap();
 				InvalidateRect(DOCHWND(0x58), NULL, FALSE);
 				UpdateWindow(DOCHWND(0x58));
 			}
 		} else if (g_selType == 3 || g_selType == 4) {
 			hdc = GetDC(hwnd);
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
 			g_8c0983c = PX;
 			g_8c09840 = PY;
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
 			ReleaseDC(hwnd, hdc);
 		} else if (g_8498320 && g_selType == 0x12) {
 			hdc = GetDC(hwnd);
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
-			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			DrawXorEllipse(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
 			g_8c0983c = PX;
 			g_8c09840 = PY;
-			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			DrawXorEllipse(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
 			ReleaseDC(hwnd, hdc);
 		} else if (g_selType == 0 && g_selCount == 0) {
 			hdc = GetDC(hwnd);
 			ReleaseDC(hwnd, hdc);
 		} else if (g_selCount == 0xf) {
-			med_443bd0(hwnd, CUR, CUR->brush, PX, PY);
+			SetMapPoint(hwnd, CUR, CUR->brush, PX, PY);
 			CUR->painted = 1;
 		}
 	} else if (msg == WM_LBUTTONUP) {
 		if (g_selType == 3 || g_selType == 4) {
 			hdc = GetDC(hwnd);
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
 			if (g_selType == 3)
-				med_401000(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 1);
+				SelectItemsInRect(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 1);
 			else
-				med_401000(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
+				SelectItemsInRect(CUR, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0);
 			g_selType = 0;
 			ReleaseDC(hwnd, hdc);
 			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
 			ReleaseCapture();
 		} else if (g_8498320 && g_selType == 0x12) {
 			hdc = GetDC(hwnd);
-			med_417ba0(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
-			med_417c40(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
-			med_401430(CUR, g_8c09844, g_8c09848, 1, g_8c0983c, g_8c09840);
+			DrawXorRect(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0x80);
+			DrawXorEllipse(hdc, g_8c09844, g_8c09848, g_8c0983c, g_8c09840, 0xe0);
+			PlaceItems(CUR, g_8c09844, g_8c09848, 1, g_8c0983c, g_8c09840);
 			g_selType = 0;
 			ReleaseDC(hwnd, hdc);
 			InvalidateRect(DOCHWND(0x60), NULL, TRUE);
@@ -772,7 +772,7 @@ void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 			hdc = GetDC(hwnd);
 			ReleaseDC(hwnd, hdc);
 			if (!g_8498344)
-				med_417100(CUR);
+				DrawMap(CUR);
 			ReleaseCapture();
 		}
 	}
@@ -853,7 +853,7 @@ HWND CreatePageWindow(RECT rc)
 		DOCHWND(0x20), NULL, *(HINSTANCE *)(DOC + 0x18), NULL);
 	g_8498220(*(HINSTANCE *)(DOC + 0x18), hwnd, 0, rc.right - rc.left + 1,
 		rc.bottom - rc.top + 1, 1, 1, 32, 0);
-	med_4439a0(0);
+	SetModelDetail(0);
 	return hwnd;
 }
 
@@ -871,7 +871,7 @@ LRESULT CALLBACK CenterInfoProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 		GetClientRect(hwnd, &rc);
 		rc.top += 5;
 		rc.left += 5;
-		sprintf(text, med_444c60("Center Info", "DF_CENTER_POS"),
+		sprintf(text, textbin_Find("Center Info", "DF_CENTER_POS"),
 			g_8498310 * (1.0 / 256), g_8498314 * (1.0 / 256));
 		DrawText(hdc, text, -1, &rc, DT_SINGLELINE | DT_NOCLIP);
 		EndPaint(hwnd, &ps);
@@ -945,8 +945,8 @@ LRESULT CALLBACK PageProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		BeginPaint(hwnd, &ps);
 		GetClientRect(hwnd, &rc);
 		if (*(int *)(DOC + 0x75417c)) {
-			med_417100(g_38a25a0 + g_849833c * MISSION_SIZE);
-			DrawSelection();
+			DrawMap(g_38a25a0 + g_849833c * MISSION_SIZE);
+			DrawCurrentSelection();
 		}
 		EndPaint(hwnd, &ps);
 		return 0;

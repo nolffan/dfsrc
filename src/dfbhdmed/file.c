@@ -15,7 +15,7 @@
 extern HWND g_5fe73c;                                              /* 0x5fe73c */
 
 /* The error box of the editor. */
-int med_425af0(HWND hwnd, char *text, char *caption, int type);   /* 0x425af0 (e04) */
+int Med_425af0(HWND hwnd, char *text, char *caption, int type);   /* 0x425af0 (e04) */
 
 void *mem_GetMemEx(int size, int align, int unused, char *name);  /* 0x48f480, memmgr.c */
 
@@ -454,7 +454,7 @@ void file_Error(char *name, char *func)
 
     if (g_File.showErrors) {
         sprintf(buf, "Cannot open file %s", name);
-        med_425af0(g_5fe73c, buf, func, 0);
+        Med_425af0(g_5fe73c, buf, func, 0);
     }
 }
 

@@ -5,7 +5,7 @@
 #include <windows.h>
 #include "e05med.h"
 
-#define DOC ((char *)med_425ae0())
+#define DOC ((char *)GetMed())
 
 #define MISSION_SIZE 0x1951ec8
 
@@ -34,12 +34,11 @@ typedef struct MEDMAP {
 
 extern int g_849833c;                   // 0x849833c: the current mission
 extern MEDMAP g_38a25a0[];              // 0x38a25a0: the missions
-extern float g_8c09c04;                 // 0x8c09c04
-extern float g_8c09c08;                 // 0x8c09c08
-extern float g_8c09c10;                 // 0x8c09c10: the scale of the map
-extern int g_8c09c24;                   // 0x8c09c24
-extern int g_8c09c28;                   // 0x8c09c28
-extern float g_8c09c2c;                 // 0x8c09c2c
+extern float g_ViewPos[3];              // 0x8c09c04
+extern float g_ViewZoom;                 // 0x8c09c10: the scale of the map
+extern int g_CenterX;                   // 0x8c09c24
+extern int g_CenterY;                   // 0x8c09c28
+extern float g_ViewScale;                 // 0x8c09c2c
 extern int g_8498300;                   // 0x8498300: the display flags
 extern int g_849831c;                   // 0x849831c: the view mode of the map
 
@@ -79,14 +78,14 @@ void DrawMapPicture(MEDMAP *m)
 	unsigned int *pix;
 	int x, z, k;
 
-	med_425ae0();
+	GetMed();
 	j = 0;
 	i = 0;
 	w = MAP_W;
 	h = MAP_H;
-	step = (int)(1.0 / g_8c09c10 * 256.0);
-	x = (int)(g_8c09c04 * 256.0f) - g_8c09c24 * step;
-	z = (int)(g_8c09c08 * -256.0f) - g_8c09c28 * step;
+	step = (int)(1.0 / g_ViewZoom * 256.0);
+	x = (int)(g_ViewPos[0] * 256.0f) - g_CenterX * step;
+	z = (int)(g_ViewPos[1] * -256.0f) - g_CenterY * step;
 	if (m->flags & 1)
 		minh = m->water;
 	else
@@ -217,6 +216,10 @@ int GetTerrainHeight(MEDMAP *m, int x, int z0)
 }
 
 // 0x421300: the place (in the tile, 0..0x3ff) under the cursor.
+// near: the bytes are the same, but the order of the operands of the two
+// products is not (retail: g_ViewPos[1], g_ViewZoom, g_ViewScale; and
+// g_ViewZoom, g_ViewPos[0], g_ViewScale). Tried: the 36 orders of the two
+// products, also with g_ViewPos as a float and (&g_ViewPos)[1].
 void GetMapCursor(int *x, int *z)
 {
 	POINT pt;
@@ -226,10 +229,10 @@ void GetMapCursor(int *x, int *z)
 
 	GetCursorPos(&pt);
 	GetWindowRect(*(HWND *)(DOC + 0x58), &rc);
-	oz = g_8c09c08 * g_8c09c10 * g_8c09c2c + g_8c09c28;
+	oz = g_ViewPos[1] * g_ViewZoom * g_ViewScale + g_CenterY;
 	dx = pt.x - rc.left;
-	*x = (int)((dx - (g_8c09c24 - g_8c09c10 * g_8c09c04 * g_8c09c2c)) / g_8c09c10) >> 8;
-	*z = (int)(((pt.y - rc.top) - oz) / g_8c09c10) >> 8;
+	*x = (int)((dx - (g_CenterX - g_ViewZoom * g_ViewPos[0] * g_ViewScale)) / g_ViewZoom) >> 8;
+	*z = (int)(((pt.y - rc.top) - oz) / g_ViewZoom) >> 8;
 	bx = (*x >> 9) - g_38a25a0[g_849833c].blockX0;
 	by = (*z >> 9) - g_38a25a0[g_849833c].blockY0;
 	if (bx & g_38a25a0[g_849833c].blockXMask)

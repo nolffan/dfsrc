@@ -24,13 +24,14 @@ typedef struct TOKENS {
 } TOKENS;
 
 void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); /* 0x48f480 */
-int file_Exists(char *name);                                /* 0x48fd40 */
-char *med_425ae0(void);                                     /* 0x425ae0: the state of the editor */
+int mem_FreeMem(void *p);                                   /* 0x48f5f0 */
+int file_ExistsEx(char *name);                                /* 0x48fd40 */
+char *GetMed(void);                                     /* 0x425ae0: the state of the editor */
 void SetExtension(char *name, char *ext);                   /* 0x444f70 */
 int ParseFile(char *name, int (*fn)(TOKENS *t, int line), int a); /* 0x444ff0 */
 
 /* The preferences in the state of the editor. */
-#define MED_PREFS (*(PREFS **)(med_425ae0() + 0x76d0e0))
+#define MED_PREFS (*(PREFS **)(GetMed() + 0x76d0e0))
 
 /* 0x444310: new preferences with the version 1; 0 if there is no
  * memory. */
@@ -44,6 +45,14 @@ PREFS *prefs_Create(void)
         p->version = 1;
     }
     return p;
+}
+
+/* 0x444350: frees the preferences. (The editor also calls this
+ * function for other blocks: the link folded their frees into it.) */
+void prefs_Destroy(PREFS *p)
+{
+    if (p)
+        mem_FreeMem(p);
 }
 
 /* 0x444360: writes the preferences to the file name (with the extension
@@ -81,7 +90,7 @@ int prefs_Load(PREFS *p, char *name)
     if (p && name && *name) {
         strcpy(file, name);
         SetExtension(file, "med");
-        if (file_Exists(file)) {
+        if (file_ExistsEx(file)) {
             ParseFile(file, prefs_Parse, 0);
             return 1;
         }

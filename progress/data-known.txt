@@ -87,3 +87,7 @@ dfbhd.exe	ours	pewe 2M
 
 # Not text: bytes of the RTTI data of libcpmt (wlocale.obj) in .rdata that look like text at some layouts of our link
 dfbhd.exe	ours	aB3Ghja
+
+# dfbhdmed.exe is scored from its link (build/medlink.sh): "Bad Texttool String" alone is a string of a textbin.c function that the retail link removed (/OPT:REF keeps the strings of a removed function); WINMM.dll is the name of an import library whose imports the retail link removed (all references discarded), which our link does not read
+dfbhdmed.exe	retail	Bad Texttool String
+dfbhdmed.exe	retail	WINMM.dll

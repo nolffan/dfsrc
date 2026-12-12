@@ -155,40 +155,40 @@ extern OBJDEF *g_8c082c0;                               // 0x8c082c0
 extern char g_38a25a0[][0x1951ec8];                     // 0x38a25a0
 extern int g_849833c;                                   // 0x849833c: the current document
 
-char *med_425ae0(void);                                 // 0x425ae0: the block of the application (0x8498380)
-void med_42e1a0(char *app, char *doc);                  // 0x42e1a0
-void med_42e100(char *app, char *doc, int sel);         // 0x42e100
-void med_43d870(char *doc);                             // 0x43d870
-int med_424f90(char *doc, int x, int y);                // 0x424f90: the height of the ground
-void med_447090(VIEW3D *v, int x0, int y1, int x1, int y0, int z1, int z0, int color); // 0x447090
-void med_446bf0(VIEW3D *v, int area, int x, int y, int z0, int z1, int color); // 0x446bf0
-void med_44aaa0(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
+char *GetMed(void);                                 // 0x425ae0: the block of the application (0x8498380)
+void med_RestoreSelection(char *app, char *doc);                  // 0x42e1a0
+void med_SaveSelection(char *app, char *doc, int sel);         // 0x42e100
+void MedBuildAreas(char *doc);                             // 0x43d870
+int GroundHeight(char *doc, int x, int y);                // 0x424f90: the height of the ground
+void DrawBox(VIEW3D *v, int x0, int y1, int x1, int y0, int z1, int z0, int color); // 0x447090
+void DrawItemCylinder(VIEW3D *v, int area, int x, int y, int z0, int z1, int color); // 0x446bf0
+void DrawModelMarks(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
     MODEL *m, int color);                               // 0x44aaa0
-void med_44a6c0(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
+void DrawModel(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
     float b, MODEL *m, int lod, int color, int ax, int ay, int az); // 0x44a6c0
-void med_448f50(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
+void DrawGpmModel(VIEW3D *v, int area, int x, int y, int z, float yaw, float pitch, float a,
     float b, MODEL *m, int lod, int color, int ax, int ay, int az); // 0x448f50
 void View3DKeys(VIEW3D *v, short mods);                 // 0x44fe60
 void med_42abf0(int f);                                 // 0x42abf0
-void med_42eab0(char *app, int f);                      // 0x42eab0
-void med_42dd40(char *app, int dx, int dy, int dz, int flag, int f); // 0x42dd40: move the selection
-void med_42d6f0(char *app, int angle, int flag);        // 0x42d6f0: rotate the selection
-void med_43d240(char *doc);                             // 0x43d240: clear the selection
-void med_43d280(char *doc, int item);                   // 0x43d280: select an item
-void med_42e200(char *app);                             // 0x42e200
-void med_42e640(char *app);                             // 0x42e640
+void med_Update3DView(char *app, int f);                      // 0x42eab0
+void med_SaveUndoMove(char *app, int dx, int dy, int dz, int flag, int f); // 0x42dd40: move the selection
+void med_SaveUndoRotate(char *app, int angle, int flag);        // 0x42d6f0: rotate the selection
+void MedClearSelection(char *doc);                             // 0x43d240: clear the selection
+void MedSelectItem(char *doc, int item);                   // 0x43d280: select an item
+void med_Redo(char *app);                             // 0x42e200
+void med_Undo(char *app);                             // 0x42e640
 extern unsigned int g_8498300;                          // 0x8498300: the options of the editor
-void med_444900(char *a, int b);                        // 0x444900
+void surf_Clear(char *a, int b);                        // 0x444900
 extern LRESULT (*g_8498224)(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x8498224
-void med_448790(VIEW3D *v);                             // 0x448790
-void med_447ff0(VIEW3D *v);                             // 0x447ff0
+void DrawWater(VIEW3D *v);                             // 0x448790
+void DrawSelAxes(VIEW3D *v);                             // 0x447ff0
 void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod); // 0x44d970
-void med_448c90(VIEW3D *v, int x0, int y0, int x1, int y1, int color); // 0x448c90: draw a line
-struct MODEL *med_4439b0(char *name, int *n);           // 0x4439b0: load a model (.3di)
+void DrawLine(VIEW3D *v, int x0, int y0, int x1, int y1, int color); // 0x448c90: draw a line
+struct MODEL *LoadGpmModel(char *name, int *n);           // 0x4439b0: load a model (.3di)
 extern char g_4bd950[];                                 // 0x4bd950: the title of the view
-void med_4465d0(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
+void SetView(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float ra, float rb,
     int color, int ax, int ay, int az, int f);          // 0x4465d0
-void med_4467a0(float *p0, float *p1);                  // 0x4467a0: draw a line
+void DrawLine3D(float *p0, float *p1);                  // 0x4467a0: draw a line
 void View3DDrawModel(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
     MODEL *m, int lod, int color, int ax, int ay, int az);
 void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, float a, float b,
@@ -210,7 +210,7 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam); 
 
 // near: the code and registers are the same; only the schedule of the
 // last vertex differs: here VC6 moves the two pushes of the first
-// med_4467a0 call up into the computation of the last vertex. The sine
+// DrawLine3D call up into the computation of the last vertex. The sine
 // and cosine of the yaw in locals give retail's order of loads (camZ,
 // camX after the fsin/fcos). Tried: p2, p1, p0 as the order of the
 // arrays (the same schedule, other slots).
@@ -241,15 +241,15 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
     ez = v->camY * 1.52587890625e-05f;
     if (!m)
         return;
-    med_4465d0(v, x, y, z, yaw, pitch, ra, rb, color, ax, ay, az, 0);
+    SetView(v, x, y, z, yaw, pitch, ra, rb, color, ax, ay, az, 0);
     for (mesh = m->meshes; mesh < m->meshes + m->nmeshes; mesh++) {
         for (i = 0, f = mesh->faces; i < mesh->nfaces; i++, f++) {
             VTRANSFORM(p0, f->idx[0]);
             VTRANSFORM(p1, f->idx[1]);
             VTRANSFORM(p2, f->idx[2]);
-            med_4467a0(p0, p1);
-            med_4467a0(p1, p2);
-            med_4467a0(p2, p0);
+            DrawLine3D(p0, p1);
+            DrawLine3D(p1, p2);
+            DrawLine3D(p2, p0);
         }
     }
 }
@@ -264,16 +264,16 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
 // edge of a cell has lod parts, with lod < 1 a line spans 1 - lod cells.
 #define GROUND_K 1.52587890625e-05f
 #define GROUND_H(px, py) \
-    (med_424f90(v->doc, (px) + v->orgX + x, (py) + v->orgY + y) * GROUND_K + ez + fz)
+    (GroundHeight(v->doc, (px) + v->orgX + x, (py) + v->orgY + y) * GROUND_K + ez + fz)
 #define GROUND_LINE() \
     x0 = (a[1] * c2 - a[0] * s2) * (zoom * 0.00390625f) + cx; \
     y0 = (a[1] * sp * s2 - a[2] * cp + a[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
     x1 = (b[1] * c2 - b[0] * s2) * (zoom * 0.00390625f) + cx; \
     y1 = (b[1] * sp * s2 - b[2] * cp + b[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
     if (v->f480) \
-        med_448c90(v, (int)(x0 * 0.5f), (int)(y0 * 0.5f), (int)(x1 * 0.5f), (int)(y1 * 0.5f), color); \
+        DrawLine(v, (int)(x0 * 0.5f), (int)(y0 * 0.5f), (int)(x1 * 0.5f), (int)(y1 * 0.5f), color); \
     else \
-        med_448c90(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
+        DrawLine(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
 
 /* The same with the depth of the two ends: in perspective (f480) the
  * ends are divided by 2048 / depth. */
@@ -285,10 +285,10 @@ void View3DDrawModel2(VIEW3D *v, int x, int y, int z, float yaw, float pitch, fl
     y1 = (b[1] * sp * s2 - b[2] * cp + b[0] * sp * c2) * (zoom * 0.00390625f) + cy; \
     w1 = (b[1] * cp * s2 - b[0] * cp * s2) * (zoom * 0.00390625f) + 1024.0f; \
     if (v->f480) \
-        med_448c90(v, (int)(x0 / (2048.0f / w0)), (int)(y0 / (2048.0f / w0)), \
+        DrawLine(v, (int)(x0 / (2048.0f / w0)), (int)(y0 / (2048.0f / w0)), \
             (int)(x1 / (2048.0f / w1)), (int)(y1 / (2048.0f / w1)), color); \
     else \
-        med_448c90(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
+        DrawLine(v, (int)x0, (int)y0, (int)x1, (int)y1, color)
 
 void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, int r, int lod)
 {
@@ -298,7 +298,7 @@ void View3DDrawGround(VIEW3D *v, int x, int y, int z, float yaw, float pitch, in
     int cy = v->height >> 1;
     float fx = x * GROUND_K;
     float fy = y * GROUND_K;
-    float fz = (z - med_424f90(v->doc, v->orgX + x, v->orgY + y)) * GROUND_K;
+    float fz = (z - GroundHeight(v->doc, v->orgX + x, v->orgY + y)) * GROUND_K;
     float ex, ey, ez;
     float s2, c2, sp, cp;
     float a[3], b[3];
@@ -440,19 +440,19 @@ void View3DDrawZones(VIEW3D *v)
     char *doc = v->doc;
     int x = DOC_AREA(doc)[v->sel].x;
     int y = DOC_AREA(doc)[v->sel].y;
-    int h = med_424f90(doc, x, y);
+    int h = GroundHeight(doc, x, y);
     int dx = -v->orgX;
     int dy = -v->orgY;
     int i, j;
 
     h -= v->orgZ;
-    med_42e1a0(med_425ae0(), doc);
-    med_43d870(doc);
+    med_RestoreSelection(GetMed(), doc);
+    MedBuildAreas(doc);
     for (i = 1; i < 100; i++) {
         if (DOC_ZONE(doc)[i].used) {
             for (j = 0; j < DOC_NSEL(doc); j++) {
                 if (DOC_AREA(doc)[DOC_SEL(doc)[j]].zone == i) {
-                    med_447090(v, DOC_ZONE(doc)[i].x0 + dx, DOC_ZONE(doc)[i].y1 + dy,
+                    DrawBox(v, DOC_ZONE(doc)[i].x0 + dx, DOC_ZONE(doc)[i].y1 + dy,
                         DOC_ZONE(doc)[i].x1 + dx, DOC_ZONE(doc)[i].y0 + dy,
                         DOC_ZONE(doc)[i].z1 + h, DOC_ZONE(doc)[i].z0 + h, 0xdd77ff);
                     break;
@@ -460,7 +460,7 @@ void View3DDrawZones(VIEW3D *v)
             }
         }
     }
-    med_42e100(med_425ae0(), doc, v->sel);
+    med_SaveSelection(GetMed(), doc, v->sel);
 }
 
 // near: the load of g_8c082c0 is early (edx) here, after the index in
@@ -472,7 +472,7 @@ void View3DDrawArea(VIEW3D *v, int idx)
     char *doc = v->doc;
     int x = DOC_AREA(doc)[idx].x;
     int y = DOC_AREA(doc)[idx].y;
-    int z = med_424f90(doc, x, y) + DOC_AREA(doc)[idx].z;
+    int z = GroundHeight(doc, x, y) + DOC_AREA(doc)[idx].z;
     MODEL *m;
     int flag;
     int lod;
@@ -523,23 +523,23 @@ void View3DDrawArea(VIEW3D *v, int idx)
     rb = DOC_AREA(doc)[idx].rotB * 0.017453279f;
     for (j = 0; j < DOC_NSEL(doc); j++) {
         if (v->f468 || DOC_SEL(doc)[j] == idx) {
-            if (*(int *)(med_425ae0() + 0x75867c))
-                med_44a6c0(v, idx, x, y, z, yaw, pitch, ra, rb, m, m->f84, 0xffff00, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
+            if (*(int *)(GetMed() + 0x75867c))
+                DrawModel(v, idx, x, y, z, yaw, pitch, ra, rb, m, m->f84, 0xffff00, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
             else
-                med_448f50(v, idx, x, y, z, yaw, pitch, ra, rb, m, lod, 0xffff00, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
-            med_44aaa0(v, x, y, z, yaw, pitch, ra, rb, m, 0xff00ff);
+                DrawGpmModel(v, idx, x, y, z, yaw, pitch, ra, rb, m, lod, 0xffff00, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
+            DrawModelMarks(v, x, y, z, yaw, pitch, ra, rb, m, 0xff00ff);
             if (flag)
-                med_446bf0(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff00);
+                DrawItemCylinder(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff00);
             return;
         }
     }
-    if (*(int *)(med_425ae0() + 0x75867c))
+    if (*(int *)(GetMed() + 0x75867c))
         View3DDrawModel2(v, x, y, z, yaw, pitch, ra, rb, m, m->f84, 0xcccccc, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
     else
         View3DDrawModel(v, x, y, z, yaw, pitch, ra, rb, m, lod, 0xcccccc, DOC_AREA(doc)[idx].x, DOC_AREA(doc)[idx].y, DOC_AREA(doc)[idx].z);
-    med_44aaa0(v, x, y, z, yaw, pitch, ra, rb, m, 0xff88ff);
+    DrawModelMarks(v, x, y, z, yaw, pitch, ra, rb, m, 0xff88ff);
     if (flag)
-        med_446bf0(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff88);
+        DrawItemCylinder(v, idx, x, y, z - DOC_AREA(doc)[idx].z, z - DOC_AREA(doc)[idx].z + DOC_AREA(doc)[idx].height, 0xffff88);
 }
 
 // 0x44f460: draw the ground around an area (idx -1: around the origin).
@@ -561,7 +561,7 @@ void View3DDrawTerrain(VIEW3D *v, int idx)
         }
         px = DOC_AREA(doc)[idx].x;
         py = DOC_AREA(doc)[idx].y;
-        z = med_424f90(doc, px, py);
+        z = GroundHeight(doc, px, py);
         px -= v->orgX;
         py -= v->orgY;
         z -= v->orgZ;
@@ -570,7 +570,7 @@ void View3DDrawTerrain(VIEW3D *v, int idx)
         r = 0x400;
         px = 0;
         py = 0;
-        z = med_424f90(doc, px, py);
+        z = GroundHeight(doc, px, py);
         lod = -16;
     }
     yaw = v->yaw * 0.017453279f;
@@ -615,18 +615,18 @@ void View3DDrawScene(VIEW3D *v)
 
     v->doc = g_38a25a0[g_849833c];
     doc = v->doc;
-    a = med_425ae0();
+    a = GetMed();
     if (APP_NSEL(a)) {
         v->orgX = DOC_AREA(doc)[v->sel].x;
         v->orgY = DOC_AREA(doc)[v->sel].y;
-        v->orgZ = med_424f90(v->doc, v->orgX, v->orgY) + DOC_AREA(doc)[v->sel].z;
+        v->orgZ = GroundHeight(v->doc, v->orgX, v->orgY) + DOC_AREA(doc)[v->sel].z;
         if (v->terrain)
             for (i = 0; i < APP_NSEL(a); i++)
                 View3DDrawTerrain(v, APP_SEL(a)[i]);
         if (v->f484)
-            med_448790(v);
+            DrawWater(v);
         if (v->f474)
-            med_447ff0(v);
+            DrawSelAxes(v);
         if (v->zones)
             View3DDrawZones(v);
         for (i = 0; i < APP_NSEL(a); i++)
@@ -639,9 +639,9 @@ void View3DDrawScene(VIEW3D *v)
         if (v->terrain)
             View3DDrawTerrain(v, -1);
         if (v->f484)
-            med_448790(v);
+            DrawWater(v);
         if (v->f474)
-            med_447ff0(v);
+            DrawSelAxes(v);
         if (v->zones)
             View3DDrawZones(v);
         for (i = 0; i < DOC_NAREAS(doc); i++)
@@ -660,7 +660,7 @@ void View3DInit(VIEW3D *v, int f420, HINSTANCE hInstance, HWND hParent, int x, i
     v->hDC = NULL;
     v->hInstance = hInstance;
     v->doc = NULL;
-    v->f434 = med_425ae0() + 0x75417c;
+    v->f434 = GetMed() + 0x75417c;
     v->f404 = 1;
     v->f420 = f420;
     v->width = width;
@@ -710,21 +710,21 @@ int View3DOpen(VIEW3D *v)
     int n;
 
     v->doc = g_38a25a0[g_849833c];
-    med_42e100(med_425ae0(), v->doc, -1);
+    med_SaveSelection(GetMed(), v->doc, -1);
     v->sel = DOC_SEL(v->doc)[DOC_NSEL(v->doc) - 1];
     if (v->f404 && View3DCreate(v, g_4bd950)) {
         v->active = 1;
-        v->m4ac = med_4439b0("person.3di", &n);
-        v->m4b0 = med_4439b0("waypoint.3di", &n);
-        v->m4b4 = med_4439b0("atrigger.3di", &n);
-        v->m4b8 = med_4439b0("person.3di", &n);
-        v->m4bc = med_4439b0("soundloc.3di", &n);
+        v->m4ac = LoadGpmModel("person.3di", &n);
+        v->m4b0 = LoadGpmModel("waypoint.3di", &n);
+        v->m4b4 = LoadGpmModel("atrigger.3di", &n);
+        v->m4b8 = LoadGpmModel("person.3di", &n);
+        v->m4bc = LoadGpmModel("soundloc.3di", &n);
         v->m4c0 = NULL;
-        v->m4c4 = med_4439b0("pointer2.3di", &n);
-        v->m4c8 = med_4439b0("pointer1.3di", &n);
+        v->m4c4 = LoadGpmModel("pointer2.3di", &n);
+        v->m4c8 = LoadGpmModel("pointer1.3di", &n);
         return v->active;
     }
-    med_42e1a0(med_425ae0(), v->doc);
+    med_RestoreSelection(GetMed(), v->doc);
     View3DKill(v);
     return v->active;
 }
@@ -748,8 +748,8 @@ void View3DKill(VIEW3D *v)
     }
     if (v->active) {
         v->doc = g_38a25a0[g_849833c];
-        med_42e1a0(med_425ae0(), v->doc);
-        ShowWindow(*(HWND *)(med_425ae0() + 0x58), SW_SHOW);
+        med_RestoreSelection(GetMed(), v->doc);
+        ShowWindow(*(HWND *)(GetMed() + 0x58), SW_SHOW);
         SetFocus(v->hParent);
     }
     v->active = 0;
@@ -840,7 +840,7 @@ static __inline int SelHeight(VIEW3D *v)
 {
     AREA *p = &DOC_AREA(v->doc)[v->sel];
 
-    return med_424f90(v->doc, p->x, p->y) + p->z;
+    return GroundHeight(v->doc, p->x, p->y) + p->z;
 }
 #define SEL_HEIGHT(v) SelHeight(v)
 #define MOVE_FLAG (g_8498300 & 0x800000)
@@ -864,7 +864,7 @@ void View3DKeys(VIEW3D *v, short mods)
 
     if (v->keys[VK_ESCAPE]) {
         View3DKill(v);
-        SendMessageA(*(HWND *)(med_425ae0() + 0x90), BM_SETSTYLE, 0x1000, 1);
+        SendMessageA(*(HWND *)(GetMed() + 0x90), BM_SETSTYLE, 0x1000, 1);
         return;
     }
     if (v->keys[VK_NUMPAD3] || v->keys[VK_ADD] || v->keys[VK_PRIOR]) {
@@ -906,25 +906,25 @@ void View3DKeys(VIEW3D *v, short mods)
             ;
         else
             med_42abf0(0);
-        med_42eab0(med_425ae0(), 1);
+        med_Update3DView(GetMed(), 1);
     } else if (v->keys[VK_UP]) {
         if ((mods & 4) && (mods & 8)) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0, 0x100, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0, 0x100, MOVE_FLAG, 1);
             v->camY += SEL_HEIGHT(v) - h;
         } else if (mods & 4) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0, 0x10000, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0, 0x10000, MOVE_FLAG, 1);
             v->camY += SEL_HEIGHT(v) - h;
         } else if (mods & 8) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0x100, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0x100, 0, MOVE_FLAG, 1);
             v->camZ += (int)(c * -256.0f);
             v->camX += (int)(s * 256.0f);
             v->camY += SEL_HEIGHT(v) - h;
         } else {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0x10000, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0x10000, 0, MOVE_FLAG, 1);
             v->camZ += (int)(c * -65536.0f);
             v->camX += (int)(s * 65536.0f);
             v->camY += SEL_HEIGHT(v) - h;
@@ -932,61 +932,61 @@ void View3DKeys(VIEW3D *v, short mods)
     } else if (v->keys[VK_DOWN]) {
         if ((mods & 4) && (mods & 8)) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0, -0x100, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0, -0x100, MOVE_FLAG, 1);
             v->camY += SEL_HEIGHT(v) - h;
         } else if (mods & 4) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, 0, -0x10000, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, 0, -0x10000, MOVE_FLAG, 1);
             v->camY += SEL_HEIGHT(v) - h;
         } else if (mods & 8) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, -0x100, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, -0x100, 0, MOVE_FLAG, 1);
             v->camZ += (int)(c * 256.0f);
             v->camX += (int)(s * -256.0f);
             v->camY += SEL_HEIGHT(v) - h;
         } else {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0, -0x10000, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0, -0x10000, 0, MOVE_FLAG, 1);
             v->camZ += (int)(c * 65536.0f);
             v->camX += (int)(s * -65536.0f);
             v->camY += SEL_HEIGHT(v) - h;
         }
     } else if (v->keys[VK_LEFT]) {
         if ((mods & 4) && (mods & 8)) {
-            med_42d6f0(med_425ae0(), -90, MOVE_FLAG);
+            med_SaveUndoRotate(GetMed(), -90, MOVE_FLAG);
             return;
         } else if (mods & 4) {
-            med_42d6f0(med_425ae0(), -1, MOVE_FLAG);
+            med_SaveUndoRotate(GetMed(), -1, MOVE_FLAG);
             return;
         } else if (mods & 8) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), -0x100, 0, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), -0x100, 0, 0, MOVE_FLAG, 1);
             v->camZ += (int)(s * 256.0f);
             v->camX += (int)(c * 256.0f);
             v->camY += SEL_HEIGHT(v) - h;
         } else {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), -0x10000, 0, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), -0x10000, 0, 0, MOVE_FLAG, 1);
             v->camZ += (int)(s * 65536.0f);
             v->camX += (int)(c * 65536.0f);
             v->camY += SEL_HEIGHT(v) - h;
         }
     } else if (v->keys[VK_RIGHT]) {
         if ((mods & 4) && (mods & 8)) {
-            med_42d6f0(med_425ae0(), 90, MOVE_FLAG);
+            med_SaveUndoRotate(GetMed(), 90, MOVE_FLAG);
             return;
         } else if (mods & 4) {
-            med_42d6f0(med_425ae0(), 1, MOVE_FLAG);
+            med_SaveUndoRotate(GetMed(), 1, MOVE_FLAG);
             return;
         } else if (mods & 8) {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0x100, 0, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0x100, 0, 0, MOVE_FLAG, 1);
             v->camZ += (int)(s * -256.0f);
             v->camX += (int)(c * -256.0f);
             v->camY += SEL_HEIGHT(v) - h;
         } else {
             h = SEL_HEIGHT(v);
-            med_42dd40(med_425ae0(), 0x10000, 0, 0, MOVE_FLAG, 1);
+            med_SaveUndoMove(GetMed(), 0x10000, 0, 0, MOVE_FLAG, 1);
             v->camZ += (int)(s * -65536.0f);
             v->camX += (int)(c * -65536.0f);
             v->camY += SEL_HEIGHT(v) - h;
@@ -997,7 +997,7 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4)
             ;
         else if (mods & 8) {
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == APP_NSEL(a) - 1)
@@ -1007,8 +1007,8 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
         } else
             v->camY += 0x40000;
@@ -1018,7 +1018,7 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4)
             ;
         else if (mods & 8) {
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == 0)
@@ -1028,8 +1028,8 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
         } else
             v->camY -= 0x40000;
@@ -1061,9 +1061,9 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4) {
             if (v->f468) {
                 v->f468 = 0;
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             }
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == 0)
@@ -1073,18 +1073,18 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         } else if (mods & 8)
             ;
         else {
             if (v->f468) {
                 v->f468 = 0;
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             }
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == 0)
@@ -1094,10 +1094,10 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         }
     } else if (v->keys[0xdd]) {
         if ((mods & 4) && (mods & 8))
@@ -1105,9 +1105,9 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4) {
             if (v->f468) {
                 v->f468 = 0;
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             }
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == APP_NSEL(a) - 1)
@@ -1117,18 +1117,18 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         } else if (mods & 8)
             ;
         else {
             if (v->f468) {
                 v->f468 = 0;
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             }
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == APP_NSEL(a) - 1)
@@ -1138,10 +1138,10 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         }
     } else if (v->keys['A'] || v->keys['a']) {
         if ((mods & 4) && (mods & 8))
@@ -1152,11 +1152,11 @@ void View3DKeys(VIEW3D *v, short mods)
             ;
         else {
             if (v->f468)
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             v->f468 = !v->f468;
             if (v->f468)
-                med_42e1a0(med_425ae0(), v->doc);
-            med_42eab0(med_425ae0(), 1);
+                med_RestoreSelection(GetMed(), v->doc);
+            med_Update3DView(GetMed(), 1);
         }
     } else if (v->keys['C'] || v->keys['c']) {
         if ((mods & 4) && (mods & 8))
@@ -1176,7 +1176,7 @@ void View3DKeys(VIEW3D *v, short mods)
             ;
         else {
             View3DKill(v);
-            SendMessageA(*(HWND *)(med_425ae0() + 0x90), BM_SETSTYLE, 0x1000, 1);
+            SendMessageA(*(HWND *)(GetMed() + 0x90), BM_SETSTYLE, 0x1000, 1);
         }
     } else if (v->keys['E'] || v->keys['e']) {
         if ((mods & 4) && (mods & 8))
@@ -1196,7 +1196,7 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4)
             ;
         else if (mods & 8) {
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == APP_NSEL(a) - 1)
@@ -1206,10 +1206,10 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         }
     } else if (v->keys['P'] || v->keys['p']) {
         if ((mods & 4) && (mods & 8))
@@ -1217,7 +1217,7 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4)
             ;
         else if (mods & 8) {
-            a = med_425ae0();
+            a = GetMed();
             for (i = 0; i < APP_NSEL(a); i++) {
                 if (v->sel == APP_SEL(a)[i]) {
                     if (i == 0)
@@ -1227,10 +1227,10 @@ void View3DKeys(VIEW3D *v, short mods)
                     break;
                 }
             }
-            med_43d240(v->doc);
-            med_43d280(v->doc, v->sel);
+            MedClearSelection(v->doc);
+            MedSelectItem(v->doc, v->sel);
             ZERO_CAMERA(v);
-            med_42eab0(med_425ae0(), 1);
+            med_Update3DView(GetMed(), 1);
         } else
             v->f480 = !v->f480;
     } else if (v->keys['R'] || v->keys['r']) {
@@ -1280,10 +1280,10 @@ void View3DKeys(VIEW3D *v, short mods)
         else {
             if (v->f468) {
                 v->f468 = 0;
-                med_42e100(med_425ae0(), v->doc, v->sel);
+                med_SaveSelection(GetMed(), v->doc, v->sel);
             }
-            med_43d240(v->doc);
-            med_42eab0(med_425ae0(), 1);
+            MedClearSelection(v->doc);
+            med_Update3DView(GetMed(), 1);
         }
     } else if (v->keys['V'] || v->keys['v']) {
     } else if (v->keys['W'] || v->keys['w']) {
@@ -1310,14 +1310,14 @@ void View3DKeys(VIEW3D *v, short mods)
         else if (mods & 4)
             ;
         else if (mods & 8)
-            med_42e200(med_425ae0());
+            med_Redo(GetMed());
     } else if (v->keys['Z'] || v->keys['z']) {
         if ((mods & 4) && (mods & 8))
             ;
         else if (mods & 4)
             ;
         else if (mods & 8)
-            med_42e640(med_425ae0());
+            med_Undo(GetMed());
         else
             v->zoom = 0x400;
     }
@@ -1331,7 +1331,7 @@ void View3DKeys(VIEW3D *v, short mods)
 LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     PAINTSTRUCT ps;
-    VIEW3D *v = (VIEW3D *)(med_425ae0() + 0x7581a4);
+    VIEW3D *v = (VIEW3D *)(GetMed() + 0x7581a4);
     short mods = 0;
     LRESULT r;
     int dx, dy;
@@ -1412,12 +1412,12 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_KEYDOWN:
         if (v->f468)
-            med_42e1a0(med_425ae0(), v->doc);
+            med_RestoreSelection(GetMed(), v->doc);
         v->keys[wParam] = 1;
         View3DKeys(v, mods);
         v->keys[wParam] = 0;
         if (v->f468)
-            med_42e100(med_425ae0(), v->doc, v->sel);
+            med_SaveSelection(GetMed(), v->doc, v->sel);
         if (v->active)
             InvalidateRect(v->hWnd, NULL, FALSE);
         return 0;
@@ -1478,12 +1478,12 @@ LRESULT CALLBACK View3DProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_PAINT:
         BeginPaint(v->hWnd, &ps);
-        med_444900(v->f434, 0);
+        surf_Clear(v->f434, 0);
         ((void (*)(VIEW3D *, int, int, int))View3DDrawScene)(v, 0, 0, 0);
         s = v->f434;
         h = *(int *)(s + 0x400c);
         SetDIBitsToDevice(v->hDC, 0, 0, *(int *)(s + 0x4008), h, 0, 0, 0, h,
-            *(void **)(med_425ae0() + 0x10c), (BITMAPINFO *)(med_425ae0() + 0x110), DIB_RGB_COLORS);
+            *(void **)(GetMed() + 0x10c), (BITMAPINFO *)(GetMed() + 0x110), DIB_RGB_COLORS);
         EndPaint(v->hWnd, &ps);
         return 0;
     case WM_MBUTTONDOWN:

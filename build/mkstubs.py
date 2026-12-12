@@ -3,7 +3,7 @@
 cannot resolve yet: the functions that are not written, and the globals
 that no source defines.
 
-  build/mkstubs.py <unresolved.txt> <out.obj> [<silent.txt>]
+  build/mkstubs.py [--layout] <unresolved.txt> <out.obj> [<silent.txt>]
 
 <unresolved.txt> has one symbol a line (the names that the first pass of
 build/link.sh reports as unresolved). Each FUNCTION gets 16 bytes of int3
@@ -20,7 +20,15 @@ game can run without it. Every other function stub stops the game.
 
 The stubs are made again at each link: when a function is written, its
 stub goes away. They are not part of the retail game.
+
+With --layout (the mission editor, build/medlink.sh), each data symbol
+that is named for its retail address (g_<hex>) is at the same distance
+from the first one as in the retail image: one block of .bss holds them
+all. Then two names of one retail object (an object and a field of it,
+which two files named in two ways) are one place in our image too, as
+the code expects. The other data symbols follow the block.
 """
+import re
 import struct
 import sys
 
@@ -46,11 +54,28 @@ def silent_list(path):
         return set()
 
 
-def write(syms, out, silent=frozenset()):
+def data_offsets(data, layout):
+    """{symbol: offset in .bss}, and the size of .bss."""
+    off, end = {}, 0
+    if layout:
+        addr = {s: int(s[3:], 16) for s in data if re.match(r"_g_[0-9a-f]+$", s)}
+        if addr:
+            base = min(addr.values())
+            for s, a in addr.items():
+                off[s] = a - base
+            end = max(off.values()) + DATA_SIZE
+    for s in data:
+        if s not in off:
+            off[s] = end
+            end += DATA_SIZE
+    return off, end
+
+
+def write(syms, out, silent=frozenset(), layout=False):
     funcs = [s for s in syms if not is_data(s)]
     data = [s for s in syms if is_data(s)]
     text = b"".join(SILENT if s in silent else b"\xcc" * FUNC_SIZE for s in funcs)
-    bss = DATA_SIZE * len(data)
+    doff, bss = data_offsets(data, layout)
     nsec = 2
     hdr_size = 20 + 40 * nsec
     text_ptr = hdr_size
@@ -68,8 +93,8 @@ def write(syms, out, silent=frozenset()):
 
     for i, s in enumerate(funcs):
         symtab += name_field(s) + struct.pack("<IhHBB", i * FUNC_SIZE, 1, 0x20, 2, 0)
-    for i, s in enumerate(data):
-        symtab += name_field(s) + struct.pack("<IhHBB", i * DATA_SIZE, 2, 0, 2, 0)
+    for s in data:
+        symtab += name_field(s) + struct.pack("<IhHBB", doff[s], 2, 0, 2, 0)
     struct.pack_into("<I", strtab, 0, len(strtab))
     nsyms = len(funcs) + len(data)
     f = bytearray()
@@ -84,11 +109,13 @@ def write(syms, out, silent=frozenset()):
 
 
 def main():
-    syms = sorted({l.strip() for l in open(sys.argv[1]) if l.strip()})
-    silent = silent_list(sys.argv[3]) if len(sys.argv) > 3 else set()
-    nf, nd = write(syms, sys.argv[2], silent)
+    layout = "--layout" in sys.argv
+    args = [a for a in sys.argv if a != "--layout"]
+    syms = sorted({l.strip() for l in open(args[1]) if l.strip()})
+    silent = silent_list(args[3]) if len(args) > 3 else set()
+    nf, nd = write(syms, args[2], silent, layout)
     ns = len([s for s in syms if s in silent])
-    print(f"{sys.argv[2]}: {nf} function stub(s) ({ns} silent), {nd} data stub(s)")
+    print(f"{args[2]}: {nf} function stub(s) ({ns} silent), {nd} data stub(s)")
 
 
 if __name__ == "__main__":

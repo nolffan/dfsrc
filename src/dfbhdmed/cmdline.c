@@ -30,7 +30,7 @@ void ParseCommandLine(void)
 		p += 5;
 		if (*p) {
 			sprintf(g_modPff, "mod\\%s", p);
-			med_444f70(g_modPff, "pff");
+			SetExtension(g_modPff, "pff");
 		}
 	} else
 		g_modPff[0] = 0;

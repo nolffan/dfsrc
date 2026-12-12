@@ -1,0 +1,15 @@
+# The names that the files of the editor call, for the functions of the
+# editor's memory manager (memmgr.c) and GLib2 (build/medlink.sh makes
+# weak externals of them with ext/tools/mkaliasobj.py). The files of the
+# editor use the names of the game's nlib.h (fmem_*); the editor's memory
+# manager is an older version, with other names. medmain.c (C) calls
+# Ghw_Startup (C++) at 0x4843f0.
+_fmem_Alloc=_mem_GetMem
+_fmem_AllocAlign=_mem_GetMemId
+_fmem_AllocNamed=_mem_GetMemEx
+_fmem_Free=_mem_FreeMem
+_fmem_TempAlloc=_mem_TempAlloc
+_fmem_TempFree=_mem_TempFree
+_fmem_SetId=_mem_SetId
+_fmem_SetName=_mem_SetName
+_med_4843f0=?Ghw_Startup@@YAHXZ

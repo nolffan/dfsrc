@@ -143,3 +143,52 @@ has the list):
 
 There are 69 such rows (163 KB), and 67 near functions (68 KB).
 
+
+## The link
+
+`build/medlink.sh` (`make link`) links `dfbhdmed.exe` from the objects of
+`dfbhdmed.dsp` into `src/built/Release/dfbhdmed-link/`, and
+`progress/targets.py` scores that image and its map. The facts of the
+link:
+
+* The link is `/OPT:REF`, as the retail link. The editor calls only some
+  functions of GLib2 and of the C library; the link removes the others.
+  The project does not compile the other files of the game (sound,
+  menus, input, ...): the editor calls none of them.
+* `build/mkincludes.py` (with an address range) keeps each function of
+  `src/dfbhdmed/` that has an address of the editor, also when nothing
+  calls it yet. It keeps a function only from the object of its own
+  source file, and only one that is not overloaded.
+* `build/mkstubs.py --layout` makes the globals that no file defines yet
+  (`g_<address>`). They are in one block of `.bss`, at the distances of
+  the retail image. Thus two names of one retail object (an object and a
+  field of it) are one place in our image too.
+* `src/dfbhdmed/aliases.txt` gives the names that the files call for
+  functions with other names: the `fmem_*` names of the game's `nlib.h`
+  for the editor's `memmgr.c` (`mem_*`), and `Ghw_Startup` (C++) for
+  `medmain.c` (C).
+* `src/dfbhdmed/folded.cpp` defines the empty bodies of GLib2 that the
+  game defines in `src/dfbhd/folded.cpp`.
+* The editor links the single-thread C library (`/ML`, `libc.lib`): the
+  retail image imports no `Tls*` and no critical sections.
+* The calls between the ranges of write wave 1 use the names that the
+  owners gave (the `med_<address>` and `g_<address>` names of other
+  ranges are replaced). Some globals that two files named in two ways are
+  now one global (`g_File`, `g_Ofn`, `g_ViewPos`, `g_MedTerrain`,
+  `g_Colors`).
+* D3DX ends at 0x481ce3 (the end of `inflate_fast`, 0x481a2e). GLib2
+  starts at 0x481cf0. The two import thunks at 0x4523d0 and 0x4523d6
+  (`GetOpenFileNameA`, `GetSaveFileNameA` of `fileio.c`) are not in `app`.
+
+The link found errors that the scoring of the objects did not see: an
+operand of another global, a float constant that is one unit in the last
+place different, a different string. The scoring of the objects masks all
+operands; the scoring of the image compares what they point to.
+
+* `GetMapCursor` (0x421300) was recorded as identical, but the operands of
+  its two products are in a different order. It is near now.
+* `mem_InitTemp` (0x48f400) and `mem_InitSys` (0x48f440) have the same
+  code but for their operands. The scoreboard gives the first address to
+  the first name in alphabetical order (`mem_InitSys`), and then finds
+  that its operands are those of the other function. The source is
+  correct; the scoreboard records the two functions as near.
