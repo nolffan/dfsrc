@@ -21,7 +21,7 @@ library's.
 | `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | **Proven**: 4 / 5 functions |
 | `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077` | Provisional |
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8; C 8799 ×13 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8799` for the xn library | **Proven** for both compilers (identical functions of each) |
-| `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | `msvc-7.00-9466` | Provisional |
+| `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2; C 8168 ×3; one object without a row | link 7.00 | `msvc-7.00-9466`; `msvc-6.00-8168` for three C files, `msvc-5.00-7303` for `novaftp.c` | **Proven** for the three compilers (identical functions of each) |
 | `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | `msvc-7.00-9466` (`/O2 /Ob1`, `libc.lib`) | **Proven**: see the scoreboard |
 | `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | `msvc-7.00-9466`, plus D3DX from `dxsdk-8.1` | Provisional |
 | `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | **Proven** for its first files: 68 / 210 functions |
@@ -107,6 +107,12 @@ The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
   network library (`src/IBGL/xn/`, a static library of its own);
   `msvc-6.00-8799` compiles most of its functions identical
   (docs/IBGL.md).
+* `UPDATE.EXE` (`src/UPDATE/`): its C++ files and one C file are cl
+  13.00.9466; `ini.c`, `wizard.c` and `xfer.c` are the three C objects of
+  cl 12.00.8168 (their literals are in `.data`); `novaftp.c`, the FTP
+  client, is the object without a `@comp.id` row: Visual C++ 5.0 (cl
+  11.00.7303, `ext/toolchains/msvc-5.00-7303`). No revision of VC6 gives
+  its code; VC5 does (`src/UPDATE/README.md`).
 * `UPDATE.EXE` and `pack.exe`: Visual C++ .NET 2002 (cl 13.00.9466). The
   rows of tools 0x27, 0x3d, 0x3f, 0x40 and 0x45 are tools of Visual C++
   .NET 2002 that `ext/tools/richhdr.py` does not name yet. The toolchain

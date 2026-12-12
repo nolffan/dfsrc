@@ -31,7 +31,7 @@
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
+f=${1:?usage: build/try.sh [dfbhdmed/|UPDATE/|IBGL/|IBGL/xn/|IBrowse/|IBrowse/libpng/|IBrowse/zlib/]<file.cpp|file.c> [tag]}
 # the project: dfbhd (the game), or dfbhdmed (the mission editor) when the
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
 # IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
@@ -47,11 +47,19 @@ case "$f" in
   *IBrowse/zlib/*)   proj=zlib; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse/zlib ;;
   *IBrowse/*)  proj=IBrowse; image=IBrowse.dll; mk=IBrowse; pdir=src/IBrowse; rev=7.10 ;;
   *dfbhdlc/*)  image=dfbhdlc.exe; lc=1 ;;
+  # UPDATE/<file> (UPDATE.EXE): its C++ files are cl 13.00, its C files
+  # cl 12.00.8168 (build/build.mk's UPDATE_VC6), novaftp.c cl 11.00,
+  # process.c cl 13.00
+  *UPDATE/process.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=7.00 ;;
+  *UPDATE/novaftp.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=5.00 ;;
+  *UPDATE/*.c) proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=8168 ;;
+  *UPDATE/*)   proj=UPDATE; image=UPDATE.EXE; mk=UPDATE; pdir=src/UPDATE; rev=7.00 ;;
 esac
 # dfbhdlc/<file>: the file of dfbhd compiled /D DFSRC_LC, against dfbhdlc.exe
 # (the game without the in-game browser; its addresses are not the ones of
 # the comments, so the fndiff lines are left out)
 f=${f##*/}
+rev=${TRY_REV:-$rev}   # TRY_REV=<rev>: another toolchain, for a test
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
 out=out/try/$tag${lc:+-lc}

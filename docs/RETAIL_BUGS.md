@@ -828,6 +828,31 @@ Sources: `src/IBrowse/`.
 * `ibcfg_Save` (0x1001cc30), the end of the browser: the function closes
   the wake event, then sets it (`SetEvent` with a closed handle).
 
+### `UPDATE.EXE`
+
+Sources: `src/UPDATE/`.
+
+* `ProgressDlgProc` (0x403ef0): the title of the progress page is
+  `sprintf("%s - %d [%s]", title, "Territory", name)`. The `%d` gets the
+  address of the string "Territory", thus the title shows a large number.
+* `Item_Install` (0x4054c0): when it cannot delete `update.new`, the
+  message is `sprintf("%s (Update.new) (%lu)", text, it->name, err)`. The
+  `%lu` gets the address of the name, and the error code is not shown.
+* `UpdateProgress` (0x406f10): before it sets the bar of all the files
+  (0x3f4), the function examines the bar of the current file (0x3f2).
+* `ReadUpdateInfo` (0x406880) does not examine the result of the key
+  `[PRECHECK] UPD`. When the key is not in the file list, the function
+  adds the previous text of its buffer (the `REVEXE` entry, already cut
+  by `strtok`) as a second file.
+* `Wiz_GetFile` (0x404c10) returns the size of the file. The callers take
+  0 as a failure, thus an empty file always fails.
+* `RunRedirected` (0x4048e0) writes `GetLastError()` to the exit code also
+  when `CreateProcess` succeeds. Without "wait", the caller then gets an
+  old error code.
+* All the failures of `Item_Add` show "Could not allocate memory for
+  ADDLINK.", also for the other sections of the file list.
+* Spelling mistakes in messages: "occured".
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
