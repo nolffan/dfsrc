@@ -12,6 +12,7 @@
 //***************************************************************************
 
 #include "nlascexp.h"
+#include "physique.h"
 
 /****************************************************************************
 
@@ -728,7 +729,7 @@ void AsciiExp::ExportMesh(INode* node, TimeValue t, int indentLevel)
 	// Export the vertices
 	fprintf(pStream,"%s\t%s {\n",indent.data(), ID_MESH_VERTEX_LIST);
 	for (i=0; i<mesh->getNumVerts(); i++) {
-		Point3 v = tm * mesh->verts[i];
+		Point3 v = tm * mesh->verts[i] * GetScale();
 		fprintf(pStream, "%s\t\t%s %4d\t%s\n",indent.data(), ID_MESH_VERTEX, i, Format(v));
 	}
 	fprintf(pStream,"%s\t}\n",indent.data()); // End vertex list
@@ -800,6 +801,8 @@ void AsciiExp::ExportMesh(INode* node, TimeValue t, int indentLevel)
 
 		// CCJ 3/9/99
 		// New for R3 - Additional mapping channels
+		// dfsrc: NovaLogic's: only with the extended mapping option
+		if (GetIncludeExtMapping())
 		for (int mp = 2; mp < MAX_MESHMAPS-1; mp++) {
 			if (mesh->mapSupport(mp)) {
 
@@ -896,6 +899,16 @@ void AsciiExp::ExportMesh(INode* node, TimeValue t, int indentLevel)
 		}
 		
 		fprintf(pStream, "%s\t}\n",indent.data());
+	}
+
+	// dfsrc: NovaLogic's: the Physique weights (physique.cpp)
+	if (GetIncludePhysique()) {
+		PhysiqueWeights weights(node);
+		if (weights.m_verts) {
+			fprintf(pStream, "%s\t%s {\n",indent.data(), ID_MESH_WEIGHTS);
+			weights.Write(pStream, indentLevel+1);
+			fprintf(pStream, "%s\t}\n",indent.data());
+		}
 	}
 	
 	fprintf(pStream, "%s}\n",indent.data());

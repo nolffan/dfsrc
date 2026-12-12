@@ -87,6 +87,10 @@ SOURCE=.\nlascexp.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\physique.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\nlascexp.def
 # End Source File
 # Begin Source File

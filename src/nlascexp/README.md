@@ -14,7 +14,7 @@ changes to the sample.
 | `bones.cpp` | 0x10003d80-0x10005110 | the bone numbers: `BN<n>` names and the legacy biped names |
 | `export.cpp` | 0x10005110-0x1000b760 | the nodes, the meshes, the materials (the sample's, with the scale and the bones) |
 | `nlascexp.cpp` | 0x1000b760-0x1000ccf0 | the DLL entry points, the class descriptor, the dialogs, `DoExport`, the configuration file |
-| (not written) | 0x1000ccf0-0x1000e490 | the Physique weights (`*MESH_WEIGHTS`) and the list template that keeps them |
+| `physique.cpp`, `physique.h` | 0x1000ccf0-0x1000e490 | the Physique weights (`*MESH_WEIGHTS`) and the list template that keeps them |
 | `nlascexp.h`, `asciitok.h`, `resource.h` | | the shared declarations, the tokens, the resource IDs |
 | `nlascexp.rc` | | the dialogs 102 (about) and 103 (options) and the strings (written by `ext/tools/rsrc2rc.py`) |
 | `nlascexp.def` | | the five exports |
@@ -26,15 +26,14 @@ links with link 6.00.8447 against `ext/toolchains/maxsdk-5.1`. From
 
 ## Open work
 
-* The Physique code (0x1000ccf0-0x1000e490): a class that reads the
-  weights of a node (constructor 0x1000ccf0, writer 0x1000d210), the
-  vertex class (0x94 bytes, two lists) and a thread-safe list template
-  (0x48 bytes: three `std::list`, a critical section and three members).
-  The template instances and their `std::list` helpers are at
-  0x1000b2b0-0x1000b760 and 0x1000d5c0-0x1000e490.
-* `ExportMesh` (0x10007450): it needs the Physique class (its destructor
-  is inline at the end). The vertex scale and the extended mapping
-  option are also not written yet.
+* `PhysiqueWeights::Read` (0x1000ce40) and `PhysiqueWeights::Write`
+  (0x1000d210): the inline budget of cl differs. Retail puts other list
+  functions inline (for example the constructor of `TList<INode*>`).
+* `~PhysVertex` (0x1000e050): retail empties the two lists in the body.
+  With that body our build also makes `~TList<float>` out of line, and
+  retail does not. Our body is empty for now.
+* `ExportMesh` (0x10007450): small differences in the face loop and in
+  the inline destructor of `PhysiqueWeights` at the end.
 * `ExportHelperObject` (0x10006cb0): two loads are in the other order.
 * `bOption30` has no control in the dialog. Only the configuration file
   sets it. Its name is ours.

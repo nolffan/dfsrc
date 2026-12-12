@@ -1328,10 +1328,3 @@ IBrowse.dll	retail	unknown critical chunk
 IBrowse.dll	retail	wx=%f, wy=%f, rx=%f, ry=%f\n
 IBrowse.dll	retail	zlib memory error
 IBrowse.dll	retail	zlib version error
-
-# nlascexp.dle is written function by function (src/nlascexp): the Physique weights code (*MESH_WEIGHTS) is not written yet
-nlascexp.dle	retail	*MESH_WEIGHTS
-nlascexp.dle	retail	*MESH_WEIGHTSVERTEX
-nlascexp.dle	retail	import KERNEL32.dll EnterCriticalSection
-nlascexp.dle	retail	import KERNEL32.dll InitializeCriticalSection
-nlascexp.dle	retail	import KERNEL32.dll LeaveCriticalSection

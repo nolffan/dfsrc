@@ -75,6 +75,10 @@
 #define ID_MESH_MAPPINGCHANNEL	_T("*MESH_MAPPINGCHANNEL")
 // End new
 
+// dfsrc: NovaLogic's: the Physique weights (physique.cpp)
+#define ID_MESH_WEIGHTS			_T("*MESH_WEIGHTS")
+#define ID_MESH_WEIGHTSVERTEX	_T("*MESH_WEIGHTSVERTEX")
+
 #define ID_MESH_FACEMAPLIST		_T("*MESH_FACEMAPLIST") 
 #define ID_MESH_FACEMAP			_T("*MESH_FACEMAP") 
 #define ID_MESH_FACEVERT		_T("*MESH_FACEMAPVERT")
