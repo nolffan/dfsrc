@@ -335,6 +335,8 @@ extern "C" int Unknown44dbe0(D3DXVECTOR3 *from, D3DXVECTOR3 *to, D3DXVECTOR3 *no
 // the pushes of the render items, the two angles of the particle, the
 // turn of the particles around the axis of the definition, and the
 // motion of the emitter; then the bounds of the particles.
+// The angles in degrees use 57.295776f (0x42652ee0, retail 0x612198): this
+// is D3DXToDegree, 180.0f / D3DX_PI. 57.29578f is the next float.
 // near: retail calls the D3DXVECTOR3 operators that it does not inline
 // (0x55bd70..0x55bf10, 0x5536a0, 0x5561f0); the slide keeps the result of
 // w + n * k in no place (docs/RETAIL_BUGS.md). Retail has 1464
@@ -440,8 +442,8 @@ void _PtlEmitterA::Move(float dt)
                             D3DXVec3Normalize(&c, &c);
                             d1 = D3DXVec3Dot(&a, &b);
                             d2 = D3DXVec3Dot(&b, (D3DXVECTOR3 *)&normal);
-                            e[0] = (float)acos(d1) * 57.29578f;
-                            e[2] = (float)acos(d2) * 57.29578f;
+                            e[0] = (float)acos(d1) * 57.295776f;
+                            e[2] = (float)acos(d2) * 57.295776f;
                             PF(p, float, 0x3c) = 0.0f;
                             PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
                         }
@@ -561,8 +563,8 @@ moved1:
                             D3DXVec3Normalize(&c, &c);
                             d1 = D3DXVec3Dot(&a, &b);
                             d2 = D3DXVec3Dot(&b, (D3DXVECTOR3 *)&normal);
-                            e[0] = (float)acos(d1) * 57.29578f;
-                            e[2] = (float)acos(d2) * 57.29578f;
+                            e[0] = (float)acos(d1) * 57.295776f;
+                            e[2] = (float)acos(d2) * 57.295776f;
                             PF(p, float, 0x3c) = 0.0f;
                             PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
                         }
@@ -908,9 +910,9 @@ void _PtlEmitterB::Vf28(int pass, unsigned short *idx, int n)
         D3DXVec3Normalize(&dir, &dir);
         dot = D3DXVec3Dot(&up, &dir);
         if (dir.x > 0.0f)
-            *(float *)(p + 0x3c) = -((float)acos(dot) * 57.29578f);
+            *(float *)(p + 0x3c) = -((float)acos(dot) * 57.295776f);
         else
-            *(float *)(p + 0x3c) = (float)acos(dot) * 57.29578f;
+            *(float *)(p + 0x3c) = (float)acos(dot) * 57.295776f;
         D3DXMatrixRotationZ(&rz, *(float *)(p + 0x3c) * 0.017453292f);
         D3DXMatrixMultiply(&m, &rz, turn ? (D3DXMATRIX *)&rot : (D3DXMATRIX *)&view);
         if (mgr->curTex != tex->tex) {

@@ -381,7 +381,7 @@ int _ParticleManager::Reset()
                 memset(buf, 0, tex->width * tex->width * 4);
                 textures.AddTail(tex);
             }
-            if ((*lp)->width <= 0x200 && tex->Place(*lp)) {
+            if ((*lp)->width < 0x201 && tex->Place(*lp)) {
                 FileFind f;
 
                 r = *lp;

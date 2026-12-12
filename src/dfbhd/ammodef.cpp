@@ -357,6 +357,9 @@ inline void AmmoError(char *name, char *where, char *param, char *text)
 #define CURAMMO ((AMMODEF *)g_Parse683bc8)
 
 // near: the registers and the order of the blocks.
+// The values of atof are in the units of the game: 16.16 fixed point
+// (* 65536.0), ticks of 1/62 s (* 62.0), angles (* 11930464.0f, 0xb60b60
+// for each degree), angles for each tick (* 192426.84375f).
 // 0x40f860: ParseAmmoDef, the second pass over the ammo file: "debug"
 // (more messages), "ammo" <name> starts a definition, "end" ends it (or
 // its effects table), the fields of the definition, "effects_table" and
@@ -452,19 +455,19 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "bullet_radius")) {
-            CURAMMO->unknown24 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown24 = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "max_age")) {
-            CURAMMO->unknown08 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown08 = (int)(atof(tokens->token[1]) * 62.0);
             return 0;
         }
         if (!_stricmp(word, "arm_age")) {
-            CURAMMO->unknown0c = (int)atof(tokens->token[1]);
+            CURAMMO->unknown0c = (int)(atof(tokens->token[1]) * 62.0);
             return 0;
         }
         if (!_stricmp(word, "bullet_mass")) {
-            CURAMMO->unknown20 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown20 = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "ai_launch")) {
@@ -504,19 +507,19 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "heat_det_range")) {
-            CURAMMO->unknown74 = (short)(int)atof(tokens->token[1]);
+            CURAMMO->unknown74 = (short)((int)(atof(tokens->token[1]) * 65536.0) >> 16);
             return 0;
         }
         if (!_stricmp(word, "radar_det_range")) {
-            CURAMMO->unknown76 = (short)(int)atof(tokens->token[1]);
+            CURAMMO->unknown76 = (short)((int)(atof(tokens->token[1]) * 65536.0) >> 16);
             return 0;
         }
         if (!_stricmp(word, "drag")) {
-            CURAMMO->unknown1c = (int)atof(tokens->token[1]);
+            CURAMMO->unknown1c = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "error")) {
-            CURAMMO->unknown18 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown18 = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "kztype")) {
@@ -531,11 +534,11 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "kz_minradius")) {
-            CURAMMO->unknown44 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown44 = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "kz_maxradius")) {
-            CURAMMO->unknown48 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown48 = (int)(atof(tokens->token[1]) * 65536.0);
             return 0;
         }
         if (!_stricmp(word, "kz_pieslice")) {
@@ -555,23 +558,23 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "turnrate_maxpit")) {
-            CURAMMO->unknown60 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown60 = (int)((float)atof(tokens->token[1]) * 192426.84375f);
             return 0;
         }
         if (!_stricmp(word, "turnrate_maxyaw")) {
-            CURAMMO->unknown64 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown64 = (int)((float)atof(tokens->token[1]) * 192426.84375f);
             return 0;
         }
         if (!_stricmp(word, "boresight_maxang")) {
-            CURAMMO->unknown68 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown68 = (int)((float)atof(tokens->token[1]) * 11930464.0f);
             return 0;
         }
         if (!_stricmp(word, "climb_angle")) {
-            CURAMMO->unknown6c = (int)atof(tokens->token[1]);
+            CURAMMO->unknown6c = (int)((float)atof(tokens->token[1]) * 11930464.0f);
             return 0;
         }
         if (!_stricmp(word, "climb_time")) {
-            CURAMMO->unknown70 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown70 = (int)((float)atof(tokens->token[1]) * 62.0f);
             return 0;
         }
         if (!_stricmp(word, "scorch_id")) {
@@ -583,7 +586,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "light_move")) {
-            CURAMMO->unknown88 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown88 = (int)(atof(tokens->token[1]) * 65536.0);
             a = atoi(tokens->token[2]);
             b = atoi(tokens->token[3]);
             c = atoi(tokens->token[4]);
@@ -591,12 +594,12 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "light_impact")) {
-            CURAMMO->unknown94 = (int)atof(tokens->token[1]);
+            CURAMMO->unknown94 = (int)(atof(tokens->token[1]) * 65536.0);
             a = atoi(tokens->token[2]);
             b = atoi(tokens->token[3]);
             c = atoi(tokens->token[4]);
             CURAMMO->unknown90 = (a * 0x100 + b) * 0x100 + c;
-            CURAMMO->unknown98 = (int)atof(tokens->token[5]);
+            CURAMMO->unknown98 = (int)(atof(tokens->token[5]) * 62.0);
             if (!CURAMMO->unknown98)
                 CURAMMO->unknown98 = 10;
             return 0;
