@@ -45,6 +45,7 @@ public:
     }
     int Shrink();
     int Push(T v);
+    int Pop(T *v);
     int Pop(T &v)
     {
         if (m_count <= 0)
@@ -86,6 +87,23 @@ template <class T> int IBStack<T>::Push(T v)
     m_data[m_count] = v;
     m_count++;
     return 0;
+}
+
+/* 1 when the stack is empty */
+/* 0x100097e0 */
+template <class T> int IBStack<T>::Pop(T *v)
+{
+    int hr = 1;
+    if (m_count > 0)
+    {
+        m_count--;
+        if (v)
+            *v = m_data[m_count];
+        if (m_size - m_count > m_grow && (hr = Shrink()) < 0)
+            return hr;
+        hr = 0;
+    }
+    return hr;
 }
 
 /* A ring queue under a mutex. */
@@ -193,6 +211,35 @@ typedef struct IBEVENT
     int a, b, c;
 } IBEVENT;
 
+/* a <form> of the page */
+typedef struct IBFORMDEF
+{
+    char *name;
+    char *action;
+    char *enctype;
+    int get;                /* METHOD=GET */
+} IBFORMDEF;
+
+/* a <frame> of the page */
+typedef struct IBFRAMEDEF
+{
+    char *src;
+    int scrolling;          /* 0 no, 1 yes, 2 auto */
+    int hasBorder;
+    unsigned long border;   /* BORDERCOLOR */
+} IBFRAMEDEF;
+
+/* a <frameset> of the page */
+typedef struct IBFRAMESET
+{
+    int rows;               /* 0 COLS, 1 ROWS */
+    long *sizes;
+    int count;
+    int frameBorder;
+    long spacing;
+    unsigned long border;   /* BORDERCOLOR */
+} IBFRAMESET;
+
 /* The page: its document, its layout and its drawing (CBrowser + 0x10). */
 class CHtmlView
 {
@@ -221,6 +268,16 @@ public:
     const char *GetBase();                                      /* 0x10005020 */
     void SetTitle(const char *title);                           /* 0x10005040 */
     const char *GetURL();                                       /* 0x100050c0 */
+    void SetBackground(const char *url, int fixed);             /* 0x10005830 */
+    void SetBusy(int busy);                                     /* 0x10004e80 */
+    int UpdateScrollBars();                                     /* 0x10004eb0 */
+    int GetScrolling();                                         /* 0x10004fa0 */
+    void SetFrameset(IBFRAMESET *fs);                           /* 0x100057f0 */
+    void SetCharset(const char *charset);                       /* 0x100050e0 */
+    void AddMeta(const char *name, const char *content);        /* 0x10005de0 */
+    void Refresh(long seconds, const char *url);                /* 0x100078e0 */
+    void AddForm(IBFORMDEF *f);                                 /* 0x10005c90 */
+    void AddFrame(IBFRAMEDEF *f);                               /* 0x10006e50 */
 
     char m_body[0x1328];
 };
@@ -333,268 +390,6 @@ public:
         return 0;
     }
 };
-
-/* the attribute of a tag: a linked list of name/value pairs */
-typedef struct IBATTR
-{
-    char *name;
-    char *value;
-    struct IBATTR *next;
-} IBATTR;
-
-/* the text style of a tag (0x2c bytes) */
-typedef struct IBSTYLE
-{
-    unsigned long color;
-    unsigned long unknown04;
-    unsigned long change;   /* +0x08: what the tag changes (the layout reads it) */
-    signed char size;       /* +0x0c: the font size */
-    char unknown0d[3];
-    int face;               /* +0x10 */
-    unsigned char align;    /* +0x14 */
-    unsigned char list;     /* +0x15 */
-    unsigned char unknown16;
-    unsigned char unknown17;
-    short number;           /* +0x18 */
-    unsigned char pre;      /* +0x1a */
-    unsigned char underline;
-    unsigned char bold;     /* +0x1c */
-    unsigned char strike;
-    unsigned char italic;   /* +0x1e */
-    unsigned char fixed;    /* +0x1f */
-    char unknown20[5];
-    unsigned char sup;      /* +0x25 */
-    unsigned char sub;      /* +0x26 */
-    char unknown27[2];
-    unsigned char head;     /* +0x29 */
-    char unknown2a[2];
-} IBSTYLE;
-
-class CIbLayout;
-struct IBTAG;
-typedef int (*IBTAGFN)(CIbLayout *doc, char **pp, struct IBTAG *tag, struct IBTAG *open);
-
-/* a tag of the page as the parser gives it */
-typedef struct IBTAG
-{
-    int type;               /* the element that the tag makes */
-    IBATTR *attrs;
-    int unknown08;
-    char *value;            /* +0x0c */
-    IBSTYLE saved;          /* +0x10: the style before the tag */
-    IBSTYLE style;          /* +0x3c: the style after the tag */
-    IBTAGFN handler;        /* +0x68: the function of the tag */
-    int closing;            /* +0x6c: </tag> */
-    int matched;            /* +0x70: a </tag> closed this tag */
-    struct IBTAG *open;     /* +0x74: the tag that </tag> closes */
-    class CIbControl *control;  /* +0x78: the control of <input> after the layout */
-    struct IBTAG *next;     /* +0x7c */
-    struct IBTAG *up;       /* +0x80 */
-} IBTAG;
-
-char *ib_GetAttr(const char *name, IBTAG *tag);                 /* 0x10009690 */
-int ib_TagTH(CIbLayout *doc, char **pp, IBTAG *tag, IBTAG *open);  /* 0x100092d0 */
-
-
-/* an object of the layout: its type and the object (a RECT comes first,
- * after 4 bytes for type 7; type 5 is a table) */
-typedef struct IBELEM
-{
-    int type;
-    void *obj;
-    unsigned long flags;    /* 0x20: not in the alignment of the line */
-    char *link;             /* +0x0c */
-    IBTAG *tag;             /* +0x10: the tag that made the object */
-} IBELEM;
-
-/* the rectangle of a layout object */
-static __forceinline RECT *ibel_Rect(IBELEM *e)
-{
-    RECT *r = (RECT *)e->obj;
-    if (e->type == 7)
-        r = (RECT *)&r->top;
-    return r;
-}
-
-int __stdcall ib_MinWidth(IBELEM **items, unsigned n);                         /* 0x10007f60 */
-
-/* a cell of a table (0x50 bytes) */
-typedef struct IBCELL
-{
-    unsigned long bg;
-    int hasBg;
-    unsigned long light;
-    unsigned long dark;
-    unsigned char border;
-    union
-    {
-        unsigned char align;
-        struct
-        {
-            unsigned char halign : 4;   /* 0 left, 1 center, 2 right */
-            unsigned char valign : 4;   /* 0 top, 1 center, 2 bottom */
-        };
-    };
-    IBELEM **items;
-    unsigned char nitems;
-    RECT rc;
-    long width;
-    long height;
-    short rowspan;
-    long colspan;
-    short padding;
-    RECT rc0;               /* the rectangle before the layout */
-} IBCELL;
-
-/* a row of a table (0x40 bytes) */
-typedef struct IBROW
-{
-    IBArrayM<IBCELL> cells;
-    int height;
-    long width;
-    RECT rc;
-    short unknown28;
-    unsigned char halign : 4;
-    unsigned char valign : 4;
-    unsigned long bg;
-    int hasBg;
-    unsigned long light;
-    unsigned long dark;
-    unsigned char border;
-} IBROW;
-
-/* the colours of a page as the table reads them */
-typedef struct IBPAGESTYLE
-{
-    char unknown00[0x40];
-    unsigned long dark;     /* +0x40 */
-    char unknown44[0xc];
-    unsigned long light;    /* +0x50 */
-} IBPAGESTYLE;
-
-/* the colours of a page (COLORREF values, 0x00bbggrr) */
-typedef struct IBCOLORS
-{
-    unsigned long c[0x1c];
-} IBCOLORS;
-
-/* a line of the layout (0x44 bytes) */
-typedef struct IBLINE
-{
-    IBArray<IBELEM *> items;
-    RECT rc;                /* +0x10 */
-    RECT last;              /* +0x20: rc at the last layout */
-    int done;               /* +0x30: the line had a layout */
-    int unknown34;
-    unsigned char align;    /* +0x38 */
-    int base;               /* +0x3c: the base line */
-    int lastBase;           /* +0x40 */
-} IBLINE;
-
-/* the layout of the page (only the members that other modules call) */
-class CIbLayout
-{
-public:
-    void WaitLoads();                                           /* 0x10007960 */
-    long GetWidth();                                            /* 0x100079a0 */
-    long GetHeight();                                           /* 0x100079b0 */
-    unsigned GetLineCount();                                    /* 0x100079c0 */
-    int AlignLines();                                           /* 0x100079d0 */
-    int Relayout();                                             /* 0x10007b70 */
-    void KeepControls();                                        /* 0x100081a0 */
-    void SetDefaultColors();                                    /* 0x10008720 */
-    void FreeLines();                                           /* 0x100094d0 */
-    int LayoutCell(IBCELL *c, int width);                       /* 0x1000bbf0 */
-
-    IBArray<IBLINE> m_lines;
-    IBCOLORS m_colors;      /* +0x10 */
-    int m_unknown80;
-    IBTAG *m_tags;          /* +0x84 */
-    IBTAG *m_lastTag;
-    int m_unknown8c;
-    char *m_unknown90;
-    char m_unknown94[0x10];
-    long m_width;           /* +0xa4 */
-    long m_height;          /* +0xa8 */
-    CHtmlView *m_view;      /* +0xac */
-    HANDLE m_mutex;         /* +0xb0 */
-    HANDLE m_event;         /* +0xb4 */
-    int m_loads;            /* +0xb8: the pictures that load */
-    IBArray<void *> m_unknownbc;
-    int m_changed;          /* +0xcc: a picture loaded */
-};
-
-/* a table of the page (table.cpp, 0x60 bytes) */
-class CIbTable
-{
-public:
-    CIbTable();                                                 /* 0x100112c0 */
-    ~CIbTable();                                                /* 0x100124d0 */
-    int EndCell(int unused, RECT *pos);                         /* 0x10010b80 */
-    int Begin(long width, IBPAGESTYLE *st, IBTAG *tag, RECT *pos);  /* 0x10010c50 */
-    int AddItem(IBELEM *e);                                     /* 0x10010e80 */
-    int EndRow(int unused, RECT *pos);                          /* 0x10010f20 */
-    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x10010f80 */
-    int Offset(int dx, int dy);                                 /* 0x10011180 */
-    int Layout(CIbLayout *lay, int again);                      /* 0x10011300 */
-    int Align();                                                /* 0x10011b70 */
-    int BeginRow(IBTAG *tag, RECT *pos);                        /* 0x10011de0 */
-    int BeginCell(IBTAG *tag, RECT *pos);                       /* 0x10012080 */
-    int End(CIbLayout *lay, int unused, RECT *pos);             /* 0x100123d0 */
-    int Clear();                                                /* 0x10012410 */
-    void Reset();                                               /* inline */
-
-    RECT m_rc;
-    int m_unknown10;
-    long m_x0;              /* +0x14: the left of the lines */
-    int m_unknown18;
-    unsigned char m_nrows;  /* +0x1c */
-    unsigned char m_ncols;
-    unsigned char m_col;
-    unsigned long m_bg;     /* +0x20 */
-    int m_hasBg;
-    unsigned long m_light;
-    unsigned long m_dark;
-    unsigned char m_border; /* +0x30 */
-    short m_padding;
-    short m_spacing;
-    long m_width;           /* +0x38 */
-    long m_height;
-    int m_fixed;            /* +0x40: WIDTH was given */
-    IBArrayM<IBROW *> m_rows;
-    IBPAGESTYLE *m_style;   /* +0x54 */
-    IBROW *m_row;
-    IBCELL *m_cell;
-};
-
-/* The string helpers (new and delete). */
-static __forceinline char *ibs_Dup(const char *s)
-{
-    if (!s)
-        return 0;
-    char *p = new char[strlen(s) + 1];
-    strcpy(p, s);
-    return p;
-}
-
-/* the length of a string, 0 for none (ib_strlen, inline) */
-static __forceinline unsigned ibs_Len(const char *s)
-{
-    if (!s)
-        return 0;
-    return strlen(s);
-}
-
-/* a + b in a new string; a is deleted */
-static __forceinline char *ibs_Cat(char *a, const char *b)
-{
-    char *p = new char[strlen(a) + strlen(b) + 1];
-    strcpy(p, a);
-    strcat(p, b);
-    if (a)
-        delete a;
-    return p;
-}
 
 /* A doubly linked list of values (the node is 0x10 bytes for a value of 8
  * bytes). The same code for each value type of the same size (/OPT:ICF).
@@ -710,6 +505,381 @@ public:
     IBOwnList() { m_head = 0; m_tail = 0; }
     ~IBOwnList() { Clear(); }
 };
+
+/* an attribute of a tag (name=value) */
+typedef struct IBPAIR
+{
+    char *name;
+    char *value;
+} IBPAIR;
+
+/* the attributes of a tag: a list of IBPAIR nodes */
+typedef IBNode<IBPAIR> IBATTR;
+
+/* the text style of a tag (0x2c bytes) */
+typedef struct IBSTYLE
+{
+    unsigned long color;
+    unsigned long link;     /* +0x04: the colour of a link */
+    unsigned long change;   /* +0x08: what the tag changes (the layout reads it) */
+    signed char size;       /* +0x0c: the font size */
+    char unknown0d[3];
+    char *face;             /* +0x10: the FACE of <font> */
+    union {
+        unsigned char align;    /* +0x14 */
+        struct {
+            unsigned char halign : 4;   /* the ALIGN of <table> */
+            unsigned char valign : 4;
+        } tab;
+    };
+    unsigned char list;     /* +0x15: 1 <ul>, 2 <ol>, 3 <dl> */
+    unsigned char listType; /* +0x16: the TYPE of the list */
+    unsigned char unknown17;
+    short number;           /* +0x18 */
+    unsigned char pre;      /* +0x1a */
+    unsigned char underline;
+    unsigned char bold;     /* +0x1c */
+    unsigned char strike;
+    unsigned char italic;   /* +0x1e */
+    unsigned char fixed;    /* +0x1f */
+    char unknown20[5];
+    unsigned char sup;      /* +0x25 */
+    unsigned char sub;      /* +0x26 */
+    unsigned char antialias;  /* +0x27 */
+    unsigned char anchor;   /* +0x28: in <a href> */
+    unsigned char head;     /* +0x29 */
+    unsigned char unknown2a;  /* not 0: the line keeps its alignment */
+    unsigned char unknown2b;
+} IBSTYLE;
+
+class CIbLayout;
+struct IBFONT;
+struct IBTAG;
+typedef int (*IBTAGFN)(CIbLayout *doc, char **pp, struct IBTAG *tag, struct IBTAG *open);
+
+/* a tag of the page as the parser gives it (0x7c bytes) */
+typedef struct IBTAG
+{
+    int type;               /* the element that the tag makes */
+    IBOwnList<IBPAIR> attrs;    /* +0x04 */
+    char *value;            /* +0x0c */
+    IBSTYLE saved;          /* +0x10: the style before the tag */
+    IBSTYLE style;          /* +0x3c: the style after the tag */
+    IBTAGFN handler;        /* +0x68: the function of the tag */
+    int closing;            /* +0x6c: </tag> */
+    int matched;            /* +0x70: a </tag> closed this tag */
+    struct IBTAGNODE *open; /* +0x74: the tag that </tag> closes */
+    class CIbControl *control;  /* +0x78: the control of <input> after the layout */
+} IBTAG;
+
+/* a tag in the list of the tags of the page (the IBNode of an IBTAG) */
+typedef struct IBTAGNODE : public IBTAG
+{
+    struct IBTAGNODE *next; /* +0x7c */
+    struct IBTAGNODE *up;   /* +0x80: the tag before */
+
+    IBTAGNODE() { memset((IBTAG *)this, 0, sizeof(IBTAG)); next = 0; up = 0; }
+    __declspec(noinline) ~IBTAGNODE() {}                        /* 0x1000cec0 */
+    __declspec(noinline) IBTAGNODE *InsertTagAfter(IBTAG *v);      /* 0x1000ced0 */
+    __declspec(noinline) IBTAGNODE *InsertTagBefore(IBTAG *v);     /* 0x1000cf40 */
+} IBTAGNODE;
+
+/* the list of the tags of the page (the IBList of an IBTAG) */
+class IBTagList
+{
+public:
+    IBTAGNODE *m_head;
+    IBTAGNODE *m_tail;
+
+    IBTagList() { m_head = 0; m_tail = 0; }
+    ~IBTagList() { FreeTags(); }
+
+    __declspec(noinline) IBTAGNODE *AppendTag(IBTAGNODE *after, IBTAG *v);     /* 0x1000cfb0 */
+    __declspec(noinline) IBTAGNODE *PrependTag(IBTAGNODE *before, IBTAG *v); /* 0x1000d050 */
+    void FreeTags();                                            /* 0x1000d0f0 */
+};
+
+/* 0x1000d0f0 */
+inline void IBTagList::FreeTags()
+{
+    while (m_head) {
+        IBTAGNODE *n = m_head;
+        m_head = m_head->next;
+        delete n;
+    }
+    m_tail = 0;
+    m_head = 0;
+}
+
+char *ib_GetAttr(const char *name, IBTAG *tag);                 /* 0x10009690 */
+/* a tag that the parser knows */
+typedef struct IBTAGDEF
+{
+    IBTAGFN fn;
+    const char *name;
+} IBTAGDEF;
+
+extern IBTAGDEF g_Tags[];                /* 0x10042060 (layout.cpp) */
+int ibtag_Comment(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open);   /* 0x10008920 */
+
+/* a colour attribute ("#rrggbb") as a COLORREF */
+static __forceinline unsigned long ib_AttrColor(const char *s, char **end)
+{
+    unsigned long c;
+    if (*s == '#')
+        c = strtol(s + 1, end, 16);
+    else
+        c = 0;
+    return RGB(GetBValue(c), GetGValue(c), GetRValue(c));
+}
+
+int ib_TagTH(CIbLayout *doc, char **pp, IBTAG *tag, IBTAG *open);  /* 0x100092d0 */
+
+
+/* an object of the layout: its type and the object (a RECT comes first,
+ * after 4 bytes for type 7; type 5 is a table) */
+typedef struct IBELEM
+{
+    int type;
+    void *obj;
+    unsigned long flags;    /* 0x20: not in the alignment of the line */
+    char *link;             /* +0x0c */
+    IBTAG *tag;             /* +0x10: the tag that made the object */
+} IBELEM;
+
+/* the rectangle of a layout object */
+static __forceinline RECT *ibel_Rect(IBELEM *e)
+{
+    RECT *r = (RECT *)e->obj;
+    if (e->type == 7)
+        r = (RECT *)&r->top;
+    return r;
+}
+
+
+/* a cell of a table (0x50 bytes) */
+typedef struct IBCELL
+{
+    unsigned long bg;
+    int hasBg;
+    unsigned long light;
+    unsigned long dark;
+    unsigned char border;
+    union
+    {
+        unsigned char align;
+        struct
+        {
+            unsigned char halign : 4;   /* 0 left, 1 center, 2 right */
+            unsigned char valign : 4;   /* 0 top, 1 center, 2 bottom */
+        };
+    };
+    IBELEM **items;
+    unsigned char nitems;
+    RECT rc;
+    long width;
+    long height;
+    short rowspan;
+    long colspan;
+    short padding;
+    RECT rc0;               /* the rectangle before the layout */
+} IBCELL;
+
+/* a row of a table (0x40 bytes) */
+typedef struct IBROW
+{
+    IBArrayM<IBCELL> cells;
+    int height;
+    long width;
+    RECT rc;
+    short unknown28;
+    unsigned char halign : 4;
+    unsigned char valign : 4;
+    unsigned long bg;
+    int hasBg;
+    unsigned long light;
+    unsigned long dark;
+    unsigned char border;
+} IBROW;
+
+/* the colours of a page as the table reads them */
+typedef struct IBPAGESTYLE
+{
+    char unknown00[0x40];
+    unsigned long dark;     /* +0x40 */
+    char unknown44[0xc];
+    unsigned long light;    /* +0x50 */
+} IBPAGESTYLE;
+
+/* the colours of a page (COLORREF values, 0x00bbggrr) */
+typedef struct IBCOLORS
+{
+    unsigned long c[0x1c];
+} IBCOLORS;
+
+/* a line of the layout (0x44 bytes) */
+typedef struct IBLINE
+{
+    IBArray<IBELEM *> items;
+    RECT rc;                /* +0x10 */
+    RECT last;              /* +0x20: rc at the last layout */
+    int done;               /* +0x30: the line had a layout */
+    int unknown34;
+    unsigned char align;    /* +0x38 */
+    int base;               /* +0x3c: the base line */
+    int lastBase;           /* +0x40 */
+
+    ~IBLINE() { items.Free(); }
+} IBLINE;
+
+/* a character entity ("&quot;") */
+typedef struct IBENTITY
+{
+    const char *name;
+    char ch;
+    int exact;              /* compare the case */
+    char len;               /* the length of name (set by the constructor) */
+} IBENTITY;
+extern IBENTITY g_Entities[];           /* 0x100422c8 (layout.cpp) */
+
+/* the request of a picture: the page and the object of the picture */
+typedef struct IBLOAD
+{
+    CIbLayout *doc;
+    IBELEM *e;
+} IBLOAD;
+
+void ibl_OnPicture(long status, const char *url, void *ctx, char *data, unsigned len); /* 0x10008070 */
+
+/* the layout of the page (only the members that other modules call) */
+class CIbLayout
+{
+public:
+    void WaitLoads();                                           /* 0x10007960 */
+    long GetWidth();                                            /* 0x100079a0 */
+    long GetHeight();                                           /* 0x100079b0 */
+    unsigned GetLineCount();                                    /* 0x100079c0 */
+    int AlignLines();                                           /* 0x100079d0 */
+    int Relayout();                                             /* 0x10007b70 */
+    int MinWidth(IBELEM **items, unsigned n);                   /* 0x10007f60 */
+    int AddSpace(void *unused, IBFONT *f, RECT *rc);            /* 0x10008130 */
+    void KeepControls();                                        /* 0x100081a0 */
+    short Entity(char **pp);                                    /* 0x10008200 */
+    long ListMarker(int type, int style, int n, char *out);     /* 0x100082a0 */
+    __declspec(nothrow) void SetDefaultColors();                                    /* 0x10008720 */
+    void FreeLines();                                           /* 0x100094d0 */
+    int AddInput(IBTAG *tag, RECT *pos);                        /* 0x10009820 */
+    int AddObject(IBTAG *tag, RECT *pos);                       /* 0x10009b60 */
+    int AddImage(IBTAG *tag, int w, int h, RECT *pos);          /* 0x10009dc0 */
+    int AddMarker(IBTAG *tag, IBFONT *font, RECT *pos);         /* 0x1000a1d0 */
+    int WrapText(IBCELL *c, IBELEM *e, int width);              /* 0x1000a350 */
+    int ParseAttrs(char **pp, IBTAG *tag);                      /* 0x1000a870 */
+    int ParseTag(char **pp, IBTAGNODE *parent, IBTAG *tag);         /* 0x1000aa00 */
+    int LayoutCell(IBCELL *c, int width);                       /* 0x1000bbf0 */
+    int AddRule(IBTAG *tag, RECT *pos);                         /* 0x1000be80 */
+    int AddText(IBTAG *tag, IBFONT *font, RECT *pos);           /* 0x1000c080 */
+    int ApplyStyle(int relayout, IBTAG *tag, IBFONT *font, RECT *pos);  /* 0x1000c420 */
+    int Empty();                                                /* 0x1000d130 */
+    int Parse(int wait, IBTAG *root);                           /* 0x1000d1e0 */
+    int Layout(IBTagList *tags);                                /* 0x1000c9e0 */
+    CIbLayout();                                                /* 0x1000d920 */
+    void ErrorPage(EXCEPTION_POINTERS *ep);                     /* 0x1000da70 */
+    int Load(const char *text, unsigned len, SIZE *size, CHtmlView *view);  /* 0x1000dc70 */
+    ~CIbLayout();                                               /* 0x1000d9c0 */
+
+    IBArrayM<IBLINE> m_lines;
+    IBCOLORS m_colors;      /* +0x10 */
+    int m_unknown80;
+    IBTagList m_tags;       /* +0x84 */
+    int m_unknown8c;
+    char *m_unknown90;
+    int m_unknown94;
+    int m_unknown98;
+    long m_left;            /* +0x9c: the left margin of the lines */
+    long m_right;           /* +0xa0: the right margin of the lines */
+    long m_width;           /* +0xa4 */
+    long m_height;          /* +0xa8 */
+    CHtmlView *m_view;      /* +0xac */
+    HANDLE m_mutex;         /* +0xb0 */
+    HANDLE m_event;         /* +0xb4 */
+    int m_loads;            /* +0xb8: the pictures that load */
+    IBStack<class CIbTable *> m_tables;   /* +0xbc: the open tables */
+    int m_changed;          /* +0xcc: a picture loaded */
+    int m_waiting;          /* +0xd0: Parse waits for the pictures */
+    int m_unknownd4;
+};
+
+/* a table of the page (table.cpp, 0x60 bytes) */
+class CIbTable
+{
+public:
+    CIbTable();                                                 /* 0x100112c0 */
+    ~CIbTable();                                                /* 0x100124d0 */
+    int EndCell(int unused, RECT *pos);                         /* 0x10010b80 */
+    int Begin(long width, IBPAGESTYLE *st, IBTAG *tag, RECT *pos);  /* 0x10010c50 */
+    int AddItem(IBELEM *e);                                     /* 0x10010e80 */
+    int EndRow(int unused, RECT *pos);                          /* 0x10010f20 */
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x10010f80 */
+    int Offset(int dx, int dy);                                 /* 0x10011180 */
+    int Layout(CIbLayout *lay, int again);                      /* 0x10011300 */
+    int Align();                                                /* 0x10011b70 */
+    int BeginRow(IBTAG *tag, RECT *pos);                        /* 0x10011de0 */
+    int BeginCell(IBTAG *tag, RECT *pos);                       /* 0x10012080 */
+    int End(CIbLayout *lay, int unused, RECT *pos);             /* 0x100123d0 */
+    int Clear();                                                /* 0x10012410 */
+    void Reset();                                               /* inline */
+
+    RECT m_rc;
+    int m_unknown10;
+    long m_x0;              /* +0x14: the left of the lines */
+    int m_unknown18;
+    unsigned char m_nrows;  /* +0x1c */
+    unsigned char m_ncols;
+    unsigned char m_col;
+    unsigned long m_bg;     /* +0x20 */
+    int m_hasBg;
+    unsigned long m_light;
+    unsigned long m_dark;
+    unsigned char m_border; /* +0x30 */
+    short m_padding;
+    short m_spacing;
+    long m_width;           /* +0x38 */
+    long m_height;
+    int m_fixed;            /* +0x40: WIDTH was given */
+    IBArrayM<IBROW *> m_rows;
+    IBPAGESTYLE *m_style;   /* +0x54 */
+    IBROW *m_row;
+    IBCELL *m_cell;
+};
+
+/* The string helpers (new and delete). */
+static __forceinline char *ibs_Dup(const char *s)
+{
+    if (!s)
+        return 0;
+    char *p = new char[strlen(s) + 1];
+    strcpy(p, s);
+    return p;
+}
+
+/* the length of a string, 0 for none (ib_strlen, inline) */
+static __forceinline unsigned ibs_Len(const char *s)
+{
+    if (!s)
+        return 0;
+    return strlen(s);
+}
+
+/* a + b in a new string; a is deleted */
+static __forceinline char *ibs_Cat(char *a, const char *b)
+{
+    char *p = new char[strlen(a) + strlen(b) + 1];
+    strcpy(p, a);
+    strcat(p, b);
+    if (a)
+        delete a;
+    return p;
+}
 
 /* A font face of the browser: the glyphs of 256 characters in one
  * 32-bit picture (0x128c bytes). */
@@ -1244,6 +1414,7 @@ int ib_StrDup(const char *s, char **out);                       /* 0x1001af00 */
 int ibcfg_FindFont(const char *name);                           /* 0x1001b480 */
 void ibcfg_AddFont(const char *name, int font);                 /* 0x1001cbd0 */
 void ib_ErrPrintf(const char *fmt, int arg);                    /* 0x100165e0 */
+void ib_ErrPuts(const char *text);                              /* 0x10016640 */
 extern int g_CacheAll;                  /* 0x10048644 */
 void ib_Trace(const char *fmt, ...);    /* empty (folded) */
 
@@ -1252,11 +1423,15 @@ extern IBList<IBCACHE> g_Cache;         /* 0x10048460 */
 extern IBCOOKIEHOST *g_Cookies[255];    /* 0x10048058 */
 
 /* the functions of other source files */
-unsigned ib_strlen(const char *s);                              /* 0x1001b2e0 */
+__declspec(nothrow) unsigned ib_strlen(const char *s);                              /* 0x1001b2e0 */
 void ibdl_StopAll(void);                                        /* 0x10014d10 */
 int ibcache_Init(void);                                         /* 0x10014940 */
 void ibcache_Flush(void);                                       /* 0x10014f40 */
 void ibcache_Shutdown(void);                                    /* 0x10014e30 */
+int ibcache_Has(const char *base, const char *url);             /* 0x10014710 */
+long ibcache_Get(const char *base, const char *url, char **data, unsigned *len); /* 0x10015130 */
+long ibfetch_Get(const char *base, const char *url,
+                 void (*done)(long, const char *, void *, char *, unsigned), void *ctx); /* 0x100157b0 */
 int ib_Quantize(unsigned long *src, void *dst, int w, int h, void *pal, int palsize); /* 0x100188a0 */
 void ib_SysDump(EXCEPTION_POINTERS *ep, char **out);            /* 0x10018b20 */
 int ibrowse_IsAsleep(void);                                     /* 0x100189e0 */

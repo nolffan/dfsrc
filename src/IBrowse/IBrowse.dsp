@@ -101,6 +101,10 @@ SOURCE=.\layout.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\parse.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\image.cpp
 # End Source File
 # Begin Source File

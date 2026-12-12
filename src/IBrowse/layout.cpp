@@ -12,20 +12,6 @@
 #define IBDEC(x) x = (x-- > 0) ? x-- : 0
 
 /* a character entity (0x10 bytes) */
-typedef struct IBENTITY
-{
-    const char *name;
-    char ch;
-    int exact;              /* compare the case */
-    char len;               /* the length of name (set by the constructor) */
-} IBENTITY;
-
-/* a tag that the parser knows */
-typedef struct IBTAGDEF
-{
-    IBTAGFN fn;
-    const char *name;
-} IBTAGDEF;
 
 int ibtag_Bold(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open);
 int ibtag_Big(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open);
@@ -487,7 +473,7 @@ int CIbLayout::Relayout()
 }
 
 /* 0x10007f60: the width of the widest word or object of a cell */
-int __stdcall ib_MinWidth(IBELEM **items, unsigned n)
+int CIbLayout::MinWidth(IBELEM **items, unsigned n)
 {
     int max = 0;
     for (unsigned i = 0; i < n; i++) {
@@ -522,22 +508,16 @@ int __stdcall ib_MinWidth(IBELEM **items, unsigned n)
     return max;
 }
 
-/* the request of a picture: the page and the object of the picture */
-typedef struct IBLOAD
-{
-    CIbLayout *doc;
-    IBELEM *e;
-} IBLOAD;
-
 /* 0x10008070: the end of the download of a picture */
-void ibl_OnPicture(int status, int unused, IBLOAD *req, const unsigned char *data, unsigned len)
+void ibl_OnPicture(long status, const char *url, void *ctx, char *data, unsigned len)
 {
+    IBLOAD *req = (IBLOAD *)ctx;
     if (req->doc->m_loads > 0) {
         req->doc->m_loads--;
         req->doc->m_changed = 1;
         if (!g_Abort) {
             if (status >= 0 && data)
-                ((CIbImage *)req->e->obj)->Load(data, len, 0, &req->doc->m_colors);
+                ((CIbImage *)req->e->obj)->Load((const unsigned char *)data, len, 0, &req->doc->m_colors);
             else {
                 HBITMAP hbm = (HBITMAP)LoadImageA(g_hInstance, MAKEINTRESOURCE(101), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
                 if (hbm) {
@@ -552,7 +532,7 @@ void ibl_OnPicture(int status, int unused, IBLOAD *req, const unsigned char *dat
 }
 
 /* 0x10008130: adds the width of a space to rc */
-int __stdcall ib_AddSpace(void *unused, IBFONT *f, RECT *rc)
+int CIbLayout::AddSpace(void *unused, IBFONT *f, RECT *rc)
 {
     RECT r;
     CopyRect(&r, rc);
@@ -578,7 +558,7 @@ void CIbLayout::KeepControls()
 }
 
 /* 0x10008200: reads a character entity (&name; or &#n;) */
-short __stdcall ib_Entity(char **pp)
+short CIbLayout::Entity(char **pp)
 {
     char *e = *pp;
     while (*e != ';' && *e)
@@ -605,7 +585,7 @@ short __stdcall ib_Entity(char **pp)
 
 /* 0x100082a0: the marker of a list item: type 1 <ul>, 2 <ol>, 3 <dir>;
  * style is the TYPE attribute (its first character), n the number */
-long __stdcall ib_ListMarker(int type, int style, int n, char *out)
+long CIbLayout::ListMarker(int type, int style, int n, char *out)
 {
     char one[4];
     char five[3];
@@ -864,12 +844,12 @@ int ibtag_Dl(CIbLayout *doc, char **pp, IBTAG *t, IBTAG *open)
             t->style.change = 0x14;
             t->style.list = open->saved.list;
             t->style.number = open->saved.number;
-            t->style.unknown16 = open->saved.unknown16;
+            t->style.listType = open->saved.listType;
         }
     } else {
         t->style.change = 5;
         t->style.list = 3;
-        t->style.unknown16 = 0;
+        t->style.listType = 0;
         t->style.number = 0;
     }
     return 0;
@@ -1393,8 +1373,8 @@ char *ib_GetAttr(const char *name, IBTAG *tag)
 {
     if (!tag)
         return 0;
-    for (IBATTR *a = tag->attrs; a; a = a->next)
-        if (!ib_StrCmp(a->name, name))
-            return a->value;
+    for (IBATTR *a = tag->attrs.m_head; a; a = a->next)
+        if (!ib_StrCmp(a->data.name, name))
+            return a->data.value;
     return 0;
 }

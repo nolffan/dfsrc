@@ -904,6 +904,20 @@ Sources: `src/IBrowse/`.
 * `ib_ListMarker` (0x100082a0): for `<ol type=I>` and `<ol type=i>`, the
   function adds one "M" less than the thousands. Thus 1000 gives an empty
   number and 2000 gives "M".
+* `ibtag_Frame` (0x1000b270), the handler of `<frame>`: without a
+  SCROLLING attribute, the function does not set the scroll mode of the
+  frame. The view gets the value that is on the stack.
+* `ibtag_Frameset` (0x1000b390), the handler of `<frameset>`: the array
+  of the sizes has one entry for each comma, but the function writes one
+  entry for each value (one more). Thus it writes past the end of the
+  array.
+* `ibtag_Meta` (0x1000b620), the handler of `<meta>`: the function
+  compares only the first 4 characters of `CHARSET=`, and the value
+  starts 4 characters after the start of the match. Thus a charset
+  "utf-8" is read as "SET=utf-8". Without `URL=` or `CHARSET=` in the
+  content, the function gives a buffer that it did not initialize.
+* `CIbLayout::Layout` (0x1000c9e0): for `<img>`, a HEIGHT in percent
+  stops the read of WIDTH, and a WIDTH in percent clears the HEIGHT.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

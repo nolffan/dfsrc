@@ -6,17 +6,6 @@
 #include <string.h>
 #include "ibrowse.h"
 
-/* a colour attribute ("#rrggbb") as a COLORREF */
-static __forceinline unsigned long ib_AttrColor(const char *s, char **end)
-{
-    unsigned long c;
-    if (*s == '#')
-        c = strtol(s + 1, end, 16);
-    else
-        c = 0;
-    return RGB(GetBValue(c), GetGValue(c), GetRValue(c));
-}
-
 /* an empty rectangle */
 static __forceinline void ibrc_Empty(RECT *r)
 {
@@ -311,7 +300,7 @@ int CIbTable::Layout(CIbLayout *lay, int again)
                         IBCELL *c = ibrow_Cell(row, col, &k);
                         if (k == col && c)
                         {
-                            int w = ib_MinWidth(c->items, c->nitems) + (c->padding + c->border) * 2;
+                            int w = lay->MinWidth(c->items, c->nitems) + (c->padding + c->border) * 2;
                             if (w < minw[k])
                                 w = minw[k];
                             minw[k] = w;
