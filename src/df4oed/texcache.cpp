@@ -399,7 +399,7 @@ float g_FogEnd;                                              // 0xb7fe58
 
 int g_Unknownb807bc;                                         // 0xb807bc, the time of the frame (timeGetTime)
 
-extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+extern int g_CtrlRegs[256];                                  // 0x4df758 (lod.cpp)
 class CWaveTables {
 public:
     int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)

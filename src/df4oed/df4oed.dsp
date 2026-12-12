@@ -68,6 +68,46 @@ LIB32=link.exe -lib
 # Begin Target
 
 # Name "df4oed - Win32 Release"
+# Begin Group "Editor"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\oedskin.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oeddestroy.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedreg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oeddlg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedmatdlg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedmodeless.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedfile.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedinfo.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oed.h
+# End Source File
+# End Group
 # Begin Group "Game"
 
 # PROP Default_Filter ""
