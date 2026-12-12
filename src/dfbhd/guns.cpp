@@ -540,7 +540,11 @@ extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
 // retail's): retail has passes, n, second, air and def at -0x4..-0x14 and
 // i at -0x28, ours a value of the score at -0x8 and i at -0x24. The
 // pointer prio and the int test of the flags give retail's instructions
-// (FindPlaneTarget in attach.cpp can take the same changes).
+// (FindPlaneTarget in attach.cpp can take the same changes). The
+// word at +0x282 goes into an unsigned int h with the test of its low
+// short, as in FindPlaneTarget: then VC6 clears eax before `mov ax`, as
+// retail (with an unsigned short h, no `xor eax,eax`). At the end of the
+// first pass retail sets air before second.
 // 0x451b70: the target of a ground vehicle: as FindPlaneTarget
 // (attach.cpp, 0x44de30), without the target of its leader.
 OBJECT *FindVehicleTarget(OBJECT *obj)
@@ -566,7 +570,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     int s1, s2;
     int w3, w4;
     int score;
-    unsigned short h;
+    unsigned int h;
 
     best = 0;
     bestscore = 0;
@@ -679,7 +683,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
                     s2 = 0x640000 / dist;
                 w3 = (o->flags & 0x4000) ? 0x60000 : 0x10000;
                 h = OBJ_FIELD(o, unsigned short, 0x282);
-                if (h) {
+                if ((unsigned short)h) {
                     if ((short)h < 0x10)
                         w4 = 0x10000 - (1 << (16 - h));
                     else
@@ -703,8 +707,8 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
                 break;
             n = g_NumObjects;
             o = g_Objects;
-            second = 1;
             air = 1;
+            second = 1;
         }
     }
     return best;

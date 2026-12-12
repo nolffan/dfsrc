@@ -1797,6 +1797,17 @@ file.
   * nearcheck CONST and CALL findings in a function with instructions
     in another order can be alignment noise: the source has the right
     constants (`DrawShaderPass`, `DrawTeamScores`).
+  * A nearcheck STRING finding on the immediate 0x640000 is not a
+    string: it is the integer 100.0 in 16.16 (the range of a target or
+    of a speech). The value is the same in both images; only the
+    strings at the address 0x640000 are different (`FindTarget`,
+    `FindPlaneTarget`, `FindVehicleTarget`, `RankTarget`,
+    `ScSSNRadio`).
+  * A word that VC6 extends with `xor %eax,%eax; mov 0x282(%edi),%ax`
+    and then tests as a short (`test %ax,%ax`, `cmp $0x10,%ax; jge`) is
+    an `unsigned int` local that gets the word, with the test
+    `if ((unsigned short)h)`. An `unsigned short` local gives no `xor`
+    (`FindVehicleTarget`, `FindPlaneTarget`).
 
 * (wave 5) A copy of a parameter in a local with an initializer
   (`_AITeamTask *t = task;`) is loaded at the entry, before the first
