@@ -40,40 +40,6 @@ static __forceinline char *ib_Dup(const char *s)
     return d;
 }
 
-static __forceinline void ib_FreeUrlParts(IBURL *u)
-{
-    if (u->scheme)
-    {
-        delete u->scheme;
-        u->scheme = 0;
-    }
-    if (u->host)
-    {
-        delete u->host;
-        u->host = 0;
-    }
-    if (u->path)
-    {
-        delete u->path;
-        u->path = 0;
-    }
-    if (u->params)
-    {
-        delete u->params;
-        u->params = 0;
-    }
-    if (u->query)
-    {
-        delete u->query;
-        u->query = 0;
-    }
-    if (u->fragment)
-    {
-        delete u->fragment;
-        u->fragment = 0;
-    }
-}
-
 /* 0x100137c0: the hash of a string (h * 33 + c, eight characters for
  * each pass) */
 unsigned ib_Hash(const char *s, unsigned len)
@@ -111,8 +77,8 @@ long ibcmd_Get(const char *cmd, const void *post, unsigned postlen, IBRESPONSE *
 {
     IBCMDMSG msg;
 
-    r->a = 0;
-    r->b = 0;
+    r->mtime = 0;
+    r->cache = 0;
     r->data = 0;
     r->len = 0;
     r->status = 0;
@@ -145,8 +111,8 @@ long ibcmd_Get(const char *cmd, const void *post, unsigned postlen, IBRESPONSE *
         memcpy(r->data, msg.data, n);
         r->len = n;
         r->status = 200;
-        r->b = 0;
-        r->a = 0;
+        r->cache = 0;
+        r->mtime = 0;
     }
     }
     }
@@ -219,8 +185,8 @@ long ib_Fetch(const char *base, const char *url, const char *post, char **data, 
     IBRESPONSE r;
     long hr;
 
-    r.a = 0;
-    r.b = 0;
+    r.mtime = 0;
+    r.cache = 0;
     r.data = 0;
     r.len = 0;
     *data = 0;
@@ -338,20 +304,20 @@ long ibcookie_Set(const char *url, IBCOOKIE *list, unsigned count)
                         delete c->name;
                         c->name = 0;
                     }
-                    if (c->domain)
+                    if (c->expires)
                     {
-                        delete c->domain;
-                        c->domain = 0;
+                        delete c->expires;
+                        c->expires = 0;
                     }
                     if (c->path)
                     {
                         delete c->path;
                         c->path = 0;
                     }
-                    if (c->expires)
+                    if (c->domain)
                     {
-                        delete c->expires;
-                        c->expires = 0;
+                        delete c->domain;
+                        c->domain = 0;
                     }
                     found = 1;
                 }
@@ -373,7 +339,7 @@ long ibcookie_Set(const char *url, IBCOOKIE *list, unsigned count)
             c++;
         } while (--k);
     }
-    ib_FreeUrlParts(&u);
+    ibs_FreeUrl(&u);
     if (host)
         delete host;
     return 0;
@@ -442,7 +408,7 @@ long ibcookie_GetValue(const char *url, const char *name, char *buf, unsigned *s
     }
     if (host)
         delete host;
-    ib_FreeUrlParts(&u);
+    ibs_FreeUrl(&u);
     return hr;
 }
 
@@ -507,6 +473,6 @@ long ibcookie_GetAll(const char *url, const char *pattern, char *buf, unsigned *
     }
     if (host)
         delete host;
-    ib_FreeUrlParts(&u);
+    ibs_FreeUrl(&u);
     return total;
 }

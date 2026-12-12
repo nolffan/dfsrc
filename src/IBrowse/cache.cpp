@@ -246,15 +246,15 @@ void ibcache_Shutdown(void)
                     delete n->list[i].path;
                     n->list[i].path = 0;
                 }
-                if (n->list[i].expires)
-                {
-                    delete n->list[i].expires;
-                    n->list[i].expires = 0;
-                }
                 if (n->list[i].domain)
                 {
                     delete n->list[i].domain;
                     n->list[i].domain = 0;
+                }
+                if (n->list[i].expires)
+                {
+                    delete n->list[i].expires;
+                    n->list[i].expires = 0;
                 }
             }
             if (n->list)
@@ -368,8 +368,8 @@ long ibcache_Get(const char *base, const char *url, char **data, unsigned *len)
     FILE *f;
     long hr;
 
-    r.a = 0;
-    r.b = 0;
+    r.mtime = 0;
+    r.cache = 0;
     r.data = 0;
     r.len = 0;
     *data = 0;
@@ -522,7 +522,7 @@ failed:
     {
         *data = r.data;
         *len = r.len;
-        if (r.b)
+        if (r.cache)
         {
             if (*data && r.len)
             {
@@ -530,8 +530,8 @@ failed:
                 if (!f)
                     goto nofile;
                 fwrite(*data, 1, *len, f);
-                ut.modtime = r.a;
-                ut.actime = r.a;
+                ut.modtime = r.mtime;
+                ut.actime = r.mtime;
                 _futime(f->_file, &ut);
                 fclose(f);
             }
