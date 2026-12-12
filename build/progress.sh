@@ -170,6 +170,31 @@ if bad or two:
     sys.exit(1)
 print("PASS: no symbol defined twice that progress/dups-known.txt does not list, and one type and linkage for each global")
 PY
+# ... and the size of our globals (build/dataextent.py): an identical
+# function that reads or writes past the end of our global (retail's object
+# is larger), or two globals of ours that are one retail address, fails
+# unless progress/dataextent-known.txt lists it. The SPAN and END lines of
+# out/progress/dataextent.txt are signs to examine, not failures.
+echo
+echo "sizes of the globals (build/dataextent.py, dfbhd.exe):"
+python3 build/dataextent.py --image=out/reference/dfbhd.exe \
+    --ours=src/built/Release/dfbhd-link/dfbhd.exe --map=src/built/Release/dfbhd-link/dfbhd.map \
+    --pairs=out/progress/pairs.csv --label=dfbhd.exe --objs=src/built/Release/dfbhd \
+    --known=progress/dataextent-known.txt --span --src=src/dfbhd \
+    > out/progress/dataextent.txt 2>&1 || true
+python3 - <<'PY' || rc=1
+import sys
+new = [l.rstrip() for l in open("out/progress/dataextent.txt")
+       if l.split(" ")[0] in ("PAST", "BEFORE", "MERGED") and not l.rstrip().endswith("(known)")]
+span = sum(1 for l in open("out/progress/dataextent.txt") if l.startswith("SPAN"))
+for l in new:
+    print("  NEW " + l)
+print("  %d SPAN sign(s) to examine (out/progress/dataextent.txt)" % span)
+if new:
+    print("FAIL: %d access(es) past the end of a global, or one retail address with two globals of ours: give the global retail's size or make them one object, or list it in progress/dataextent-known.txt" % len(new))
+    sys.exit(1)
+print("PASS: no access past the end of a global of ours, and no retail address with two of our globals, that progress/dataextent-known.txt does not list")
+PY
 # ... and the operands of the NEAR functions (ext/tools/nearcheck.py): a
 # wrong field, constant, string or callee hides in the noise of a near
 # function (the scorer and fndiff blank them). A worklist, not a gate:

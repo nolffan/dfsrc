@@ -1,0 +1,8 @@
+# The places of build/dataextent.py that are correct. One line each:
+# KIND symbol [symbol...]  # the reason
+#
+# SeedRandomB (0x55e810) and SeedRandomD (0x55e860) have the same bytes.
+# The scorer pairs them the wrong way round (pairs.csv), thus SeedRandomD
+# seems to write g_SeedC's address. The callers (StartMission) and the
+# order of the source give the correct pairs (fixmath.cpp).
+MERGED ?g_SeedB@@3HA ?g_SeedC@@3HA

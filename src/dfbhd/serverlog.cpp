@@ -249,10 +249,11 @@ extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f218c;                                         // 0x9f218c, 1: the server
 extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
 
-#include "blk_nwgate.h"
-// The reply of the NovaWorld gate (novaworld.cpp): the address of the
-// status reports of the server and the texts of the reports.
-struct NWGATE g_NwGate;                                      // 0x9ddb10 (gblocks.h)
+// The address of the status reports of the server and the texts of the
+// reports.
+// (They are fields of the reply of the NovaWorld gate: nwgate.h.)
+#include "nwgate.h"
+NWGATE g_NwGate;                                             // 0x9ddb10
 
 // The name of the game type t (in tmp).
 static inline void GameTypeText(char *tmp, int t)

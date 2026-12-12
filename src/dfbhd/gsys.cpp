@@ -28,7 +28,7 @@ static const float s_One = 1.0f;
 float g_Unknownbea6f8 = 1.0f / s_One;                        // 0xbea6f8 (0x4f8f10)
 GSYSUNKNOWN g_GSysUnknown6;                                  // (0x4f8f30)
 
-GSTATE g_GStates[16];                                        // 0xb7a248
+GSTATE g_GStates[256];                                       // 0xb7a248 (0x5c00 bytes)
 GSTATE *g_GState = g_GStates;                                // 0x64b4f4
 extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
 GTarget *g_ModelTarget;                                      // 0xbea74c
@@ -143,7 +143,7 @@ extern float g_Float64b4f0;                                  // 0x64b4f0 (texcac
 #include "blk_gsys.h"
 #define g_Unknownb7fefc (g_Unknownb7fe60[0x27])              // 0xb7fefc
 GSTATE g_GStateDefault;                                      // 0xbea7a8
-D3DCOLORVALUE g_MatColorTab[5];                              // 0xb807c0 (render1.h)
+MATCOLORS g_MatColorBlock;                                   // 0xb807c0 (matcolor.h)
 float g_MatAlphaTab[4];                                      // 0xb79ffc (render1.h)
 
 // 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the

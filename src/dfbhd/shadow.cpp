@@ -1277,7 +1277,7 @@ void SetShadowTime(int t, int n)
 // 0x536170
 void CreateShadowTarget2(void)
 {
-    g_ShadowTarget2W = g_ShadowTarget2H = 0x80;
+    g_ShadowTarget2H = g_ShadowTarget2W = 0x80;
     g_ShadowTarget2 = GTarget_New(0x80, 0x80);
 }
 

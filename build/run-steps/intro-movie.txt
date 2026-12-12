@@ -1,0 +1,28 @@
+# The intro movie (dfbhd\DFBHDi.bik, 2517 frames at 30 fps: 84 s), from
+# the start of the game, with no key that skips it: pictures at fixed
+# times, to compare two players of the movie (docs/MODERN.md). Return
+# accepts the dialog of the resolution test (a new game directory shows
+# it); Return does not stop a movie. A new pilot plays the intro.
+wait 14
+shot dialog
+key Return
+wait 4
+shot m04
+wait 4
+shot m08
+wait 7
+shot m15
+wait 5
+shot m20
+wait 10
+shot m30
+wait 15
+shot m45
+wait 15
+shot m60
+wait 15
+shot m75
+wait 15
+shot m90
+wait 10
+shot m100

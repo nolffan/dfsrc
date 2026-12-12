@@ -119,7 +119,7 @@ void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
     }
 }
 
-D3DMATERIAL8 g_Material;                                     // 0xb80830
+// g_Material (0xb80830): the colours 7..10 of g_MatColorBlock (matcolor.h).
 DWORD g_Emissive = 0xffffff;                                 // 0x64b500
 
 // 0x4fcd10: the emissive colour of the material: each component under
@@ -1414,7 +1414,7 @@ struct MDTSORT {
     float dist;
 };
 extern "C" int PackColor(float r, float g, float b);         // 0x4fc310 (texcache.cpp)
-extern GSTATE g_GStates[16];                                 // 0xb7a248 (gsys.cpp)
+extern GSTATE g_GStates[256];                                // 0xb7a248 (gsys.cpp)
 #define g_Unknownb80a14 ((float *)((char *)&g_SceneLights + 4)) // 0xb80a14 (texcache.cpp), the colour of the sun
 
 // The primitive of a queued draw.

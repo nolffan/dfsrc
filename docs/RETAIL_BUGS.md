@@ -312,6 +312,37 @@ Sources: `src/dfbhd/`.
 * `PrecacheSoundSet` (0x563140, `sndtrig.c`) loads the current member of
   each layer once for each member of the layer; it does not load the
   other members.
+* The sound mixer (`mixer.asm`, the modern build: `mixc.c`):
+  * `mix_5e50a3` (`snd_Unknown56bb30`) always returns 2. Its loop tests
+    the flags of the `dec` of the loop counter, not the sound of the
+    channel (`mov` does not set the flags). Only `SoundDone` uses the
+    result, and nothing calls `SoundDone` (`wav_Data` installs no
+    callback). The modern build keeps the value.
+  * `reverb_Load` (0x56bbd0, `reverb.c`) tests the file with
+    `file_Exists`, which finds only a file in the directory of the game,
+    not a file in a PFF. The retail `reverb.def` is in `localres.pff`,
+    thus the mixer never reads it. It uses the settings in its code: they
+    have no send (the echo gets no input), thus the game has no echo. The
+    modern build keeps this, because the fix changes the sound of the
+    game.
+  * The parse of `reverb.def` (0x60ed3f) puts the two gains of the
+    third line of a setting ("amplitude of echo 1") on the second tap
+    (the delay of the fourth line), and the gains of the fifth line on
+    the first tap. The comments of the file give the opposite. Because
+    the file is not read (above), this has no effect.
+  * `mix_Mono` (0x605353) gives the first channel of the stereo IMA ADPCM
+    blocks to the mixer channel 2 (pan 0xc0, right), and the second
+    channel to the mixer channel 1 (pan 0x40, left). `mix_Stereo` gives
+    the first channel (left) to the left. All the retail music banks are
+    8-bit stereo (`mix_Stereo`), thus this has no effect. The modern
+    build keeps it.
+  * `mix_Load` (0x60561f), a 16-bit wave file: the 4 guard samples after
+    the end are the samples 0, 1, 0, 1 (it copies the first dword two
+    times), not 0, 1, 2, 3. A read of the guard occurs only in the mean
+    of the last output sample of a sound.
+  * `mix_Load`, an IMA ADPCM file: when there is no memory for the
+    decoded sound, it frees the file and returns 0. `wav_Load` (0x56b980)
+    then frees the file again.
 * `TrimString` (0x543de0, `tiles.cpp`, the particle definition files)
   starts its loop of the trailing blanks at `end() - 1`. For an empty
   text (a value of only blanks) this is the address before NULL, and the
@@ -770,6 +801,17 @@ caller is byte-identical to retail, so retail has the same calls:
 * `objtype.cpp` passes `HitImpulse` (0x4755b0) a whole int where it takes a
   char and an unsigned char, and an int for the source object.
 
+### `IBGL.dll`
+
+Sources: `src/IBGL/` (docs/IBGL.md).
+
+* `xnfile_Read` (0x1000de20), a file in memory: the function limits the
+  read to the size of the buffer (`alloc`), not to the size of the data
+  (`size`). A read near the end of the data thus gives the bytes after
+  the data (zeros or old data) and moves the position past the end.
+* `xnhttp_SetOption` (0x100108e0), option 9: the function stores the
+  value, but then returns -1 (an error) and not 0.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
@@ -802,6 +844,28 @@ Source: `src/TextTool/texttool.c`.
 * `SaveRcFile` shows "Unable to create RC file" for all `.rc` failures.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
+
+### `pack.exe`
+
+Source: `src/pack/`.
+
+* `WriteUpdateList` (0x403700), `WriteUpdateBatch` (0x403820) and
+  `DumpTable` (0x4038f0) compare the handle from `CreateFileA` with 0, not
+  with `INVALID_HANDLE_VALUE`. When the file cannot be made, they write to
+  the handle -1.
+* `Merge` (0x4033c0) gives the head of the list to `MergeDeadSpace`.
+  `MergeDeadSpace` goes from its argument to the previous entries, thus it
+  examines only the head entry. `OpenDestination` gives the tail.
+* `RemoveFiles` (0x402860) writes "Removing file '%s'." to the log after
+  it changes the name to "<DEAD SPACE>". The log thus never shows the name
+  of the removed file.
+* `Optimize` (0x403480): after a seek or write error, the code goes to the
+  previous entry but stays in the copy loop of the entry that failed. It
+  thus continues to copy the remaining size of the failed entry from its
+  offsets.
+* `LogRun` (0x401e60) writes `g_msg` to `pack.dk` also when `localtime`
+  fails. `g_msg` then holds the last message, not the record.
+* Spelling mistakes in messages: "corupt", "occured".
 
 ### `TrnGen.exe`
 

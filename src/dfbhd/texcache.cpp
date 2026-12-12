@@ -757,10 +757,10 @@ struct SCENELIGHTS {
     int nolight;                                // +0x5c, 1: no lighting of the materials (mdtcache.cpp)
 };
 SCENELIGHTS g_SceneLights;                                   // 0xb80a10
-D3DCOLORVALUE g_Unknownb80820;                               // 0xb80820, the ambient colour
+// g_Unknownb80820 (0xb80820, the ambient colour) and g_Material
+// (0xb80830): the colours 6 and 7..10 of g_MatColorBlock (matcolor.h).
 // 0xb80850, the colour of the sun: in retail the field Specular of
-// g_Material (mdtcache.cpp, 0xb80830), not a global of its own.
-extern D3DMATERIAL8 g_Material;                              // 0xb80830 (mdtcache.cpp)
+// g_Material, not a global of its own.
 #define g_Unknownb80850 (g_Material.Specular)                // 0xb80850
 #define g_SkyConst ((float *)&g_Unknownb7fe60[0x10])         // 0xb7fea0, the sky colour of the shaders
 #define g_GroundConst ((float *)&g_Unknownb7fe60[0x14])      // 0xb7feb0

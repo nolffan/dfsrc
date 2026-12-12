@@ -465,6 +465,8 @@ int g_9f52b8;                                               // 0x9f52b8, the las
 int g_MissionsOver;                                         // 0x9f52bc
 char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
 VIEWPORT g_Viewport;                                        // 0x9f72c0, game.h
+int g_ViewStarted;                                          // 0x9f72d8, set when a mission starts
+int g_Unknown9f72dc;                                        // 0x9f72dc
 GAMESCORE g_GameStats;                                      // 0x9f72e0, stats.h
 char g_ServerText[0x2a0];                                   // 0x9f9e98, StrCopy takes 512
 char g_StateData1[0x800];                                   // 0x9fa138
@@ -1834,7 +1836,7 @@ extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
 #define PS_SHAKE (*(int *)((char *)&g_PlayerState + 0x190))  // 0x96c420, the shake of the view
 #define PS_FLASH (*(int *)((char *)&g_PlayerState + 0x194))  // 0x96c424
 #define PS_FADE (*(int *)((char *)&g_PlayerState + 0x198))   // 0x96c428
-// The fields of g_Viewport after its size.
+// The fields of g_Viewport.
 #define VIEWPORTF(i) (((int *)&g_Viewport)[i])               // 0x9f72c0 + 4 * i
 
 // 0x4b7110: draws one frame of the game: the camera (the vehicle camera,
@@ -2104,9 +2106,9 @@ void DrawGameFrame(void)
     Ghw_Present();
     __asm emms
     g_9fb41c = 0;
-    if (VIEWPORTF(6))
+    if (g_ViewStarted)
         g_a033bc = 1;
-    VIEWPORTF(6) = 0;
+    g_ViewStarted = 0;
 }
 
 // 0x4b7a90: the overlay of a dead player: the timers (penalty, respawn
@@ -3810,7 +3812,7 @@ start:
         ClearRadio();
         if (full)
             PrepareRender();
-        VIEWPORTF(6) = 1;
+        g_ViewStarted = 1;
         if (g_Replay && (g_SvrStatus.SetState((unsigned)g_9dae04 > 0 ? 2 : 3), g_Replay))
             ServerInitTeams();
         for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)

@@ -10,6 +10,8 @@
 #include <dsound.h>
 #include "nlib.h"
 
+#ifndef DFSRC_MODERN
+
 static LPDIRECTSOUND s_DS = 0;
 static LPDIRECTSOUNDBUFFER s_Primary = 0;
 static LPDIRECTSOUNDBUFFER s_Secondary = 0;
@@ -255,3 +257,151 @@ void dsound_Restart(void)
         dsound_Open();
     }
 }
+
+#else /* DFSRC_MODERN */
+
+/* The modern build: SDL2 in place of DirectSound (docs/MODERN.md, "The
+ * sound output"). SDL2.dll (build/variant.sh puts it in the game
+ * directory) is loaded at run time, with our own declarations of the few
+ * functions and of SDL_AudioSpec: VC6 does not see the headers of SDL.
+ * The audio thread of SDL calls the mixer (mixc_Fill); dsound_Update,
+ * which the timer called to fill the DirectSound buffer, does nothing.
+ * Without SDL2.dll (or without an audio device) the game has no sound. */
+#include "mixc.h"
+#include "dfsrc_debug.h"
+
+#define SDL_INIT_AUDIO 0x10
+#define AUDIO_S16LSB 0x8010
+
+typedef struct SDLSPEC {
+    int freq;
+    unsigned short format;
+    unsigned char channels;
+    unsigned char silence;
+    unsigned short samples;
+    unsigned short padding;
+    unsigned long size;
+    void (__cdecl *callback)(void *userdata, unsigned char *stream, int len);
+    void *userdata;
+} SDLSPEC;
+
+static HMODULE s_Sdl;
+static int (__cdecl *s_InitSubSystem)(unsigned long flags);
+static void (__cdecl *s_QuitSubSystem)(unsigned long flags);
+static unsigned long (__cdecl *s_OpenAudioDevice)(const char *device, int iscapture,
+    const SDLSPEC *desired, SDLSPEC *obtained, int allowed);
+static void (__cdecl *s_PauseAudioDevice)(unsigned long dev, int pause);
+static void (__cdecl *s_CloseAudioDevice)(unsigned long dev);
+static const char *(__cdecl *s_GetError)(void);
+static const char *(__cdecl *s_GetCurrentAudioDriver)(void);
+static int s_SdlFailed;
+static unsigned long s_Dev;
+static int s_Open;
+static int s_Channels;
+int g_DsOn;
+
+static void __cdecl SdlCallback(void *userdata, unsigned char *stream, int len)
+{
+    (void)userdata;
+    mixc_Fill((short *)stream, len / (s_Channels * 2));
+}
+
+/* SDL2.dll and its functions; 0 if they are not there */
+static int SdlLoad(void)
+{
+    if (s_Sdl)
+        return 1;
+    if (s_SdlFailed)
+        return 0;
+    s_Sdl = LoadLibraryA("SDL2.dll");
+    if (s_Sdl) {
+        *(FARPROC *)&s_InitSubSystem = GetProcAddress(s_Sdl, "SDL_InitSubSystem");
+        *(FARPROC *)&s_QuitSubSystem = GetProcAddress(s_Sdl, "SDL_QuitSubSystem");
+        *(FARPROC *)&s_OpenAudioDevice = GetProcAddress(s_Sdl, "SDL_OpenAudioDevice");
+        *(FARPROC *)&s_PauseAudioDevice = GetProcAddress(s_Sdl, "SDL_PauseAudioDevice");
+        *(FARPROC *)&s_CloseAudioDevice = GetProcAddress(s_Sdl, "SDL_CloseAudioDevice");
+        *(FARPROC *)&s_GetError = GetProcAddress(s_Sdl, "SDL_GetError");
+        *(FARPROC *)&s_GetCurrentAudioDriver = GetProcAddress(s_Sdl, "SDL_GetCurrentAudioDriver");
+        if (s_InitSubSystem && s_QuitSubSystem && s_OpenAudioDevice && s_PauseAudioDevice
+            && s_CloseAudioDevice && s_GetError && s_GetCurrentAudioDriver)
+            return 1;
+        DFSRC_LOG(("dsound: SDL2.dll does not have the functions of SDL 2"));
+        FreeLibrary(s_Sdl);
+        s_Sdl = 0;
+    } else
+        DFSRC_LOG(("dsound: no SDL2.dll (error %lu): no sound", GetLastError()));
+    s_SdlFailed = 1;
+    return 0;
+}
+
+/* opens the audio device of SDL in the format of the mixer (16-bit,
+ * g_DsRate, g_DsChannels) and starts it */
+void dsound_Open(void)
+{
+    SDLSPEC want, have;
+
+    if (s_Open)
+        return;
+    dsound_Close();
+    if (!g_DsMode || !SdlLoad())
+        return;
+    if (s_InitSubSystem(SDL_INIT_AUDIO) < 0) {
+        DFSRC_LOG(("dsound: SDL_InitSubSystem: %s", s_GetError()));
+        return;
+    }
+    memset(&want, 0, sizeof(want));
+    want.freq = g_DsRate;
+    want.format = AUDIO_S16LSB;
+    want.channels = (unsigned char)g_DsChannels;
+    want.samples = 512;
+    want.callback = SdlCallback;
+    s_Channels = g_DsChannels;
+    /* no changes allowed: SDL converts to the format of the device */
+    s_Dev = s_OpenAudioDevice(0, 0, &want, &have, 0);
+    if (!s_Dev) {
+        DFSRC_LOG(("dsound: SDL_OpenAudioDevice: %s", s_GetError()));
+        s_QuitSubSystem(SDL_INIT_AUDIO);
+        return;
+    }
+    DFSRC_LOG(("dsound: SDL audio driver %s, %d Hz, %d channels, %d samples",
+               s_GetCurrentAudioDriver(), have.freq, have.channels, have.samples));
+    s_Open = 1;
+    g_DsOn = 1;
+    s_PauseAudioDevice(s_Dev, 0);
+}
+
+void dsound_Close(void)
+{
+    s_Open = 0;
+    g_DsOn = 0;
+    if (s_Dev) {
+        s_CloseAudioDevice(s_Dev);
+        s_Dev = 0;
+        s_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+}
+
+/* the timer tick: SDL's thread fills the output */
+void dsound_Update(void)
+{
+}
+
+/* the game is active again: the output plays (and opens, if the mixer
+ * started while the game was not active) */
+void dsound_Restart(void)
+{
+    if (s_Open)
+        s_PauseAudioDevice(s_Dev, 0);
+    else if (g_SndOn && !s_SdlFailed)
+        dsound_Open();
+}
+
+/* the game is not active: as a DirectSound buffer without the global
+ * focus, the output stops */
+void dsound_Suspend(void)
+{
+    if (s_Open)
+        s_PauseAudioDevice(s_Dev, 1);
+}
+
+#endif /* DFSRC_MODERN */

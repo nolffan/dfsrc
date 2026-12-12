@@ -100,6 +100,85 @@ into `g_MnuScaleY`, the next common in our link, and each image of the
 menus had a height of 0: the screen stayed black. With 0x21 ints the
 main menu is the same as retail's, pixel for pixel.
 
+A second fix: the table of the material colours (`matcolor.h`). The
+stages of the models name the colours 0..10 by index (`SetStageLight`,
+`mdtcache.cpp`), but our `g_MatColorTab` had only the colours 0..4. In
+retail the entries 5..10 are the next globals: 0xb80810, the ambient
+colour 0xb80820 and `g_Material` 0xb80830. `MakeStageDesc` (`gpm.cpp`)
+gives the colour 10 (the emissive colour of `g_Material`) to
+`D3DRS_AMBIENT`, and the colour 6 to the emissive colour. Our link read
+other globals there, thus the ambient light of the models was black: the
+houses, the vehicles and the weapon of the player were too dark. Now
+`g_MatColorBlock` holds the 11 colours in retail's order. To find this,
+a trace of the Direct3D calls (`WINEDEBUG=trace+d3d8`) of retail and of
+our build was compared: retail set `D3DRS_AMBIENT` to 0xffffff, ours to 0.
+
+### Globals that are smaller than the retail object
+
+The cause of the two fixes above is one class of error. Retail has one
+object (a structure or an array), but our source declares separate
+globals, or an array that is shorter than the object. The code stays
+identical, because the score masks the relocations. But when the game
+runs, an index after the end of our array, or a clear or a copy of the
+retail object, reads or writes other globals of our link.
+
+Use these methods to find the errors:
+
+1. `build/dataextent.py` (`make progress` runs it). For each identical
+   function, it reads each DIR32 operand two times: in our link and in
+   retail, at the same offset. Our operand gives our symbol (from the
+   relocation of our object) and the offset into it. The retail operand
+   gives the retail address. Then it writes these lines:
+   * `PAST`: a read or a write at a constant offset at or after the end
+     of our symbol. The size of a symbol is the distance to the next
+     symbol of our map.
+   * `BEFORE`: the same, before the start of our symbol.
+   * `MERGED`: one retail address that two of our symbols reach. In
+     retail it is one object, or our source gives a global the wrong
+     address.
+   * `SPAN` (a sign only): a symbol with an index register (or whose
+     address the code takes) that is smaller than the space to the next
+     known global in retail. The `// 0xADDR` comments of the source give
+     more retail addresses.
+   * `END` (a sign only): an address after the end that the code does not
+     read, usually the end of a loop over a field of an array.
+
+   `make progress` fails on a `PAST`, `BEFORE` or `MERGED` line that
+   `progress/dataextent-known.txt` does not list. The signs go to
+   `out/progress/dataextent.txt`. Examine a `SPAN` line in this sequence:
+   find the retail instructions that refer to the space after our end
+   (no reference: the space is part of the object, or it is padding);
+   then find the limit of the index (a `cmp` before the access, a
+   `rep stos` count, a loop end).
+2. `ext/tools/structscan.py`: the clears, copies and loops of retail
+   that hold the starts of more than one of our globals.
+3. `build/memdiff.py --static`: an initialiser that our table does not
+   have, for example the end entry of a table.
+4. `build/memdiff.py` with two dumps (`RUN_DUMP=1`, `build/run.sh`, at the
+   main menu): a pointer or a value that is in a different global of
+   ours. This finds a count that the static methods cannot see.
+
+The objects that were fixed with these methods:
+
+| Object | Retail | The error | Found with |
+|---|---|---|---|
+| `g_MnuGhwState` | 0x21 ints | 0x20 ints | dumps |
+| `g_MatColorBlock` (`matcolor.h`) | 11 colours, 0xb807c0 | 5 colours | Direct3D trace |
+| `VIEWPORT` (`g_Viewport`) | 0x18 bytes: the size and the clip; 0x9f72d8 is a separate flag | 8 bytes: the clip went into `g_GameStats` | `PAST` |
+| `g_SeedB`, `g_SeedC`, `g_SeedD` | 0xe934f4, 0xe934f0, 0xe934fc | wrong addresses: the generators got other seeds | `MERGED` |
+| `g_ShadowTarget2W`, `g_ShadowTarget2H` | 0xe142a4, 0xe142a8 | the names crossed in `CreateShadowTarget2` | `MERGED` |
+| `g_ScorchHeap` | a `HEAP`, 0x7c bytes | 0x18 bytes | `SPAN` |
+| `g_GStates` | 256 entries (0x5c00 bytes) | 16 entries | `SPAN` |
+| `g_PilotName` | 0x80 bytes (`initloadgame` writes more than 0x10) | 0x10 bytes | `SPAN` |
+| `g_ScoreVars` | 30 entries, the last has a NULL name | 29 entries, no end | `memdiff.py --static` |
+| `g_NwGate` (`nwgate.h`) | one object of 0x194 bytes | a stub and 4 separate globals (`g_StatusLobby` ...) | `structscan.py` |
+| `g_Pffs` | 7 entries; `g_95b804` is entry 4 (exp1.pff) | 4 entries, and `g_95b804` separate: the menus did not see Team Sabre | dumps |
+
+`build/dataextent.py` uses the pairs of the scorer (`pairs.csv`). The
+scorer can pair two functions that have the same bytes the wrong way
+(`SeedRandomB` and `SeedRandomD`): then a `MERGED` line is false. Such a
+line is in `progress/dataextent-known.txt`, with the reason.
+
 ## Facts of VC6 that decide the layout
 
 These were proven on this project's binaries. Use them when you write a
@@ -4626,6 +4705,14 @@ New headers, one owner each:
 | `nlib.h` (C, `extern "C"` guards) | P12 | the C library: memory, files, PFF, text, config, input, window, audio, menu primitives, tokens |
 | `glib.h`, `netlib.h`, `gateapi.h` | P13 | GLib2, the network library, the browser interface |
 
+## Multiplayer
+
+`docs/MULTIPLAYER.md` gives how the network play works: the UDP socket of
+the network library, its datagrams and messages, the session types "LAN
+IP" and "NovaWorld" (the gate, the reports, the lobby of the in-game
+browser), and what the modern build adds (`network.cfg`,
+`tools/dfmaster.py`).
+
 ## The libraries after D3DX (0x5a89a0..0x5c1c1f)
 
 The link put three groups of code after `d3dx8.lib`:
@@ -4718,7 +4805,8 @@ retail address.
 
 ### How the mixer works
 
-These are the facts for the C replacement of the modern build.
+These are the facts for the C replacement of the modern build
+(`src/dfbhd/mixc.c`, docs/MODERN.md, "The sound mixer").
 
 * The mixer has 24 channels. It mixes at 22050 Hz: the byte at 0x60d9f8
   is a shift of 1, and `g_DsRate` is 44100 >> 1. `g_DsBlockAlign` is

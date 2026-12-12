@@ -20,6 +20,7 @@
 #include "playertail.h"
 #include "netqueue.h"
 #include <math.h>
+#include "dfsrc_net.h"
 
 // The ban list (novaworld.cpp's list of names with values, NAMELIST of
 // world.h; serverstat.cpp defines g_BanList as a BANLIST).
@@ -4363,7 +4364,13 @@ void ServerInit(void)
     g_9dda48 = (t + rand()) % 900000 + 100000;
     g_ServerKeys.Reset();
     g_NetAPI.echokey = g_9dda48;
+#ifdef DFSRC_MODERN
+    // the echo (the NAT help of the master server) also for the other
+    // session types when network.cfg gives a master server
+    if (g_Replay && g_Multiplayer && (g_9f218c == 1 || DfsrcNetMasterSet()))
+#else
     if (g_Replay && g_Multiplayer && g_9f218c == 1)
+#endif
         g_NetAPI.echoon = 1;
     else
         g_NetAPI.echoon = 0;

@@ -599,7 +599,7 @@ extern PLAYER *g_Pilot;                                      // 0xa34828
 extern int g_a35580;                                         // 0xa35580
 #define g_af65550 (g_Sys.quit)                               // 0xf65550 (nlib.h)
 extern int g_a35378;                                         // 0xa35378
-extern char g_PilotName[0x10];                               // 0xa352f8
+extern char g_PilotName[0x80];                               // 0xa352f8
 extern char g_VersionText[0x20];                             // 0x95bb4c
 extern char *g_GameStatus;                                   // 0xaa7a74
 extern char g_HostStatus[0x80];                              // 0xa3576c

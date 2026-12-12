@@ -1059,6 +1059,14 @@ void netsock_HandleJoin(NETJOIN *msg, int addr, int port)
         return;
     }
     c = netsock_NewConn(addr, port, msg->id);
+#ifdef DFSRC_MODERN
+    // No slot for the reserved address of NovaLogic (65.211.238.x, port
+    // 0xdead): that network is not NovaLogic's now (docs/MODERN.md).
+    if (!c) {
+        netsock_JoinReply(2, 3, addr, port, msg->id, 0, 0, 0);
+        return;
+    }
+#endif
     if (!c) {
         if ((addr & 0xff) != 0x41 || (addr & 0xff00) != 0xd300 || (addr & 0xff0000) != 0xee0000
             || port != 0xdead) {

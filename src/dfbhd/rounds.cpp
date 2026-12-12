@@ -163,7 +163,8 @@ struct ROUNDSOUND {
 // satchel charges go off (0x80), a shotgun (0x400000) and a cone
 // (0x200000). The spread of the weapon (WEAPONDEF+0x4c, standing still
 // +0x50) turns the round when the session asks for it. The round gets its
-// speed, its side, its model (by the side of the player, the claymores
+// speed, its shooter (+0x134), its time (+0x218 and +0x168, AMMODEF+0x08),
+// its ammunition (+0x16c), its mass (+0x174), its side, its model (by the side of the player, the claymores
 // with the flag 0x20000), its sound and its light. The result is the
 // number of the round.
 // near: registers and the order of some stores.
@@ -289,6 +290,12 @@ int FireShot(SHOTREQ *req)
     r->pos.y = place->pos.y;
     r->pos.z = place->pos.z;
     FIELD(r, 0x54, PLACE) = r->place;
+    r->unknown134 = (int)obj;
+    r->delay = ammo->unknown08;
+    r->anim = ammo->unknown08;
+    r->wantspeed = id;
+    r->unknown164 = ammo->unknown24;
+    r->holder = (OBJECT *)ammo->unknown20;
     FIELD(r, 0x108, int) = 3;
     if (from) {
         FIELD(r, 0x234, int) = FIELD(from, 0x234, int);
