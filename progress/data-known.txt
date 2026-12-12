@@ -85,6 +85,8 @@ dfbhd.exe	ours	mcia`DC
 dfbhd.exe	ours	mdnl`<M
 dfbhd.exe	ours	pewe@3M
 dfbhd.exe	ours	prgt yF
+dfbhd.exe	ours	mdnl@;M
+dfbhd.exe	ours	pewe 2M
 
 # Not text: bytes of the RTTI data of libcpmt (wlocale.obj) in .rdata that look like text at some layouts of our link
 dfbhd.exe	ours	aB3Ghja
