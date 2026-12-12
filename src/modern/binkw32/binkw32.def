@@ -1,0 +1,13 @@
+; binkw32.c's entry points, under the decorated names that dfbhd.exe
+; imports from binkw32.dll (the import table of the retail game; the
+; game's src/dfbhd/bink.h). The game imports these eight and no others.
+LIBRARY binkw32.dll
+EXPORTS
+	_BinkOpenDirectSound@4 = BinkOpenDirectSound@4
+	_BinkSetSoundSystem@8 = BinkSetSoundSystem@8
+	_BinkOpen@8 = BinkOpen@8
+	_BinkCopyToBufferRect@44 = BinkCopyToBufferRect@44
+	_BinkWait@4 = BinkWait@4
+	_BinkDoFrame@4 = BinkDoFrame@4
+	_BinkNextFrame@4 = BinkNextFrame@4
+	_BinkClose@4 = BinkClose@4
