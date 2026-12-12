@@ -315,6 +315,174 @@ template <class T> int IBArray<T>::Add(T e)
     return 0;
 }
 
+/* An IBArray that sets itself up and frees itself (a member of a class). */
+template <class T> class IBArrayM : public IBArray<T>
+{
+public:
+    IBArrayM() { m_data = 0; m_size = 0; m_count = 0; m_grow = 5; }
+    ~IBArrayM() { Free(); }
+    /* the entry i, or 0 */
+    T *At(unsigned i)
+    {
+        if (m_data && i < m_count)
+            return &m_data[i];
+        return 0;
+    }
+};
+
+/* the attribute of a tag: a linked list of name/value pairs */
+typedef struct IBATTR
+{
+    char *name;
+    char *value;
+    struct IBATTR *next;
+} IBATTR;
+
+/* a tag of the page as the parser gives it */
+typedef struct IBTAG
+{
+    int id;
+    IBATTR *attrs;
+    char unknown08[0x60];
+    void *handler;          /* +0x68: the function of the tag */
+} IBTAG;
+
+char *ib_GetAttr(const char *name, IBTAG *tag);                 /* 0x10009690 */
+int ib_TagTH(void *a, void *b, int c, int d);                   /* 0x100092d0 */
+
+/* the style of a run of the page (only the alignment is known) */
+typedef struct IBPARA
+{
+    char unknown00[0x24];
+    unsigned char align;    /* bits 0..3: 0 left, 1 center, 2 right */
+} IBPARA;
+
+/* an object of the layout: its type and the object (a RECT comes first,
+ * after 4 bytes for type 7; type 5 is a table) */
+typedef struct IBELEM
+{
+    int type;
+    void *obj;
+    int unknown08;
+    int unknown0c;
+    IBPARA *para;
+} IBELEM;
+
+/* the rectangle of a layout object */
+static __forceinline RECT *ibel_Rect(IBELEM *e)
+{
+    RECT *r = (RECT *)e->obj;
+    if (e->type == 7)
+        r = (RECT *)&r->top;
+    return r;
+}
+
+int ib_MinWidth(IBELEM **items, int n);                         /* 0x10007f60 */
+
+/* a cell of a table (0x50 bytes) */
+typedef struct IBCELL
+{
+    unsigned long bg;
+    int hasBg;
+    unsigned long light;
+    unsigned long dark;
+    unsigned char border;
+    union
+    {
+        unsigned char align;
+        struct
+        {
+            unsigned char halign : 4;   /* 0 left, 1 center, 2 right */
+            unsigned char valign : 4;   /* 0 top, 1 center, 2 bottom */
+        };
+    };
+    IBELEM **items;
+    unsigned char nitems;
+    RECT rc;
+    long width;
+    long height;
+    short rowspan;
+    long colspan;
+    short padding;
+    RECT rc0;               /* the rectangle before the layout */
+} IBCELL;
+
+/* a row of a table (0x40 bytes) */
+typedef struct IBROW
+{
+    IBArrayM<IBCELL> cells;
+    int height;
+    long width;
+    RECT rc;
+    short unknown28;
+    unsigned char halign : 4;
+    unsigned char valign : 4;
+    unsigned long bg;
+    int hasBg;
+    unsigned long light;
+    unsigned long dark;
+    unsigned char border;
+} IBROW;
+
+/* the colours of a page as the table reads them */
+typedef struct IBPAGESTYLE
+{
+    char unknown00[0x40];
+    unsigned long dark;     /* +0x40 */
+    char unknown44[0xc];
+    unsigned long light;    /* +0x50 */
+} IBPAGESTYLE;
+
+/* the layout of the page (only the members that other modules call) */
+class CIbLayout
+{
+public:
+    int LayoutCell(IBCELL *c, int width);                       /* 0x1000bbf0 */
+};
+
+/* a table of the page (table.cpp, 0x60 bytes) */
+class CIbTable
+{
+public:
+    CIbTable();                                                 /* 0x100112c0 */
+    ~CIbTable();                                                /* 0x100124d0 */
+    int EndCell(int unused, RECT *pos);                         /* 0x10010b80 */
+    int Begin(long width, IBPAGESTYLE *st, IBTAG *tag, RECT *pos);  /* 0x10010c50 */
+    int AddItem(IBELEM *e);                                     /* 0x10010e80 */
+    int EndRow(int unused, RECT *pos);                          /* 0x10010f20 */
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x10010f80 */
+    int Offset(int dx, int dy);                                 /* 0x10011180 */
+    int Layout(CIbLayout *lay, int again);                      /* 0x10011300 */
+    int Align();                                                /* 0x10011b70 */
+    int BeginRow(IBTAG *tag, RECT *pos);                        /* 0x10011de0 */
+    int BeginCell(IBTAG *tag, RECT *pos);                       /* 0x10012080 */
+    int End(CIbLayout *lay, int unused, RECT *pos);             /* 0x100123d0 */
+    int Clear();                                                /* 0x10012410 */
+    void Reset();                                               /* inline */
+
+    RECT m_rc;
+    int m_unknown10;
+    long m_x0;              /* +0x14: the left of the lines */
+    int m_unknown18;
+    unsigned char m_nrows;  /* +0x1c */
+    unsigned char m_ncols;
+    unsigned char m_col;
+    unsigned long m_bg;     /* +0x20 */
+    int m_hasBg;
+    unsigned long m_light;
+    unsigned long m_dark;
+    unsigned char m_border; /* +0x30 */
+    short m_padding;
+    short m_spacing;
+    long m_width;           /* +0x38 */
+    long m_height;
+    int m_fixed;            /* +0x40: WIDTH was given */
+    IBArrayM<IBROW *> m_rows;
+    IBPAGESTYLE *m_style;   /* +0x54 */
+    IBROW *m_row;
+    IBCELL *m_cell;
+};
+
 /* The string helpers (new and delete). */
 static __forceinline char *ibs_Dup(const char *s)
 {
@@ -607,6 +775,30 @@ int ib_DrawText(IBFONT *font, const unsigned char *text, IBSURFACE *s, void *pix
 int ib_TextWidth(IBFONT *f, const unsigned char *text, int len, int utf8);          /* 0x1001c3d0 */
 void ib_StrSplice(char **str, int pos, int n);                                      /* 0x1001c490 */
 int ib_HasWide(const char *s);                                                      /* 0x1001c650 */
+
+/* a run of text of the page (textrun.cpp, 0x38 bytes) */
+class CIbText
+{
+public:
+    CIbText();                                                  /* 0x10012530 */
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x10012550 */
+    int Set(const char *text, unsigned len, RECT *rc, IBFONT *font,
+            unsigned long color, unsigned long bg, int utf8);   /* 0x10012610 */
+    void SetColor(unsigned long color);                         /* 0x100126b0 */
+    void Reset();                                               /* 0x100126c0 */
+
+    RECT m_rc;
+    int m_unknown10;
+    char *m_text;           /* +0x14 */
+    IBFONT *m_font;
+    unsigned long m_color;  /* +0x1c */
+    unsigned long m_bg;
+    int m_sel0;             /* +0x24 */
+    int m_sel1;
+    int m_unknown2c;
+    int m_unknown30;
+    int m_utf8;             /* +0x34 */
+};
 
 /* a form control (control.cpp, 0xb4 bytes) */
 class CIbControl

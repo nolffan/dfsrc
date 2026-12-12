@@ -105,6 +105,14 @@ SOURCE=.\socket.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\table.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\textrun.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\draw.cpp
 # End Source File
 # Begin Source File

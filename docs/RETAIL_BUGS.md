@@ -869,6 +869,18 @@ Sources: `src/IBrowse/`.
   does not free the header of the answer.
 * `CIbSocket::Recv` (0x10010500): on a socket error, and when the memory
   is full, the function does not free its receive buffer (16 KB).
+* `CIbTable::Layout` (0x10011300): when the memory is full, the function
+  does not set the width and the height that it uses for the table
+  rectangle, and it can free a pointer that it did not set.
+* `CIbTable::Layout` (0x10011300): when the table is too wide, the
+  function gives each cell the width of the column that has the index of
+  the cell in its row. With COLSPAN, this is not the column of the cell.
+* `CIbTable::Layout` (0x10011300): for a cell with COLSPAN, the function
+  adds `colspan - 1 + spacing` to the width, not
+  `(colspan - 1) * spacing`.
+* `CIbTable::Align` (0x10011b70): for a table in a cell, the function moves
+  the rectangle of the table two times, but the cells of the table only
+  one time.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
