@@ -476,7 +476,10 @@ int g_ScriptNums[0x200];                                     // 0x9d7c94, the nu
 unsigned int *g_ScriptEnd;                                   // 0x9d84b0
 unsigned int g_ScriptNumCount;                               // 0x9d9d70, the used entries of g_ScriptNums
 int g_Unknown9d9d94;                                         // 0x9d9d94
-extern char g_MissionName[];                                 // 0x9f1f62
+// The file of the mission (links.cpp). Before, this was g_MissionName,
+// the title of scores.cpp (0xd0c650): the .wac file of the mission was
+// never found and its script did not run.
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_GameState;                                      // 0x9f3704
 int g_Unknown9d84a8;                                         // 0x9d84a8
 int g_ScriptResult;                                          // 0x9d9d88
@@ -2225,7 +2228,7 @@ int ScriptInit(void)
     g_ScriptNumCount = 1;
     data = g_ScriptData;
     LoadScriptFile("game.wac", &code, data);
-    strcpy(name, g_MissionName);
+    strcpy(name, g_9f1f62);
     SetExtension(name, "wac");
     LoadScriptFile(name, &code, g_ScriptData);
     *code++ = 0x78787878;
