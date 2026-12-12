@@ -1,7 +1,7 @@
 // exp3di.cpp -- the object editor: the export of the models to the 3DI
 // file of the game (Export3di): the list of the points, the box of the
 // model, the parts, the pools of the vertices, the segments of the
-// objects, the names of the textures.
+// objects, the control registers, the projectors.
 // Reconstructed for dfsrc from df4oed.exe (0x441b80..0x449460). The names
 // of the file and of the functions are ours.
 
@@ -271,8 +271,8 @@ EXPSEG g_ExpSegs[0x4000];                               // 0x1cf72d8
 EXPSEGREF g_ExpSegRefs[0x4000];                         // 0x1ecf930
 EXPOBJSEGS g_ExpObjSegs[64];                            // 0x1f11540
 int g_NumExpSegs;                                       // 0x1ecf918
-char g_ExpTexNames[0x400][0x2c];                        // 0x1eb8c10
-int g_NumExpTexNames;                                   // 0x1eb8c08
+char g_ExpRegs[0x400][0x2c];                        // 0x1eb8c10
+int g_NumExpRegs;                                   // 0x1eb8c08
 
 // 0x442430: frees the first pool of the vertices.
 void ResetExpVerts(void)
@@ -456,34 +456,318 @@ void SwapExpVerts(void)
     g_MaxExpVerts2 = 0;
 }
 
-// 0x4428b0: clears the list of the names of the textures.
-void ClearExpTexNames(void)
+// 0x4428b0: clears the list of the names of the control registers.
+void ClearExpRegs(void)
 {
-    g_NumExpTexNames = 0;
+    g_NumExpRegs = 0;
 }
 
-// 0x4428c0: adds the name of a texture to the list, when it is not there.
-void AddExpTexName(char *name)
+// 0x4428c0: adds the name of a control register to the list, when it is
+// not there.
+void AddExpReg(char *name)
 {
     int i;
 
-    for (i = 0; i < g_NumExpTexNames; i++) {
-        if (!_stricmp(name, g_ExpTexNames[i]))
+    for (i = 0; i < g_NumExpRegs; i++) {
+        if (!_stricmp(name, g_ExpRegs[i]))
             return;
     }
-    memset(g_ExpTexNames[g_NumExpTexNames], 0, 0x2c);
-    strcpy(g_ExpTexNames[g_NumExpTexNames], name);
-    g_NumExpTexNames++;
+    memset(g_ExpRegs[g_NumExpRegs], 0, 0x2c);
+    strcpy(g_ExpRegs[g_NumExpRegs], name);
+    g_NumExpRegs++;
 }
 
-// 0x442930: the index of the name of a texture in the list, or 0.
-int FindExpTexName(char *name)
+// 0x442930: the index of the name of a control register in the list, or 0.
+int FindExpReg(char *name)
 {
     int i;
 
-    for (i = 0; i < g_NumExpTexNames; i++) {
-        if (!_stricmp(name, g_ExpTexNames[i]))
+    for (i = 0; i < g_NumExpRegs; i++) {
+        if (!_stricmp(name, g_ExpRegs[i]))
             return i;
     }
     return 0;
+}
+
+// 0x442970: the list of the control registers that the functions of the
+// materials, the part animations and the lights of the model use.
+void CollectExpRegs(MODEL *m)
+{
+    MATERIAL *mat;
+    PARTANIM *a;
+    int i;
+
+    for (i = 0; i < m->nmats; i++) {
+        mat = &m->mats[i];
+        if (mat->mapu.style > 0x70)
+            AddExpReg(mat->mapu.ctrlreg);
+        if (mat->mapv.style > 0x70)
+            AddExpReg(mat->mapv.ctrlreg);
+        if (mat->rgbgen.style > 0x70)
+            AddExpReg(mat->rgbgen.ctrlreg);
+        if (mat->alphagen.style > 0x70)
+            AddExpReg(mat->alphagen.ctrlreg);
+    }
+    if (m->partanimenable) {
+        for (i = 0; i < m->nobjects; i++) {
+            a = &m->partanims[i];
+            if (a->rotatetype == 2) {
+                if (a->yaw.style == 0x71)
+                    AddExpReg(a->yaw.ctrlreg);
+                if (a->pitch.style == 0x71)
+                    AddExpReg(a->pitch.ctrlreg);
+                if (a->roll.style == 0x71)
+                    AddExpReg(a->roll.ctrlreg);
+            }
+            if (a->scaletype == 1) {
+                if (a->scale.style == 0x71)
+                    AddExpReg(a->scale.ctrlreg);
+            } else if (a->scaletype == 2) {
+                if (a->scalex.style == 0x71)
+                    AddExpReg(a->scalex.ctrlreg);
+                if (a->scaley.style == 0x71)
+                    AddExpReg(a->scaley.ctrlreg);
+                if (a->scalez.style == 0x71)
+                    AddExpReg(a->scalez.ctrlreg);
+            }
+        }
+    }
+    for (i = 0; i < m->nlights; i++) {
+        if (m->lights[i].color.style > 0x70)
+            AddExpReg(m->lights[i].color.ctrlreg);
+    }
+}
+
+// 0x442b20: writes the names of the control registers to f.
+void WriteExpRegs(FILE *f)
+{
+    int i;
+
+    for (i = 0; i < g_NumExpRegs; i++)
+        fwrite(g_ExpRegs[i], 0x2c, 1, f);
+}
+
+// A matrix of the export (0x70 bytes): only its first 0x40 bytes go to
+// the file.
+struct EXPMATRIX {
+    float f[28];
+};
+
+EXPMATRIX g_ExpMatrices[0x40];                          // 0x1f0f938
+int g_NumExpMatrices;                                   // 0x1f11538
+
+// 0x442b60: the list of the matrices holds one identity matrix.
+void InitExpMatrices(void)
+{
+    memset(&g_ExpMatrices[0], 0, sizeof(EXPMATRIX));
+    g_ExpMatrices[0].f[16] = 1.0f;
+    g_ExpMatrices[0].f[20] = 1.0f;
+    g_ExpMatrices[0].f[24] = 1.0f;
+    g_ExpMatrices[0].f[0] = 1.0f;
+    g_ExpMatrices[0].f[5] = 1.0f;
+    g_ExpMatrices[0].f[10] = 1.0f;
+    g_ExpMatrices[0].f[15] = 1.0f;
+    g_NumExpMatrices = 1;
+}
+
+// 0x442bb0: writes the matrices to f.
+void WriteExpMatrices(FILE *f)
+{
+    int i;
+
+    for (i = 0; i < g_NumExpMatrices; i++)
+        fwrite(&g_ExpMatrices[i], 0x40, 1, f);
+}
+
+struct FMATRIX;
+FMATRIX *FMatrixInvert(FMATRIX *m);                     // 0x416b10 (fixmath.cpp)
+FRAME4 *PolyFrameFlipY(OEDOBJECT *o, int poly);         // 0x41ffc0 (oedmodel.cpp)
+
+// A texture projector of the export (0xe8 bytes): the frame of the last
+// triangle of its material, turned by the angles of the projector, and
+// its inverse.
+struct EXPPROJ {
+    FRAME4 frame;               // +0x00
+    FRAME4 inv;                 // +0x40
+    int mat;                    // +0x80
+    char unknown84[0xe8 - 0x84];
+};
+
+EXPPROJ g_ExpProj[0x20];                                // 0x1cc90d8
+int g_NumExpProj;                                       // 0x1f11754
+
+// 0x442bf0: a projector for each material of the kind projector that a
+// triangle uses.
+void CollectExpProjectors(MODEL *m)
+{
+    FRAME4 f;
+    MATERIAL *mat;
+    int found;
+    int i, j, k;
+
+    g_NumExpProj = 0;
+    for (i = 0; i < m->nmats; i++) {
+        mat = &m->mats[i];
+        if (!mat->projector)
+            continue;
+        found = 0;
+        for (j = 0; j < m->nobjects; j++) {
+            for (k = 0; k < m->objects[j].npolys; k++) {
+                if (m->objects[j].polys[k].mat == i) {
+                    f = *PolyFrameFlipY(&m->objects[j], k);
+                    RotateFrame(&f, mat->projyaw, mat->projpitch);
+                    found = 1;
+                }
+            }
+        }
+        if (found) {
+            g_ExpProj[g_NumExpProj].frame = f;
+            g_ExpProj[g_NumExpProj].inv = *(FRAME4 *)FMatrixInvert((FMATRIX *)&f);
+            g_ExpProj[g_NumExpProj].mat = i;
+            g_NumExpProj++;
+        }
+    }
+}
+
+// A group of the export (0x5c bytes): its first 0x28 bytes are a copy of
+// the segment whose first field is key.
+struct EXPGROUP {
+    char seg[0x28];             // +0x00
+    int key;                    // +0x28
+    char unknown2c[0x5c - 0x2c];
+};
+
+EXPGROUP g_ExpGroups[0x40];                             // 0x1eb7328
+int g_NumExpGroups;                                     // 0x1eb72e0
+
+// 0x442d80: copies to each group the start of the segment of the first
+// level of detail of each object with the key of the group.
+void CopyExpGroupSegs(MODEL *m)
+{
+    EXPSEGREF *ref;
+    int i, j, k;
+
+    for (k = 0; k < g_NumExpGroups; k++) {
+        for (i = 0; i < m->nobjects; i++) {
+            ref = g_ExpObjSegs[i].refs;
+            for (j = 0; j < ref->nsegs; j++) {
+                if (ref->segs[j].unknown00 == g_ExpGroups[k].key)
+                    memcpy(&g_ExpGroups[k], &ref->segs[j], 0x28);
+            }
+        }
+    }
+}
+
+int g_ExpVertMap[0x8000];                               // 0x1cccad8
+int g_NumExpVertMapped;                                 // 0x1ebb810
+
+// 0x442e30: no vertex of the first pool has a new place yet.
+void ResetExpVertMap(void)
+{
+    memset(g_ExpVertMap, -1, sizeof(g_ExpVertMap));
+    g_NumExpVertMapped = 0;
+}
+
+// 0x442e50: gives the vertices without a place the places after the
+// others, then moves each vertex of the first pool to its place.
+void SortSegmentedVertsFinish(void)
+{
+    EXPVERT *tmp;
+    int n, i;
+
+    n = g_NumExpVertMapped;
+    if (n < g_NumExpVerts) {
+        for (i = 0; i < g_NumExpVerts; i++) {
+            if (g_ExpVertMap[i] < 0)
+                g_ExpVertMap[i] = n++;
+        }
+        g_NumExpVertMapped = n;
+    }
+    tmp = (EXPVERT *)malloc(g_NumExpVerts * sizeof(EXPVERT));
+    if (!tmp) {
+        MessageBoxA(0, "Out of Memory!", "exp3di_SortSegmentedVertsFinish", 0);
+        return;
+    }
+    memcpy(tmp, g_ExpVerts, g_NumExpVerts * sizeof(EXPVERT));
+    for (i = 0; i < g_NumExpVerts; i++)
+        g_ExpVerts[g_ExpVertMap[i]] = tmp[i];
+    free(tmp);
+}
+
+// 0x442f30: 1 when a material of the model has a shader.
+int HasShaderMats(MODEL *m)
+{
+    int i;
+
+    for (i = 0; i < m->nmats; i++) {
+        if (m->mats[i].shader)
+            return 1;
+    }
+    return 0;
+}
+
+// The image file of the C library (dxt.cpp).
+struct IMAGEFILE {
+    char name[0x10];            // +0x00
+    int size;                   // +0x10, pixels
+    unsigned int flags;         // +0x14
+    int wmask;                  // +0x18
+    int hmask;                  // +0x1c
+    short width;                // +0x20
+    short height;               // +0x22
+    short wbits;                // +0x24
+    short hbits;                // +0x26
+    unsigned char *data;        // +0x28
+};
+
+extern "C" {
+void InitImage(IMAGEFILE *img);                         // 0x416710 (dxt.cpp)
+int LoadTGA(IMAGEFILE *img, char *name);                // 0x415f30 (dxt.cpp)
+void FreeImage(IMAGEFILE *img);                         // 0x414ba0 (dxt.cpp)
+void SetExtension(char *name, char *ext);               // 0x43fd50 (tokfile.cpp)
+}
+extern char g_EdTexturePath[];                          // 0x10fed2c (oedmain.cpp)
+
+// A texture of the export (0x54 bytes).
+struct EXPTEX {
+    char name[0x10];            // +0x00
+    int size;                   // +0x10, pixels
+    char unknown14[0x20 - 0x14];
+    short width;                // +0x20
+    short height;               // +0x22
+    char unknown24[0x30 - 0x24];
+    char file[0x20];            // +0x30
+    int flags;                  // +0x50
+};
+
+EXPTEX g_ExpTex[0x200];                                 // 0x1cecad8
+int g_NumExpTex;                                        // 0x1eb72f0
+char g_ExpPath[0x200];                                  // 0x1eb89f8
+
+// 0x442f60: adds the texture name (a .tga file of the texture folder) to
+// the list; its index, or 255 when it does not load.
+int AddExpTexture(char *name, int flags)
+{
+    IMAGEFILE img;
+    char file[0x80];
+    EXPTEX *t;
+
+    InitImage(&img);
+    strcpy(file, name);
+    if (!strchr(file, '.'))
+        SetExtension(file, "tga");
+    sprintf(g_ExpPath, "%s\\%s", g_EdTexturePath, file);
+    if (LoadTGA(&img, g_ExpPath))
+        return 255;
+    t = &g_ExpTex[g_NumExpTex];
+    t->size = img.width * img.height;
+    t->width = img.width;
+    t->height = img.height;
+    t->flags = flags;
+    strcpy(t->file, name);
+    t->file[0x10] = 0;
+    strcpy(t->name, name);
+    FreeImage(&img);
+    g_NumExpTex++;
+    return g_NumExpTex - 1;
 }
