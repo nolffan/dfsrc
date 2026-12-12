@@ -3098,7 +3098,7 @@ extern char g_SoundBank[];                                   // 0x9fb900 (dbf.cp
         fmem_Free(g_GameTexts); \
         g_GameTexts = 0; \
     } \
-    ReadMapHeader(g_9f1f62, hdr); \
+    ReadMapHeader(g_9f1f62, hm.hdr); \
     g_9f1fc8[0] = 0; \
     if (g_f656e4 < 5) \
         strcpy(g_9f1fc8, *g_f656e8 + 4); \
@@ -3160,11 +3160,16 @@ inline int LoadAborted(void)
 //    0x4bc058 retail keeps 0 in esi through the start of the loop of the
 //    errors and sets esi to 0 again after that loop (0x4bc08e); the
 //    counter of the Sleep loop is in edi and Sleep in ebx.
-// 5. The stack slots: the frame is 0x914 as in retail, but retail has
-//    crc, script, mus, line, hdr, buf, load (ours: script, hdr, crc, mus,
-//    line, buf, load) and w, h, tick, sy, rect2, name, img (ours: name
-//    is before sy). The order of the declarations does not change them
-//    (the names can: docs/DFBHD.md).
+// 5. The stack slots: the frame is 0x914 as in retail. hdr, line and
+//    mus are one structure (hm): ReadMapHeader writes a full MAPHEADER
+//    (0x268 bytes) into hdr (0x68 bytes), and in retail the write goes
+//    into line and mus, which come after hdr (docs/RETAIL_BUGS.md). As
+//    separate arrays, our hdr came after crc, and the write went over
+//    the frame. Now the slots of the arrays are those of retail, but
+//    script and crc are exchanged (retail: script at -0x184). Retail has
+//    w, h, tick, sy, rect2, name, img (ours: name is before sy). The
+//    order of the declarations does not change them (the names can:
+//    docs/DFBHD.md; tried for script).
 void StartMission(int restart)
 {
     int full;
@@ -3185,13 +3190,11 @@ void StartMission(int restart)
     char name[0x10];
     char crc[0x80];
     char script[0x80];
-    char mus[0x100];
-    char line[0x100];
-#ifdef DFSRC_MODERN
-    char hdr[0x268];    /* a MAPHEADER (docs/RETAIL_BUGS.md) */
-#else
-    char hdr[0x68];     /* retail: too small for ReadMapHeader */
-#endif
+    struct {
+        char hdr[0x68];     /* retail: too small for ReadMapHeader */
+        char line[0x100];   /* (retail writes the rest of the header here) */
+        char mus[0x100];
+    } hm;
     char buf[0x100];
     char load[0x428];
 
@@ -3357,8 +3360,8 @@ post:
         LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 5);
         LoadMissionTexts();
         if (!LoadMapHeader(g_9f1f62, g_9f1fc4)) {
-            sprintf(line, "Unable to load mission file \"%s\"!", g_9f1f62);
-            FatalError2(line);
+            sprintf(hm.line, "Unable to load mission file \"%s\"!", g_9f1f62);
+            FatalError2(hm.line);
         }
         ServerSendAll();
         LoadMissionTerrain(full);
@@ -3442,11 +3445,11 @@ loaded:
         LoadDefSounds();
     }
     if (g_9f1fc8[0]) {
-        strcpy(mus, g_9f1fc8);
-        SetExtension(mus, "sbf");
+        strcpy(hm.mus, g_9f1fc8);
+        SetExtension(hm.mus, "sbf");
         strcpy(script, g_9f1fc8);
         SetExtension(script, "bin");
-        PlayMusic(mus, script, "dfvmusic");
+        PlayMusic(hm.mus, script, "dfvmusic");
     } else
         PlayMusic("GAMEMUS.SBF", "GAMEMUS.BIN", "dfvmusic");
     SetMusicVolume(g_a34378);
