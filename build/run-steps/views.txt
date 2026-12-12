@@ -1,0 +1,86 @@
+# The views (docs/TOUR.md, the second tour): "Marka Breakdown" (on the .50
+# cal of a Humvee; the pilot of build/cmp/unlock.py): the night vision (N),
+# the scope (/ and ]), the map (M: the small map, the full map), the chase
+# view (F4), the cockpit view (F3) and the first person view (F2).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 175 180
+wait 5
+shot single
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 378 667
+wait 1
+click 120 411
+wait 3
+shot mission
+click 940 738
+wait 5
+shot loadout
+click 511 660
+wait 10
+shot load1
+wait 20
+shot brief
+click 511 741
+wait 15
+shot game1
+key n
+wait 2
+shot nvg
+key n
+wait 1
+key slash
+wait 2
+shot scope1
+key bracketright
+wait 2
+shot scope2
+key slash
+wait 1
+key m
+wait 2
+shot map1
+key m
+wait 2
+shot map2
+key m
+wait 1
+key F4
+wait 2
+shot chase
+key F3
+wait 2
+shot cockpit
+key F2
+wait 2
+shot first

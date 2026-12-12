@@ -8,8 +8,8 @@
 
 The pattern and the replacement are hex text of the same length, without
 spaces; `??` in the pattern is any byte, `??` in the replacement keeps the
-byte. The script finds the pattern in the loaded image of <exe> (the
-headers give the base and the size). The pattern must occur one time.
+byte. The script finds the pattern in <exe> (the file, mapped as the
+loader maps it) and changes the memory of the game at that address. The pattern must occur one time.
 --getpos writes the place of the soldier of the player (OBJECT+0x08: the
 position, 16.16 fixed point, and the yaw, 2^32 a turn) into <file>.
 --setpos puts the soldier of the player <metres> in front of the place of
@@ -28,16 +28,23 @@ import struct
 import sys
 
 def loadimage(exe):
-    d = open(exe, 'rb').read(0x400)
+    """The exe file as the loader maps it, at its image base (the exes have
+    no relocations). The code does not change at run time, thus the file
+    gives the addresses, and the script reads few bytes of the game: a read
+    of all the image through /proc/<pid>/mem stops the game for seconds
+    (in a multiplayer game the other side then shows "Connection
+    Interrupted" and loses the server)."""
+    d = open(exe, 'rb').read()
     pe = struct.unpack_from('<I', d, 0x3c)[0]
     base, size = struct.unpack_from('<I', d, pe + 0x34)[0], struct.unpack_from('<I', d, pe + 0x50)[0]
-    img = b''
-    for off in range(0, size, 0x1000):
-        try:
-            img += os.pread(3, 0x1000, base + off)
-        except OSError:
-            img += b'\0' * 0x1000
-    return base, img
+    nsec = struct.unpack_from('<H', d, pe + 6)[0]
+    o = pe + 24 + struct.unpack_from('<H', d, pe + 20)[0]
+    img = bytearray(size)
+    for i in range(nsec):
+        vs, va, rs, rp = struct.unpack_from('<IIII', d, o + 40 * i + 8)
+        n = min(vs or rs, rs)
+        img[va:va + n] = d[rp:rp + n]
+    return base, bytes(img)
 
 
 def find(img, pat):
