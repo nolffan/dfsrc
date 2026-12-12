@@ -36,16 +36,20 @@ f=${1:?usage: build/try.sh [dfbhdmed/|IBGL/|IBGL/xn/]<file.cpp|file.c> [tag]}
 # file is given as dfbhdmed/<file> or src/dfbhdmed/<file>
 # IBGL/<file> (IBGL.dll, cl 13.10) and IBGL/xn/<file> (its xn library,
 # cl 12.00.8799) are the projects of src/IBGL/IBGL.dsw
-proj=dfbhd; image=dfbhd.exe; mk=dfbhd; pdir=src/dfbhd; rev=
+proj=dfbhd; image=dfbhd.exe; mk=dfbhd; pdir=src/dfbhd; rev=; lc=
 case "$f" in
   *dfbhdmed/*) proj=dfbhdmed; image=dfbhdmed.exe; mk=dfbhdmed; pdir=src/dfbhdmed ;;
   *IBGL/xn/*)  proj=xn; image=IBGL.dll; mk=IBGL; pdir=src/IBGL/xn; rev=8799 ;;
   *IBGL/*)     proj=IBGL; image=IBGL.dll; mk=IBGL; pdir=src/IBGL; rev=7.10 ;;
+  *dfbhdlc/*)  image=dfbhdlc.exe; lc=1 ;;
 esac
+# dfbhdlc/<file>: the file of dfbhd compiled /D DFSRC_LC, against dfbhdlc.exe
+# (the game without the in-game browser; its addresses are not the ones of
+# the comments, so the fndiff lines are left out)
 f=${f##*/}
 tag=${2:-${DFSRC_TAG:-try}}
 base=${f%.*}
-out=out/try/$tag
+out=out/try/$tag${lc:+-lc}
 mkdir -p "$out"
 rule=$(grep -F ",$pdir,.\\$f," .build/$mk.mk 2>/dev/null | head -1)
 [ -n "$rule" ] || { echo "try.sh: no rule for $f in .build/$mk.mk (add it to $pdir/$proj.dsp and run a build once, or check the name)" >&2; exit 2; }
@@ -59,6 +63,7 @@ m = re.search(r"\$\(CL\)\),(.*),wine-drives\)\)", r)
 fl = m.group(1) if m else ""
 fl = re.sub(r"\s/(YX|Yu\S*|Yc\S*|Fp\S+|Fo\S+)", "", " " + fl).strip()
 print(fl)' "$rule")
+[ -z "$lc" ] || flags="$flags /D DFSRC_LC"
 rm -f "$out/$base.obj"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp/home ${rev:+-e CL_REV=$rev} \
   -e DFSRC_TOOLS_PREFIX=/repo/out/tools-wine-$tag -v "$PWD":/repo dfsrc-build bash -c "
@@ -69,6 +74,7 @@ cd /repo/$pdir && run_cl $flags /Fo\"\$(dfsrc_wpath /repo/$out/$base.obj)\" $f 2
 python3 -I ext/tools/exematch.py out/reference/$image "$out/$base.obj" > "$out/$base.match" 2>&1 || true
 grep -E '^ *MATCH' "$out/$base.match" | wc -l | xargs echo "identical:"
 grep -E '^ *(----|MISS|NOMATCH)' "$out/$base.match" | sed 's/^ *//' > "$out/$base.miss" || true
+if [ -n "$lc" ]; then cat "$out/$base.miss"; exit 0; fi
 # one fndiff line for each function that does not match and has an address
 TRY_PDIR=$pdir TRY_IMAGE=$image python3 - "$f" "$out/$base.obj" "$out/$base.miss" <<'EOF'
 import os, re, subprocess, sys

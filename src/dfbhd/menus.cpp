@@ -102,6 +102,18 @@ extern "C++" void wd_accept(BUTTONPRIM *b, int a);                         // 0x
 // folds the identical functions into one (0x5382e0 is an empty function,
 // 0x543320 returns 1): an entry gives a function of ours with the same
 // code.
+// DFSRC_LC: dfbhdlc.exe cannot host a game and has no campaigns and no
+// browser. Its table does not have the callbacks of some of the host
+// options; for the other ones of those it has menus_disable (LC_OFF) or a
+// function that returns 0 (LC_ZERO).
+#ifdef DFSRC_LC
+extern "C" int Nop44dbe0(void);                              // (folded.cpp)
+#define LC_OFF(f) menus_disable
+#define LC_ZERO(f) Nop44dbe0
+#else
+#define LC_OFF(f) f
+#define LC_ZERO(f) f
+#endif
 BUTTONCB g_MenuCallbacks[] = {
     { "disable", (BUTTONFUNC)menus_disable, 0 },             // 0x4dcdc0
     { "initbms", (BUTTONFUNC)StartMenuGame, 0 },             // 0x4d6da0
@@ -120,8 +132,8 @@ BUTTONCB g_MenuCallbacks[] = {
     { "loadgame_del", (BUTTONFUNC)loadgame_del, 1 },         // 0x4dc740
     { "loadgame_play", (BUTTONFUNC)loadgame_play, 1 },       // 0x4dcac0
     { "update_game", (BUTTONFUNC)update_game, 1 },           // 0x4dc610
-    { "initSP", (BUTTONFUNC)initnewgame, 0 },                // 0x4e1220
-    { "uninitnewgame", (BUTTONFUNC)uninitnewgame, 0 },       // 0x4e14a0
+    { "initSP", (BUTTONFUNC)LC_ZERO(initnewgame), 0 },       // 0x4e1220
+    { "uninitnewgame", (BUTTONFUNC)LC_ZERO(uninitnewgame), 0 }, // 0x4e14a0
     { "newgame_LoadGame", (BUTTONFUNC)newgame_LoadGame, 1 }, // 0x4e14f0
     { "briefing_scroll", (BUTTONFUNC)briefing_scroll, 1 },   // 0x4dfa00
     { "briefing_adjust", (BUTTONFUNC)briefing_adjust, 1 },   // 0x4df9a0
@@ -234,42 +246,48 @@ BUTTONCB g_MenuCallbacks[] = {
     { "hostgame_inc_BulletSprd", (BUTTONFUNC)hostgame_inc, 16 }, // 0x4dd1b0
     { "starthosting", (BUTTONFUNC)starthosting, 1 },         // 0x4ddd60
     { "hostgame_SelMisson", (BUTTONFUNC)hostgame_SelMisson, 1 }, // 0x4df0d0
-    { "set_delay", (BUTTONFUNC)set_delay, 1 },               // 0x4df040
-    { "set_replay", (BUTTONFUNC)set_replay, 1 },             // 0x4defb0
-    { "hostgame_OptionTab", (BUTTONFUNC)hostgame_OptionTab, 1 }, // 0x4dd830
-    { "hostgame_inc_players", (BUTTONFUNC)hostgame_inc_players, 1 }, // 0x4dd0c0
-    { "hostgame_inc_time", (BUTTONFUNC)hostgame_inc, 2 },    // 0x4dd1b0
-    { "hostgame_inc_score", (BUTTONFUNC)hostgame_inc, 3 },   // 0x4dd1b0
-    { "hostgame_inc_ff", (BUTTONFUNC)hostgame_inc, 4 },      // 0x4dd1b0
-    { "hostgame_inc_ft", (BUTTONFUNC)hostgame_inc, 5 },      // 0x4dd1b0
-    { "hostgame_inc_ct", (BUTTONFUNC)hostgame_inc, 6 },      // 0x4dd1b0
-    { "hostgame_inc_warn", (BUTTONFUNC)hostgame_inc, 7 },    // 0x4dd1b0
-    { "hostgame_inc_lives", (BUTTONFUNC)hostgame_inc, 8 },   // 0x4dd1b0
-    { "hostgame_ff_kills", (BUTTONFUNC)hostgame_inc, 9 },    // 0x4dd1b0
-    { "hostgame_tracers", (BUTTONFUNC)hostgame_inc, 10 },    // 0x4dd1b0
+    { "set_delay", (BUTTONFUNC)LC_OFF(set_delay), 1 },       // 0x4df040
+    { "set_replay", (BUTTONFUNC)LC_OFF(set_replay), 1 },     // 0x4defb0
+    { "hostgame_OptionTab", (BUTTONFUNC)LC_OFF(hostgame_OptionTab), 1 }, // 0x4dd830
+    { "hostgame_inc_players", (BUTTONFUNC)LC_OFF(hostgame_inc_players), 1 }, // 0x4dd0c0
+    { "hostgame_inc_time", (BUTTONFUNC)LC_OFF(hostgame_inc), 2 }, // 0x4dd1b0
+    { "hostgame_inc_score", (BUTTONFUNC)LC_OFF(hostgame_inc), 3 }, // 0x4dd1b0
+    { "hostgame_inc_ff", (BUTTONFUNC)LC_OFF(hostgame_inc), 4 }, // 0x4dd1b0
+    { "hostgame_inc_ft", (BUTTONFUNC)LC_OFF(hostgame_inc), 5 }, // 0x4dd1b0
+    { "hostgame_inc_ct", (BUTTONFUNC)LC_OFF(hostgame_inc), 6 }, // 0x4dd1b0
+    { "hostgame_inc_warn", (BUTTONFUNC)LC_OFF(hostgame_inc), 7 }, // 0x4dd1b0
+    { "hostgame_inc_lives", (BUTTONFUNC)LC_OFF(hostgame_inc), 8 }, // 0x4dd1b0
+    { "hostgame_ff_kills", (BUTTONFUNC)LC_OFF(hostgame_inc), 9 }, // 0x4dd1b0
+    { "hostgame_tracers", (BUTTONFUNC)LC_OFF(hostgame_inc), 10 }, // 0x4dd1b0
+#ifndef DFSRC_LC
     { "hostgame_clayff", (BUTTONFUNC)hostgame_inc, 11 },     // 0x4dd1b0
     { "hostgame_autorange", (BUTTONFUNC)hostgame_inc, 12 },  // 0x4dd1b0
-    { "hostgame_respawn", (BUTTONFUNC)hostgame_inc, 16 },    // 0x4dd1b0
-    { "hostgame_internet_speed", (BUTTONFUNC)hostgame_internet_speed, 1 }, // 0x4df840
-    { "hostgame_connect_mode", (BUTTONFUNC)dplay_Nop, 1 },   // 0x5382e0
+#endif
+    { "hostgame_respawn", (BUTTONFUNC)LC_OFF(hostgame_inc), 16 }, // 0x4dd1b0
+    { "hostgame_internet_speed", (BUTTONFUNC)LC_OFF(hostgame_internet_speed), 1 }, // 0x4df840
+    { "hostgame_connect_mode", (BUTTONFUNC)LC_OFF(dplay_Nop), 1 }, // 0x5382e0
+#ifndef DFSRC_LC
     { "hostgame_nw_login", (BUTTONFUNC)hostgame_nw_login, 1 }, // 0x4df7c0
     { "hostgame_skins", (BUTTONFUNC)hostgame_skins, 1 },     // 0x4df800
     { "hostgame_use_stat_srvr", (BUTTONFUNC)hostgame_use_stat_srvr, 1 }, // 0x4dcd90
-    { "hostsrvplay", (BUTTONFUNC)hostsrvplay, 1 },           // 0x4ddab0
+#endif
+    { "hostsrvplay", (BUTTONFUNC)LC_OFF(hostsrvplay), 1 },   // 0x4ddab0
     { "mpgame_scroll", (BUTTONFUNC)mpgame_scroll, 1 },       // 0x4decb0
-    { "hostslcttype_up", (BUTTONFUNC)hostslcttype_up, 1 },   // 0x4ddaf0
-    { "hostslcttype_dn", (BUTTONFUNC)hostslcttype_up, -1 },  // 0x4ddaf0
-    { "hostgame_diff", (BUTTONFUNC)hostgame_diff, 1 },       // 0x4df740
+    { "hostslcttype_up", (BUTTONFUNC)LC_OFF(hostslcttype_up), 1 }, // 0x4ddaf0
+    { "hostslcttype_dn", (BUTTONFUNC)LC_OFF(hostslcttype_up), -1 }, // 0x4ddaf0
+    { "hostgame_diff", (BUTTONFUNC)LC_OFF(hostgame_diff), 1 }, // 0x4df740
     { "ScrollListUp", (BUTTONFUNC)ScrollListDown, -1 },      // 0x4dec70
     { "ScrollListDown", (BUTTONFUNC)ScrollListDown, 1 },     // 0x4dec70
+#ifndef DFSRC_LC
     { "hostgame_weapavail", (BUTTONFUNC)hostgame_weapavail, 1 }, // 0x4dedb0
     { "hostgame_weap_scroll", (BUTTONFUNC)hostgame_weap_scroll, 1 }, // 0x4def60
     { "hostgame_WeapUp", (BUTTONFUNC)hostgame_WeapDn, -1 },  // 0x4def40
     { "hostgame_WeapDn", (BUTTONFUNC)hostgame_WeapDn, 1 },   // 0x4def40
-    { "initibrowse", (BUTTONFUNC)initibrowse, 1 },           // 0x4e21f0
-    { "uninitibrowse", (BUTTONFUNC)uninitibrowse, 1 },       // 0x4e2580
-    { "browser", (BUTTONFUNC)dplay_Nop, 1 },                 // 0x5382e0
-    { "inithostgame", (BUTTONFUNC)inithostgame, 0 },         // 0x4dea80
+#endif
+    { "initibrowse", (BUTTONFUNC)LC_ZERO(initibrowse), 1 },  // 0x4e21f0
+    { "uninitibrowse", (BUTTONFUNC)LC_ZERO(uninitibrowse), 1 }, // 0x4e2580
+    { "browser", (BUTTONFUNC)LC_OFF(dplay_Nop), 1 },         // 0x5382e0
+    { "inithostgame", (BUTTONFUNC)LC_ZERO(inithostgame), 0 }, // 0x4dea80
     { "uninitmp", (BUTTONFUNC)uninitmp, 0 },                 // 0x4dea10
     { "initmp", (BUTTONFUNC)initmp, 0 },                     // 0x4dd010
     { "initChangePlayer", (BUTTONFUNC)initChangePlayer, 0 }, // 0x4e76c0
@@ -386,6 +404,10 @@ int g_a34718;                                                // 0xa34718
 int g_a34720;                                                // 0xa34720
 HANDLE g_MenuMutex;                                          // 0xa3471c
 PLAYER *g_Pilot;                                             // 0xa34828
+#ifdef DFSRC_LC
+extern char g_GameDir[];                                     // 0x95b8c8 (main.cpp)
+int g_HaveIntro;                                             // dfbhdlc.exe 0xa2e26c: dfbhdi.BIK is there
+#endif
 
 // 0x4d7590: copies src to dst, at most size characters (and the zero
 // that ends src).
@@ -425,11 +447,34 @@ char **GetText(TEXTRES *res, char *label, char *name)
 void menus_Init(void)
 {
     int i;
+#ifdef DFSRC_LC
+    char path[0x80];
+    FILE *f;
+#endif
 
     menus_Load();
     LoadPlayers();
     g_a34708 = 1;
     DefaultVideo2(g_Options.unknown13c);
+#ifdef DFSRC_LC
+    // dfbhdlc.exe: no prolog.BIK; the intro only when the disc has it
+    sprintf(path, "%s\\%s\\%s", g_GameDir, "dfbhd", "dfbhdi.BIK");
+    f = fopen(path, "rb");
+    if (!f) {
+        g_HaveIntro = 0;
+        return;
+    }
+    fclose(f);
+    g_HaveIntro = 1;
+    if (g_Pilot->intro && !g_a34714) {
+        PlayMovie("dfbhdi.BIK");
+        if (g_Pilot->intro == -1) {
+            for (i = 0; i < 5; i++)
+                g_Players[i].intro = 0;
+            SavePlayers();
+        }
+    }
+#else
     if (!g_a34714) {
         PlayMovie("prolog.BIK");
         if (g_Pilot->intro) {
@@ -441,6 +486,7 @@ void menus_Init(void)
             }
         }
     }
+#endif
 }
 
 // 0x4d77f0
@@ -1577,7 +1623,9 @@ void ApplyGameOptions(void)
     char **t;
     char c;
     int n;
+#ifndef DFSRC_LC
     char name[0x10];
+#endif
 
     g_9f25a8 = (char)g_Options.NoBlood;
     g_Unknown9f20a0 = g_Options.game_res;
@@ -1684,6 +1732,7 @@ skip:
     g_StateSize1 = 0;
     g_StateSize2 = 0;
     g_StateSize3 = 0;
+#ifndef DFSRC_LC
     if (g_9f218c == 1) {
         name[0] = 0;
         ibrowse_GetCookieValue("CHAR", name, 0xf);
@@ -1693,6 +1742,7 @@ skip:
         g_StateSize3 = ibrowse_GetCookieBufferData("PUB*", g_StateData3, 0x800);
         g_StateSize2 = ibrowse_GetCookieBufferData("PUB*", g_StateData2, 0x800);
     }
+#endif
     g_MaxPlayers = g_Options.maxplayers;
     if (g_Options.dedicated)
         g_MaxPlayers = g_Options.maxplayers + 1;

@@ -36,13 +36,18 @@
    "rsp": "9443591bc9ee45ac18fa47d7c77d6bdd6d8ff9e2df1311c376c71fdbdecc1c3e"
   },
   "dfbhd.exe": {
-   "image": "3136d9fa0a4338ba2ea75a86267a0cfadaa5b8e04d6468ed3a9b54476083c504",
-   "map": "e64a16edb7273fa019fb2d17671d9e561a5685c77792a52092c29d70e0f89546",
+   "image": "2606fd455977431a8f647dc7167a3b74c80e4fda62d6701017ed5b339f4149f5",
+   "map": "6845fff02d84ce730f497487ee15a6c79f046ffa2a4bfe17875fc67b773571c9",
    "rsp": "a0884f4f2563ccefedfbc5a39b570adaee87c8aa3c57b3e6303cfc7e581f2773"
   },
+  "dfbhdlc.exe": {
+   "image": "d9aecf326d09adf0c665af1efc1cccfcb8af8c19708dd0fdc9c8f55df9793c03",
+   "map": "9b9ec67e69022c96feea61e3b5e580812d56c12e00bdf88e91fbe29273e17a04",
+   "rsp": "57e8b28ad2d026c1d6334ba35f78b966e14ff3cdb593a108efb9f091237d1180"
+  },
   "dfbhdmed.exe": {
-   "image": "c483f7150b4cd0c3cbba0f3c7a9841f4e7511c01001b50258cd3c5257267e8fb",
-   "map": "4c6b540bbab673ceca3223a7824196bbf3d8b1a5fd431eb9f42e706156a038cf",
+   "image": "0c9727d339b926870c0e01a2f9448885161f9da9a2e1fd315124c26ff872f630",
+   "map": "c7367ef8d3a83d2dda75e1fb512b235e96699c275273b029508a40af15a07791",
    "rsp": "2e656a4bf79c59fb42558bae21c3d15e44d4e63a650da4ba52691fc4d7d5debc"
   },
   "pack.exe": {
@@ -57,15 +62,15 @@
   "progress/COMPILERS.md": "3f68b6a64314ef8cfa5750a3e9f4e79c7f89c1f1afcf7795d65312dd8c665a4c",
   "progress/TrnGen-screen-exclude.csv": "16721e2710e31bf9df9da709d71e6835fabfe065afe391bad5a3bf3135b5955f",
   "progress/calls-known.txt": "45a583c677b32748b6c6e1cc176f84e95e5b099be56add4731a6f650e6ddbee8",
-  "progress/data-known.txt": "e9e8522423e2395ff50ea261a0537e17327dc9cd92852ff364005c7f667062ff",
+  "progress/data-known.txt": "f4706c4f581e8dea85d1558fe83cf1fa340c0ec06a2676282fd84d0fbb810834",
   "progress/dataextent-known.txt": "fc1372bead13aad91624dfd3bf00284ce7b834b49350b8fe37c630174fbfaf59",
   "progress/dfbhd-screen-exclude.csv": "4854c2ccc86093971f4aaed6e0a7f7572474b748881fd1ae0bae7e1a7e8d737d",
-  "progress/dfbhdlc-screen-exclude.csv": "b7b9d5b6b50fe444d92c1d0e7dc42530bd399e76f56cacba0fd9732258bf6297",
+  "progress/dfbhdlc-screen-exclude.csv": "aed397de0745f23b62de65d1280c009f83d4b5aa894d05ba33ac0425d1c7cc75",
   "progress/dfbhdmed-screen-exclude.csv": "d0bdc5c352cbab68f8adcbcfc1d5cbb36da6e24e247b049a7edc9cb253e266d4",
   "progress/dups-known.txt": "9a1aa0d1353cf4313408cb7ec1ba88207c8a92d6e0c9bed8a982d9127a24aa1d",
-  "progress/extent-splits.csv": "d23fbc75d05fe72b5a8c1986bd3cae117024eb512c98a6eae68ba2cb7d583bab",
+  "progress/extent-splits.csv": "2503d06878976102788a003aceaa8c8bdfac58ae97ba369c71f2b355fb30f4a0",
   "progress/reference.sha256": "d73aa6e1ff751fa042e8a27d0455e72fa0af32ccf668de7fa9fb7790f099b0e7",
-  "progress/targets.py": "5f0ff1f08cf9f8aa618dfd261b40b504865a8eb573c5a0791422fc7e18866689"
+  "progress/targets.py": "4dfc579511da83b3b05eb556793c384216cd654c8e0c2ef36151601cd020fef1"
  },
  "reference": {
   "out/reference/CMPRSSH1.DLL": "0aa0cd993e1e1def785cb8b6514c0dbddd9763a99c0f8e843284cc529b7cfb4c",
@@ -83,8 +88,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "4222bd117fe1dd1470196e4600226259ba6a924193fbb0363e818432f054eee3",
-  "out/progress/summary.json": "388e12c38b7eb0fe4d345c56e2b43e2db97f937a23e73d9a2f49403233430b83"
+  "out/progress/functions.csv": "8bc475727914600749196048df3abf374cb87121f7a4911891a9924e290cf94c",
+  "out/progress/summary.json": "8d9a7311ec7623c1fdfd6c2833f96ce3b64db40001628e3d3112e3e5d8202013"
  },
  "source": {
   "revision": null

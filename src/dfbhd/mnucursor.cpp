@@ -11,6 +11,9 @@
 #include <windows.h>
 #include "menu.h"
 
+// DFSRC_LC: dfbhdlc.exe has no browser. Of this file it has only the
+// globals and the sensitivity of the mouse.
+#ifndef DFSRC_LC
 // 0x4e1a60: a callback of the browser.
 void browse_Unknown4e1a60(void)
 {
@@ -74,6 +77,7 @@ int browse_UpdateImage(void)
     ReleaseMutex(g_MenuMutex);
     return 1;
 }
+#endif // DFSRC_LC
 
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
 extern char g_LocalPort[];                                   // 0x9dda70
@@ -118,6 +122,7 @@ void ibrowse_InitEx2(int width, int height, int bytes);        // 0x56f1d8 (IBro
 }
 void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size); // 0x4e1e50
 
+#ifndef DFSRC_LC
 // 0x4e1b90: the title of the page of the browser: "UC=" starts the update
 // (a retail bug: the command line is made, but not run), "UK=" compares
 // the CRC of df3.cmd with its value and opens the page GOODCRC or BADCRC,
@@ -254,6 +259,7 @@ void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char
     for (i = 0; *p != '&' && p < url + len; i++)
         bk[i] = *p++;
 }
+#endif // DFSRC_LC
 
 // 0x4e2730: the scroll bar "MSense_slider": the sensitivity of the mouse
 // (4..0x1ff).
@@ -308,6 +314,7 @@ void SMSense_up(BUTTONPRIM *b, int state)
     }
 }
 
+#ifndef DFSRC_LC
 // 0x4e20a0: reads a page of the browser (startup.htm) into a new buffer:
 // the two characters of key replace the first copy of the text key + 2.
 // Without the file, a page of the error.
@@ -513,3 +520,4 @@ void browse_Mouse(UINT event, int buttons)
     }
     ibrowse_OnMouse(x, y, f);
 }
+#endif // DFSRC_LC

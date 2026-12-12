@@ -4713,6 +4713,46 @@ IP" and "NovaWorld" (the gate, the reports, the lobby of the in-game
 browser), and what the modern build adds (`network.cfg`,
 `tools/dfmaster.py`).
 
+## dfbhdlc.exe: the LAN client
+
+`dfbhdlc.exe` is a second build of the same source. Its window title is
+"Delta Force, Lan Client". The source makes it when `DFSRC_LC` is
+defined. `src/dfbhdlc/dfbhdlc.dsp` compiles the files that are different
+with the flags of `dfbhd.dsp` and `/D DFSRC_LC`. `build/link.sh dfbhdlc`
+links these objects with the other objects of `dfbhd`, in the place of
+the objects of the same names. The link does not import `IBrowse.dll`.
+The VC6 link (`/OPT:REF`) removes the functions that nothing calls.
+Thus most of the removed code is removed only by the removal of its
+callers.
+
+What `DFSRC_LC` changes:
+
+| File | Change in dfbhdlc.exe |
+|---|---|
+| `farp.cpp` | The window title is "Delta Force, Lan Client". |
+| `main.cpp` | `CheckCD` does not examine the disc. It only sets `g_HaveCD` to 1 (as the modern build). |
+| `menus.cpp` | The callbacks of the host screens, of the browser and of the campaigns are `menus_disable` or `Nop44dbe0` (`LC_OFF`, `LC_ZERO`). Some entries are not in the table. `menus_Init` plays the intro only if `dfbhd\dfbhdi.BIK` is on the disk (`g_HaveIntro`). It does not play `prolog.BIK`. `ApplyGameOptions` does not read the cookie of the browser. |
+| `mnumain.cpp` | `change_screen` disables the buttons of the host screen, of single player and of "Instant Action". The service of a multiplayer game is always 2 (LAN). `searchgames` has no modem and no serial cases. |
+| `mnucursor.cpp` | No `browse_*` functions. |
+| `mnupost.cpp` | No `StartHost`, no replay of a hosted game, and no host messages in `initPreGame`. |
+| `novaworld.cpp` | No `NwGateLogin`. |
+| `gateapi.c` | Only the data (the CRC table, the error names, the version text). The code is not compiled. |
+| `socket.cpp` | It has a copy of `gate_StrEqual` (dfbhdlc.exe 0x5b9c80). |
+
+The ICF folding puts the shared copies of `ret`, `return 0` and
+`return 1` at other addresses (0x4f2370, 0x5a4f70, 0x4dedf0). The linker
+selects these addresses.
+
+Open items:
+
+* The Rich header of `dfbhdlc.exe` has 39 C objects of cl 8966, one
+  fewer than `dfbhd.exe`. But the data of `gateapi.c` is in the image.
+  Thus a different object is possibly not there, or the data is in a
+  different object. Our link keeps `gateapi.obj` with only its data.
+* Two inline destructors (`??_Gstrstreambuf` 0x40a180, `??_Dstrstream`
+  0x54ad70) are near: retail has second copies that call other copies.
+  Our link keeps one copy. `dfbhd.exe` has the same two near rows.
+
 ## The libraries after D3DX (0x5a89a0..0x5c1c1f)
 
 The link put three groups of code after `d3dx8.lib`:

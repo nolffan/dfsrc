@@ -423,6 +423,7 @@ inline unsigned long HostAddr(char *name)
     return a;
 }
 
+#ifndef DFSRC_LC
 // 0x485640: asks the NovaWorld gate (g_NwServer, g_NwPort) with the key of
 // the game and waits for the reply: the address and the port to post to,
 // the key of the game list, and the address, the port and the label of
@@ -497,6 +498,7 @@ fail:
     gate_Close(req);
     return -1;
 }
+#endif // DFSRC_LC: dfbhdlc.exe cannot host a game, and has no gateapi.c
 
 // 0x485a40: the data of the round o for a message (the number of the
 // object at +0, the kind of its definition at +2, n at +4, the data from

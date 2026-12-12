@@ -300,6 +300,12 @@ int change_screen(BUTTONPRIM *b, int state)
     if (state == 0) {
         if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
+#ifdef DFSRC_LC
+        // dfbhdlc.exe: no host, no single player game but the instant action
+        if (!_stricmp(b->param1, "Host_screen1") || !_stricmp(b->param1, "SINGLEPLAYER") ||
+            !_stricmp(b->param1, "SP_InstantAction"))
+            b->state = 3;
+#endif
     } else if (state == 1) {
         ScreenGoto(b->param1);
     } else {
@@ -313,6 +319,15 @@ int change_screen(BUTTONPRIM *b, int state)
 // the multiplayer game is accepted.
 void mp_change_screen(BUTTONPRIM *b, int state)
 {
+#ifdef DFSRC_LC
+    // (change_screen is too large to be inlined here)
+    if (state == 0)
+        change_screen(b, 0);
+    else if (g_Options.mp_eula_accepted != 1)
+        change_screen(b, 2);
+    else
+        change_screen(b, 1);
+#else
     if (state == 0) {
         if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
@@ -321,6 +336,7 @@ void mp_change_screen(BUTTONPRIM *b, int state)
     } else {
         ScreenGoto(b->param1);
     }
+#endif
 }
 
 // 0x4dc3e0: the button "menus_Back": the options and the players again
@@ -740,9 +756,21 @@ void eula_accept(BUTTONPRIM *b, int state)
 {
     if (state) {
         g_Options.mp_eula_accepted = 1;
+#ifdef DFSRC_LC
+        change_screen(b, 1);
+#else
         ScreenGoto(b->param1);
+#endif
     }
 }
+
+// The first network of the multiplayer menus (1 the Internet, 2 the local
+// network): dfbhdlc.exe has only the local network.
+#ifdef DFSRC_LC
+#define MP_SERVICE_FIRST 2
+#else
+#define MP_SERVICE_FIRST 1
+#endif
 
 // 0x4dcf20: the buttons "EULA_DN" and "EULA_UP".
 void EULA_DN(BUTTONPRIM *b, int state)
@@ -793,10 +821,10 @@ void initmp(void)
     if (t)
         t->text = g_Players[g_Options.player_index].name;
     g_a356e8 = 0;
-    if (g_Options.mp_service < 1)
+    if (g_Options.mp_service < MP_SERVICE_FIRST)
         g_Options.mp_service = 2;
     else if (g_Options.mp_service > 2)
-        g_Options.mp_service = 1;
+        g_Options.mp_service = MP_SERVICE_FIRST;
     if (g_Options.mp_service == 1)
         wnd_Close("MP_LAN");
     memset(g_Saves, 0, sizeof(g_Saves));
@@ -1139,10 +1167,10 @@ void connecttype(BUTTONPRIM *b, int state)
             if (o)
                 ((int (*)(BUTTONPRIM *, int))o->callbackFn)(o, 1);
         }
-        if (g_Options.mp_service < 1)
+        if (g_Options.mp_service < MP_SERVICE_FIRST)
             g_Options.mp_service = 2;
         else if (g_Options.mp_service > 2)
-            g_Options.mp_service = 1;
+            g_Options.mp_service = MP_SERVICE_FIRST;
     }
     b->unknown2ec = g_Options.mp_service;
 }
@@ -1324,8 +1352,10 @@ void mp_joingame(BUTTONPRIM *b, int state)
 void searchgames(BUTTONPRIM *b, int state)
 {
     char *address;
+#ifndef DFSRC_LC
     char *phone = 0;
     int serial[5] = { 0 };
+#endif
     char name[0x100];
     int r;
     int i;
@@ -1367,6 +1397,7 @@ void searchgames(BUTTONPRIM *b, int state)
         else
             r = ClientOpenDriver(2, 0, 0, &address, 0x4447);
         break;
+#ifndef DFSRC_LC
     case 4:
         address = g_Options.internet_address;
         if (g_Options.mp_gameport)
@@ -1383,6 +1414,7 @@ void searchgames(BUTTONPRIM *b, int state)
         serial[1] = g_Options.baud_rate;
         r = ClientOpenDriver(6, 0, serial, 0, 0);
         break;
+#endif
     }
     g_NetAPI.FreeSessions();
     g_NetAPI.Enum();

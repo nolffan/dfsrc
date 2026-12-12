@@ -65,6 +65,7 @@ WORKSPACES := \
     src/TrnGen/TrnGen.dsw:TrnGen \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
+    src/dfbhdlc/dfbhdlc.dsw:dfbhdlc \
     src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
 
 # ---------------------------------------------------------------------------

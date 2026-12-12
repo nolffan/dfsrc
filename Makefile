@@ -108,10 +108,12 @@ reference: check-tools retail
 # functions.
 # the game as an executable: the objects of dfbhd, stubs for what is not
 # written, import libraries for the third-party DLLs (build/link.sh);
-# output in src/built/Release/dfbhd-link/. The mission editor the same
-# way (build/medlink.sh), into src/built/Release/dfbhdmed-link/
+# output in src/built/Release/dfbhd-link/; then dfbhdlc.exe, the game
+# without the in-game browser, in src/built/Release/dfbhdlc-link/. The
+# mission editor the same way (build/medlink.sh), into
+# src/built/Release/dfbhdmed-link/
 link: game
-	$(DOCKER_RUN) bash -c 'bash build/link.sh && bash build/medlink.sh'
+	$(DOCKER_RUN) bash -c 'bash build/link.sh dfbhd && bash build/link.sh dfbhdlc && bash build/medlink.sh'
 
 # a variant and its game directory out/dfbhd-<variant>/ (build/variant.sh):
 # modern (/D DFSRC_MODERN), debug, modern-debug; game-dir: the release build

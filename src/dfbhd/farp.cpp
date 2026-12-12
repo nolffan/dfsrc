@@ -40,7 +40,11 @@ int g_817688;                                                // 0x817688
 // texts of the demo and of the virtual memory).
 char *g_626c80 = "Delta Force";                              // 0x626c80
 char *g_626c84 = "539";                                      // 0x626c84
+#ifdef DFSRC_LC
+char *g_626c88 = "Delta Force, Lan Client";                  // dfbhdlc.exe: the title of the window
+#else
 char *g_626c88 = "Delta Force, ";                            // 0x626c88
+#endif
 char *g_DemoExpired = "This Demo version has expired.";      // 0x626c8c
 char *g_SwapWarning = "Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\n"
     "You may have to reduce video detail settings in the game in order to play the game.\r\n"
