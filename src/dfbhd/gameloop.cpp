@@ -2616,12 +2616,21 @@ void DrawLoadScreen(int value)
     if (g_LoadShown < (unsigned int)value + 10 && g_LoadShown < 100)
         g_LoadShown++;
     Ghw_BeginScene();
+#ifdef DFSRC_MODERN
+    Ghw_SetClearColor(GCOLOR(0));   /* the bars at the sides: black */
+#endif
     Ghw_Clear(0, 3);
+#ifdef DFSRC_MODERN
+    display_Load43(1);  /* 4:3 in the centre, as the menus (display.cpp) */
+#endif
     if (g_Unknown9fb148) {
         rect[0] = 0;
         rect[1] = 0;
         rect[2] = g_ScreenW;
         rect[3] = g_ScreenH;
+#ifdef DFSRC_MODERN
+        display_LoadRect(rect, g_ScreenW, g_ScreenH);
+#endif
         GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
     }
     by = 0x11e;
@@ -2680,6 +2689,9 @@ void DrawLoadScreen(int value)
             x += sw + 2;
         }
     }
+#ifdef DFSRC_MODERN
+    display_Load43(0);
+#endif
     Ghw_EndScene();
     Ghw_Present();
     sys_Pump();
@@ -3679,18 +3691,30 @@ abort:
     if (ErrorCount()) {
         errors = ErrorCount();
         Ghw_BeginScene();
+#ifdef DFSRC_MODERN
+        Ghw_SetClearColor(GCOLOR(0));   /* the bars at the sides: black */
+#endif
         Ghw_Clear(0, 3);
         if (g_Unknown9fb148) {
             rect[2] = g_ScreenW;
             rect[3] = g_ScreenH;
             rect[0] = 0;
             rect[1] = 0;
+#ifdef DFSRC_MODERN
+            display_LoadRect(rect, g_ScreenW, g_ScreenH);
+#endif
             GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
         }
+#ifdef DFSRC_MODERN
+        display_Load43(1);
+#endif
         for (i = 0, y = 0xac; i < errors; i++, y += 0x18) {
             text = ErrorText(i);
             DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_GameFonts[1], 0xffffff7f, 0);
         }
+#ifdef DFSRC_MODERN
+        display_Load43(0);
+#endif
         Ghw_EndScene();
         Ghw_Present();
         for (i = 0; i < 10; i++) {
@@ -3785,14 +3809,23 @@ start:
                 tick = GetTickCount();
                 text = MenuText("LoadingText", "LT_Continue");
                 Ghw_BeginScene();
+#ifdef DFSRC_MODERN
+                Ghw_SetClearColor(GCOLOR(0));   /* the bars at the sides: black */
+#endif
                 Ghw_Clear(0, 3);
                 if (g_Unknown9fb148) {
                     rect[0] = 0;
                     rect[1] = 0;
                     rect[2] = g_ScreenW;
                     rect[3] = g_ScreenH;
+#ifdef DFSRC_MODERN
+                    display_LoadRect(rect, g_ScreenW, g_ScreenH);
+#endif
                     GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
                 }
+#ifdef DFSRC_MODERN
+                display_Load43(1);
+#endif
                 if (tick & 0x200)
                     DrawViewText(&g_Viewport, 0x200, 0x2da, 0, text, &g_GameFonts[2], 0xffffffff, 2);
                 else
@@ -3802,6 +3835,9 @@ start:
                 rect2[2] = x + w;
                 rect2[3] = z + h;
                 GImage_DrawFrame(arrow, rect2, 0xffffffff, 0);
+#ifdef DFSRC_MODERN
+                display_Load43(0);
+#endif
                 Ghw_EndScene();
                 Ghw_Present();
                 sys_Pump();
@@ -3809,12 +3845,18 @@ start:
                     break;
             }
             Ghw_BeginScene();
+#ifdef DFSRC_MODERN
+            Ghw_SetClearColor(GCOLOR(0));   /* the bars at the sides: black */
+#endif
             Ghw_Clear(0, 3);
             if (g_Unknown9fb148) {
                 rect[2] = g_ScreenW;
                 rect[3] = g_ScreenH;
                 rect[0] = 0;
                 rect[1] = 0;
+#ifdef DFSRC_MODERN
+                display_LoadRect(rect, g_ScreenW, g_ScreenH);
+#endif
                 GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
             }
             Ghw_EndScene();

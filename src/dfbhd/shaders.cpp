@@ -962,11 +962,17 @@ void DrawScopeRing(void)
     cy = (((int *)&g_Viewport)[3] + ((int *)&g_Viewport)[5]) >> 1;
     fcy = (float)cy;
     aspect = fcx / fcy * 0.75f;
+#ifdef DFSRC_MODERN
+    aspect = 1.0f;      /* a circle at each aspect (docs/RETAIL_BUGS.md) */
+#endif
     if (g_ShaderVersion) {
         r = (((int *)&g_Viewport)[5] - ((int *)&g_Viewport)[3]) >> 1;
         r += r >> 2;
         r1 = r * 0.71f;
         r2 = r * 1.5f;
+#ifdef DFSRC_MODERN
+        r2 = display_ScopeOuter(r2, fcx, fcy);
+#endif
         Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x700000);
         p = v;
         for (i = 0, a = 0; i <= 64; i++, a += 0x4000000) {
@@ -1197,8 +1203,14 @@ passes:
         v[1].diffuse = 0xff040408;
         v[1].v0 = 1.0f;
         v[1].v1 = 0;
+#ifdef DFSRC_MODERN
+        /* the dark ring to the corners of a wide screen */
+        v[1].x = fc * display_ScopeOuter(rad[6], fcx, fcy) + fcx;
+        v[1].y = fcy - fs * display_ScopeOuter(rad[6], fcx, fcy);
+#else
         v[1].x = fc * rad[6] + fcx;
         v[1].y = fcy - fs * rad[6];
+#endif
         v[1].u0 = u;
         v[1].u1 = u;
         v += 2;

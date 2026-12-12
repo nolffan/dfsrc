@@ -9,6 +9,7 @@
 
 #ifdef DFSRC_MODERN
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -440,6 +441,44 @@ int display_Width43(int w, int h)
     return w43 < w ? w43 : w;
 }
 
+// The dark ring around the lens of the scope goes to 1.5 times the
+// radius: on a 4:3 screen past the corners, on a wide screen not. Thus at
+// least to the corners (cx, cy: the centre, also the half size).
+float display_ScopeOuter(float r, float cx, float cy)
+{
+    float d = (float)sqrt(cx * cx + cy * cy) + 2.0f;
+
+    return r > d ? r : d;
+}
+
+// The loading screens (the picture of the mission, the bar, the texts,
+// "click to continue"): with menus_4x3 they are 4:3 in the centre, as the
+// menus. display_Load43(1) puts all the points of the HUD units in the
+// 4:3 centre until display_Load43(0); it returns the old state.
+static int s_Load43;
+
+int display_Load43(int on)
+{
+    int old = s_Load43;
+
+    s_Load43 = on && g_Display.menus43;
+    return old;
+}
+
+void display_LoadRect(int *rect, int w, int h)
+{
+    int w43 = display_Width43(w, h);
+
+    rect[0] = 0;
+    rect[1] = 0;
+    rect[2] = w;
+    rect[3] = h;
+    if (g_Display.menus43 && w43 < w) {
+        rect[0] = (w - w43) / 2;
+        rect[2] = rect[0] + w43;
+    }
+}
+
 // The HUD: 1024 x 768 units. Retail scales x by w / 1024 and y by h / 768:
 // on a wide screen the HUD is wider. Here both use h / 768, and a point
 // keeps its place to the nearest edge: the left third of the units to the
@@ -456,9 +495,9 @@ void display_HudPoint(int w, int h, int *x, int *y)
         *x = (w * u + 0x180) / 1024;
         return;
     }
-    if (u <= 0 || u >= 1024)
+    if (!s_Load43 && (u <= 0 || u >= 1024))
         *x = u <= 0 ? (w43 * u + 0x180) / 1024 : w + (w43 * (u - 1024) + 0x180) / 1024;
-    else if (g_Display.hud43 || (u >= 1024 / 3 && u <= 2048 / 3))
+    else if (g_Display.hud43 || s_Load43 || (u >= 1024 / 3 && u <= 2048 / 3))
         *x = (w - w43) / 2 + (w43 * u + 0x180) / 1024;
     else if (u < 1024 / 3)
         *x = (w43 * u + 0x180) / 1024;
@@ -479,7 +518,7 @@ void display_HudPointInv(int w, int h, int *x, int *y)
     }
     l = (w - w43) / 2;
     r = w - w43;
-    if (g_Display.hud43 || (px >= l + w43 / 3 && px <= l + w43 * 2 / 3))
+    if (g_Display.hud43 || s_Load43 || (px >= l + w43 / 3 && px <= l + w43 * 2 / 3))
         *x = ((px - l) << 10) / w43;
     else if (px < w43 / 3)
         *x = (px << 10) / w43;

@@ -438,6 +438,17 @@ Retail sets `D3DTSS_MAXANISOTROPY` 2, but it uses only the filters
   the fonts of 800.
 * The movies (`VideoUpdate`, `credits.cpp`) keep their aspect in the
   centre of the screen (`movies_4x3`).
+* The loading screen and the briefing (the picture of the mission with
+  the bar of the load, the errors and "Continue": `DrawLoadScreen`
+  0x4b8ba0 and `StartMission`) are 4:3 in the centre with `menus_4x3`, as
+  the menus. `display_LoadRect` gives the rectangle of the picture, and
+  `display_Load43` puts the HUD units of the bar and of the texts in the
+  4:3 part. The sides are cleared to black (retail clears with the last
+  clear colour, which the picture hides).
+* The scope: `DrawScopeRing` draws the lens as a circle (retail: an
+  ellipse on a screen that is not 4:3, docs/RETAIL_BUGS.md), and the
+  dark ring around it goes to the corners of the screen
+  (`display_ScopeOuter`, also in `DrawShaderPass`).
 
 ### Tests
 
@@ -446,4 +457,24 @@ display (default 1024x768). In the modern build it is the desktop.
 `build/run-steps/widescreen.txt` (the menus) and
 `build/run-steps/widescreen-scope.txt` (the steps of `scope.txt` for
 1920 x 1080: the view, the HUD, the scope, the night vision and the map)
-take the pictures at 1920 x 1080.
+`build/run-steps/widescreen-sniper.txt` (the same with the M24 and its
+scope) and `build/run-steps/widescreen-night.txt` ("Radio Aidid", the
+night vision) take the pictures at 1920 x 1080.
+
+The results at 1920 x 1080 (Wine, llvmpipe):
+
+* The menus, the loading screen and the briefing are 4:3 in the centre,
+  with black sides. The mouse is correct.
+* The HUD keeps its aspect at the edges. The small map is round.
+* The scope of the M24 is a circle. The dark ring covers the corners.
+* The night vision covers all of the screen.
+* `anisotropy` 16 against 1: the planks of the dock at a low angle stay
+  sharp; with 1 they become blurred, with a visible step between the
+  mipmaps.
+* `antialias_mode` 4: the device has 4 samples (`ghw.txt`: `aa4`).
+* `windowed` 0, 1 and 2 start. With 0 the device is full screen at the
+  size of the desktop (`ghw.txt`: `Fullscreen`).
+* Wine on a virtual display (Xvfb) cannot change the display mode, and
+  the adapter gives only the size of the display. Thus the tests do not
+  show a full-screen mode of another size, or the step to the next
+  smaller mode when a mode fails.

@@ -97,6 +97,11 @@ void display_HudPointInv(int w, int h, int *x, int *y);
 /* The width of a 4:3 screen of the height of the screen (the scale of the
  * fonts and the pictures of the HUD). */
 int display_Width43(int w, int h);
+/* the outer radius of the dark ring of the scope: to the corners */
+float display_ScopeOuter(float r, float cx, float cy);
+/* the loading screens: 4:3 in the centre (menus_4x3) */
+int display_Load43(int on);
+void display_LoadRect(int *rect, int w, int h);
 /* A full-screen movie of mw x mh in the rectangle r (left, top, right,
  * bottom): with movies_4x3 it keeps its aspect, in the centre. */
 void display_FitMovie(float *r, int mw, int mh);
