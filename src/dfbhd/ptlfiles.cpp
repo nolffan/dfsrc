@@ -1567,8 +1567,9 @@ void ParticlesRestore(void)
 
 // 0x55d020: spawns the effect name at each point of the model whose name
 // is point; gives the effects in out (max at most) and their count.
-// near: stack slots (as SpawnPointEffects: retail keeps the count and the
-// index in slots of their own, the out pointer in the slot of effect).
+// The store is `out[count] = e`: VC6 makes the pointer into out after the
+// test of the loop and keeps it in the dead slot of name, as retail does.
+// The set-up has the order of SpawnPointEffects.
 int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max)
 {
     PARTICLE p;
@@ -1577,13 +1578,11 @@ int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFEC
     int count;
     int i;
     EFFECT *e;
-    EFFECT **o;
 
     pt = OBJF(model, EFFECTPOINT *, 0xb4);
+    count = 0;
     memset(&p, 0, sizeof(p));
     p.name = name;
-    count = 0;
-    o = out;
     for (i = 0; i < OBJF(model, int, 0xb0); i++, pt++) {
         if (!_stricmp(pt->name, point)) {
             if (!(obj->flags & 0x80000)) {
@@ -1606,9 +1605,8 @@ int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFEC
             p.target = obj;
             e = SpawnParticle(&p, 0);
             if (count < max)
-                *o = e;
+                out[count] = e;
             count++;
-            o++;
         }
     }
     return count;
