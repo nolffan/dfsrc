@@ -580,7 +580,7 @@ void WriteExpMatrices(FILE *f)
 }
 
 struct FMATRIX;
-FMATRIX *FMatrixInvert(FMATRIX *m);                     // 0x416b10 (fixmath.cpp)
+extern "C" FMATRIX *FMatrixInvert(FMATRIX *m);          // 0x416b10 (fixmath.cpp)
 FRAME4 *PolyFrameFlipY(OEDOBJECT *o, int poly);         // 0x41ffc0 (oedmodel.cpp)
 
 // A texture projector of the export (0xe8 bytes): the frame of the last
@@ -728,7 +728,8 @@ void SetExtension(char *name, char *ext);               // 0x43fd50 (tokfile.cpp
 }
 extern char g_EdTexturePath[];                          // 0x10fed2c (oedmain.cpp)
 
-// A texture of the export (0x54 bytes).
+// A texture of the export (0x54 bytes): a picture (LoadPcx8 fills the
+// first 0x30 bytes), and the name of its .tga or its .pcx file.
 struct EXPTEX {
     char name[0x10];            // +0x00
     int size;                   // +0x10, pixels
@@ -736,8 +737,9 @@ struct EXPTEX {
     short width;                // +0x20
     short height;               // +0x22
     char unknown24[0x30 - 0x24];
-    char file[0x20];            // +0x30
-    int flags;                  // +0x50
+    char tga[0x10];             // +0x30
+    char pcx[0x10];             // +0x40
+    int flags;                  // +0x50, 0x10: the alpha
 };
 
 EXPTEX g_ExpTex[0x200];                                 // 0x1cecad8
@@ -745,12 +747,12 @@ int g_NumExpTex;                                        // 0x1eb72f0
 char g_ExpPath[0x200];                                  // 0x1eb89f8
 
 // 0x442f60: adds the texture name (a .tga file of the texture folder) to
-// the list; its index, or 255 when it does not load.
+// the list; its index, or 255 when it does not load. It does not look for
+// the name in the list.
 int AddExpTexture(char *name, int flags)
 {
     IMAGEFILE img;
     char file[0x80];
-    EXPTEX *t;
 
     InitImage(&img);
     strcpy(file, name);
@@ -759,15 +761,123 @@ int AddExpTexture(char *name, int flags)
     sprintf(g_ExpPath, "%s\\%s", g_EdTexturePath, file);
     if (LoadTGA(&img, g_ExpPath))
         return 255;
-    t = &g_ExpTex[g_NumExpTex];
-    t->size = img.width * img.height;
-    t->width = img.width;
-    t->height = img.height;
-    t->flags = flags;
-    strcpy(t->file, name);
-    t->file[0x10] = 0;
-    strcpy(t->name, name);
+    g_ExpTex[g_NumExpTex].size = img.width * img.height;
+    g_ExpTex[g_NumExpTex].width = img.width;
+    g_ExpTex[g_NumExpTex].height = img.height;
+    g_ExpTex[g_NumExpTex].flags = flags;
+    strcpy(g_ExpTex[g_NumExpTex].tga, name);
+    g_ExpTex[g_NumExpTex].pcx[0] = 0;
+    strcpy(g_ExpTex[g_NumExpTex].name, name);
     FreeImage(&img);
     g_NumExpTex++;
     return g_NumExpTex - 1;
+}
+
+extern "C" int LoadPcx8(void *pic, char *name);         // 0x415600 (dxt.cpp)
+
+// 0x443080: the index of the texture name in the list (a .tga file, or
+// a .pcx file with the same alpha flag 0x10); it adds the texture when it
+// is not there. 255 when the name is empty or the file does not load.
+int FindExpTexture(char *name, int flags)
+{
+    char file[0x78];
+    int i;
+
+    if (!name || !*name)
+        return 255;
+    strcpy(file, name);
+    _strupr(file);
+    if (strstr(file, ".TGA"))
+        return AddExpTexture(name, flags);
+    if (!strchr(file, '.'))
+        SetExtension(file, "pcx");
+    for (i = 0; i < g_NumExpTex; i++) {
+        if (!_stricmp(file, g_ExpTex[i].name) && !((g_ExpTex[i].flags ^ flags) & 0x10)) {
+            g_ExpTex[i].flags |= flags;
+            return i;
+        }
+    }
+    sprintf(g_ExpPath, "%s\\%s", g_EdTexturePath, file);
+    if (LoadPcx8(&g_ExpTex[g_NumExpTex], g_ExpPath))
+        return 255;
+    g_ExpTex[g_NumExpTex].flags = flags;
+    g_ExpTex[g_NumExpTex].tga[0] = 0;
+    strcpy(g_ExpTex[g_NumExpTex].pcx, file);
+    g_NumExpTex++;
+    return g_NumExpTex - 1;
+}
+
+// 0x443200: as AddExpTexture, without the name of the picture.
+int AddExpTga(char *name, int flags)
+{
+    IMAGEFILE img;
+    char file[0x80];
+
+    InitImage(&img);
+    strcpy(file, name);
+    if (!strchr(file, '.'))
+        SetExtension(file, "tga");
+    sprintf(g_ExpPath, "%s\\%s", g_EdTexturePath, file);
+    if (LoadTGA(&img, g_ExpPath))
+        return 255;
+    g_ExpTex[g_NumExpTex].size = img.width * img.height;
+    g_ExpTex[g_NumExpTex].width = img.width;
+    g_ExpTex[g_NumExpTex].height = img.height;
+    g_ExpTex[g_NumExpTex].flags = flags;
+    strcpy(g_ExpTex[g_NumExpTex].tga, name);
+    FreeImage(&img);
+    g_NumExpTex++;
+    return g_NumExpTex - 1;
+}
+
+// A user point in the 3DI file (0x30 bytes): the position and the third
+// axis in 16.16 fixed point.
+struct EXPUP {
+    int pos[3];                 // +0x00
+    int axis[3];                // +0x0c
+    int number;                 // +0x18
+    BYTE kind;                  // +0x1c
+    BYTE n1;                    // +0x1d, the numbers of an "S?nn?nn" name
+    BYTE n2;                    // +0x1e
+    BYTE unknown1f;
+    char name[0x10];            // +0x20
+};
+
+#define DIGIT(c) ((c) >= '0' && (c) <= '9')
+
+// 0x443310: writes the user points of the model to f.
+void WriteExpUps(MODEL *m, FILE *f)
+{
+    EXPUP r;
+    OEDUP *u;
+    int i, v;
+
+    for (i = 0; i < m->nups; i++) {
+        u = &m->ups[i];
+        memset(&r, 0, sizeof(r));
+        r.pos[0] = (int)(u->pos.x * 65536.0f);
+        r.pos[1] = (int)(u->pos.y * 65536.0f);
+        r.pos[2] = (int)(u->pos.z * 65536.0f);
+        r.axis[0] = (int)(u->axis[2].x * 65536.0f);
+        r.axis[1] = (int)(u->axis[2].y * 65536.0f);
+        r.axis[2] = (int)(u->axis[2].z * 65536.0f);
+        r.kind = (BYTE)u->kind;
+        r.number = u->number;
+        sprintf(r.name, u->name);
+        if (r.kind == 'L' && r.name[0] == 'S') {
+            v = 0;
+            if (DIGIT(r.name[2]))
+                v = r.name[2] - '0';
+            if (DIGIT(r.name[3]))
+                v = v * 10 + r.name[3] - '0';
+            r.n1 = (BYTE)v;
+            v = 0;
+            if (DIGIT(r.name[5]))
+                v = r.name[5] - '0';
+            if (DIGIT(r.name[6]))
+                v = v * 10 + r.name[6] - '0';
+            r.n2 = (BYTE)v;
+        }
+        fwrite(&r, sizeof(r), 1, f);
+    }
 }
