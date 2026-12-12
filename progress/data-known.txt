@@ -143,7 +143,6 @@ IBGL.dll	ours	trinidad & tobago
 IBGL.dll	ours	united-kingdom
 IBGL.dll	ours	united-states
 IBGL.dll	retail	 ALIGN="
-IBGL.dll	retail	 HTTP/1.0\r\n
 IBGL.dll	retail	 WIDTH="%ld"
 IBGL.dll	retail	%ld day 
 IBGL.dll	retail	%ld days 
@@ -203,7 +202,6 @@ IBGL.dll	retail	CMD=DONEWITHMESSAGE
 IBGL.dll	retail	CONFIG
 IBGL.dll	retail	Cache-Control: 
 IBGL.dll	retail	Cancel
-IBGL.dll	retail	Canceled.
 IBGL.dll	retail	Connected to "%s"
 IBGL.dll	retail	Connecting to "%s"
 IBGL.dll	retail	Connection: 
@@ -211,7 +209,6 @@ IBGL.dll	retail	Contacting "%s"
 IBGL.dll	retail	Content-Length: 
 IBGL.dll	retail	Content-Location: 
 IBGL.dll	retail	Content-Type: 
-IBGL.dll	retail	Cookie: %s=%s;\r\n
 IBGL.dll	retail	DONEWITHMESSAGE
 IBGL.dll	retail	Date: 
 IBGL.dll	retail	Done (%s bytes [%ldK]) %s
@@ -235,10 +232,7 @@ IBGL.dll	retail	GAMELIST_NUMBERING_ENABLED
 IBGL.dll	retail	GAMELIST_ORDER
 IBGL.dll	retail	GAMENAMEPATTERN
 IBGL.dll	retail	Game list last updated
-IBGL.dll	retail	Getting "
 IBGL.dll	retail	Getting ping times...
-IBGL.dll	retail	HTTP/
-IBGL.dll	retail	Host: %s\r\n
 IBGL.dll	retail	IBGl gamelist data
 IBGL.dll	retail	IBGlGameEntry
 IBGL.dll	retail	IBGlGameListField
@@ -367,8 +361,6 @@ IBGL.dll	retail	SECONDSORTCOL
 IBGL.dll	retail	SELCOL
 IBGL.dll	retail	SETCOL
 IBGL.dll	retail	SHOWPINGPERCENTDONE
-IBGL.dll	retail	Send %s byte.
-IBGL.dll	retail	Send %s bytes.
 IBGL.dll	retail	Sending:
 IBGL.dll	retail	Server: 
 IBGL.dll	retail	ServerName
@@ -394,13 +386,6 @@ IBGL.dll	retail	VERSION %ld
 IBGL.dll	retail	Waiting for reply from "%s"
 IBGL.dll	retail	XNHTTP_MSG_CANTLOAD (%s)
 IBGL.dll	retail	\r\n<TABLE
-IBGL.dll	retail	_XNHTTP
-IBGL.dll	retail	_XNHTTP filename
-IBGL.dll	retail	_XNHTTP header_ptr
-IBGL.dll	retail	_XNHTTP memory buffer
-IBGL.dll	retail	_XNHTTP paramstring
-IBGL.dll	retail	_XNHTTP site
-IBGL.dll	retail	_XNHTTP url
 IBGL.dll	retail	_XNHTTPHEADER cachecontrolstring
 IBGL.dll	retail	_XNHTTPHEADER connectionstring
 IBGL.dll	retail	_XNHTTPHEADER contentlocationstring
@@ -432,7 +417,6 @@ IBGL.dll	retail	endplayerlist
 IBGL.dll	retail	endplayerlistfield
 IBGL.dll	retail	endsubst
 IBGL.dll	retail	field
-IBGL.dll	retail	file://
 IBGL.dll	retail	findgamebyname
 IBGL.dll	retail	findgamemode
 IBGL.dll	retail	findplayerbyname
@@ -443,11 +427,9 @@ IBGL.dll	retail	gamelist
 IBGL.dll	retail	gamelistfield
 IBGL.dll	retail	gamelistmax
 IBGL.dll	retail	gamenamepattern
-IBGL.dll	retail	http://
 IBGL.dll	retail	ibcmd://curibdll
 IBGL.dll	retail	ibgl.ini
 IBGL.dll	retail	image/gif
-IBGL.dll	retail	import KERNEL32.dll OpenFile
 IBGL.dll	retail	import WS2_32.dll #17
 IBGL.dll	retail	import WS2_32.dll #20
 IBGL.dll	retail	import WS2_32.dll WSASocketA
@@ -465,7 +447,6 @@ IBGL.dll	retail	playerlistmax
 IBGL.dll	retail	playername
 IBGL.dll	retail	playernamepattern
 IBGL.dll	retail	recv() returned "%s".
-IBGL.dll	retail	send() returned "%s".
 IBGL.dll	retail	subst
 IBGL.dll	retail	text/html
 IBGL.dll	retail	totalgameservers

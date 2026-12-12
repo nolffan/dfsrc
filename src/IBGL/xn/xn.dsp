@@ -114,6 +114,10 @@ SOURCE=.\xncookie.c
 
 SOURCE=.\xnthread.c
 # End Source File
+# Begin Source File
+
+SOURCE=.\xnhttp.c
+# End Source File
 # End Group
 # End Target
 # End Project

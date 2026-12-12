@@ -8,11 +8,11 @@
    "rsp": "e8f4355c0bb35eaba08b8bd37221156e8bbba9c17a7f525353f9f3acb174cef2"
   },
   "IBGL.dll": {
-   "cmd": "12117268c40c467bbdf61af7bd7b51d510d7b259064371e4f4d3ab37231064f3",
-   "image": "5f2f12eb31573753d4ea47e899701d07d5253e41a1a654ab3a0d425989844a66",
-   "link_command": "cd src/IBGL && { printf '%s\\n' 'kernel32.lib' 'ws2_32.lib' '/nologo' '/dll' '/machine:I386' '/FORCE:UNRESOLVED' '/OPT:NOREF' '/include:_xnstr_Copy' '/include:_xnmem_Create' '/include:_xnet_Init' '/include:_xnmutex_Create' '/include:_xnfile_Open' '/include:_xndate_Now' '/include:_xntcp_Startup' '/include:_xndir_Exists' '/include:_xntcp_Create' '/include:_xnlog_Write' '/include:_xncookie_Set' '/include:_xnthread_Create' '/out:..\\built\\Release\\IBGL\\IBGL.dll' '/map:s:\\built\\Release\\IBGL\\IBGL.map' '..\\built\\Release\\IBGL\\buf.obj' '..\\built\\Release\\IBGL\\ibgl.obj' '..\\built\\Release\\xn\\xn.lib' > /repo/src/built/Release/IBGL/IBGL.dll.rsp; } && WINEPREFIX=/repo/.wine/drives WINEPATH='t:\\msvc-7.10-3077\\bin' INCLUDE='t:\\dxsdk-8.1\\include;t:\\msvc-7.10-3077\\include;t:\\msvc-7.10-3077\\atlmfc\\include;t:\\msvc-7.10-3077\\PlatformSDK\\include;s:\\dfsrc' LIB='t:\\dxsdk-8.1\\lib;t:\\msvc-7.10-3077\\lib;t:\\msvc-7.10-3077\\atlmfc\\lib;t:\\msvc-7.10-3077\\PlatformSDK\\lib' wine /repo/ext/toolchains/msvc-7.10-3077/bin/link.exe '@s:\\built\\Release\\IBGL\\IBGL.dll.rsp'",
-   "map": "c0461337b941ab640bcb09d710e3984aa08d83d5fb8d98859ee190b577a8806a",
-   "rsp": "19a07f5fe0f76b60a3d52eeb212632a2732076f583d632ceccb01bb76d5e9fe6"
+   "cmd": "4bae66e0202d42903b53da2fccfea3d8c9c1d0cf527b97ecc86b4c2adcb606ee",
+   "image": "2f067c6188b6758296990e63e4ac8431e6a49d5ea9e79ec71de97e956980a59a",
+   "link_command": "cd src/IBGL && { printf '%s\\n' 'kernel32.lib' 'ws2_32.lib' '/nologo' '/dll' '/machine:I386' '/FORCE:UNRESOLVED' '/OPT:NOREF' '/include:_xnstr_Copy' '/include:_xnmem_Create' '/include:_xnet_Init' '/include:_xnmutex_Create' '/include:_xnfile_Open' '/include:_xndate_Now' '/include:_xntcp_Startup' '/include:_xndir_Exists' '/include:_xntcp_Create' '/include:_xnlog_Write' '/include:_xncookie_Set' '/include:_xnthread_Create' '/include:_xnhttp_Create' '/out:..\\built\\Release\\IBGL\\IBGL.dll' '/map:s:\\built\\Release\\IBGL\\IBGL.map' '..\\built\\Release\\IBGL\\buf.obj' '..\\built\\Release\\IBGL\\ibgl.obj' '..\\built\\Release\\xn\\xn.lib' > /repo/src/built/Release/IBGL/IBGL.dll.rsp; } && WINEPREFIX=/repo/.wine/drives WINEPATH='t:\\msvc-7.10-3077\\bin' INCLUDE='t:\\dxsdk-8.1\\include;t:\\msvc-7.10-3077\\include;t:\\msvc-7.10-3077\\atlmfc\\include;t:\\msvc-7.10-3077\\PlatformSDK\\include;s:\\dfsrc' LIB='t:\\dxsdk-8.1\\lib;t:\\msvc-7.10-3077\\lib;t:\\msvc-7.10-3077\\atlmfc\\lib;t:\\msvc-7.10-3077\\PlatformSDK\\lib' wine /repo/ext/toolchains/msvc-7.10-3077/bin/link.exe '@s:\\built\\Release\\IBGL\\IBGL.dll.rsp'",
+   "map": "b19df4c6e762075a68e69502adbba4f96a5d5abea5e98a45da8d83b8b9b09e41",
+   "rsp": "4dee6fab24c095c8c468fe5618d3ecb1a023bf6658cbf64bc228a3ec937e4d0f"
   },
   "REVUPDAT.EXE": {
    "cmd": "e91468ed818e796c9284df39f24636eca1f6d5ceb8b4b62b20dfe68d3fb3e679",
@@ -36,16 +36,16 @@
    "rsp": "9443591bc9ee45ac18fa47d7c77d6bdd6d8ff9e2df1311c376c71fdbdecc1c3e"
   },
   "dfbhd.exe": {
-   "image": "fe13ab896bab91607e1e780fea0dbf5bf18123e3fc654c3de05f1c53e4590e17",
-   "map": "6b63617fa3f351641441c2a01d561437eb6230f0b8c3352b0cc3c0f3816e47ef",
+   "image": "7af40928095205b40452fd184dc0e2b8e4a87fbb649813d618115087f23426d6",
+   "map": "f6e6ea21043dd0f23d96e2b6eb62070fa09bc689edd50073e22988885a530a89",
    "rsp": "80e1b5497d4232657df9ccbe447250d6c3d325e7f6c8194017a8917018004a70"
   }
  },
  "config": {
-  "progress/COMPILERS.md": "7fbd5a5356bcd396ac46d3d5fd1029c2beee99e803591ab34aeb724fbfd91485",
+  "progress/COMPILERS.md": "8f09757789aa934943a2c56c2b11bba13a83b13695a6ede18ff403c37826f63c",
   "progress/TrnGen-screen-exclude.csv": "16721e2710e31bf9df9da709d71e6835fabfe065afe391bad5a3bf3135b5955f",
   "progress/calls-known.txt": "45a583c677b32748b6c6e1cc176f84e95e5b099be56add4731a6f650e6ddbee8",
-  "progress/data-known.txt": "fa64335082989ad6e467ab97c56d3cebc6d75df4e4326da8cb2e72785326ccd3",
+  "progress/data-known.txt": "46735cfbf64ec951f3d6dca79829bbaa328e4b873d963fa13fc2dd613b8f365b",
   "progress/dfbhd-screen-exclude.csv": "4854c2ccc86093971f4aaed6e0a7f7572474b748881fd1ae0bae7e1a7e8d737d",
   "progress/dfbhdlc-screen-exclude.csv": "b7b9d5b6b50fe444d92c1d0e7dc42530bd399e76f56cacba0fd9732258bf6297",
   "progress/dfbhdmed-screen-exclude.csv": "d0bdc5c352cbab68f8adcbcfc1d5cbb36da6e24e247b049a7edc9cb253e266d4",
@@ -70,8 +70,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "633109f9860e308365537f17355f5aa6af6a154b8ed091a9041b8dc297fffe9c",
-  "out/progress/summary.json": "1fad2b18ff9f503f7ef33c973262ecdc64603f6df91db0790c25732b5fafeb59"
+  "out/progress/functions.csv": "015150a77dbf0efba69b59b5f499d0836f353eb53d68459ea4cf0f9baf3ec16d",
+  "out/progress/summary.json": "beb36d0a95049ae027a3d2c63f85310a74560c4a84010ad5df9a6166f7bca2af"
  },
  "source": {
   "revision": null

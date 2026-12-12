@@ -69,7 +69,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll"
-# ADD LINK32 kernel32.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll" /FORCE:UNRESOLVED /OPT:NOREF /include:"_xnstr_Copy" /include:"_xnmem_Create" /include:"_xnet_Init" /include:"_xnmutex_Create" /include:"_xnfile_Open" /include:"_xndate_Now" /include:"_xntcp_Startup" /include:"_xndir_Exists" /include:"_xntcp_Create" /include:"_xnlog_Write" /include:"_xncookie_Set" /include:"_xnthread_Create"
+# ADD LINK32 kernel32.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll" /FORCE:UNRESOLVED /OPT:NOREF /include:"_xnstr_Copy" /include:"_xnmem_Create" /include:"_xnet_Init" /include:"_xnmutex_Create" /include:"_xnfile_Open" /include:"_xndate_Now" /include:"_xntcp_Startup" /include:"_xndir_Exists" /include:"_xntcp_Create" /include:"_xnlog_Write" /include:"_xncookie_Set" /include:"_xnthread_Create" /include:"_xnhttp_Create"
 
 !ENDIF 
 
