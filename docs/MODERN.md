@@ -24,17 +24,6 @@ remove the behaviour; record the decision here.
   our link puts the globals in retail's order. The modern build must make
   each group one structure. `ext/tools/structscan.py` lists them
   (`out/gen/structscan-dfbhd.txt`).
-* `g_NwGate` (0x9ddb10, `novaworld.cpp`) is one structure of 0x194
-  bytes in retail. `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel` and
-  `g_StatusAddr` (0x9ddc10..0x9ddca0) are its fields at +0x100..+0x190, but
-  our source declares them as separate globals. Thus what the code writes
-  through one name, the other name does not see. The modern build must
-  make them fields of `g_NwGate` (multiplayer).
-* The server always gives a slot to one address (`netsock.cpp`,
-  `netsock_HandleJoin` 0x5befe0 and `netsock_ReuseConn` 0x5bef00): when
-  the server is full, a join request from the address 65.211.238.x with
-  the port 0xdead gets the slot 1, and the client that had the slot 1 is
-  disconnected.
 
 ## Decisions
 
@@ -290,3 +279,22 @@ show.
   `msvcrt.dll` is always used (a known DLL). The tests above ran under
   Wine with the retail `MSVCRT.DLL` in the same directory. Test the
   DLLs on Windows.
+
+* `g_NwGate` (0x9ddb10, `novaworld.cpp`) is one structure of 0x194
+  bytes, as in retail. `g_StatusLobby`, `g_StatusPort`, `g_StatusLabel`
+  and `g_StatusAddr` (0x9ddc10..0x9ddca0) are its fields at
+  +0x100..+0x190 (`src/dfsrc/dfsrc_net.h`). Before, our source declared
+  them as separate globals, and a NovaWorld server sent its reports to the
+  address 0. The scored build keeps the separate globals.
+* No reserved slot (`netsock_HandleJoin` 0x5befe0, `netsock_ReuseConn`
+  0x5bef00). Retail gives the slot 1 of a full server to a join request
+  from 65.211.238.x with the port 0xdead (NovaLogic's network), and
+  disconnects the client that had it. That network is not NovaLogic's
+  now. The modern build refuses that request as "full".
+* The network settings are in `network.cfg` in the game directory
+  (`netcfg.cpp`; `docs/MULTIPLAYER.md`): a master server, servers for a
+  direct IP search, the NovaWorld gate. The search for "LAN IP" games also
+  asks these servers. A "LAN IP" server reports to the master server
+  (`ServerReport` 0x4ad230) and answers its echo request (the NAT help).
+  `tools/dfmaster.py` is the master server. `network.cfg` replaces the
+  gate of `_devnova.txt`.

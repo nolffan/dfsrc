@@ -251,10 +251,14 @@ extern char g_95d3f8[];                                      // 0x95d3f8, the ve
 
 // The address of the status reports of the server and the texts of the
 // reports.
+#ifdef DFSRC_MODERN
+#include "dfsrc_net.h"      // the fields of novaworld.cpp's g_NwGate, as in retail
+#else
 char g_StatusLobby[0x6c];                                    // 0x9ddc10
 int g_StatusPort;                                            // 0x9ddc7c
 char g_StatusLabel[0x20];                                    // 0x9ddc80
 int g_StatusAddr;                                            // 0x9ddca0
+#endif
 
 // The name of the game type t (in tmp).
 static inline void GameTypeText(char *tmp, int t)
