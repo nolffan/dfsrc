@@ -229,8 +229,11 @@ TARGETS = [
     dict(label="IBrowse.dll", what="the in-game web browser", kind="image",
          shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",
          built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
-         # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0)
-         app=[(0x10001000, 0x100280b0)],
+         # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0).
+         # The link puts the 13 WSOCK32 import thunks (0x1001cd90 to
+         # 0x1001cdde, our .map: wsock32:WSOCK32.dll) between NovaLogic's
+         # objects and libpng: they are the link's, not counted
+         app=[(0x10001000, 0x1001cd90), (0x1001cdde, 0x100280b0)],
          # .text$x, $yc, $yd: the exception funclets, the initializers
          # and the terminators of our objects
          compiler_output=[(0x10038380, 0x100387aa)],
@@ -345,13 +348,16 @@ TARGETS = [
     dict(label="TextTool.exe", what="the text tool (mod tool)", kind="image",
          shipped=REFERENCE + "/TextTool.exe", stem="TextTool",
          built="src/built/Release/TextTool/TextTool.exe", optional=True,
-         # provisional: libcmt.lib from isctype.obj (0x40696c)
-         app=[(0x00401000, 0x0040696c)]),
+         # libcmt.lib from isctype.obj (0x40696c); the two comdlg32
+         # import thunks before it (0x406960, our .map) are the link's
+         app=[(0x00401000, 0x00406960)]),
     dict(label="nlascexp.dle", what="the 3ds Max 5.1 ASCII exporter (mod tool)",
          kind="image",
          shipped=REFERENCE + "/nlascexp.dle", stem="nlascexp",
          built="src/built/Release/nlascexp/nlascexp.dle", optional=True,
-         # links the C runtime as MSVCRT.dll; provisional: msvcrt.lib's
-         # atonexit.obj from 0x1000e4cc
-         app=[(0x10001000, 0x1000e4cc)]),
+         # links the C runtime as MSVCRT.dll. From 0x1000e490 (our .map):
+         # the core.dll import thunks, operator delete of msvcprt.lib
+         # (delop_s.obj, 0x1000e4a8), more import thunks, then msvcrt.lib's
+         # atonexit.obj (0x1000e4cc)
+         app=[(0x10001000, 0x1000e490)]),
 ]

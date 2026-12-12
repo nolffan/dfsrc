@@ -834,6 +834,7 @@ TrnGen.exe	sub_4078d0
 TrnGen.exe	sub_407a90
 TrnGen.exe	sub_408160
 TrnGen.exe	sub_4083e0
+TrnGen.exe	sub_4084e0
 TrnGen.exe	sub_408690
 TrnGen.exe	sub_408720
 TrnGen.exe	sub_408790
@@ -860,6 +861,7 @@ TrnGen.exe	sub_409fa0
 TrnGen.exe	sub_40a1c0
 TrnGen.exe	sub_40a220
 TrnGen.exe	sub_40a280
+TrnGen.exe	sub_40a2b0
 TrnGen.exe	sub_40a2e0
 TrnGen.exe	sub_40a430
 TrnGen.exe	sub_40a660
