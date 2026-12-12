@@ -25,6 +25,11 @@
  */
 #ifdef DFSRC_MODERN
 
+/* The retail bugs of the mixer (docs/RETAIL_BUGS.md, "The sound mixer")
+ * are fixed in this file. With /D DFSRC_MIX_RETAIL the file has the retail
+ * behaviour, bit for bit the assembly: build/mixtest.sh compares that
+ * form with mixer.obj, and checks the fixes in the normal form. */
+
 #include <windows.h>
 #include <string.h>
 #include "nlib.h"
@@ -709,12 +714,33 @@ void mixc_SetMusicVolume(int v)
     s_MusicVolume = v;
 }
 
-/* mix_5e50a3: always 2. The assembly tests the flags of the `dec` of the
- * loop, not the channel (docs/RETAIL_BUGS.md); nothing of the game uses
- * the result (SoundDone, snddone.c). */
-int mixc_Count(void)
+/* mix_5e50a3: the number of channels that play the sound snd (as the
+ * current sound, the loop sound or in the queue). SoundDone (snddone.c)
+ * frees a sound only when this is 0. The assembly always gives 2: it
+ * tests the flags of the `dec` of the loop, not the channel
+ * (docs/RETAIL_BUGS.md). */
+int mixc_Count(const void *snd)
 {
+#ifdef DFSRC_MIX_RETAIL
+    (void)snd;
     return 2;
+#else
+    int ch, i, n = 0;
+
+    if (!snd)
+        return 0;
+    Lock();
+    for (ch = 0; ch < NCHAN; ch++) {
+        const MIXCHAN *c = &s_Chan[ch];
+        int on = c->cur.snd == snd || c->loop.snd == snd;
+
+        for (i = c->tail; !on && i != c->head; i = (i + 1) & (NQUEUE - 1))
+            on = c->queue[i].snd == snd;
+        n += on;
+    }
+    Unlock();
+    return n;
+#endif
 }
 
 /* mix_Queued: the sounds in the queue of the music (channel 1) */
@@ -814,9 +840,10 @@ static void MusicSlot(AUD1 **a, AUD1 **b)
 }
 
 /* mix_Mono: a block of stereo IMA ADPCM music, count samples (1..0xfe4).
- * As in the assembly, the first channel of the blocks goes to channel 2
- * (right) and the second to channel 1 (left); the retail banks do not
- * have ADPCM music (they are all 8-bit stereo, mix_Stereo). */
+ * The first channel of the blocks (left) goes to channel 1 (pan 0x40,
+ * left), the second to channel 2 (right), as in mix_Stereo. The assembly
+ * swaps them (docs/RETAIL_BUGS.md); the retail banks do not have ADPCM
+ * music (they are all 8-bit stereo, mix_Stereo). */
 void mixc_Mono(const void *data, unsigned long count)
 {
     const unsigned char *src = data;
@@ -828,8 +855,13 @@ void mixc_Mono(const void *data, unsigned long count)
     a->len = b->len = count;
     a->wide = b->wide = 1;
     a->shift = b->shift = 0;
+#ifdef DFSRC_MIX_RETAIL
     MusicAdpcm((short *)(b + 1), src, (count + 0x1c + 0x3ff) >> 10);
     MusicAdpcm((short *)(a + 1), src + 4, 4);
+#else
+    MusicAdpcm((short *)(a + 1), src, (count + 0x1c + 0x3ff) >> 10);
+    MusicAdpcm((short *)(b + 1), src + 4, 4);
+#endif
     QueueMusic(a, b);
 }
 
@@ -959,11 +991,19 @@ void *mixc_Load(void *data, char *name)
         h->len = n;
         for (i = 0; i < n; i++)
             s[i] = *(short *)(p + 8 + i * (stereo + 1) * 2);
+#ifdef DFSRC_MIX_RETAIL
         /* the guard: the first two samples two times (the assembly
          * copies the first dword two times) */
         i = *(unsigned long *)s;
         *(unsigned long *)(s + n) = i;
         *(unsigned long *)(s + n + 2) = i;
+#else
+        /* the guard: the first 4 samples, as for the 8-bit and the ADPCM
+         * sounds (the assembly gives the samples 0, 1, 0, 1:
+         * docs/RETAIL_BUGS.md) */
+        for (i = 0; i < 4; i++)
+            s[n + i] = s[i];
+#endif
         h->unknown0d = 0;
         h->wide = 1;
         return b;
@@ -976,7 +1016,12 @@ void *mixc_Load(void *data, char *name)
         int pred, index, c;
 
         if (!o) {
+#ifdef DFSRC_MIX_RETAIL
             fmem_Free(data);
+#endif
+            /* the modern build does not free the file: wav_Load frees it
+             * when the result is 0 (the assembly frees it two times:
+             * docs/RETAIL_BUGS.md) */
             return 0;
         }
         o->magic = AUD1_MAGIC;
@@ -1097,19 +1142,22 @@ static void ReverbDefaults(void)
 }
 
 /* Each setting is 5 lines: the send L, R; the delay of the first tap
- * (ms); two gains; the delay of the second tap; two gains. As in the
- * assembly, the gains of the third line go to the second tap and the
- * gains of the fifth line to the first tap (docs/RETAIL_BUGS.md). A
- * fault in the file ends the parse (the assembly shows a fatal error). */
+ * (ms); two gains; the delay of the second tap; two gains. The gains of
+ * the third line go to the first tap and the gains of the fifth line to
+ * the second tap, as the comments of the file tell. The assembly swaps
+ * them (docs/RETAIL_BUGS.md; with DFSRC_MIX_RETAIL this file does the
+ * same). A fault in the file ends the parse (the assembly shows a fatal
+ * error). */
 static void ReverbLoad(void)
 {
     const char *p, *end;
     long a, b;
     int i;
 
-    /* reverb_Load finds only a file in the directory, not in a PFF: the
-     * retail reverb.def (in localres.pff) is not loaded, and the settings
-     * stay the defaults, without a send (docs/RETAIL_BUGS.md) */
+    /* retail's reverb_Load finds only a file in the directory, not in a
+     * PFF: the retail reverb.def (in localres.pff) is not loaded, and the
+     * settings stay the defaults, without a send. The modern reverb_Load
+     * (reverb.c) also looks in the PFF archives (docs/RETAIL_BUGS.md). */
     if (!reverb_Load("reverb.def")) {
         DFSRC_LOG(("mixc: no reverb.def: the default settings"));
         return;
@@ -1132,15 +1180,25 @@ static void ReverbLoad(void)
         r->delay1 = -(a * 22);
         if (!(p = RevLine(p, end)) || !(p = RevNumber(p, end, &a)) || !(p = RevNumber(p, end, &b)))
             break;
+#ifdef DFSRC_MIX_RETAIL
         r->gain[2] = RevWord(a);
         r->gain[3] = RevWord(b);
+#else
+        r->gain[0] = RevWord(a);
+        r->gain[1] = RevWord(b);
+#endif
         if (!(p = RevLine(p, end)) || !(p = RevNumber(p, end, &a)))
             break;
         r->delay2 = -(a * 22);
         if (!(p = RevLine(p, end)) || !(p = RevNumber(p, end, &a)) || !(p = RevNumber(p, end, &b)))
             break;
+#ifdef DFSRC_MIX_RETAIL
         r->gain[0] = RevWord(a);
         r->gain[1] = RevWord(b);
+#else
+        r->gain[2] = RevWord(a);
+        r->gain[3] = RevWord(b);
+#endif
     }
     DFSRC_LOG(("mixc: reverb.def: %d settings", i));
     fmem_Free(g_RevData);

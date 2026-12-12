@@ -191,6 +191,10 @@ int HexValue(char *s)
     char *start;
 
     i = 0;
+#ifdef DFSRC_MODERN
+    if (!s)
+        return 0;
+#endif
     len = strlen(s);
     if (!s)
         return 0;
@@ -407,7 +411,16 @@ int ParseTextFile(char *file, PARSEFN fn)
     if (!f)
         return 1;
     while (fgets(buffer, 0x400, f)) {
+#ifdef DFSRC_MODERN
+        {
+            char *nl = strchr(buffer, '\n');
+
+            if (nl)
+                *nl = 0;
+        }
+#else
         *strchr(buffer, '\n') = 0;
+#endif
         tokens = *((TOKENIZEFN)Tokenize)(&tmp, buffer);
         if (tokens.count && tokens.token[0][0] != '/')
             r = fn(&tokens, line);

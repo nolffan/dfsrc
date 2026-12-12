@@ -306,15 +306,27 @@ int GMaterial::SetTextures()
     }
     if (g_Ghw.m_Override[3]) {
         t1 = (GTexture *)g_Ghw.m_OverrideVal[3];
+#ifdef DFSRC_MODERN
+        sprintf(g_e9f028, "Override 1 - %8x\n", t1);
+#else
         sprintf(g_e9f028, "Override 1 - %8x\n", t0);
+#endif
     }
     if (g_Ghw.m_Override[4]) {
         t2 = (GTexture *)g_Ghw.m_OverrideVal[4];
+#ifdef DFSRC_MODERN
+        sprintf(g_e9f028, "Override 2 - %8x\n", t2);
+#else
         sprintf(g_e9f028, "Override 2 - %8x\n", t0);
+#endif
     }
     if (g_Ghw.m_Override[5]) {
         t3 = (GTexture *)g_Ghw.m_OverrideVal[5];
+#ifdef DFSRC_MODERN
+        sprintf(g_e9f028, "Override 3 - %8x\n", t3);
+#else
         sprintf(g_e9f028, "Override 3 - %8x\n", t0);
+#endif
     }
     SetStageTexture(0, t0);
     SetStageTexture(1, t1);

@@ -295,8 +295,12 @@ int SaveImage(IMAGEFILE *img, char *name)
     if (!f)
         return 1;
     data = (unsigned char *)img->data;
-    if (!data)
+    if (!data) {
+#ifdef DFSRC_MODERN
+        fclose(f);
+#endif
         return 2;
+    }
     w = img->width;
     h = img->height;
     bpl = w;
@@ -334,6 +338,24 @@ int SaveImage(IMAGEFILE *img, char *name)
     fwrite(&h1.bpl, 2, 1, f);
     fwrite(&h1.palinfo, 2, 1, f);
     fwrite(filler, 0x3a, 1, f);
+#ifdef DFSRC_MODERN
+    // the three planes of a line, bpl bytes apart, and one byte more for
+    // the compare of the coder; retail has 0x1000 bytes (too few for a
+    // width over 1365) and planes w bytes apart (RETAIL_BUGS.md)
+    buf = (unsigned char *)fmem_TempAlloc(bpl * 3 + 1);
+    if (!buf) {
+        fclose(f);
+        return 3;
+    }
+    memset(buf, 0, bpl * 3 + 1);
+    for (y = 0; y < h; y++) {
+        q = data + y * w * 4;
+        for (x = 0; x < w; x++, q += 4) {
+            buf[x] = q[2];
+            buf[bpl + x] = q[1];
+            buf[bpl * 2 + x] = q[0];
+        }
+#else
     buf = (unsigned char *)fmem_TempAlloc(0x1000);
     if (!buf)
         return 3;
@@ -344,6 +366,7 @@ int SaveImage(IMAGEFILE *img, char *name)
             buf[w + x] = q[1];
             buf[w * 2 + x] = q[0];
         }
+#endif
         for (i = 0; i < bpl * 3; i += cnt) {
             c = buf[i];
             cnt = 1;

@@ -1320,7 +1320,11 @@ void EndCondText(char *out, ENDCOND *cond)
         sprintf(out, fmt, v);
         return;
     default:
+#ifdef DFSRC_MODERN
+        sprintf(out, "!?? %ld", v);     // not the condition as the format (RETAIL_BUGS.md)
+#else
         sprintf(out, (char *)cond, v);
+#endif
     }
 }
 
@@ -2048,9 +2052,17 @@ void SaveStatsFile(void)
         if (!file_Exists(name))
             break;
     }
+#ifdef DFSRC_MODERN
+    if (g_StatsFileNum > 999)   // Stats999.txt too (RETAIL_BUGS.md)
+        return;
+    f = fopen(name, "wt");
+    if (!f)
+        return;
+#else
     if (g_StatsFileNum >= 999)
         return;
     f = fopen(name, "wt");
+#endif
     GetLocalTime(&st);
     fprintf(f, "MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n", st.wMonth, st.wDay, st.wYear,
             st.wHour, st.wMinute, st.wSecond);
@@ -2261,7 +2273,11 @@ void DrawZoneMeter(VIEWPORT *view, int x, int y)
     if (best == -1)
         return;
     DrawTextBox3(&g_Viewport, x, y, x + 0x12c, y + 0x50, 0, 0xff);
+#ifdef DFSRC_MODERN
+    sprintf(text, "%s %i%%", MenuText("Overlays", "STROVER53"), best);  // retail: pct (RETAIL_BUGS.md)
+#else
     sprintf(text, "%s %i%%", MenuText("Overlays", "STROVER53"), pct);
+#endif
     DrawViewText(view, x + 0x96, y + 0x1e, 0, text, &g_GameFonts[1], color, 2);
 }
 

@@ -175,6 +175,9 @@ GLASSKIND g_GlassKinds[] = {                                 // 0x64da08
     { 16, 24, 25, 0xe147a },
     { 17, 26, 26, 0x40000 },
     { 0 },
+#ifdef DFSRC_MODERN
+    { -1 },     // the end that the searches look for (RETAIL_BUGS.md)
+#endif
 };
 GLASSEFFECT g_GlassEffects[] = {                             // 0x64db08
     { "Effect_BldGlassExp", 1.0f, 0.33f },
@@ -747,7 +750,11 @@ void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
 // 0x5283d0: a hit on the object makes a crack in its glass or a scar.
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
 {
+#ifdef DFSRC_MODERN
+    if (kind && obj && part && obj->def && !(obj->def->flags & 0x10000000) && !(obj->flags & 2)) {
+#else
     if (kind && obj && part && !(obj->def->flags & 0x10000000) && !(obj->flags & 2) && obj->def) {
+#endif
         if (HitGlass("GLASS1", obj, part, x, y, z, kind))
             return;
         if (HitGlass("GLASS2", obj, part, x, y, z, kind))
@@ -1257,9 +1264,16 @@ void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, unsigned short *out, int lod, 
 }
 
 // A face of a scar: three vertices of its block.
+#ifdef DFSRC_MODERN
+// A failure frees the scars that BreakGlass made: g_ScarObject (which
+// FreeObjectScars skips) is cleared first (RETAIL_BUGS.md).
+#define SCAR_FREE(obj) { g_ScarObject = 0; FreeObjectScars(obj); }
+#else
+#define SCAR_FREE(obj) FreeObjectScars(obj)
+#endif
 #define SCAR_FAIL(obj)                                                             \
     {                                                                              \
-        FreeObjectScars(obj);                                                      \
+        SCAR_FREE(obj);                                                            \
         return 0;                                                                  \
     }
 
@@ -1451,7 +1465,7 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
                         SCAR_FACE(fc, blk, lod, SCAR_FAIL(obj));
                         AddScarTriangle(obj, blk, fc, lod, va, vb, vc);
                         if (fc[0] == 0xffff || fc[1] == 0xffff || fc[2] == 0xffff) {
-                            FreeObjectScars(obj);
+                            SCAR_FREE(obj);
                             return 0;
                         }
                     }
@@ -1473,7 +1487,7 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
                             SCAR_FACE(fc, blk, lod, SCAR_FAIL(obj));
                             AddScarTriangle(obj, blk, fc, lod, va, vb, vc);
                             if (fc[0] == 0xffff || fc[1] == 0xffff || fc[2] == 0xffff) {
-                                FreeObjectScars(obj);
+                                SCAR_FREE(obj);
                                 return 0;
                             }
                         }
@@ -1488,7 +1502,7 @@ int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
     }
     }
     }
-    FreeObjectScars(obj);
+    SCAR_FREE(obj);
     return 0;
 }
 

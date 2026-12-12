@@ -145,6 +145,13 @@ void connect_HandleCreateReply(NETCREATEREPLY *r)
 {
     if (!g_NetSock.connect.joining)
         return;
+#ifdef DFSRC_MODERN
+    // a success with another key is not the answer to our request; retail
+    // ends the wait with it (RETAIL_BUGS.md). A failure ends the wait, as
+    // in retail.
+    if (r->result == 0 && g_NetSock.connect.key != r->key)
+        return;
+#endif
     g_NetSock.connect.joining = 0;
     g_NetSock.connect.result = r->result;
     g_NetSock.connect.id = 0;

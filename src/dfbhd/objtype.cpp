@@ -347,6 +347,9 @@ void BombUpdate(OBJECT *obj)
         ServerSmoke(0, &obj->pos);
         obj->flags |= 4;
         obj->delay = 0x1000000;
+#ifdef DFSRC_MODERN
+        return;     // retail sets the delay to 0x20 after it (RETAIL_BUGS.md)
+#endif
     }
     obj->delay = 0x20;
 }
@@ -932,6 +935,9 @@ void SmokeUpdate(OBJECT *obj, int event)
 void EnvSoundUpdate(OBJECT *obj, int event)
 {
     if (obj->def && !event) {
+#ifdef DFSRC_MODERN
+        if (obj->def->sound)    // retail plays a sound of 0 (RETAIL_BUGS.md)
+#endif
         PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = obj->def->delay + FixedMul(Random(), obj->def->delayrandom);
     }
@@ -1216,8 +1222,13 @@ void CraneUpdate(OBJECT *obj, int msg)
         } else if (!_stricmp(model->name, "scrane2")) {
             for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
                 om = o->model;
+#ifdef DFSRC_MODERN
+                if (om && o->pos.x == obj->pos.x && o->pos.y == obj->pos.y
+                    && !_stricmp(om->name, "scrane"))   // retail: no test of om
+#else
                 if (o->pos.x == obj->pos.x && o->pos.y == obj->pos.y
                     && !_stricmp(om->name, "scrane"))
+#endif
                     goto link;
             }
         }
@@ -1418,7 +1429,12 @@ void TowerUpdate(OBJECT *obj, int event)
     if (!g_Replay && event == 1) {
         ev = GetEvent();
         part = ev->part;
+#ifdef DFSRC_MODERN
+        // the test of the other branch (retail has none here)
+        if (part > 0 && part <= obj->def->numparts && part < (int)sizeof(obj->damage)) {
+#else
         if (part > 0) {
+#endif
             unsigned char d = obj->damage[part] += ev->damage;
             if (d > 14) {
                 BreakPart(obj, part, &ev->place);
@@ -1460,7 +1476,11 @@ void TowerUpdate(OBJECT *obj, int event)
         obj->health = 100;
         obj->flags &= ~4;
     }
+#ifdef DFSRC_MODERN
+    if (obj->def && obj->def->sound && event == 0) {    // def first
+#else
     if (obj->def->sound && obj->def && event == 0) {
+#endif
         PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = obj->def->delay + FixedMul(Random(), obj->def->delayrandom);
     }
@@ -2326,7 +2346,11 @@ int NearestPathNode(OBJECT *obj, int path)
 void SetTeamOrder(OBJECT *obj, int order)
 {
     if (obj && obj->def && obj->def->category == 3 && !(obj->flags & 1)
-        && obj->side == 1 && obj->info && obj->info->order != order) {
+        && obj->side == 1 && obj->info && obj->info->order != order
+#ifdef DFSRC_MODERN
+        && (unsigned)order <= 3     // retail stores an order out of range
+#endif
+        ) {
         obj->info->order = order;
         switch (order) {
         case 0:

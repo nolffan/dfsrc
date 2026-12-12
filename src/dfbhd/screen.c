@@ -123,6 +123,11 @@ int screen_Parse(MNUBLOCK *b)
             strcpy(s.u.cb.func, b->pair[i].value);
         } else if (!_stricmp(b->pair[i].key, "MUSICVAL")
                    || !_stricmp(b->pair[i].key, "INIT_DATA")
+#ifdef DFSRC_MODERN
+                   /* the companion key of GROUP is GROUP_DEFAULT_BUTTON
+                    * (retail skips GROUP_DEF_BUTTON: RETAIL_BUGS.md) */
+                   || !_stricmp(b->pair[i].key, "GROUP_DEFAULT_BUTTON")
+#endif
                    || !_stricmp(b->pair[i].key, "GROUP_DEF_BUTTON")
                    || !_stricmp(b->pair[i].key, "PUMP_RATE")
                    || !_stricmp(b->pair[i].key, "UNINIT_DATA"))

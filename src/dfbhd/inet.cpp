@@ -481,7 +481,13 @@ extern "C" char *inet_GetPlayerName(int id)
     NETPLAYERINFO info;
 
     if (g_NetAPI.init && !netsock_GetPlayerInfo(id, &info)) {
+#ifdef DFSRC_MODERN
+        // the name has up to 0x80 bytes, g_InetName 0x40 (RETAIL_BUGS.md)
+        strncpy(g_InetName, info.name, sizeof(g_InetName) - 1);
+        g_InetName[sizeof(g_InetName) - 1] = 0;
+#else
         strcpy(g_InetName, info.name);
+#endif
         return g_InetName;
     }
     return 0;

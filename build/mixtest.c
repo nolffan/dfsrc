@@ -1,8 +1,15 @@
 /* mixtest.c -- a test of the C mixer of the modern build (src/dfbhd/mixc.c)
  * against the assembly mixer (mixer.obj): one scenario, built two times
- * (/D USE_ASM: with mixer.obj). build/mixtest.sh builds and runs it.
+ * (/D USE_ASM: with mixer.obj; else with mixc.c built with
+ * /D DFSRC_MIX_RETAIL). build/mixtest.sh builds and runs it.
  *
  *   mixtest.exe <out> [simple]
+ *
+ * With /D FIXTEST (and mixc.c without DFSRC_MIX_RETAIL, as the modern
+ * build has it), it checks the fixes of the retail bugs of the mixer
+ * (docs/RETAIL_BUGS.md) and prints one line for each check:
+ *
+ *   mixtest-fix.exe
  *
  * Writes the headers of the loaded sounds, then for each fill the output
  * samples and the two levels (g_Ticks60a924, g_Unknown60a928) to <out>.
@@ -26,13 +33,20 @@ extern int g_Unknown60a928;
 void FatalError2(char *text) { printf("FATAL: %s\n", text); exit(3); }
 void sys_Exit(void) { exit(4); }
 void Print(char *fmt, ...) { (void)fmt; }
+static int s_FailAlloc;     /* 1: the next allocation fails */
+static int s_Frees;         /* the calls of fmem_Free */
 void *fmem_AllocNamed(int size, int a, int b, char *name)
 {
-    char *p = calloc(size + 256, 1);
+    char *p;
     (void)a; (void)b; (void)name;
+    if (s_FailAlloc) {
+        s_FailAlloc = 0;
+        return 0;
+    }
+    p = calloc(size + 256, 1);
     return (void *)(((unsigned long)p + 64) & ~15);   /* leaks; fine */
 }
-void *fmem_Free(void *p) { (void)p; return 0; }
+void *fmem_Free(void *p) { (void)p; s_Frees++; return 0; }
 void *reverb_Load(char *name)
 {
     FILE *f = fopen(name, "rb");
@@ -310,8 +324,125 @@ static void Simple(void)
     Fill(400);
 }
 
+#ifdef FIXTEST
+static int s_Fails;
+
+static void Check(int ok, const char *what)
+{
+    printf("%s: %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok)
+        s_Fails++;
+}
+
+/* the largest |sample| of the left or right output in frames a..b */
+static long Peak(const short *o, int a, int b, int side)
+{
+    long m = 0, v;
+    int i;
+
+    for (i = a; i <= b; i++) {
+        v = o[2 * i + side];
+        if (v < 0)
+            v = -v;
+        if (v > m)
+            m = v;
+    }
+    return m;
+}
+
+static short s_Long[2 * 6000];
+
+static int FixTest(void)
+{
+    unsigned char *w;
+    short *smp;
+    void *a, *z;
+    unsigned char mono[0x1000];
+    double el, er;
+    long p1, p2;
+    int i, n, h;
+
+    g_DsChannels = 2;
+    g_SndMode = 0;
+    H_Init();
+
+    /* 16-bit guard: the 4 samples after the end are the samples 0..3 */
+    a = H_Load(MakeWav(16, 1, 22050, 100, 0), "a");
+    smp = (short *)((char *)a + 16);
+    Check(smp[100] == smp[0] && smp[101] == smp[1] && smp[102] == smp[2]
+          && smp[103] == smp[3] && smp[2] != smp[0],
+          "a 16-bit sound has the samples 0, 1, 2, 3 as its guard");
+
+    /* the IMA ADPCM file without memory for the sound: 0, and the file
+     * is not freed (wav_Load frees it) */
+    w = MakeWav(4, 1, 22050, 3051, 1);
+    s_Frees = 0;
+    s_FailAlloc = 1;
+    z = H_Load(w, "d");
+    Check(!z && !s_Frees, "an ADPCM file without memory: not freed by the mixer");
+
+    /* mix_5e50a3: the channels that play a sound */
+    Check(mixc_Count(a) == 0, "count: a sound that does not play gives 0");
+    h = H_Play(a, 0, 0x10000, 0x80, 200, 200);
+    Check(mixc_Count(a) == 1, "count: a sound on one channel gives 1");
+    H_PlayLoop(a, 5, 0x10000, 0x80, 200, 200);
+    Check(mixc_Count(a) == 2, "count: a sound on two channels gives 2");
+    H_StopAll();
+    Check(mixc_Count(a) == 0 && mixc_Count(0) == 0, "count: after the stop, 0");
+    (void)h;
+
+    /* the music of IMA ADPCM: the first channel of the blocks is the left.
+     * The second channel: predictor 0, index 0, nibbles 0 (silent). */
+    H_Init();
+    memset(mono, 0, sizeof(mono));
+    for (i = 0; i < 0x1000; i++)
+        if ((i & 1023) >= 8 && ((i - 8) & 4) == 0)
+            mono[i] = (unsigned char)Rnd();
+    for (i = 0; i < 4; i++) {
+        mono[i * 1024 + 2] = 40;       /* the index of the first channel */
+        mono[i * 1024 + 6] = 0;
+    }
+    H_Mono(mono, 4068);
+    H_Fill(s_Long, 3000);
+    el = er = 0;
+    for (i = 0; i < 3000; i++) {
+        el += (double)s_Long[2 * i] * s_Long[2 * i];
+        er += (double)s_Long[2 * i + 1] * s_Long[2 * i + 1];
+    }
+    printf("      ADPCM music: energy left %.0f, right %.0f\n", el, er);
+    Check(el > 4 * er && el > 0, "ADPCM music: the first channel plays on the left");
+
+    /* the echo: setting 2 of the retail reverb.def ("Sewer Pipe"): echo 1
+     * after 30 ms (660 samples) with the gains 60, echo 2 after 160 ms
+     * (3520 samples) with the gains 20. An impulse with a full send: the
+     * echo after 660 samples must be the strong one. */
+    g_SndMode = 2;
+    H_Init();
+    w = MakeWav(16, 1, 22050, 8, 0);
+    a = H_Load(w, "i");
+    smp = (short *)((char *)a + 16);
+    for (i = 0; i < 12; i++)
+        smp[i] = i < 8 ? 24000 : 0;
+    H_Play(a, 0, 0x10000, 0x80, 255, 255 | (127 << 8));
+    H_Fill(s_Long, 4000);
+    n = 64;
+    p1 = Peak(s_Long, n + 660 - 16, n + 660 + 24, 0) + Peak(s_Long, n + 660 - 16, n + 660 + 24, 1);
+    p2 = Peak(s_Long, n + 3520 - 16, n + 3520 + 24, 0) + Peak(s_Long, n + 3520 - 16, n + 3520 + 24, 1);
+    printf("      echo: peak after 660 samples %ld, after 3520 samples %ld\n", p1, p2);
+    Check(p1 > 2 * p2 && p2 > 0, "reverb.def: the gains of line 3 are those of echo 1");
+    g_SndMode = 0;
+
+    printf(s_Fails ? "FAIL: %d checks\n" : "PASS: the fixes of the mixer\n", s_Fails);
+    return s_Fails ? 1 : 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
+#ifdef FIXTEST
+    (void)argc; (void)argv;
+    return FixTest();
+#endif
     s_Out = fopen(argv[1], "wb");
     if (argc > 2) {
         g_DsChannels = 2;

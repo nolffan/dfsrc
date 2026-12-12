@@ -244,7 +244,14 @@ void InitLightShaders(void)
         code = 0;
         g_LightShader = 0;
         D3DXAssembleShader(ps, sizeof(ps) - 1, 0, 0, &code, 0);
+#ifdef DFSRC_MODERN
+        if (code) {     // RETAIL_BUGS.md: the test and the release
+            dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_LightShader);
+            code->Release();
+        }
+#else
         dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_LightShader);
+#endif
         p.color[3] = 0;
         p.color[1] = 2;
         p.color[2] = 1;

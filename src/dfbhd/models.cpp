@@ -721,12 +721,24 @@ void DrawLightGlares(OBJECT *obj, CModel *model)
         v = pt->pos;
         TransformPoint(&m, &v, &v);
         switch (g_Unknown9f3720 & 3) {
+#ifdef DFSRC_MODERN
+        case 0:         // one move for each frame (RETAIL_BUGS.md)
+            v.x += 0x200;
+            break;
+        case 1:
+            v.x -= 0x200;
+            break;
+        case 2:
+            v.y += 0x200;
+            break;
+#else
         case 0:
             v.x += 0x200;
         case 1:
             v.x -= 0x200;
         case 2:
             v.y += 0x200;
+#endif
         case 3:
             v.y -= 0x200;
         }

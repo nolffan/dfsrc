@@ -561,7 +561,11 @@ void button_SetGroup(int group, char *button)
         fn = sel->callbackFn;
         if (!sel->flags && fn)
             fn(sel, sel->data);
+#ifdef DFSRC_MODERN
+        if (fn && fn(sel, 0)) {     /* retail calls a null callback */
+#else
         if (fn(sel, 0)) {
+#endif
             for (i = 0, p = g_MnuButtons.items; i < g_MnuButtons.count; p++, i++) {
                 b = p->data;
                 if (b && b->group == linked)
@@ -670,6 +674,9 @@ void button_UpdateAll(WNDPRIM *w)
                     if (!g_Keys.down[VK_SHIFT])
                         g_TextEntry->sel = n;
                     g_TextEntry->cursor = n;
+#ifdef DFSRC_MODERN
+                    p++;    /* retail does not step to the next primitive */
+#endif
                     continue;
                 }
                 button_TextPos(w, b, g_TextEntry->text, &tx, &ty);

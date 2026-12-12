@@ -449,7 +449,13 @@ int gate_ReadAddress(char *s, unsigned long *addr, char **end)
 int gate_Init(void)
 {
     if (!g_initialized) {
+#ifdef DFSRC_MODERN
+        /* retail returns 0 also when WSAStartup fails (RETAIL_BUGS.md) */
+        if (gate_Startup() < 0)
+            return -1;
+#else
         gate_Startup();
+#endif
         g_initialized = 1;
     }
     return 0;
@@ -546,7 +552,11 @@ GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, 
     }
     while (!(sock = gate_SockOpen(GATE_OPTIONS(localport)))) {
         /* retail bug: the test is always false (0 or 1 >= 0xffff) */
+#ifdef DFSRC_MODERN
+        if (++localport >= 0xffff) {
+#else
         if (!++localport >= 0xffff) {
+#endif
             gate_MutexClose(mutex);
             if (!g_numrequests)
                 gate_Shutdown();

@@ -742,6 +742,12 @@ int netsock_GetPlayerAddrPort(int id, int *addr, unsigned short *port)
     p = netsock_GetPlayer(id);
     if (!p)
         return 0xb;
+#ifdef DFSRC_MODERN
+    // port can be 0 (retail tests only addr: RETAIL_BUGS.md)
+    *addr = p->conn ? p->conn->addr : 0;
+    if (port)
+        *port = p->conn ? p->conn->port : 0;
+#else
     if (!p->conn) {
         *addr = 0;
         *port = 0;
@@ -749,6 +755,7 @@ int netsock_GetPlayerAddrPort(int id, int *addr, unsigned short *port)
     }
     *addr = p->conn->addr;
     *port = p->conn->port;
+#endif
     return 0;
 }
 

@@ -256,7 +256,11 @@ void UpdateCamera(void)
                 pt.z = p.pos.z;
                 pt.w = 0x4000;
                 for (k = 0; k < OBJ_FIELD(CAM->target, int, 0x220); k++) {
+#ifdef DFSRC_MODERN
+                    if (SpheresHitObject(&pt, &pt.w, 1, list[k], &out)) {   // one sphere (RETAIL_BUGS.md)
+#else
                     if (SpheresHitObject(&pt, &pt.w, 2, list[k], &out)) {
+#endif
                         sum.x += out.x;
                         sum.y += out.y;
                         sum.z += out.z;

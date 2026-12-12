@@ -397,7 +397,11 @@ int cfg_ParseText(CFGFILE *f)
     memset(f->values, 0, f->numValues * sizeof(CFGVALUE));
     f->valueStrs = f->valueStrCur = fmem_SysAlloc(f->valueStrSize, "data strings");
     /* retail bug: it clears numValues bytes of the valueStrSize bytes */
+#ifdef DFSRC_MODERN
+    memset(f->valueStrs, 0, f->valueStrSize);
+#else
     memset(f->valueStrs, 0, f->numValues);
+#endif
     cfg_ReadValues(f);
     f->parsed = 1;
     return 1;
@@ -1125,7 +1129,13 @@ int CfgGetFirst(char *key, char *buf, int size, void *num, int type, int index, 
             *p = 0;
             p--;
         }
+#ifdef DFSRC_MODERN
+        /* retail compares the first character with ==: the search is
+         * case-insensitive only after it (RETAIL_BUGS.md) */
+        if (!_stricmp(name, key))
+#else
         if (name[0] == key[0] && !_stricmp(name, key))
+#endif
             break;
     }
     p = strtok(value, sep);

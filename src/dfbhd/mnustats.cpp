@@ -90,7 +90,11 @@ void Unknown4e7400(void)
     t = g_PilotStats;
     for (i = 0; i < 11; i++, t++) {
         t->text[0] = 0;
+#ifdef DFSRC_MODERN
+        g_PilotStatsMp[i].text[0] = 0;  // each text (RETAIL_BUGS.md)
+#else
         g_PilotStatsMp[0].text[0] = 0;
+#endif
     }
     sprintf(g_PilotStatsMp[0].text, "%d", g_Pilot->mpstats[0]);
     sprintf(g_PilotStatsMp[1].text, "%d", g_Pilot->mpstats[1]);

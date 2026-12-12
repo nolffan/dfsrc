@@ -536,6 +536,12 @@ int PlayBells(char *text)
                 code = code * 16 + *s - 'a' + 10;
             s++;
             MoveText(text, s);
+#ifdef DFSRC_MODERN
+            // go on at the letter after the removed code; retail goes on
+            // three letters further, after the end of a short text
+            // (RETAIL_BUGS.md)
+            s = text;
+#endif
             if (code == 0)
                 PlayMenuSound(g_Bell0);
             else if (code == 1)

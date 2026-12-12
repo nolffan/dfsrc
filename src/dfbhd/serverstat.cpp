@@ -782,6 +782,11 @@ void SetPriorities(SVRPLAYER *pl)
             o->priority = 0x7ffffff;
             if (++j > left)
                 break;
+#ifdef DFSRC_MODERN
+            // the next player (RETAIL_BUGS.md)
+            if (++pl->turn >= g_Server->count)
+                pl->turn = 0;
+#endif
         } else if (++pl->turn >= g_Server->count)
             pl->turn = 0;
     }

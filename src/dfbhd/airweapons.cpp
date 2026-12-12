@@ -1101,6 +1101,12 @@ void DrawAIHeli(void *model, int unused, OBJECT *obj, int lod)
         g_AnimRegs[1] = 0;
     DrawModels(model, g_DrawMatrices);
     animated = 0;
+#ifdef DFSRC_MODERN
+    // another weapon: no weapons in the bays (retail: kind and the bays
+    // are not set: RETAIL_BUGS.md)
+    kind = 0;
+    memset(bays, 0, sizeof(bays));
+#endif
     if (!_stricmp(AMMONAME(OBJ_FIELD(OBJ_FIELD(OBJ_FIELD(obj, char *, 0x34), char *, 4), int, 0x78)),
                   "AI_STINGER"))
         kind = 1;

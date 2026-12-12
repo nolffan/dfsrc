@@ -934,7 +934,11 @@ void hostgame_inc(BUTTONPRIM *b, int state)
         if (g_Options.numallowablefriendlykills == -1)
             strcpy(g_FFKills, *GetText(g_GameText, "Menu", "INFINITE"));
         else
+#ifdef DFSRC_MODERN
+            sprintf(g_FFKills, "%d", g_Options.numallowablefriendlykills);
+#else
             sprintf(g_FFKills, "%d", g_Options.time_limit);
+#endif
         return;
     case 10:
         g_Options.mpattrib ^= 1;
@@ -1791,6 +1795,10 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
             mode = 0;
         else if (!_stricmp(b->param2, "ARMORY"))
             mode = 2;
+#ifdef DFSRC_MODERN
+        else
+            return;     // retail: mode has no value (RETAIL_BUGS.md)
+#endif
         atoi(b->param1);
         for (i = 0; i < 60; i++) {
             if (g_Loadouts[i].selectable)
@@ -1798,7 +1806,11 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
         }
         return;
     }
+#ifdef DFSRC_MODERN
+    if (slot == -1)     // retail tests n (RETAIL_BUGS.md)
+#else
     if (n == -1)
+#endif
         return;
     if (g_Options.avail[slot] == 1)
         g_Options.avail[slot] = 0;

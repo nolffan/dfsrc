@@ -175,6 +175,30 @@ inline QUAT *FindBoneKey(ANIM *anim, BONECHAN *ch, float time, float *t)
     return 0;
 }
 
+#ifdef DFSRC_MODERN
+// FindBoneKey, and after the last key the end of the last key (t 1).
+// Retail reads the rotation at address 0 there (RETAIL_BUGS.md). A
+// channel without keys gives the identity rotation.
+static QUAT g_BoneIdentity[2];
+inline QUAT *SafeBoneKey(ANIM *anim, BONECHAN *ch, float time, float *t)
+{
+    QUAT *key = FindBoneKey(anim, ch, time, t);
+
+    if (key)
+        return key;
+    *t = 1.0f;
+    if (ch->count && ch->keys)
+        return ch->keys + ch->count - 1;
+    g_BoneIdentity[0].x = g_BoneIdentity[0].y = g_BoneIdentity[0].z = 0.0f;
+    g_BoneIdentity[0].w = 1.0f;
+    g_BoneIdentity[1] = g_BoneIdentity[0];
+    return g_BoneIdentity;
+}
+#define BONEKEY SafeBoneKey
+#else
+#define BONEKEY FindBoneKey
+#endif
+
 // 0x4171a0: the matrices of the bones of anim at the time time (0..1):
 // for each bone the two keys of its rotation around the frame, and with
 // flag 2 its point between two frames.
@@ -267,9 +291,9 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
     n = a1->numbones < a2->numbones ? a1->numbones : a2->numbones;
     if (!(a1->flags & 2) && !(a2->flags & 2)) {
         for (i = 0; i < n; i++) {
-            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            key = BONEKEY(a1, ch1, s->a.time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
-            key = FindBoneKey(a2, ch2, c->time, &t);
+            key = BONEKEY(a2, ch2, c->time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
             QuatSlerp(&q1.x, &q2.x, blend, &q.x);
             QuatToMatrix3(&q.x, (MATRIX3F *)mats);
@@ -279,9 +303,9 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
         }
     } else if ((a1->flags & 2) && !(a2->flags & 2)) {
         for (i = 0; i < n; i++) {
-            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            key = BONEKEY(a1, ch1, s->a.time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
-            key = FindBoneKey(a2, ch2, c->time, &t);
+            key = BONEKEY(a2, ch2, c->time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
             QuatSlerp(&q1.x, &q2.x, blend, &q.x);
             QuatToMatrix3(&q.x, (MATRIX3F *)mats);
@@ -299,16 +323,20 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
         }
     } else if (!(a1->flags & 2)) {
         for (i = 0; i < n; i++) {
-            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            key = BONEKEY(a1, ch1, s->a.time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
-            key = FindBoneKey(a2, ch2, c->time, &t);
+            key = BONEKEY(a2, ch2, c->time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
             QuatSlerp(&q1.x, &q2.x, blend, &q.x);
             QuatToMatrix3(&q.x, (MATRIX3F *)mats);
             if (a2->flags & 2) {
                 p = BONEPOINTAT(a2, c->time, i);
                 if (p) {
+#ifdef DFSRC_MODERN
+                    p2 = p + a2->numbones;  // the frame of a2 (RETAIL_BUGS.md)
+#else
                     p2 = p + a1->numbones;
+#endif
                     LERPPOINT(pts, p, p2, t);
                 }
             }
@@ -319,9 +347,9 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
         }
     } else {
         for (i = 0; i < n; i++) {
-            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            key = BONEKEY(a1, ch1, s->a.time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
-            key = FindBoneKey(a2, ch2, c->time, &t);
+            key = BONEKEY(a2, ch2, c->time, &t);
             QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
             QuatSlerp(&q1.x, &q2.x, blend, &q.x);
             QuatToMatrix3(&q.x, (MATRIX3F *)mats);
@@ -333,10 +361,17 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
                     if (a2->flags & 2) {
                         p = BONEPOINTAT(a2, c->time, i);
                         if (p) {
+#ifdef DFSRC_MODERN
+                            p2 = p + a2->numbones;  // RETAIL_BUGS.md
+                            LERPPOINT(&pb.x, p, p2, t);
+                            p = &pa;
+                            p2 = &pb;
+#else
                             p2 = p + a1->numbones;
                             LERPPOINT(&pb.x, p, p2, t);
                             p = &pa;
                             p2 = &pb + a1->numbones;
+#endif
                             LERPPOINT(pts, p, p2, blend);
                         }
                     }

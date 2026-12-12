@@ -1009,6 +1009,25 @@ inline void EarlyError(int n)
     int i = 0;
 
     f = fopen("earlyerr.txt", "rt");
+#ifdef DFSRC_MODERN
+    // retail: fgets of 0x400 bytes into the 0x200 bytes of line, the
+    // file not closed, and no text when the file has no line n
+    // (RETAIL_BUGS.md)
+    sprintf(text, "Error %d", n);
+    if (!f) {
+        strcpy(text, "Error: Unable to open EARLYERR.TXT");
+    } else {
+        while (fgets(line, sizeof(line), f)) {
+            if (i == n) {
+                strncpy(text, line, sizeof(text) - 1);
+                text[sizeof(text) - 1] = 0;
+                break;
+            }
+            i++;
+        }
+        fclose(f);
+    }
+#else
     if (!f) {
         strcpy(text, "Error: Unable to open EARLYERR.TXT");
     } else {
@@ -1020,6 +1039,7 @@ inline void EarlyError(int n)
             i++;
         }
     }
+#endif
     MessageBox(g_hWnd, text, g_NoText, 0);
 }
 
@@ -1868,6 +1888,11 @@ char *ErrorText(int i)
         case 3:
             msg = "Too much memory allocated";
             break;
+#ifdef DFSRC_MODERN
+        default:
+            msg = "Error";  // RETAIL_BUGS.md
+            break;
+#endif
         }
         if (g_Errors[i].detail[0])
             sprintf(g_ErrorLine, "%s: %s - '%s'", g_Errors[i].where, msg, g_Errors[i].detail);

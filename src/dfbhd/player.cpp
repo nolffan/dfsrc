@@ -630,7 +630,13 @@ void ResetWeaponSway(void)
         else
             PlaceMatrix(&g_PlayerState.weaponmatrix, &pl->place);
     } else
+#ifdef DFSRC_MODERN
+        // the whole matrix (retail copies the 24 bytes of a PLACE:
+        // RETAIL_BUGS.md)
+        memcpy(&g_PlayerState.weaponmatrix, &FIELD(pl, 0x88, char), sizeof(g_PlayerState.weaponmatrix));
+#else
         *(PLACE *)&g_PlayerState.weaponmatrix = FIELD(pl, 0x88, PLACE);
+#endif
     pl->roll = roll;
     pl->pitch -= g_PlayerState.player->spin << 1;
     p = &FIELD(w->def, 0x64, PLACE);
@@ -1364,7 +1370,9 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
                 if (!w || !w->def) {
                     // A retail bug: it reads the definition that is 0.
                     PlayMenuSound(g_Snd_DRY_CLAYSATCH);
-                    SelectSlotWeapon(w->def->slot, 1);
+#ifndef DFSRC_MODERN
+                    SelectSlotWeapon(w->def->slot, 1);  // no weapon in the modern build
+#endif
                 } else {
                     g_PlayerState.unknown14c = w->def->slot * 25 + FIELD(w->def, 4, int);
                     SelectWeapon(w);
