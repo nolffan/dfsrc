@@ -14,7 +14,77 @@
 #include <deque>
 #include <windows.h>
 #include <mmsystem.h>
+// render.h has the model of the game (dfbhd.exe, 0x190 bytes). The model
+// of the object editor is older: 0x188 bytes, with only two sums in id
+// (the load and the restore).
+#define CModel CGameModel
+#define LoadGpmModel LoadGameModel
 #include "render.h"
+#undef CModel
+#undef LoadGpmModel
+
+class CModel {
+public:
+    CModel *next;                               // +0x00
+    char unknown04[0x20 - 0x04];
+    int numobjs;                                // +0x20
+    char unknown24[0x88 - 0x24];
+    GPMMESH *mesh;                              // +0x88
+    int numverts;                               // +0x8c
+    char *verts;                                // +0x90 (fmem), 0x28 bytes each
+    GPMOBJ *objs[7];                            // +0x94
+    int numpoints;                              // +0xb0
+    USERPOINT *points;                          // +0xb4
+    void *bufb8;                                // +0xb8 (delete)
+    void *bufbc;                                // +0xbc (fmem)
+    int unknownc0;
+    void *bufc4;                                // +0xc4 (fmem)
+    int unknownc8;
+    void *bufcc;                                // +0xcc (fmem)
+    void *bufd0;                                // +0xd0 (fmem)
+    int unknownd4;
+    void *bufd8;                                // +0xd8 (fmem)
+    char unknowndc[0xf0 - 0xdc];
+    void *buff0;                                // +0xf0 (delete)
+    int unknownf4;
+    int unknownf8;                              // +0xf8
+    int unknownfc;                              // +0xfc
+    int unknown100;
+    int unknown104;
+    int numindices;                             // +0x108
+    char name[0x12c - 0x10c];                   // +0x10c
+    int drawn;                                  // +0x12c
+    int copy;                                   // +0x130, not 0: the model shares the data of another
+    unsigned int flagsor;                       // +0x134, set in the flags of each surface
+    unsigned int flagsand;                      // +0x138, kept of the flags of each surface
+    GPMANIM anim[2];                            // +0x13c
+    int animarg;                                // +0x16c
+    int animtime;                               // +0x170
+    int frame;                                  // +0x174
+    int animid[2];                              // +0x178
+    int id[2];                                  // +0x180
+    CModel(char *name);                                         // 0x42aed0
+    ~CModel();                                                  // 0x510c90
+    int Load(char *file);                                       // 0x510e10, 0: loaded
+    void CountRecords(int *a, int *b);                          // 0x511b10
+    unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
+    void Restore();                                             // 0x511c50
+    GMaterial *MakeSurfBuffers(struct GPMSURFDESC *s);          // 0x5164b0, the last material
+    GMaterial *MakeSurfBuffers2(struct GPMSURFDESC *s);         // 0x516e70, the last material
+    void Release();                                             // 0x511de0
+    void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
+    GPMMESH *ReadMesh();                                        // 0x514d70
+    struct GPMOCC *ReadOccluders();                             // 0x514fb0
+    GPMOBJ *ReadObject();                                       // 0x5157f0
+    int *ReadVStream();                                         // 0x42b780
+    char *ReadLightInfo();                                      // 0x42b820
+    void *ReadCtrlRegs();                                       // 0x42b8b0
+    void *ReadRMatrix();                                        // 0x42b940
+    void GetIndices(unsigned short *out, int *count);           // 0x515e30
+};
+
+
+void ExpLog(char *msg);                                      // 0x42ada0 (oed3di.cpp)
 
 extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags); // 0x4f9f30 (render1.h)
 
@@ -83,7 +153,35 @@ char g_ModelText[0x100];                                     // 0xd06098
 extern DWORD g_VShadere0c938;                                // 0xe0c938 (vshaders.cpp)
 extern DWORD g_VShadere088f8[2];                             // 0xe088f8 (vshaders.cpp)
 
-// 0x42c1d0
+#pragma auto_inline(off)
+
+// 0x42ae90: the model of the file name, or 0.
+CModel *FindModel(char *name)
+{
+    CModel *m;
+
+    for (m = g_ModelList; m; m = m->next)
+        if (!_stricmp(name, m->name))
+            return m;
+    return 0;
+}
+
+// 0x42aed0: clears the model, gives it its name and puts it at the start
+// of the list (dfbhd.exe makes it inline in LoadGpmModel).
+CModel::CModel(char *name)
+{
+    memset(this, 0, sizeof(*this));
+    strcpy(this->name, name);
+    flagsor = g_LoadFlags;
+    flagsand = g_LoadMask;
+    next = g_ModelList;
+    g_ModelCount++;
+    g_ModelList = this;
+}
+
+#pragma auto_inline(on)
+
+// 0x42af30
 // dfbhd.exe 0x510c90: frees the data of the model and takes it out of the list.
 CModel::~CModel()
 {
@@ -353,62 +451,21 @@ fail:
         objs[i] = ReadObject();
     for (; i < 4; i++)
         objs[i] = 0;
-    if (unknownc0) {
-        bufc4 = fmem_AllocAlign(unknownc0 * 0x2c, 16, 0, "GPM CtrlReg", 0xaaaa);
-        if (bufc4) {
-            file_ReadEx(bufc4, unknownc0 * 0x2c);
-            for (i = 0; i < unknownc0; i++)
-                *(int *)((char *)bufc4 + i * 0x2c + 0x10) = FindCtrlReg((char *)bufc4 + i * 0x2c);
-        }
-    } else
+    if (unknownc0)
+        ReadCtrlRegs();
+    else
         bufc4 = 0;
-    if (unknownc8) {
-        bufcc = fmem_AllocAlign(unknownc8 * 0x40, 16, 0, "GPM RMatrix", 0xaaaa);
-        if (bufcc)
-            file_ReadEx(bufcc, unknownc8 * 0x40);
-    } else
+    if (unknownc8)
+        ReadRMatrix();
+    else
         bufcc = 0;
-    if (*(unsigned char *)((char *)this + 0x1c) & 1) {
-        int li[2];
-        char *p;
-
-        file_ReadEx(li, 8);
-        if (li[0] < 0x100) {
-            file_SeekEx(li[1], 1);
-            bufbc = 0;
-        } else {
-            p = (char *)fmem_AllocAlign(li[1], 16, 0, "GPM Lightinfo", 0xaaaa);
-            if (!p) {
-                file_SeekEx(li[1], 1);
-                bufbc = 0;
-            } else {
-                file_ReadEx(p, li[1]);
-                *(char **)(p + 0x28) = p + 0x3c;
-                bufbc = p;
-            }
-        }
-    } else
+    if (*(unsigned char *)((char *)this + 0x1c) & 1)
+        bufbc = ReadLightInfo();
+    else
         bufbc = 0;
-    if (*(unsigned char *)((char *)this + 0x1c) & 2) {
-        int vs[4];
-        int *p;
-
-        file_ReadEx(vs, 0x10);
-        if (!vs[1])
-            vs[1] = numverts * 0x18;
-        p = (int *)fmem_AllocAlign(vs[1] + 0x10, 16, 0, "GPM VStream", 0xaaaa);
-        if (!p) {
-            file_SeekEx(vs[1], 1);
-            bufd0 = 0;
-        } else {
-            p[0] = vs[0];
-            p[1] = vs[1];
-            p[2] = vs[2];
-            p[3] = vs[3];
-            file_ReadEx(p + 4, vs[1]);
-            bufd0 = p;
-        }
-    } else
+    if (*(unsigned char *)((char *)this + 0x1c) & 2)
+        bufd0 = ReadVStream();
+    else
         bufd0 = 0;
     if (*(unsigned char *)((char *)this + 0x1c) & 4)
         bufd8 = ReadOccluders();
@@ -697,6 +754,7 @@ void CModel::Restore()
     id[1] = mem;
 }
 
+// 0x42b0a0
 // dfbhd.exe 0x511de0: releases the textures and the materials of the model.
 void CModel::Release()
 {
@@ -805,7 +863,7 @@ void MakeModelIds(void)
     i = 0;
     for (m = g_ModelList; m; m = m->next) {
         if (!m->copy)
-            g_ModelIds[i++] = m->id[0] + m->id[1] + m->id[2] + m->id[3];
+            g_ModelIds[i++] = m->id[0] + m->id[1];
     }
 }
 
@@ -1532,9 +1590,77 @@ void GetIdList(int **list, unsigned int *count)
         *count = g_NumModelIds;
 }
 
+// 0x42b780: reads the vertex stream of the model (its header of 0x10
+// bytes, then its data) from the open file; 0 if it fails (dfbhd.exe
+// makes it inline in Load).
+int *CModel::ReadVStream()
+{
+    int vs[4];
+    int *p;
+
+    file_ReadEx(vs, 0x10);
+    if (!vs[1])
+        vs[1] = numverts * 0x18;
+    p = (int *)fmem_AllocAlign(vs[1] + 0x10, 16, 0, "GPM VStream", 0xaaaa);
+    if (!p) {
+        file_SeekEx(vs[1], 1);
+        return 0;
+    }
+    memcpy(p, vs, sizeof(vs));
+    file_ReadEx(p + 4, vs[1]);
+    return p;
+}
+
+// 0x42b820: reads the light information of the model from the open file;
+// 0 if it is older than version 0x100 or if it fails.
+char *CModel::ReadLightInfo()
+{
+    int li[2];
+    char *p;
+
+    file_ReadEx(li, 8);
+    if (li[0] < 0x100) {
+        file_SeekEx(li[1], 1);
+        return 0;
+    }
+    p = (char *)fmem_AllocAlign(li[1], 16, 0, "GPM Lightinfo", 0xaaaa);
+    if (!p) {
+        file_SeekEx(li[1], 1);
+        return 0;
+    }
+    file_ReadEx(p, li[1]);
+    *(char **)(p + 0x28) = p + 0x3c;
+    return p;
+}
+
+// 0x42b8b0: reads the control registers of the model into bufc4 and finds
+// the index of each.
+void *CModel::ReadCtrlRegs()
+{
+    int i;
+
+    bufc4 = fmem_AllocAlign(unknownc0 * 0x2c, 16, 0, "GPM CtrlReg", 0xaaaa);
+    if (!bufc4)
+        return 0;
+    file_ReadEx(bufc4, unknownc0 * 0x2c);
+    for (i = 0; i < unknownc0; i++)
+        *(int *)((char *)bufc4 + i * 0x2c + 0x10) = FindCtrlReg((char *)bufc4 + i * 0x2c);
+    return bufc4;
+}
+
+// 0x42b940: reads the matrices of the model into bufcc.
+void *CModel::ReadRMatrix()
+{
+    bufcc = fmem_AllocAlign(unknownc8 * 0x40, 16, 0, "GPM RMatrix", 0xaaaa);
+    if (!bufcc)
+        return 0;
+    file_ReadEx(bufcc, unknownc8 * 0x40);
+    return bufcc;
+}
+
 // 0x42b560
 // dfbhd.exe 0x514d70: reads the mesh of the model from the open file: its header,
-// then its data (the sum of its bytes into id[2]); sets the lists in the
+// then its data (dfbhd.exe adds the sum of its bytes into id[2]); sets the lists in the
 // data and the bounds of each part from its volumes.
 GPMMESH *CModel::ReadMesh()
 {
@@ -1542,7 +1668,6 @@ GPMMESH *CModel::ReadMesh()
     int i, j, n;
     GPMPART *part;
     GPMVOLUME *v;
-    unsigned char *p;
     char *q;
 
     m = (GPMMESH *)operator new(0x88);
@@ -1551,11 +1676,6 @@ GPMMESH *CModel::ReadMesh()
     if (!m->data)
         return 0;
     file_ReadEx(m->data, m->size);
-    n = 0;
-    p = (unsigned char *)m->data;
-    for (i = m->size; i > 0; i--)
-        n += *p++;
-    id[2] = n;
     q = (char *)m->data;
     m->list34 = q;
     q += m->num30 * 8;
@@ -1883,7 +2003,7 @@ void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 
 
 // 0x42b990
 // dfbhd.exe 0x5157f0: reads an object (a level of detail) of the model from the open
-// file: its header and its data (the sum of its bytes into id[3]); sets
+// file: its header and its data (dfbhd.exe adds the sum of its bytes into id[3]); sets
 // the lists in the data, the surfaces of the records and the counts of
 // the indices.
 // near: the registers.
@@ -1897,8 +2017,7 @@ GPMOBJ *CModel::ReadObject()
     char *g;
     char *d;
     char *t;
-    unsigned char *p;
-    int i, j, k, n;
+    int i, j, k;
     int total;
     int idx;
 
@@ -1908,11 +2027,6 @@ GPMOBJ *CModel::ReadObject()
     if (!o->data)
         return 0;
     file_ReadEx(o->data, I32(o, 0));
-    n = 0;
-    p = (unsigned char *)o->data;
-    for (i = I32(o, 0); i > 0; i--)
-        n += *p++;
-    id[3] = n;
     q = (char *)o->data;
     PTR(o, 0x1c) = q;
     q += I32(o, 0x18) * 12;
@@ -3108,6 +3222,69 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
     d->b25 = blend1 ? 2 : 1;
 }
 
+#pragma auto_inline(off)
+
+// 0x42c6f0: the stage of the environment of the surface s (dfbhd.exe makes
+// it inline in MakeSurfBuffers2).
+void MakeEnvStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
+{
+    int hi = SURFB(s, 0x30) >> 6;
+
+    memset(d->op, 0, 12);
+    d->op[0] = 0;
+    d->op[1] = hi == 1 ? 9 : 1;
+    d->b25 = hi == 1 ? 1 : 10;
+    d->b26 = 1;
+    d->b27 = 1;
+    d->b28 = 0;
+    d->b29 = 0;
+    d->b2a = 0;
+    d->b2b = 3;
+}
+
+// 0x42c750: clears the table of the materials.
+void ClearMaterials(void)
+{
+    memset(g_Materials, 0, sizeof(g_Materials));
+    g_NumMaterials = 0;
+}
+
+// 0x42c770: a new material of the n stages st; 0 when the table is full
+// (dfbhd.exe makes it inline).
+GPMMATERIAL *AddMaterial(GPMSTAGE *st, int n)
+{
+    GPMMATERIAL *m = &g_Materials[g_NumMaterials];
+
+    if (g_NumMaterials >= 0x1000)
+        return 0;
+    memcpy(m, st, n * sizeof(GPMSTAGE));
+    m->numstages = (unsigned char)n;
+    m->unknownb0 = 1;
+    g_NumMaterials++;
+    return m;
+}
+
+// 0x42c7d0: destroys the materials of the table.
+void DestroyMaterials(void)
+{
+    GPMMATERIAL *mat;
+    int i, j;
+
+    for (i = 0; i < g_NumMaterials; i++) {
+        mat = &g_Materials[i];
+        for (j = 0; j < mat->numstages; j++) {
+            if (mat->stage[j].mat) {
+                Ghw_DestroyMaterial(mat->stage[j].mat);
+                mat->stage[j].mat = 0;
+            }
+        }
+        memset(mat, 0, sizeof(GPMMATERIAL));
+    }
+    g_NumMaterials = 0;
+}
+
+#pragma auto_inline(on)
+
 // The description of a material of the vertex shaders (0xb0 bytes): only
 // its first stage goes into the material.
 struct GPMMATDESC {
@@ -3142,46 +3319,28 @@ GPMMATERIAL *g_ShaderMat3;                                   // 0xd0621c
 GPMMATERIAL *g_ShaderMat4;                                   // 0xc51f34
 GPMMATERIAL *g_ShaderMat5;                                   // 0xc51f80
 
-// A new material of one stage; 0 when the table is full.
-inline GPMMATERIAL *AddShaderMaterial(GPMMATDESC *d)
-{
-    GPMMATERIAL *m = &g_Materials[g_NumMaterials];
-
-    if (g_NumMaterials >= 0x1000)
-        return 0;
-    m->stage[0] = *(GPMSTAGE *)d;
-    *(volatile unsigned char *)&m->numstages = 1;
-    *(volatile char *)&m->unknownb0 = 1;
-    g_NumMaterials++;
-    return m;
-}
-
-// dfbhd.exe 0x517d20: the materials of the vertex shaders of the models. The
-// volatile byte stores of AddShaderMaterial keep them after the copy of
-// the stage in the last material; the third material reads v08 into a
-// local first (retail loads it before the shader).
+// 0x42eb50
+// dfbhd.exe 0x517d20 (here with AddMaterial out of line, and a desc that
+// is aligned to 8 bytes): the materials of the vertex shaders of the
+// models.
 void RestoreModelShaders(void)
 {
-    GPMMATDESC d;
+    __declspec(align(8)) GPMMATDESC d;
 
     memset(&d, 0, sizeof(d));
     d.shader = g_VShadere0c978;
     d.b07 = 3;
-    g_ShaderMat0 = AddShaderMaterial(&d);
+    g_ShaderMat0 = AddMaterial((GPMSTAGE *)&d, 1);
     memset(&d, 0, sizeof(d));
     d.shader = g_VShadere0ca34;
     d.b07 = 3;
     d.v08 = g_VShadere0890c;
-    g_ShaderMat1 = AddShaderMaterial(&d);
+    g_ShaderMat1 = AddMaterial((GPMSTAGE *)&d, 1);
     memset(&d, 0, sizeof(d));
-    {
-        DWORD v = g_VShadere0890c;
-
-        d.shader = g_VShadere0ca34;
-        d.v08 = v;
-    }
+    d.shader = g_VShadere0ca34;
     d.b07 = 3;
-    g_ShaderMat2 = AddShaderMaterial(&d);
+    d.v08 = g_VShadere0890c;
+    g_ShaderMat2 = AddMaterial((GPMSTAGE *)&d, 1);
     memset(&d, 0, sizeof(d));
     d.shader = g_VShadere088ac;
     d.b07 = 0;
@@ -3194,7 +3353,7 @@ void RestoreModelShaders(void)
     d.b23 = 6;
     d.b25 = 1;
     d.b2b = 10;
-    g_ShaderMat3 = AddShaderMaterial(&d);
+    g_ShaderMat3 = AddMaterial((GPMSTAGE *)&d, 1);
     memset(&d, 0, sizeof(d));
     d.shader = g_VShadere08928;
     d.b07 = 0;
@@ -3207,7 +3366,7 @@ void RestoreModelShaders(void)
     d.b23 = 6;
     d.b25 = 1;
     d.b2b = 10;
-    g_ShaderMat4 = AddShaderMaterial(&d);
+    g_ShaderMat4 = AddMaterial((GPMSTAGE *)&d, 1);
     memset(&d, 0, sizeof(d));
     d.shader = g_VShadere0ca58;
     d.b07 = 0;
@@ -3220,7 +3379,7 @@ void RestoreModelShaders(void)
     d.b23 = 6;
     d.b25 = 1;
     d.b2b = 10;
-    g_ShaderMat5 = AddShaderMaterial(&d);
+    g_ShaderMat5 = AddMaterial((GPMSTAGE *)&d, 1);
 }
 
 // dfbhd.exe 0x518080
@@ -3462,15 +3621,15 @@ void SetLodScale(int mode)
         g_LodScale = mode == 1 ? 0x10000 : 0;
 }
 
+void DeleteModels(void);                                     // 0x42ed10
+
 // 0x42fa40
 // dfbhd.exe 0x518690: frees all the models and the materials.
 void ResetGpmModels(int flags)
 {
-    while (g_ModelList)
-        delete g_ModelList;
+    DeleteModels();
     g_NumVB = 0;
-    memset(g_Materials, 0, sizeof(g_Materials));
-    g_NumMaterials = 0;
+    ClearMaterials();
     Ghw_GetDeviceCaps(&g_ModelCaps);
     if (flags & 1)
         g_ShaderOff[0] = 0;
@@ -3485,13 +3644,12 @@ void ResetGpmModels(int flags)
     InitPixelShaders();
 }
 
-// 0x42ed10
+// 0x42faa0
 // dfbhd.exe 0x518730
 void FreeModels(void)
 {
     ReportModels();
-    while (g_ModelList)
-        delete g_ModelList;
+    DeleteModels();
     FreeModelLists();
     FreePixelShaders();
     FreeVertexShaders();
@@ -3509,6 +3667,7 @@ void SetNoShadowMask(int mask)
     g_NoShadowMask = ~mask;
 }
 
+// 0x42ce40
 // dfbhd.exe 0x518790
 void SetModelDetail(int detail)
 {
@@ -3516,12 +3675,10 @@ void SetModelDetail(int detail)
 }
 
 // 0x42fac0
-// dfbhd.exe 0x5187a0: the model of the file name (with the extension .3DI): the one
-// that is loaded, or a new one (then *loaded is 1); 0 if it fails. It
-// gives the model from its field +4.
-// near: registers (retail keeps loaded in ebx and m in esi). Retail makes
-// the new model in a temporary (t, as a constructor that takes the name
-// would); its init code is probably that constructor.
+// dfbhd.exe 0x5187a0 (an older form, with FindModel and the constructor
+// out of line): the model of the file name (with the extension
+// .3DI): the one that is loaded, or a new one (then *loaded is 1); 0 if it
+// fails. It gives the model from its field +4.
 CModel *LoadGpmModel(char *name, int *loaded)
 {
     char file[0x80];
@@ -3535,89 +3692,122 @@ CModel *LoadGpmModel(char *name, int *loaded)
         strcpy(dot, ".3DI");
     else
         strcat(file, ".3DI");
-    for (m = g_ModelList; m; m = m->next) {
-        if (!_stricmp(file, m->name))
-            break;
+    m = FindModel(file);
+    if (m)
+        return (CModel *)m->unknown04;
+    m = new CModel(file);
+    if (m->Load(file)) {
+        delete m;
+        return 0;
     }
-    if (!m) {
-        CModel *t = new CModel;
-        if (t) {
-            strcpy(t->name, file);
-            t->flagsor = g_LoadFlags;
-            t->flagsand = g_LoadMask;
-            t->next = g_ModelList;
-            g_ModelList = t;
-            g_ModelCount++;
-        }
-        m = t;
-        if (m->Load(file)) {
-            delete m;
-            return 0;
-        }
-        *loaded = 1;
-        g_NoShadowMask = 1;
-        g_LoadFlags = 0;
-        g_LoadMask = -1;
-    }
+    *loaded = 1;
+    g_NoShadowMask = 1;
+    g_LoadFlags = 0;
+    g_LoadMask = -1;
     return (CModel *)m->unknown04;
 }
 
-// dfbhd.exe 0x518950
-void RestoreModels(void)
+// 0x42ed10: deletes all the models (dfbhd.exe makes it inline). It is
+// after LoadGpmModel: cl makes the deleting destructor of CModel at its
+// first use, and in a region of auto_inline(off) it is then not inline in
+// LoadGpmModel either.
+#pragma auto_inline(off)
+void DeleteModels(void)
+{
+    while (g_ModelList)
+        delete g_ModelList;
+}
+#pragma auto_inline(on)
+
+// 0x42fa20: the shader materials and the data of each model again.
+#pragma auto_inline(off)
+void RestoreModelList(void)
 {
     CModel *m;
 
-    RestoreShaderMaterials();
     RestoreModelShaders();
-    for (m = g_ModelList; m; m = m->next) {
+    for (m = g_ModelList; m; m = m->next)
         m->Restore();
-        LoadProgressNow();
-    }
+}
+#pragma auto_inline(on)
+
+// 0x42fbe0
+// dfbhd.exe 0x518950 (here without the progress bar)
+void RestoreModels(void)
+{
+    RestoreShaderMaterials();
+    ExpLog("\nCreating Textures and Materials\n");
+    RestoreModelList();
     MakeModelIds();
 }
 
-// dfbhd.exe 0x518980
-void ReleaseModels(void)
+// 0x42b400: frees the ids of the models.
+#pragma auto_inline(off)
+void FreeModelIds(void)
 {
-    GPMMATERIAL *mat;
-    int i, j;
-
-    for (i = 0; i < g_NumMaterials; i++) {
-        mat = &g_Materials[i];
-        for (j = 0; j < mat->numstages; j++) {
-            if (mat->stage[j].mat) {
-                Ghw_DestroyMaterial(mat->stage[j].mat);
-                mat->stage[j].mat = 0;
-            }
-        }
-        memset(mat, 0, sizeof(GPMMATERIAL));
-    }
-    g_NumMaterials = 0;
-    for (CModel *m = g_ModelList; m; m = m->next)
-        m->Release();
-    Nothing();
     fmem_Free(g_ModelIds);
     g_ModelMemUsed = 0;
     g_NumModelIds = 0;
 }
+#pragma auto_inline(on)
 
-// dfbhd.exe 0x518a40
+// 0x42b420: releases the materials of each model.
+#pragma auto_inline(off)
+void ReleaseModelList(void)
+{
+    CModel *m;
+
+    for (m = g_ModelList; m; m = m->next)
+        m->Release();
+}
+#pragma auto_inline(on)
+
+// 0x42cea0
+// dfbhd.exe 0x518980 (here with its parts out of line)
+void ReleaseModels(void)
+{
+    DestroyMaterials();
+    ReleaseModelList();
+    Nothing();
+    FreeModelIds();
+}
+
+// 0x42b440
+// dfbhd.exe 0x518a40 (here without PrintVBStats and the clear of the buffers)
+#pragma auto_inline(off)
 void InitModelVB(void)
 {
     int n;
 
-    PrintVBStats();
     n = g_VBSize;
     if (n <= 200)
         n = 200;
     g_ModelVB.Init(0x252, 0x2c, n);
     g_ModelIB.Init(g_IBSize);
+}
+#pragma auto_inline(on)
+
+// 0x42b480: clears the buffers of the last model.
+#pragma auto_inline(off)
+void ClearModelVBs(void)
+{
     g_unkd06018[0] = 0;
     g_unkd06018[1] = 0;
     g_unkd06200[0] = 0;
     g_unkd06200[1] = 0;
 }
+#pragma auto_inline(on)
 
+// 0x4324f0: the vertex buffers of the models.
+void InitModelBuffers(void)
+{
+    ExpLog("\nCreating Vertex Buffers\n");
+    PrintVBStats();
+    InitModelVB();
+    ClearModelVBs();
+}
+
+// 0x42cec0
 // dfbhd.exe 0x518a90
 void ClearModelFrames(void)
 {
