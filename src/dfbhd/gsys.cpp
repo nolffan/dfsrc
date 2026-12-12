@@ -29,7 +29,7 @@ static const float s_One = 1.0f;
 float g_Unknownbea6f8 = 1.0f / s_One;                        // 0xbea6f8 (0x4f8f10)
 GSYSUNKNOWN g_GSysUnknown6;                                  // (0x4f8f30)
 
-GSTATE g_GStates[16];                                        // 0xb7a248
+GSTATE g_GStates[256];                                       // 0xb7a248 (0x5c00 bytes)
 GSTATE *g_GState = g_GStates;                                // 0x64b4f4
 extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
 GTarget *g_ModelTarget;                                      // 0xbea74c
