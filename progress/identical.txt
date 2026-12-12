@@ -1251,6 +1251,13 @@ df4oed.exe	sub_442830
 df4oed.exe	sub_4428b0
 df4oed.exe	sub_4428c0
 df4oed.exe	sub_442930
+df4oed.exe	sub_442b20
+df4oed.exe	sub_442b60
+df4oed.exe	sub_442bb0
+df4oed.exe	sub_442d80
+df4oed.exe	sub_442e30
+df4oed.exe	sub_442f30
+df4oed.exe	sub_443080
 df4oed.exe	sub_47b9a0
 df4oed.exe	sub_47b9b0
 df4oed.exe	sub_47ba10
