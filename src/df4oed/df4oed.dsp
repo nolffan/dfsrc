@@ -75,6 +75,26 @@ LIB32=link.exe -lib
 
 SOURCE=.\glib.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\gfont.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gpermute.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gdevice.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gtexture.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gobject.cpp
+# End Source File
 # End Group
 # Begin Group "C library"
 
