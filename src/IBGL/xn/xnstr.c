@@ -127,9 +127,10 @@ int xnstr_EndsWithNoCase(const char *s, const char *suffix)
     return n2 == 0;
 }
 
-/* 0x1000cd70: splits a command line into words at white space (quotes
- * group words; the quotes are dropped). The words are copied to buf, and
- * argv gets a pointer to each. Returns the number of words. */
+/* Splits a command line into words at white space (quotes group words; the
+ * quotes are dropped). The words are copied to buf, and argv gets a pointer
+ * to each. Returns the number of words. */
+/* 0x1000cd70 */
 int xnstr_SplitArgs(const char *src, char *buf, char **argv)
 {
     int inword = 0;

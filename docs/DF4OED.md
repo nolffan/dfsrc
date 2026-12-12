@@ -1,0 +1,131 @@
+# df4oed.exe: the object editor
+
+This file tells what the object editor is, what it holds, its files, and
+how to run it. `docs/PLAN.md` gives the place of the editor in the
+project.
+
+## What the editor does
+
+`df4oed.exe` is the "Graphic Object Editor" (`Df4OED v1.05`) of the
+game. NovaLogic released it as a mod tool. The editor:
+
+* Imports a model from 3D Studio as an ASCII file (`.ASE`, menu
+  "Import 3DS ASCII").
+* Opens and saves the source of a model as a text file (`.3da`).
+* Exports the model as the binary file of the game (`.3DI`, menu
+  "Export 3DI").
+* Shows the model in three plane views (XY, XZ, YZ) and in a 3D view
+  that GLib2 (Direct3D 8) draws, with the LOD levels H, M, L and T.
+* Edits the materials, the render values, the light sources, the part
+  animation, the general information, and the layers of the model
+  (21 dialog boxes).
+* Lets the user select a compatibility mode for the 3D view: no T&L
+  (TNT2), DX7 T&L (GeForce256) or DX8 T&L (GeForce3).
+
+## The image
+
+`df4oed.exe` (USA, link time 22 July 2003, 351 KB) is a Win32
+application without MFC: dialog boxes, menus, the common file dialogs,
+GDI for the plane views and the print, and Direct3D 8 for the 3D view.
+The compiler is Visual C++ .NET 2002 (cl 13.00.9466, link 7.00,
+`msvc-7.00-9466`), not VC6 as for the game. The Rich header gives 166 C
+objects and 70 C++ objects of cl 13.00.9466, and the 76 C++ objects of
+D3DX (cl 13.00.9178, `dxsdk-8.1`).
+
+| Range | What it is |
+|---|---|
+| 0x401000..0x414b80 | the editor: the main window, the CAD views, the dialogs, the files |
+| 0x414b80..0x41fa00 | the code of the game: pictures (dxt.cpp), matrices (fixmath.cpp), the texture cache, the model meshes (mdtcache.cpp), the lights |
+| 0x41fa00..0x44bfc0 | the editor: the 3DA and ASE parsers, the converter, the 3DI export, the presets; the C++ library templates (`std::string`) at 0x42fc00..0x430300 |
+| 0x44bfc0..0x47b990 | D3DX and zlib (middleware) |
+| 0x47b990..0x486b30 | GLib2, an older version than that of the game |
+| 0x486b30..0x4881a0 | NovaLogic's C library: fastmem.c, file.c, memmap.c, pff.c |
+| 0x4881a0..0x49a85a | libcpmt.lib and libcmt.lib (the C++ and C run-time libraries) |
+
+The order of the objects is not the order of the game. For example,
+GLib2's gversion.cpp functions are in glib.cpp, and the functions of
+fixmath.cpp are in two places.
+
+## The source
+
+`src/df4oed/` holds the project (`df4oed.dsp`, `df4oed.dsw`, a static
+library, as `src/pack`). `build/oedlink.sh` links the image as
+`build/medlink.sh` links the mission editor: `/OPT:REF`, the functions
+with an address comment are kept with `/INCLUDE`, and `stubs.obj` gives
+what is not written yet. `make link` runs it.
+
+The files of the game are copies with the addresses of `df4oed.exe`.
+The old address stays as `dfbhd.exe 0x...`. Each copy keeps only the
+functions that the editor links. Where the version of the editor is
+different, the copy is changed and its header tells how.
+
+The code of the editor itself is in the `oed*.cpp` files. The names of
+these files are ours. `oed.h` holds the shared types (`MATERIAL`,
+`MODEL`, `OEDOBJECT`, ...) and the globals.
+
+| File | What it holds |
+|---|---|
+| `oedskin.cpp` | the skin groups and the bones of the vertices |
+| `oeddestroy.cpp` | the destroy dialog and the results dialog |
+| `oedreg.cpp` | the registers of a dialog (copy and paste of values) |
+| `oeddlg.cpp` | the small dialogs (center point, status) |
+| `oedmatdlg.cpp` | the material dialog and the layer dialog |
+| `oedmodeless.cpp` | the modeless dialogs, New Material(s), the model information |
+| `oedfile.cpp` | the file dialogs; open and save of `.3da`, `.ase` and `.3di` |
+| `oedinfo.cpp` | the information windows and the page window (the plane views) |
+| `oedrender.cpp` | the rendered view (`temprend.3di`) |
+| `oedctrl.cpp` | the helpers of the combo boxes and the name tables |
+| `oedfuncs.cpp` | the presets of the functions (`funcs.pre`) and their dialogs |
+| `oedpmesh.cpp` | the reduction of a mesh by edge collapse (the lower levels of detail) |
+| `oedgame.cpp` | the link to the 3D code of the game: the start and the end of the renderer, the load of a `.3di` model, the draw of the primitives of the lights |
+| `oedprev.cpp` | the material of the preview in the material dialog: the textures and the blend mode for the renderer of the game |
+| `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
+
+Rules for these files (cl 13.00, `/O2`):
+
+* Put `#pragma auto_inline(off)` at the top. The retail code calls the
+  small functions; it does not inline them.
+* Do not make functions or globals `static`. cl gives a static function a
+  register calling convention, and it moves loads and stores of a static
+  global.
+* cl removes a call to an empty function of the same file. Thus the empty
+  functions at 0x411c20 (the retail link folds three into one) are in
+  `oeddlg.cpp`.
+
+`DFSRC_OED` is the switch of the project. `src/dfbhd/nlib.h` renames
+its `JOYCAPS2` under cl 13.00, because the SDK of Visual C++ .NET has one.
+
+## The files of the editor
+
+| File | What it is |
+|---|---|
+| `*.ASE` | a model from 3D Studio Max (ASCII export), the input |
+| `*.3da` | the source of a model as text: objects, materials, render values (`render_function`, `username`, `rgbgen_ctrlreg`, `yaw_func` and more), lights, user points |
+| `*.3DI` | the model for the game (binary); `temprend.3di` is the temporary model of the 3D view |
+| `funcs.pre` | the presets of the scalar and RGB functions (dialog EDITPRESETS) |
+| `Df4Oed.cfg` | the settings: `PREVFILE` (the last four files), the colours of the background, the ambient light, the sky and the ground, two directional lights (`D1_*`, `D2_*`), `FOG_ENABLE`, `HARDWARE_DEVICE` |
+| `ghw.txt` | the log of GLib2 (the adapters, the device, the formats) |
+| `_filelog.txt` | the log of the files that the editor opens |
+
+The registry key `HKEY_CURRENT_USER\Software\Novalogic\OED\Settings` holds `TexturePath`,
+`ExportPath` and `RenderCubeMap`. The modern build must keep these
+values in a file next to the executable.
+
+## How to run the editor
+
+1. Install the game (`build/retail.sh`).
+2. Put `df4oed.exe` in the directory of the game, because the editor
+   reads the textures from the PFF archives of the game.
+3. Run `wine df4oed.exe`. The editor needs Direct3D 8 for the 3D view.
+4. Use "File, Import 3DS ASCII" to read an `.ASE` file, or "File, Open"
+   to read a `.3da` file.
+5. Use "File, Export 3DI" to write the model for the game.
+
+## Status
+
+`progress/README.md` gives the counts. The C library is identical
+except `file_CloseEx` (the order of two blocks). Most of GLib2 is
+identical. The functions that are near are older versions of the
+functions of the game (for example `GFont::Create`, `GFont::Draw`,
+`MakeAlphaPermutation`, `GHW::Init`); their comments tell the
+difference.

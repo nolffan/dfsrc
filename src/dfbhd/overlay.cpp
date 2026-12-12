@@ -31,8 +31,6 @@ unsigned char g_CmdFilter;                                   // 0x872398 (pilot.
 CMDREC g_ReplayRec;                                          // 0x8723a4, the next command of the replay file
 int g_HeldCmds[768];                                         // 0x8727f8 (pilot.h: C linkage)
 int g_NumJoyCmds;                                            // 0x8737fc, after g_Cmds (pilot.h: C linkage)
-FADELINE g_FadeLines1[4];                                    // 0x875f88 (hud.h; hudmisc.cpp)
-FADELINE g_FadeLines2[4];                                    // 0x87738c
 int g_ActiveCmds[768];                                        // 0x878c14, after g_Cmds2 (player.cpp)
 
 int g_KeyFrame;                                              // 0x87a7bc, the frame of the last key times
