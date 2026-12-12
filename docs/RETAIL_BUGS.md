@@ -749,6 +749,13 @@ Sources: `src/dfbhd/`.
 * `SetVideoMode` (0x46aa10, P4) centres the window and then clamps
   `left` and `right` to 0, not `left` and `top`: a window that is
   higher than the desktop can get a negative top.
+* `DrawScopeRing` (0x52c470, `shaders.cpp`) makes the lens of the scope
+  wider by (w / h) x 0.75: a circle only on a 4:3 screen. The 3D view
+  keeps square pixels at each size, thus the lens is an ellipse on a
+  5:4 or a wide screen. Its dark outer ring (1.5 times the radius) also
+  does not reach the corners of a wide screen. The modern build draws a
+  circle, and the ring goes to the corners (docs/MODERN.md, "The
+  display").
   Not changed here: the modern build has its own `SetVideoMode` (the
   display work of the modern build).
 * `AflrInit` ("aflr", 0x4cf140, P7 `projectile.cpp`) makes a random

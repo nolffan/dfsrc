@@ -39,8 +39,10 @@ extern DISPLAYCFG g_Display;
 /* The settings: the defaults (ResetOptions), a key of dfv.cfg (1 if it is
  * a key of the display), the lines of dfv.cfg (SaveOptions). */
 void display_Reset(void);
-int display_ParseOption(const char *key, const char *value);
-void display_SaveOptions(FILE *f);
+/* the section [Display] of modern.ini (modcfg.c); windowed and aa are the
+ * fields of g_Options that retail also keeps in dfv.cfg */
+void display_LoadOptions(int *windowed, int *aa);
+void display_SaveOptions(int windowed, int aa);
 
 /* The screen modes of the adapter (32 bits, 640 x 480 or larger), index
  * 1..n. display_SetResolutions makes the list and gives the index of the
@@ -97,6 +99,11 @@ void display_HudPointInv(int w, int h, int *x, int *y);
 /* The width of a 4:3 screen of the height of the screen (the scale of the
  * fonts and the pictures of the HUD). */
 int display_Width43(int w, int h);
+/* the outer radius of the dark ring of the scope: to the corners */
+float display_ScopeOuter(float r, float cx, float cy);
+/* the loading screens: 4:3 in the centre (menus_4x3) */
+int display_Load43(int on);
+void display_LoadRect(int *rect, int w, int h);
 /* A full-screen movie of mw x mh in the rectangle r (left, top, right,
  * bottom): with movies_4x3 it keeps its aspect, in the centre. */
 void display_FitMovie(float *r, int mw, int mh);

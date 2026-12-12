@@ -1,0 +1,78 @@
+# Night vision at 1920 x 1080 (RUN_SCREEN=1920x1080,
+# docs/MODERN.md, "The display"): the steps of tour-radio.txt ("Radio
+# Aidid", city, night) with the clicks for the 4:3 menus of a 1920 x 1080
+# screen. The night vision is on at the start (game1); N sets it off
+# (nvgoff), then on again (nvgon).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 486 253
+wait 5
+shot single
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 409 578
+wait 3
+shot mission
+click 1562 1038
+wait 5
+shot loadout
+click 959 928
+wait 10
+shot load1
+wait 20
+shot brief
+click 959 1042
+wait 30
+shot game1
+key n
+wait 3
+shot nvgoff
+key slash
+wait 2
+shot nvgoffscope
+key slash
+wait 1
+key n
+wait 2
+shot nvgon
