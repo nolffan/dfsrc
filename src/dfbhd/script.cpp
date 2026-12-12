@@ -206,7 +206,7 @@ extern OBJECT *g_PathObjects;                                // 0x71590c
 extern AREA g_Areas[128];                                    // 0x70dde8
 extern int g_NumRegions;                                     // 0x70ede8
 extern REGION g_Regions[];                                   // 0x70edf0
-extern GROUPSTATE g_Groups[64];                              // 0x714430
+#include "blk_items.h"
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698

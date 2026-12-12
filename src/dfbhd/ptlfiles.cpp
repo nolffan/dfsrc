@@ -41,7 +41,7 @@ void UpdateParticles(void);
 void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data);
 void MoveObjectEffect(OBJECT *obj);
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name);
-int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max);
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max);
 void RestartParticles(void);
 void ParticlesLost(void);
 void FreeParticleTextures(void);
@@ -1541,12 +1541,11 @@ void ParticlesRestore(void)
     g_ParticleManager->FreeGfx();
 }
 
-// 0x55d020: spawns the effect number effect at each point of the model
-// whose name is point; gives the effects in out (max at most) and their
-// count.
+// 0x55d020: spawns the effect name at each point of the model whose name
+// is point; gives the effects in out (max at most) and their count.
 // near: stack slots (as SpawnPointEffects: retail keeps the count and the
 // index in slots of their own, the out pointer in the slot of effect).
-int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max)
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max)
 {
     PARTICLE p;
     EFFECTPOINT *pt;
@@ -1558,7 +1557,7 @@ int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFEC
 
     pt = OBJF(model, EFFECTPOINT *, 0xb4);
     memset(&p, 0, sizeof(p));
-    p.particle = effect;
+    p.name = name;
     count = 0;
     o = out;
     for (i = 0; i < OBJF(model, int, 0xb0); i++, pt++) {

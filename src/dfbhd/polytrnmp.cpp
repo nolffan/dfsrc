@@ -1223,7 +1223,7 @@ void FatalError2(char *text);                                // 0x469860
 void ResetModelLight(DWORD light);                           // 0x518770 (it has no parameter)
 int PolytrnLine(TOKENS *t);                                  // 0x541b70
 }
-extern int g_Unknown9f20b4;                                  // 0x9f20b4
+#include "blk_detail.h"
 extern int g_ShotFlags;                                      // 0x95b9e8
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;

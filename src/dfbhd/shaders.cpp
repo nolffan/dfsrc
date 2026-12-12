@@ -559,8 +559,7 @@ void DrawSightLines(void);                                   // 0x488e20 (player
 extern char g_Camera[];                                      // 0x715930 (render.cpp)
 }
 extern int g_9f371c;                                         // 0x9f371c
-extern int g_ShadowDetail;                                   // 0x9f20c4
-extern int g_Unknown9f20c8;                                  // 0x9f20c8, a detail setting
+#include "blk_detail.h"
 
 #define CAMFOV (*(int *)(g_Camera + 0x3c))                   // 0x71596c
 #define CAMEYEP ((int *)(g_Camera + 4))                      // 0x715934

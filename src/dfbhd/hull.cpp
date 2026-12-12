@@ -287,7 +287,7 @@ void DrawHull(HULLDRAW *d, int lod)
         DrawModels((int)g, (int)g_DrawMatrices);
 }
 
-extern int g_Unknown9f20b8;                                  // 0x9f20b8, a detail setting
+#include "blk_detail.h"
 
 // The level of detail of a model at a distance.
 static inline int HullLod(HULLMODEL *m, int dist)

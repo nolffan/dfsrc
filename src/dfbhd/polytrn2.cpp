@@ -1699,7 +1699,7 @@ int file_ExistsEx(char *name);                               // 0x564200
 int file_OpenEx(char *name);                                 // 0x564380
 int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
 }
-extern int g_ColorMapSum;                                    // 0x9f52ac (gameloop.cpp)
+#include "blk_sums.h"
 GTexture *g_ColorMapTex;                                     // 0xe73100
 GMaterial *g_ColorMapMat;                                    // 0xe73104
 int g_ColorMapW;                                             // 0xe730e0
@@ -2011,9 +2011,6 @@ int RandomD(void);                                           // 0x55e870 (fixmat
 int ParseFile(char *file, void *fn, int magic);              // 0x4c6230
 }
 extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags); // 0x4f9f30 (texcache.cpp)
-extern int g_9f52a4;                                         // 0x9f52a4 (gameloop.cpp), the sum of the detail map
-extern int g_9f52a8;                                         // 0x9f52a8 (gameloop.cpp), the sum of the colour map
-extern int g_9f52b0;                                         // 0x9f52b0 (gameloop.cpp)
 struct SKYINFO;
 extern "C++" SKYINFO g_Sky;                                  // 0xb63320 (sky.h)
 #define g_WaterLevel (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, (16.16)

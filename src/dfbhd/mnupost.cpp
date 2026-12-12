@@ -39,7 +39,8 @@ struct MNUSTRING {
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
-extern int g_95b804;                                         // 0x95b804
+extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cpp)
+#define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
 
 // The globals of this file (.bss 0xaa7a48..0xaa82dc).
 int g_aa7a48;                                                // 0xaa7a48, the screen before the game is open
@@ -198,9 +199,7 @@ extern unsigned char g_9f2150;                               // 0x9f2150, the ch
 extern int g_9f21a0;                                         // 0x9f21a0, the send rate
 extern int g_GameType;                                       // 0x9f21a4
 extern char g_PlayerName[];                                  // 0x9f1f28 (links.cpp)
-extern unsigned short g_7c7244;                              // 0x7c7244 (client.cpp)
-extern unsigned short g_7c7246;                              // 0x7c7246
-extern unsigned short g_7c7248;                              // 0x7c7248
+#include "blk_client.h"
 extern int g_7c725c;                                         // 0x7c725c (client.cpp)
 extern int g_a78f30;                                         // 0xa78f30 (mnucursor.cpp)
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)

@@ -114,7 +114,9 @@ CLIENTCLOCK g_Clock;                                         // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_ReportColor;                                    // 0x9f3660
+#include "blk_client.h"
+#include "blk_colors.h"
+#include "blk_sums.h"
 extern int g_Poof;                                           // 0x7c724c
 
 CNetTimer g_NetTimer;                                        // 0x71f288
@@ -478,7 +480,6 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_7c729c;                                         // 0x7c729c, the number of the state message
 STATEFN g_StateFn;                                           // 0x7c72b0
 PLAYERLIST *g_PlayerList;                                    // 0x7c72b4
-extern int g_9f52a0, g_9f52a4, g_9f52a8, g_ColorMapSum, g_9f52b0, g_9f52b4;
 // The counts of the objects (items.cpp).
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
@@ -622,7 +623,6 @@ void FreePlayerList(void);
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 }
 
-extern char g_7c7235;                                        // 0x7c7235
 
 // 0x428690: takes the entry i for a new player.
 PLAYER *AddPlayer(PLAYERLIST *l, int i)

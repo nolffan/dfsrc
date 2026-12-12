@@ -210,7 +210,10 @@ extern int g_ShowHelp, g_ShowLegend, g_ShowMap, g_Unknown9f36c4, g_Unknown9f36cc
 extern int g_9f25a4;                                         // 0x9f25a4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_ChatColor;                                      // 0x9f3668, a colour
+// The colours of the texts (blk_colors.h). The file includes the header
+// after DrawEndGame: with the macros of the header here, VC6 swaps two
+// registers in DrawEndGame.
+extern int g_TextColors[10];                                 // 0x9f3660
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0
 
 // 0x519180: frees the icons; the name of the mission of a campaign.
@@ -1175,6 +1178,7 @@ char *GameTypeName(int type)
     }
 }
 
+#include "blk_colors.h"
 // 0x51b120: the box of the question to quit.
 void DrawQuitBox(VIEWPORT *view)
 {
@@ -1339,7 +1343,7 @@ struct CSCORE {
 };
 
 extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.cpp)
-extern int g_7c6570;                                         // 0x7c6570 (client.cpp), the number of the players
+#include "blk_client.h"
 
 extern "C" {
 int HaveMarks(void);                                         // 0x441be0 (dlgitems.cpp)
@@ -1799,7 +1803,6 @@ extern int g_Unknown9f36a4;                                  // 0x9f36a4
 extern int g_Unknown9f36b0;                                  // 0x9f36b0
 extern int g_Unknown9f36d4;                                  // 0x9f36d4
 extern int g_SessionLost;                                    // 0x9f369c
-extern int g_ReportColor2;                                   // 0x9f3674
 struct ASK;
 extern "C" ASK g_Ask;
 #define g_879b4c (*(int *)((char *)&g_Ask + 0x140)) // g_Ask+0x140; 0x879b4c, the line of the question

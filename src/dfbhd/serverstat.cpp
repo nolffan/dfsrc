@@ -94,7 +94,8 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 int SameWord(char *a, char *b);                              // 0x431c10
 }
-extern char g_StatusLobby[0x6c];                             // 0x9ddc10 (serverlog.cpp): +0x20 the address, +0x24 the port
+#include "nwgate.h"                                     // g_StatusLobby: +0x20 the address, +0x24 the port
+#include "dfsrc_net.h"                                  // the master server (modern build only)
 extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
 extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
 extern int g_9f2194;                                         // 0x9f2194
@@ -162,11 +163,32 @@ void ServerReport(int a)
     char val[0x200];
 
     s2 = 0;
+#ifdef DFSRC_MODERN
+    // A server of another session type than NovaWorld reports to the
+    // master server of network.cfg (docs/MULTIPLAYER.md).
+    if (!g_Multiplayer)
+        return;
+    if (g_9f218c == 1) {
+        addr = *(int *)(g_StatusLobby + 0x20);
+        port = *(int *)(g_StatusLobby + 0x24);
+        strcpy(val, g_StatusLobby);
+    } else {
+        unsigned long ma;
+        unsigned short mp;
+
+        if (!DfsrcNetMaster(&ma, &mp))
+            return;
+        addr = (int)ma;
+        port = mp;
+        strcpy(val, DfsrcNetLobby());
+    }
+#else
     if (!g_Multiplayer || g_9f218c != 1)
         return;
     addr = *(int *)(g_StatusLobby + 0x20);
     port = *(int *)(g_StatusLobby + 0x24);
     strcpy(val, g_StatusLobby);
+#endif
     buf[0] = 0;
     sprintf(buf, "%s", val);
     if (a)

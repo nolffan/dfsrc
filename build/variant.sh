@@ -19,7 +19,8 @@
 # Then out/dfbhd-<variant>/ is the game directory: hard links of the
 # installed retail game (out/retail/<install>/game, `make retail`), our
 # dfbhd.exe (with its .map, and its .pdb in a debug variant), the files of
-# the disc in dfbhd/ (the movies; the modern build reads them there), and
+# the disc in dfbhd/ (the movies; the modern build reads them there),
+# SDL2.dll and README-SDL.txt in a modern variant (the sound output), and
 # linux-run.sh (build/game-scripts/), which runs it with Wine. The game
 # writes its settings and saves in that directory.
 set -euo pipefail
@@ -55,8 +56,6 @@ else
     DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/link.sh"
 fi
 LINK="$TREE/src/built/Release/dfbhd-link"
-# the modern build: the table of the blocks of globals (build/blocks.py)
-case "$VARIANT" in modern*) python3 build/blocks.py "$LINK/dfbhd.exe" ;; esac
 
 # the game directory
 inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)
@@ -76,11 +75,39 @@ if [ -n "$cd_dir" ]; then
         [ -e "$GAME/dfbhd/$(basename "$f")" ] || ln "$f" "$GAME/dfbhd/"
     done
 fi
+# the modern build: the open-source binkw32.dll and the FFmpeg DLLs in the
+# place of RAD's binkw32.dll (build/bink.sh, docs/MODERN.md)
+case "$VARIANT" in modern*) bash build/bink.sh "$GAME" ;; esac
 rm -f "$GAME/dfbhd.exe"
 cp "$LINK/dfbhd.exe" "$LINK/dfbhd.map" "$GAME/"
 [ -f "$LINK/dfbhd.pdb" ] && cp "$LINK/dfbhd.pdb" "$GAME/"
 modern=""
 case "$VARIANT" in modern*) modern=1 ;; esac
+# the modern build: SDL2.dll (the sound output, docs/MODERN.md) and its
+# licence, from the official release, cached in out/
+if [ -n "$modern" ]; then
+    SDL_ZIP=out/SDL2-2.32.10-win32-x86.zip
+    SDL_URL=https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10-win32-x86.zip
+    SDL_SHA=d72b0728a315ab25ad43123b89baa2ab6fd7c335a43f737213685d29fd2aa4fe
+    if [ ! -f "$SDL_ZIP" ]; then
+        echo "== SDL2: $SDL_URL"
+        if python3 -I -c 'import sys, urllib.request
+urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$SDL_URL" "$SDL_ZIP.tmp"; then
+            mv "$SDL_ZIP.tmp" "$SDL_ZIP"
+        else
+            rm -f "$SDL_ZIP.tmp"; echo "variant.sh: cannot fetch SDL2: the game has no sound" >&2
+        fi
+    fi
+    if [ -f "$SDL_ZIP" ]; then
+        if [ "$(sha256sum "$SDL_ZIP" | cut -d' ' -f1)" != "$SDL_SHA" ]; then
+            echo "variant.sh: $SDL_ZIP: wrong sha256; remove it" >&2; exit 1
+        fi
+        python3 -I -c 'import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+for n in ("SDL2.dll", "README-SDL.txt"):
+    open(sys.argv[2] + "/" + n, "wb").write(z.read(n))' "$SDL_ZIP" "$GAME"
+    fi
+fi
 sed "s/^MODERN=\$/MODERN=$modern/" build/game-scripts/linux-run.sh > "$GAME/linux-run.sh"
 chmod +x "$GAME/linux-run.sh"
 echo "== done: $GAME/linux-run.sh"

@@ -304,7 +304,7 @@ SOURCE=.\bms.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\blocks.c
+SOURCE=.\netcfg.cpp
 # End Source File
 # Begin Source File
 
@@ -882,6 +882,10 @@ SOURCE=.\que.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mixc.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\mixer.asm
 # Begin Custom Build
 IntDir=.\..\built\Release\dfbhd
@@ -892,6 +896,10 @@ InputName=mixer
 	t:\msvc-6.00-9044\BIN\ml.exe /nologo /c /coff /Cp /Fo$(IntDir)\$(InputName).obj $(InputPath)
 
 # End Custom Build
+# End Source File
+# Begin Source File
+
+SOURCE=.\dfbhd.rc
 # End Source File
 # End Group
 # End Target

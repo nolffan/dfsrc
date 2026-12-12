@@ -17,6 +17,9 @@
 #   out/run/mem.bin       RUN_DUMP=1: the loaded image at the end of the run
 #   out/run/result.txt    how the run ended (exit code, or still running)
 # The game writes its settings and saves in out/run/game (they stay there).
+# RUN_DIR=<dir> puts the outputs in <dir> in place of out/run, and
+# RUN_PREFIX=<dir> sets the Wine prefix (default out/wineprefix-run): two
+# runs at the same time (build/run-mp.sh) need one of each.
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
@@ -28,7 +31,7 @@ inst=$(ls -d out/retail/*/game 2>/dev/null | head -1)
 ours=src/built/Release/dfbhd-link/dfbhd.exe
 [ "$which" = retail ] || [ -d "$which" ] || [ -f "$ours" ] || { echo "run.sh: build and link first (make link)" >&2; exit 1; }
 
-run=out/run
+run=${RUN_DIR:-out/run}
 mkdir -p "$run"
 rm -f "$run"/shot-*.png "$run"/wine.log "$run"/result.txt
 game="$run/game"
@@ -47,7 +50,7 @@ else
   fi
 fi
 
-export WINEPREFIX="$REPO/out/wineprefix-run"
+export WINEPREFIX="${RUN_PREFIX:-$REPO/out/wineprefix-run}"
 export WINEDEBUG=${RUN_WINEDEBUG:-+seh}      # (the image sets WINEDEBUG=-all)
 export WINEDLLOVERRIDES="mscoree,mshtml="
 [ -d "$WINEPREFIX" ] || wineboot -i >/dev/null 2>&1

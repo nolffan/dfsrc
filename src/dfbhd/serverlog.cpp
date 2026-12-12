@@ -251,10 +251,9 @@ extern char g_95d3f8[];                                      // 0x95d3f8, the ve
 
 // The address of the status reports of the server and the texts of the
 // reports.
-char g_StatusLobby[0x6c];                                    // 0x9ddc10
-int g_StatusPort;                                            // 0x9ddc7c
-char g_StatusLabel[0x20];                                    // 0x9ddc80
-int g_StatusAddr;                                            // 0x9ddca0
+// (They are fields of the reply of the NovaWorld gate: nwgate.h.)
+#include "nwgate.h"
+NWGATE g_NwGate;                                             // 0x9ddb10
 
 // The name of the game type t (in tmp).
 static inline void GameTypeText(char *tmp, int t)

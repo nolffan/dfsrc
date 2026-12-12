@@ -8,7 +8,6 @@
 // object of the link. Only some functions are written.
 
 #include <windows.h>
-#include "dfsrc_blocks.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -118,8 +117,9 @@ int g_NumRegions;                                            // 0x70ede8
 REGION g_Regions[128];                                       // 0x70edf0
 PATH g_Paths[128];                                           // 0x70fff0
 int g_Unknown7143f0[8];                                      // 0x7143f0
-int g_Unknown714410[8];                                      // 0x714410
-GROUPSTATE g_Groups[64];                                     // 0x714430
+#include "blk_items.h"
+#include "blk_detail.h"
+struct ITEMBLOCK g_ItemBlock;                               // 0x714410, g_Groups (gblocks.h)
 int g_Unknown715690;                                         // 0x715690
 extern "C" { MAPHEADER g_MapHeader; }                                       // 0x715698
 OBJECT *g_Objects;                                           // 0x715900, 256 people
@@ -144,11 +144,7 @@ void ClearItems(void)
     memset(g_Paths, 0, sizeof(g_Paths));
     // 0x1000 bytes: more than the block, it also clears g_Groups but its
     // last 0x20 bytes (the size of g_Groups, or one structure).
-#ifdef DFSRC_MODERN
-    DfsrcClearBlock(0x714410);  /* a block in retail (dfsrc_blocks.h) */
-#else
-    memset(g_Unknown714410, 0, 0x1000);
-#endif
+    memset(&g_ItemBlock, 0, 0x1000);
     memset(g_ObjInfos, 0, sizeof(g_ObjInfos));
     memset(g_Doors, 0, 0xe1000);
     g_NumObjects = 0;
@@ -507,7 +503,6 @@ inline int FixedDot3(int x, int y, int z)
 }
 #pragma warning(default: 4035)
 
-extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
 // The index + 1 of a user point of a model, 0 when the model has none.
 #define USERPOINTNO(model, up) ((char)(((up) - (model)->points)) + 1)

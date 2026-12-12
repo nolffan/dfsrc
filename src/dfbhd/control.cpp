@@ -137,7 +137,7 @@ union NEXTLINK {
     int align;
 };
 
-extern NEXTLINK g_NextLink;                                  // 0x7c7238
+#include "blk_client.h"
 extern int g_Replay;                                         // 0x9f2190
 
 extern OBJECT *g_Objects;                                    // 0x715900

@@ -88,7 +88,7 @@ extern "C" int g_SeaDrawn;                                   // 0xe8ef44
 extern "C" int g_TerrainHi;                                  // 0xe907f0
 extern "C" int g_TerrainLo;                                  // 0xe907f4
 extern "C" int g_SeaForced;                                  // 0xe91914
-extern int g_ShadowDetail;                                   // 0x9f20c4
+#include "blk_detail.h"
 extern "C" char g_Camera[];                                 // 0x715930 (VIEWCAM)
 #define g_ViewCam (*(VIEWCAM *)g_Camera)
 
@@ -103,8 +103,6 @@ void InitTerrain(int water, int b);
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_TerrainHigh;                                    // 0x9f20d0
-extern int g_Unknown9f20b4;                                  // 0x9f20b4
 extern char g_9f1f62[];                                      // 0x9f1f62
 // 0xe9191c, in the .bss of this file (not g_TerrainFlag 0x961634 of
 // terrain.cpp): 1 when the colour of the terrain is not a grey.

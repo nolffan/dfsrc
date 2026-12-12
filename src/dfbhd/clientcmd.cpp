@@ -26,13 +26,13 @@ void Unknown427a10(void);
 }
 
 #define g_ClientDebugMsgs (g_ClientState.show)               // 0x71f19c
-extern char g_7c7236;                                        // 0x7c7236
+#include "blk_client.h"
+#include "blk_colors.h"
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
 extern int g_Replay;                                         // 0x9f2190
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
-extern int g_ReportColor;                                    // 0x9f3660
 extern int g_GameState;                                      // 0x9f3704
 struct BANLIST;
 // The ban list (serverini.cpp's list of names: only the method this file calls).

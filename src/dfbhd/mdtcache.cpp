@@ -30,7 +30,7 @@ char g_Unknownbe96e0[0x1000];                                // 0xbe96e0, the ma
 // g_Unknownb7fe60[0x24..0x27] to the vertex shaders as the constant 18,
 // and its w is g_Unknownb7fefc. As a global of its own it stayed 0 in
 // the constant, and the models drawn with the shaders were black.
-extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60 (texcache.cpp)
+#include "blk_gsys.h"
 #define g_Unknownb7fefc (g_Unknownb7fe60[0x27])              // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
 // 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
@@ -119,7 +119,7 @@ void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
     }
 }
 
-D3DMATERIAL8 g_Material;                                     // 0xb80830
+// g_Material (0xb80830): the colours 7..10 of g_MatColorBlock (matcolor.h).
 DWORD g_Emissive = 0xffffff;                                 // 0x64b500
 
 // 0x4fcd10: the emissive colour of the material: each component under
@@ -385,8 +385,6 @@ extern GTarget *g_ModelTarget2;                              // 0xb79ff8 (gsys.c
 extern GTexture *g_GSysClip;                                 // 0xb808c4 (texcache.cpp)
 extern int g_BlendModeAsked;                                 // 0xbea808
 #define g_Unknownb80a10 (*(int *)&g_SceneLights)             // 0xb80a10 (texcache.cpp), the sun is on
-extern DWORD g_Unknownb80710;                                // 0xb80710 (texcache.cpp)
-extern DWORD g_Unknownb80714;                                // 0xb80714 (texcache.cpp)
 D3DMATRIX *TexWaveMatrix(int t, unsigned char *u, unsigned char *v); // 0x518230 (gpm.cpp)
 
 // 0x4fd460 (near: registers): the states of the draw of the stage n of a
@@ -780,7 +778,6 @@ static void SunDirInline(float *v)
     v[2] = d.x * (1.0f / 65536);
 }
 
-extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60 (texcache.cpp)
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcache.cpp), the projection
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse view
 extern float g_FogStart;                                     // 0xb808c0 (texcache.cpp)
@@ -1417,7 +1414,7 @@ struct MDTSORT {
     float dist;
 };
 extern "C" int PackColor(float r, float g, float b);         // 0x4fc310 (texcache.cpp)
-extern GSTATE g_GStates[16];                                 // 0xb7a248 (gsys.cpp)
+extern GSTATE g_GStates[256];                                // 0xb7a248 (gsys.cpp)
 #define g_Unknownb80a14 ((float *)((char *)&g_SceneLights + 4)) // 0xb80a14 (texcache.cpp), the colour of the sun
 
 // The primitive of a queued draw.

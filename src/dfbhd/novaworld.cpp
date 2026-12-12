@@ -11,6 +11,7 @@
 #include <string.h>
 #include "world.h"
 #include "gateapi.h"
+#include "dfsrc_net.h"
 
 extern "C" {
 void ReverseBytes(char *p, int n);
@@ -56,22 +57,7 @@ struct MSGBUF {
 extern MSGBUF g_Msg;                                       // 0x71e0b8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
-// The reply of the NovaWorld gate (0x194 bytes).
-struct NWGATE {
-    char unknown00[0x20];
-    char cus[0x20];                             // +0x20, "CUS"
-    char pvt[0x20];                             // +0x40, "PVT"
-    char unknown60[0x100 - 0x60];
-    char key[0x20];                             // +0x100, pvt with a host password, else cus
-    unsigned long postaddr;                     // +0x120, "POSTIPADDRESS"
-    int postport;                               // +0x124, "POSTIPPORT"
-    char unknown128[0x14c - 0x128];
-    char metaddr[0x20];                         // +0x14c, "METIPADDRESS"
-    int metport;                                // +0x16c, "METIPPORT"
-    char metlabel[0x20];                        // +0x170, "METLABEL"
-    unsigned long addr;                         // +0x190, the address of metaddr
-};
-extern NWGATE g_NwGate;                                      // 0x9ddb10 (not defined yet)
+#include "nwgate.h"                                     // g_NwGate
 struct OPTIONS;
 extern "C++" OPTIONS g_Options;
 #define g_HostPassword ((char *)((char *)&g_Options + 0x1e8)) // g_Options+0x1e8; 0xa343a0
@@ -390,6 +376,10 @@ void LoadNwConfig(void)
     char out[0x800];
     char buf[0x2000];
 
+#ifdef DFSRC_MODERN
+    // network.cfg can give the NovaWorld gate (else the master server)
+    DfsrcNetLoad(g_NwCfgServer, sizeof(g_NwCfgServer), &g_NwCfgPort);
+#endif
     src = g_FileSource;
     g_MultiPlayer = 0;
     file_SetDiskFirst(1);

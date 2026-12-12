@@ -186,9 +186,8 @@ public:
 extern CNetTimer g_NetTimer;                                 // 0x71f288
 extern SORTLIST *g_NearList;                                 // 0x7c72a0
 extern int g_NumObjects;                                     // 0x683f10
-extern int g_Ping;                                           // 0x71f4d0
-extern int g_7c7200;                                         // 0x7c7200
-extern int g_7c7240;                                         // 0x7c7240
+#include "blk_client.h"
+#include "blk_colors.h"
 extern unsigned long g_7c7264;                               // 0x7c7264
 extern unsigned long g_7c7268;                               // 0x7c7268
 extern int g_7c726c;                                         // 0x7c726c
@@ -197,7 +196,6 @@ extern int g_7c72ac;                                         // 0x7c72ac
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
-extern int g_GameState4;                                     // 0x7c71e8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_872360;                                         // 0x872360
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
@@ -277,10 +275,7 @@ extern CFileList g_ClientFiles;                              // 0x71f3a8
 #define g_71f4f4 NETCLIENT_FIELD(unsigned int, 0x20)         // 0x71f4f4
 #define g_71f4f8 NETCLIENT_FIELD(unsigned int, 0x24)         // 0x71f4f8
 #define g_71f4fc NETCLIENT_FIELD(unsigned long, 0x28)        // 0x71f4fc
-extern int g_GameEvents;                                     // 0x7c71d8
 #define g_7c6500 (*(char (*)[0x20])((char *)&g_Net + 0xa702c)) // 0x7c6500, the counts (NETCOUNTS)
-extern unsigned long g_ClientTime1;                          // 0x7c7224
-extern unsigned long g_ClientTime2;                          // 0x7c7228
 extern int g_7c72a4;                                         // 0x7c72a4
 extern int g_7c72a8;                                         // 0x7c72a8
 
@@ -320,14 +315,7 @@ extern GAMESCORE g_GameStats;                                // 0x9f72e0
 #define g_71f1a8 (g_GameOver.unknown00)                       // 0x71f1a8
 extern int g_95baf4;                                         // 0x95baf4
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_7c71f0;                                         // 0x7c71f0
 
-extern OBJECT *g_CounterObj;                                 // 0x7c7204
-extern int g_CounterKind;                                    // 0x7c7208
-extern int g_CounterState;                                   // 0x7c720c
-extern int g_CounterTime;                                    // 0x7c7210
-extern int g_CounterTime2;                                   // 0x7c7214
-extern int g_CounterTime3;                                   // 0x7c7218
 
 // The game information of the server (0xcc bytes, 0x7c7294).
 struct GAMEINFO {
@@ -362,12 +350,8 @@ extern void *g_ClientStats2;                                 // 0x7c7280 (client
 #define g_PlayerRefs (*(PLAYERREF **)&g_ClientStats2)
 extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
 #define g_NumPlayerRefs g_ClientStats2Count
-extern int g_ClientUnknown71f4bc;                            // 0x71f4bc
-extern int g_ClientConnected;                                // 0x71f4c0
 
-extern char g_7c7236;                                        // 0x7c7236
 
-extern OBJECT *g_7c721c;                                     // 0x7c721c
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJECT g_SoundObj;                                    // 0x71e500, the place of a sound
 
@@ -379,16 +363,10 @@ extern NOTE g_Notes[16];                                     // 0x71e018
 extern int g_GameType;                                       // 0x9f21a4
 
 extern OBJECT *g_Objects;                                    // 0x715900
-extern int g_ClientLevel;                                    // 0x71f4c8
-extern char g_7c6524[];                                      // 0x7c6524
-extern int g_ClientJoined;                                   // 0x7c71c8
-extern unsigned char g_7c7234;                                    // 0x7c7234
-extern char g_7c7235;                                        // 0x7c7235
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_9f217c;                                         // 0x9f217c
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_ReportColor2;                                   // 0x9f3674
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_GameState;                                      // 0x9f3704
 extern int g_9f3710;                                         // 0x9f3710
@@ -400,11 +378,8 @@ extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
 extern PLAYER *g_Pilot;                                      // 0xa34828 (menu.h: a pilot of the menus, not client.h's PLAYER)
 extern int g_9f2190;                                         // 0x9f2190
-extern int g_MsCount;                                        // 0x7c723c, the ping time (client.cpp)
 #define g_7c723c g_MsCount
-extern int g_71f4c8;                                         // 0x71f4c8
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
-extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244
 
 // The score of the game from the server (score.cpp: only the method that
 // this file calls).
@@ -414,9 +389,6 @@ struct CSCORE {
 
 extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.cpp)
 
-int g_Ping;                                                  // 0x71f4d0
-CNetClient g_Net;                                            // 0x71f4d4 (0xa7050 bytes, to 0x7c6524)
-char g_7c6524[0x40];                                         // 0x7c6524 (the size: to 0x7c6564)
 
 // The canned messages of the server ("Canned Msg", STRCND*): $A and $B are
 // the names of the objects of the message (STRCLI01: no object).
@@ -431,7 +403,6 @@ char g_7c6524[0x40];                                         // 0x7c6524 (the si
 #define PLAYEROBJ g_PlayerState.player
 
 extern int g_9f21c4;                                         // 0x9f21c4, the option mp_verbose (menus.cpp)
-extern int g_ReportColor;                                    // 0x9f3660 (gameloop.cpp)
 extern int g_Snd_FLAG_DO_OT;                                 // 0xa02140 (dbf.cpp)
 extern int g_Snd_FLAG_PU_OT;                                 // 0xa02144
 extern int g_Snd_FLAG_SV_OT;                                 // 0xa02148

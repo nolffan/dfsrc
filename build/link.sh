@@ -26,8 +26,13 @@ OUT=src/built/Release/dfbhd-link
 mkdir -p "$OUT"
 [ -f "$OBJ/dfbhd.lib.rsp" ] || { echo "link.sh: build dfbhd first (make)" >&2; exit 1; }
 
-# the objects, in the order of the library (dfbhd.dsp's order)
+# the objects, in the order of the library (dfbhd.dsp's order). The
+# modern build (/D DFSRC_MODERN) has the C mixer of mixc.c in place of the
+# assembly mixer: it does not link mixer.obj (docs/MODERN.md)
+MODERN=""
+case " $DFSRC_CFLAGS " in *" /D DFSRC_MODERN "*|*" /DDFSRC_MODERN "*) MODERN=1 ;; esac
 tr -d '\r' < "$OBJ/dfbhd.lib.rsp" | grep -i '\.obj$' | sed 's|.*\\||' \
+  | { if [ -n "$MODERN" ]; then grep -vix 'mixer\.obj'; else cat; fi; } \
   | while read -r o; do echo "$(dfsrc_wpath "$REPO/$OBJ/$o")"; done > "$OUT/objs.rsp"
 
 # 1. import libraries
@@ -48,8 +53,9 @@ LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlw
 # files define under two names, which the scorer cannot place; the
 # /INCLUDE:s of build/mkincludes.py keep the others)
 # the sound mixer (src/dfbhd/mixer.asm) changes its own code: its sections
-# _text is writable, as in the retail image
-FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /SECTION:_text,ERW"
+# _text is writable, as in the retail image (the modern build has no _text)
+FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86"
+[ -n "$MODERN" ] || FLAGS="$FLAGS /SECTION:_text,ERW"
 FLAGS="$FLAGS /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
 
 # the functions that nothing calls yet stay in the image (build/mkincludes.py)
@@ -67,10 +73,15 @@ tr -d '\r' < "$OUT/pass1.log" | grep 'unresolved external symbol' \
 rm -f "$OUT/pass1.exe"
 python3 build/mkstubs.py "$OUT/stubs.txt" "$OUT/stubs.obj" build/stubs-silent.txt
 
-# 3. the link
+# 3. the link, with the resources of the game (dfbhd.rc: the icon, the
+# dialogs of the video test and of the cinematic editor)
 rc=0
+# (a static library does not build its resources: compile the script here)
+( cd src/dfbhd && run_rc /l 0x409 /d NDEBUG /fo"$(dfsrc_wpath "$REPO/$OUT/dfbhd.res")" dfbhd.rc ) \
+  > "$OUT/rc.log" 2>&1 || { cat "$OUT/rc.log"; exit 1; }
+RES="$(dfsrc_wpath "$REPO/$OUT/dfbhd.res")"
 run_link $FLAGS /OUT:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.exe")" /MAP:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.map")" \
-  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" "$(dfsrc_wpath "$REPO/$OUT/stubs.obj")" $LIBS \
+  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" "$(dfsrc_wpath "$REPO/$OUT/stubs.obj")" $RES $LIBS \
   > "$OUT/link.log" 2>&1 || rc=$?
 tr -d '\r' < "$OUT/link.log" | grep -v '^$' || true
 if tr -d '\r' < "$OUT/link.log" | grep -qE 'LNK4006|LNK2005'; then

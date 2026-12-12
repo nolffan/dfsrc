@@ -15,7 +15,8 @@
 extern int g_LoadoutMenu;                                    // 0x872144 (loadout.cpp)
 extern char *g_LoadoutNames;                                 // 0x8700a4 (loadout.cpp)
 extern char g_9f1f62[];                                      // 0x9f1f62
-extern int g_95b804;                                         // 0x95b804
+extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cpp)
+#define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190

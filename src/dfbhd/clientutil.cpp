@@ -40,23 +40,14 @@ void MsgPickUp(int from, int *msg);
 void MsgGive(int from, int *msg);
 }
 
-extern int g_7c6564;                                         // 0x7c6564
+#include "blk_client.h"
 // The kill list of clientovr.cpp, seen as the score list.
-extern int g_7c6570;                                         // 0x7c6570
-extern KILLENTRY g_Kills[64];                                // 0x7c6574
 #define g_NumScorePlayers g_7c6570
 #define g_ScorePlayers ((SCOREPLAYER *)g_Kills)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
-extern int g_GameState2;                                     // 0x7c71e0
-extern int g_GameState3;                                     // 0x7c71e4
-extern int g_GameState4;                                     // 0x7c71e8
-extern int g_GameState1;                                     // 0x7c71ec
-extern short g_Score1;                                       // 0x7c71f4
-extern int g_Score2;                                         // 0x7c71f8
-extern int g_Score3;                                         // 0x7c71fc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_ReplayTime;                                     // 0x9f3740
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
@@ -66,7 +57,6 @@ extern int g_9f3710;                                         // 0x9f3710
 extern int g_a021c4;                                         // 0xa021c4
 extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
-extern int g_7c7230;                                         // 0x7c7230
 extern int g_95b8c4;                                         // 0x95b8c4
 extern int g_Replay;                                         // 0x9f2190
 

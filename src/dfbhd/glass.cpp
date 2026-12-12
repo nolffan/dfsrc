@@ -109,7 +109,7 @@ extern TRACK g_Tracks[128];                                  // 0x96ed70
 extern int g_TrackIndex;                                     // 0x9d7170
 extern EVENT g_Event;                                        // 0x9d7178
 
-extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
+#include "blk_client.h"
 
 unsigned short g_RoundId;                                    // 0x9d7a7c, 0xffff: a new number
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)

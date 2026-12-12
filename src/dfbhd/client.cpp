@@ -6,7 +6,6 @@
 // strings name "ClientGameOverStats").
 
 #include <stdio.h>
-#include "dfsrc_blocks.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -144,15 +143,7 @@ int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900
-// The client block 0x71f4b8..0x7c724c (0xa7d94 bytes), which InitClient
-// clears: from g_ClientDone (dcb.cpp) to g_Poof, over the globals of
-// dcb.cpp, clientmsg.cpp, clientovr.cpp and this file.
-#define g_ClientBlock ((char *)&g_ClientDone)                // 0x71f4b8
-#define CLIENTBLOCK_SIZE 0xa7d94
-extern int g_ClientDone;                                     // 0x71f4b8
-extern int g_ClientConnected;                                // 0x71f4c0
-extern int g_ClientLevel;                                    // 0x71f4c8
-extern int g_Ping;                                           // 0x71f4d0
+#include "blk_client.h"
 extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern CLock g_ClientLock1;                                  // 0x71f3e0
 #define g_NetSession (*(CNetClient *)&g_Net)                 // 0x71f4d4
@@ -163,18 +154,6 @@ extern int g_Bell1;                                          // 0xa0221c
 // 0x71e8d4, in dcb.cpp's .bss after g_ClientLock2.
 // Not ocean.cpp's g_Marks (0xd068f8).
 extern MARK g_ClientMarks[64];
-extern int g_OverlayMode;                                    // 0x7c6568
-extern int g_7c656c;                                         // 0x7c656c
-extern int g_7c6570;                                         // 0x7c6570
-extern int g_ClientJoined;                                   // 0x7c71c8
-extern int g_7c71f0;                                         // 0x7c71f0
-extern OBJECT *g_7c721c;                                     // 0x7c721c
-extern unsigned long g_ClientTime0;                          // 0x7c7220
-extern unsigned long g_ClientTime1;                          // 0x7c7224
-extern unsigned long g_ClientTime2;                          // 0x7c7228
-extern unsigned char g_7c7234;                               // 0x7c7234
-extern char g_7c7235;                                        // 0x7c7235
-extern char g_7c7236;                                        // 0x7c7236
 extern int g_ClientPolls;                                    // 0x7c7258
 extern void *g_ClientStats1;                                 // 0x7c7278
 extern int g_ClientStats1Count;                              // 0x7c727c
@@ -201,7 +180,6 @@ extern int g_SessionLost;                                    // 0x9f369c
 extern int g_Abort;                                          // 0x9f36a0
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_LoadProgress;                                   // 0x9fb424
-extern int g_7c7230;                                         // 0x7c7230
 extern int g_OptionNoFlags;                                  // 0x9f2154
 extern int g_OptionNoRecoil;                                 // 0x9f2158
 extern int g_OptionNoXhair;                                  // 0x9f215c
@@ -217,30 +195,7 @@ union NEXTLINK {
     int align;
 };
 
-// The globals 0x7c7200..0x7c721c: clientmsg.cpp and hudmisc.cpp use
-// them; they are after the .bss of clientovr.cpp and before that of this
-// file, thus they are put here.
-int g_7c7200;                                                // 0x7c7200
-OBJECT *g_CounterObj;                                        // 0x7c7204: what the player takes over
-int g_CounterKind;                                           // 0x7c7208
-int g_CounterState;                                          // 0x7c720c
-int g_CounterTime;                                           // 0x7c7210
-int g_CounterTime2;                                          // 0x7c7214
-int g_CounterTime3;                                          // 0x7c7218
-OBJECT *g_7c721c;                                            // 0x7c721c
-unsigned long g_ClientTime0;                                 // 0x7c7220
-unsigned long g_ClientTime1;                                 // 0x7c7224
-unsigned long g_ClientTime2;                                 // 0x7c7228
-int g_7c7230;                                                // 0x7c7230
-unsigned char g_7c7234;                                      // 0x7c7234, the slot of the player
-char g_7c7235;                                               // 0x7c7235
-char g_7c7236;                                               // 0x7c7236
-NEXTLINK g_NextLink;                                         // 0x7c7238
-int g_MsCount;                                               // 0x7c723c, the ping time
-int g_7c7240;                                                // 0x7c7240
-unsigned short g_7c7244;                                     // 0x7c7244
-unsigned short g_7c7246;                                     // 0x7c7246
-unsigned short g_7c7248;                                     // 0x7c7248
+// 0x7c7200..0x7c724c is the end of g_ClientBlock (gblocks.h).
 int g_Poof;                                                  // 0x7c724c
 int g_7c7250;                                                // 0x7c7250
 int g_7c7254;                                                // 0x7c7254
@@ -273,11 +228,7 @@ void InitClient(void)
 
     g_ClientFiles.Reset();
     BuildIndex(&g_7c72a4, &g_7c72a8, g_ClientTable);
-#ifdef DFSRC_MODERN
-    DfsrcClearBlock(0x71f4b8);  /* a block in retail (dfsrc_blocks.h) */
-#else
-    memset(g_ClientBlock, 0, CLIENTBLOCK_SIZE);
-#endif
+    memset(&g_ClientBlock, 0, sizeof(g_ClientBlock));
     g_ClientTime0 = t;
     g_ClientTime1 = t;
     g_ClientTime2 = t;
