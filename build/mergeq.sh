@@ -40,16 +40,17 @@ for name in "$@"; do
     u=$(git diff --name-only --diff-filter=U)
     # the evidence and the hashes of the score are made again below
     # (make progress-update): keep master's copy
-    for f in $(echo "$u" | grep -E '^progress/(evidence\.json|hashes/)'); do
+    for f in $(echo "$u" | grep -E '^progress/(evidence\.json|summary\.json|README\.md|hashes/)'); do
         git checkout --ours -- "$f" && git add -- "$f"
     done
     u=$(git diff --name-only --diff-filter=U)
     if [ -n "$u" ]; then
-        if [ -n "$(echo "$u" | grep -v '^docs/')" ]; then
+        # the docs and the lists of known differences: keep both sides
+        if [ -n "$(echo "$u" | grep -vE '^docs/|^progress/[a-z]+-known\.txt$')" ]; then
             echo "STOP: $name: conflicts outside docs/: $(echo $u)"; git merge --abort; exit 1
         fi
         for f in $u; do union "$f"; git add "$f"; done
-        echo "docs conflicts kept both sides: $(echo $u)"
+        echo "conflicts kept both sides: $(echo $u)"
     fi
     if ! make link >> "$log" 2>&1; then
         echo "STOP: $name: the link failed ($log)"; git merge --abort; exit 1
