@@ -18,6 +18,10 @@ int ib_WildMatch(const char *s, const char *pattern);          /* 0x1001ada0 */
  * the index 255 is the first word after the table. */
 IBCOOKIEHOST *g_Cookies[255];           /* 0x10048058 */
 
+/* the HTTP client of the browser (http.cpp): CIbHttp::Init and
+ * CIbHttp::Shutdown run when the DLL loads and unloads */
+CIbHttp g_Http;                         /* 0x10048468 */
+
 /* the arguments of an IBCMD request with no '?' */
 static char s_noArgs[4];                /* 0x10048608 */
 static char s_noArgs2[4];               /* 0x1004860c */

@@ -585,3 +585,36 @@ unsigned __stdcall ibcache_FetchProc(void *p)
     delete f;
     return 0;
 }
+
+/* 0x100157b0: start an asynchronous request through the cache; done() gets
+ * the answer */
+long ibfetch_Get(const char *base, const char *url,
+                 void (*done)(long, const char *, void *, char *, unsigned), void *ctx)
+{
+    IBTHREAD t;
+
+    IBFETCH *f = new IBFETCH;
+    if (!f)
+        return E_OUTOFMEMORY;
+    f->done = done;
+    f->ctx = ctx;
+    if (!url)
+        f->url = 0;
+    else
+    {
+        f->url = new char[strlen(url) + 1];
+        strcpy(f->url, url);
+    }
+    if (!base)
+        f->base = 0;
+    else
+    {
+        f->base = new char[strlen(base) + 1];
+        strcpy(f->base, base);
+    }
+    t.thread = (HANDLE)_beginthreadex(0, 0, ibcache_FetchProc, f, 0, &t.id);
+    if (!t.thread)
+        return E_FAIL;
+    g_Threads.Add(0, &t);
+    return 0;
+}

@@ -1455,6 +1455,8 @@ public:
     long Post(CIbSocket *s, const char *post, unsigned postlen, IBRESPONSE *r,
               IBURL *u, const char *url);                       /* 0x1000f170 */
     IBNode<IBCONN> *Connect(IBURL *u);                          /* 0x1000f6b0 */
+    CIbHttp() { Init(); }
+    ~CIbHttp() { Shutdown(); }
     CIbHttp *Init();                                            /* 0x1000f8d0 */
     void Shutdown();                                            /* 0x1000f920 */
     long Get(const char *url, long mtime, IBRESPONSE *r);       /* 0x1000f950 */

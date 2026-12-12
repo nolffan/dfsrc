@@ -174,8 +174,10 @@ registry.
 
 ## 10. Status
 
-The decompilation of IBrowse.dll is not complete. The functions that are
-written are in these files:
+Every function of IBrowse.dll is written, and the DLL links without
+unresolved symbols, with the retail options (`/OPT:REF /OPT:ICF`). 499
+of the 632 functions are byte-identical. The functions are in these
+files:
 
 | File | Contents |
 |------|----------|
@@ -187,7 +189,7 @@ written are in these files:
 | `ibwake.cpp` | The sleep state and the callbacks. |
 | `ibutil.cpp` | Small helpers: UTF-8, the HTTP date, the string compares. |
 | `ibcfg.cpp` | `.\ibrowse.cfg`. |
-| `url.cpp` | The URL parser. |
+| `url.cpp` | The URL parser, the Unicode blocks of `[FONTMAP]` (`g_Blocks`). |
 | `ibdll.cpp` | The list of the page plug-ins (`ibdll_MsgHandler`). |
 | `control.cpp` | The form controls and the scroll bars. |
 | `fonts.cpp` | The font manager. |

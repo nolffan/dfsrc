@@ -19,7 +19,7 @@ library's.
 | `dfbhdmed.exe` | cl 12.00.**8966** C++ ×20, C ×52; C 8168 ×2 | link 6.00 (no row) | `msvc-6.00-8966` | Provisional |
 | `CMPRSSH1.DLL` | cl 12.00.**8168** C ×24, C++ ×1 | link 6.00.8168 | `msvc-6.00-8168` | **Proven**: 7 / 7 functions |
 | `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | **Proven**: 4 / 5 functions |
-| `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077` | Provisional |
+| `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8966` for libpng and zlib | **Proven** for cl 13.10: 499 / 632 functions (`src/IBrowse/`) |
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8; C 8799 ×13 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8799` for the xn library | **Proven** for both compilers (identical functions of each) |
 | `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2; C 8168 ×3; one object without a row | link 7.00 | `msvc-7.00-9466`; `msvc-6.00-8168` for three C files, `msvc-5.00-7303` for `novaftp.c` | **Proven** for the three compilers (identical functions of each) |
 | `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | `msvc-7.00-9466` (`/O2 /Ob1`, `libc.lib`) | **Proven**: see the scoreboard |
@@ -108,7 +108,11 @@ The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
 * `IBrowse.dll` (17 December 2003) and `IBGL.dll` (15 January 2004):
   Visual C++ .NET 2003 (`msvc-7.10-3077`) with its static CRT. Each also
   has VC6 C objects (8966 ×19 in `IBrowse.dll`, 8799 ×13 in `IBGL.dll`):
-  probably static libraries. In `IBGL.dll` they are NovaLogic's "xn"
+  probably static libraries. In `IBrowse.dll` they are libpng 1.2.1 and
+  zlib 1.1.3 (`src/IBrowse/libpng/`, `src/IBrowse/zlib/`, `/O1`). Every
+  function of `IBrowse.dll` is written: the C++ files compile identical
+  with `/O2 /GX`, and the link is the retail one (`/OPT:REF /OPT:ICF`,
+  docs/IBROWSE.md). In `IBGL.dll` they are NovaLogic's "xn"
   network library (`src/IBGL/xn/`, a static library of its own);
   `msvc-6.00-8799` compiles most of its functions identical
   (docs/IBGL.md).

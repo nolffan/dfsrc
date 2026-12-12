@@ -411,6 +411,7 @@ IBrowse.dll	sub_10014ce0
 IBrowse.dll	sub_10014d10
 IBrowse.dll	sub_10014d90
 IBrowse.dll	sub_10014e30
+IBrowse.dll	sub_100157b0
 IBrowse.dll	sub_100158a0
 IBrowse.dll	sub_100158e0
 IBrowse.dll	sub_10015920
