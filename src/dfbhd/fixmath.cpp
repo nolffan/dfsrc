@@ -1425,6 +1425,7 @@ void QuatSlerp(float *from, float *to, float t, float *res)
 // never). Parameters as float pointers, as references, as flat arrays
 // and as float[3][3] gave no better result. The source is probably of
 // another form (a macro or loops that VC6 unrolls).
+// The nearcheck FIELD findings are this order of the terms only.
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 {
     out->m[0][0] = b->m[1][0] * a->m[0][1] + b->m[2][0] * a->m[0][2] + a->m[0][0] * b->m[0][0];
