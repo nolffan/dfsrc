@@ -69,10 +69,11 @@ int cfg_IsNumber(char *s)
     return dot ? 2 : 1;
 }
 
-/* near: scheduling (the pushes of esi and edi). Tried: while and for
- * loops, the order of the first two stores, an early return, cl 8799 and
- * other /G flags, an initialiser for p (wave 3). The trim starts at the
- * end 0 of the name, as cfg_TrimRight (wave 3: this was `- 1`). */
+/* The loop is `for (more = A && B; more; more = A && B)` with a flag: then
+ * VC6 pushes esi and edi at the entry, as retail does. `if (A && B) do { }
+ * while (A && B);` gives the same code, but pushes them after the first
+ * tests (as text.c txt_Keys). The trim starts at the end 0 of the name, as
+ * cfg_TrimRight. */
 /* 0x565320: adds the size of the key names of a label to keyStrSize. */
 void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
 {
@@ -82,9 +83,12 @@ void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
     char value[256];
     char *p;
 
+    int more;
+
     f->line = l->line;
     f->cur = l->text;
-    if (f->line < f->lines && !sscanf(f->cur, "[%s", label)) do {
+    for (more = f->line < f->lines && !sscanf(f->cur, "[%s", label); more;
+         more = ++f->line < f->lines && !sscanf(f->cur, "[%s", label)) {
         if (sscanf(f->cur, "%[^;\n\r=]=%[^\n\r;]", key, value) == 2) {
             p = key;
             while (*p == ' ' && *p)
@@ -101,10 +105,10 @@ void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
             f->keyStrSize += strlen(name) + 1;
         }
         f->cur += strlen(f->cur) + 1;
-    } while (++f->line < f->lines && !sscanf(f->cur, "[%s", label));
+    }
 }
 
-/* near: scheduling (the pushes of esi and edi). */
+/* The loop has the form of cfg_CountKeys. */
 /* 0x565470: fills the keys of a label. */
 void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l)
 {
@@ -114,11 +118,13 @@ void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l)
     char value[256];
     char *p;
     CFGKEY *k;
+    int more;
 
     k = l->keys;
     f->line = l->line;
     f->cur = l->text;
-    if (f->line < f->lines && !sscanf(f->cur, "[%s", label)) do {
+    for (more = f->line < f->lines && !sscanf(f->cur, "[%s", label); more;
+         more = ++f->line < f->lines && !sscanf(f->cur, "[%s", label)) {
         if (sscanf(f->cur, "%[^;\n\r=]=%[^\n\r;]", key, value) == 2) {
             k->line = f->line;
             k->text = f->cur;
@@ -140,7 +146,7 @@ void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l)
             k++;
         }
         f->cur += strlen(f->cur) + 1;
-    } while (++f->line < f->lines && !sscanf(f->cur, "[%s", label));
+    }
 }
 
 /* 0x565600: the order of two labels by their names (qsort). */
