@@ -113,6 +113,10 @@ SOURCE=.\oedctrl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oedfuncs.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oedmain.cpp
 # End Source File
 # Begin Source File

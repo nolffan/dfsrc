@@ -1279,3 +1279,17 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `IniLine` (0x433b80) does not examine the index of a `PREVFILE` line of
   `oed.ini`. An index that is not 0..3 writes outside the list of the
   recent files.
+
+### The presets of the functions (`oedfuncs.cpp`)
+
+* `CFuncPreset::Write` (0x437030) writes the `firstused` time as the low
+  part, then the high part. `CFuncPreset::Parse` (0x436d40) reads the
+  first number into the high part and the second number into the low
+  part. Thus each load and save of `funcs.pre` swaps the two parts.
+* `DeletePreset` (0x4373f0) moves the presets after the removed one down
+  by one, but it copies one entry too many. It reads the entry after the
+  last preset. When the list is full (1024 presets), this entry is
+  outside the list.
+* `EditFuncPresetDlgProc` (0x437440), the OK button: `GetDlgItemText`
+  reads up to 64 characters of the control register into a buffer of 32
+  characters. A long name writes past the end of the preset.
