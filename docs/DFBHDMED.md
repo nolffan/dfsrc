@@ -109,7 +109,10 @@ The facts of the build that the wave found:
   `/Oy-`. Some files also need `/Ob2` subtracted (retail does not inline
   a function of the same file), others need `/Ob2` (retail inlines a
   function that other files also call). This is a fact of each file:
-  the agents tested it on the functions of the file.
+  the agents tested it on the functions of the file. The static
+  initializers also show it: with `/Ob2`, the compiler puts the
+  constructor call and the `atexit` call into one `$E` function, as in
+  retail (`wind.cpp`, 0x4519d0; `vshader.cpp`, 0x422620 to 0x422650).
 * `pathpart.c` also subtracts `/G6`.
 * Some files of the editor are one original file that two ranges wrote
   in two parts: `view3d.c` and `view3dwnd.c` (the 3D view, joined

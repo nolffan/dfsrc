@@ -57,8 +57,7 @@ void PhysiqueWeights::Read(INode* node, Modifier* mod, TimeValue t)
 									bone->GetName();
 									pv->m_bones.PushBack(bone);
 									pv->m_weights.PushBack(weight);
-									pv->m_bones.Flush();
-									pv->m_weights.Flush();
+									pv->Flush();
 								}
 							}
 						}
@@ -72,8 +71,7 @@ void PhysiqueWeights::Read(INode* node, Modifier* mod, TimeValue t)
 							bone->GetName();
 							pv->m_bones.PushBack(bone);
 							pv->m_weights.PushBack(1.0f);
-							pv->m_bones.Flush();
-							pv->m_weights.Flush();
+							pv->Flush();
 						}
 					}
 					context->ReleaseVertexInterface(vtx);

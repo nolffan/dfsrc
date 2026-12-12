@@ -10008,6 +10008,8 @@ dfbhdmed.exe	sub_451340
 dfbhdmed.exe	sub_451970
 dfbhdmed.exe	sub_481d50
 dfbhdmed.exe	sub_481d70
+dfbhdmed.exe	sub_481d80
+dfbhdmed.exe	sub_481da0
 dfbhdmed.exe	sub_4822c0
 dfbhdmed.exe	sub_482300
 dfbhdmed.exe	sub_482550
@@ -10333,6 +10335,7 @@ nlascexp.dle	sub_1000d770
 nlascexp.dle	sub_1000d7a0
 nlascexp.dle	sub_1000d7f0
 nlascexp.dle	sub_1000d830
+nlascexp.dle	sub_1000da50
 nlascexp.dle	sub_1000dc10
 nlascexp.dle	sub_1000dc70
 nlascexp.dle	sub_1000dcc0

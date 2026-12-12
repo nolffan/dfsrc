@@ -168,6 +168,13 @@ public:
 	TList<float>	m_weights;	// 0x4c
 
 	PhysVertex() : m_weights(0.0f) {}
+	// dfsrc: Read calls this. With the two Flush calls one level down,
+	// VC6 calls TList<INode*>::Flush (0x1000da50) out of line, as retail
+	// does; written in Read, it puts each one inline.
+	void Flush() {
+		m_bones.Flush();
+		m_weights.Flush();
+	}
 	// dfsrc: retail's destructor (0x1000e050) first empties the two lists:
 	//	while (m_bones.Count()) { m_bones.PopFront(); m_weights.PopFront(); }
 	// With that body our build also emits ~TList<float> out of line (for the
