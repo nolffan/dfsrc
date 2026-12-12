@@ -6,6 +6,9 @@
 
 #include <string.h>
 #include "nlib.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 MOUSESTATE g_Mouse;
 
@@ -187,6 +190,21 @@ void mouse_Read(void)
     SetCursorPos(p.x + 320, p.y + 240);
     g_Mouse.dx = g_Mouse.x - 320;
     g_Mouse.dy = g_Mouse.y - 240;
+#ifdef DFSRC_MODERN
+    {
+        int dx, dy;
+
+        /* raw input (rawmouse.c): the counts of the mouse */
+        if (rawmouse_Read(&dx, &dy)) {
+            g_MouseSum[0] += g_Mouse.dx;
+            g_MouseSum[1] += g_Mouse.dy;
+            g_MouseSum[2] += dx;
+            g_MouseSum[3] += dy;
+            g_Mouse.dx = dx;
+            g_Mouse.dy = dy;
+        }
+    }
+#endif
     g_Mouse.x = 320;
     g_Mouse.y = 240;
 }

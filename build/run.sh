@@ -80,6 +80,16 @@ fi
 export WINEPREFIX="${RUN_PREFIX:-$REPO/out/wineprefix-run}"
 export WINEDEBUG=${RUN_WINEDEBUG:-+seh}      # (the image sets WINEDEBUG=-all)
 export WINEDLLOVERRIDES="mscoree,mshtml="
+# the modern build: its statistics of the frames (timing.c) in
+# $run/timing.log, the state of the world each 10 s (gameloop.cpp) in
+# $run/state.log, and the test pad (xinput.c) when the steps have "pad"
+export DFSRC_TIMING_LOG="$REPO/$run/timing.log"
+export DFSRC_STATE_LOG="$REPO/$run/state.log"
+rm -f "$run/timing.log" "$run/state.log" "$game/padtest.txt"
+if [ -n "${RUN_STEPS:-}" ] && grep -q '^pad ' "$RUN_STEPS"; then
+  echo "0 0 0 0 0 0 0" > "$game/padtest.txt"
+  export DFSRC_PADTEST=padtest.txt
+fi
 [ -d "$WINEPREFIX" ] || wineboot -i >/dev/null 2>&1
 
 # RUN_SCREEN=<w>x<h>: the size of the virtual display (default 1024x768;
@@ -105,6 +115,8 @@ if [ -n "${RUN_STEPS:-}" ]; then
   #   down / up          (the left mouse button held / released: fire)
   #   move <dx> <dy>     (the mouse moved by dx, dy: turn and aim)
   #   shot <name>        (out/run/shot-<name>.png)
+  #   pad <buttons> <lx> <ly> <rx> <ry> <lt> <rt>  (the test pad of the modern
+  #                      build, xinput.c: buttons as XInput wButtons)
   #   patch <pat> <rep>  (change bytes of the running game: build/cmp/memhack.py)
   #   getpos <file>, setpos <file> <metres>  (the place of the player: memhack.py)
   #   chan <hex address> (steps.log: the sounds of the mixer channels: memhack.py)
@@ -126,6 +138,7 @@ if [ -n "${RUN_STEPS:-}" ]; then
     up)    xdotool mouseup 1 ;;
     move)  xdotool mousemove_relative -- "$a" "$b" ;;
     shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
+    pad)   echo "$a $b" > "$game/padtest.tmp" && mv "$game/padtest.tmp" "$game/padtest.txt" ;;
     patch|getpos|setpos|chan)
            pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
                    grep -q 'dfbhd.exe' /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
