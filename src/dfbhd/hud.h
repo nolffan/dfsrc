@@ -80,15 +80,6 @@ struct HUDICON {
     char unknown1b0[0x1e3 - 0x1b0];
     char name[0x20];                            // +0x1e3, the key of its name in WepDes
 };
-#ifndef DFSRC_MODERN  /* hudblock.h */
-extern HUDICON *g_HudIcon;                                   // 0xbf01b4 (hudmisc.cpp)
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-extern int g_HudRounds;                                      // 0xbf008c (hudmisc.cpp), -1: none
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-extern int g_HudClips;                                       // 0xbf0090 (hudmisc.cpp), -1: none
-#endif
 
 // A player of the network game (client.h's PLAYER: the fields that the HUD
 // reads).

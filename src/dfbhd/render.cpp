@@ -126,7 +126,7 @@ extern int g_NumObjects2;                                    // 0x683f14
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128 (dialog.h)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
-extern int g_Unknown9f20b8;                                  // 0x9f20b8, a detail setting
+#include "blk_detail.h"
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
@@ -150,7 +150,6 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 #define MODELNUMPARTS(m) (*(int *)((char *)(m) + 0xd0))
 #define MODELPARTS(m) (*(char **)((char *)(m) + 0xd4))
 #define OBJBYTE(o, off) (*((char *)(o) + (off)))
-extern int g_Detail;                                         // 0x9f20c0
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8
 
 D3DXMATRIX g_ReflectMatrix;                                  // 0xd96918
@@ -1187,7 +1186,6 @@ void FindVehicleParts(void)
 }
 
 RENTRY g_RenderList[4000];                                   // 0xdac750
-extern int g_ShadowDetail;                                   // 0x9f20c4
 extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
 
 // 0x523810 (near: retail reads the number of the parts of the type
@@ -2491,7 +2489,6 @@ extern int g_LodMax;                                         // 0xe91e44
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
 
-extern int g_9f20d4;                                         // 0x9f20d4
 
 // 0x5261a0: the wash of the rotors of the items of the render (strength d
 // at least 0x2000) near the camera: dust, water, snow or grass where

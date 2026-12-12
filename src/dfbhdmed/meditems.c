@@ -129,36 +129,36 @@ typedef struct MEDOBJGROUP {
 /* ------------------------------------------------------------------ */
 /* The functions and globals of other ranges */
 
-int med_419820(MEDMISSION *m, int item);            /* 0x419820: the item is shown */
-void med_418ef0(MEDMISSION *m, int item, int on);   /* 0x418ef0: select an item */
-void med_4198d0(void);                              /* 0x4198d0: draw the map again */
-MEDAPP *med_425ae0(void);                           /* 0x425ae0 (e07): the application data */
+int IsItemVisible(MEDMISSION *m, int item);            /* 0x419820: the item is shown */
+void DrawItem(MEDMISSION *m, int item, int on);   /* 0x418ef0: select an item */
+void BlitMap(void);                              /* 0x4198d0: draw the map again */
+MEDAPP *GetMed(void);                           /* 0x425ae0 (e07): the application data */
 int med_430880(MEDAPP *app);                        /* 0x430880 */
-int med_4255f0(int a, int b, int x, int y, int c, int d); /* 0x4255f0 */
-int med_42f2f0(MEDAPP *app, int type, int x, int y, int z); /* 0x42f2f0 */
-void med_417100(MEDMISSION *m);                     /* 0x417100 */
-int med_423a20(char *name);                         /* 0x423a20: find an object group */
-int med_43ce10(MEDMISSION *m, int def, int x, int y, int z); /* 0x43ce10: add an item */
-void med_42b0c0(void);
-void med_424750(HWND hDlg);                         /* 0x424750 */
+int AddMapTile(int a, int b, int x, int y, int c, int d); /* 0x4255f0 */
+int med_AddItem(MEDAPP *app, int type, int x, int y, int z); /* 0x42f2f0 */
+void DrawMap(MEDMISSION *m);                     /* 0x417100 */
+int FindObjDefName(char *name);                         /* 0x423a20: find an object group */
+int MedAddItem(MEDMISSION *m, int def, int x, int y, int z); /* 0x43ce10: add an item */
+void med_LoadModels(void);
+void ShowRateControls(HWND hDlg);                         /* 0x424750 */
 void med_4309d0(MEDBITMAP *b, HDC hdc, int x, int y, int w, int h); /* 0x4309d0: draw a bitmap */
-void med_4257a0(HDC hdc, int a, int n, int x, int y); /* 0x4257a0 (e07) */
-void med_42c120(char *p, HDC hdc, int x, int y);    /* 0x42c120 */
-void med_420bc0(MEDBITMAP *b);                      /* 0x420bc0: clear a bitmap */
-int med_420800(MEDBITMAP *b, char *name);           /* 0x420800: load a bitmap (0 = done) */                              /* 0x42b0c0 */
-int *med_443b70(char *model, char *name);           /* 0x443b70: find a point of a model */
+void DrawTileImage(HDC hdc, int a, int n, int x, int y); /* 0x4257a0 (e07) */
+void med_LoadButtonImage(char *p, HDC hdc, int x, int y);    /* 0x42c120 */
+void InitImage(MEDBITMAP *b);                      /* 0x420bc0: clear a bitmap */
+int LoadPicture(MEDBITMAP *b, char *name);           /* 0x420800: load a bitmap (0 = done) */                              /* 0x42b0c0 */
+int *FindUserPoint(char *model, char *name);           /* 0x443b70: find a point of a model */
 BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
-void med_43d280(MEDMISSION *m, int item);           /* 0x43d280 */
-void med_43d2e0(MEDMISSION *m, int item);           /* 0x43d2e0 */
-int med_43d350(MEDMISSION *m, int item);            /* 0x43d350: the item is selected */
-void med_446570(float *a, float *b, float *out);    /* 0x446570: out = a + b */
-char *med_444c60(char *section, char *key);         /* 0x444c60: a text of the text file */
+void MedSelectItem(MEDMISSION *m, int item);           /* 0x43d280 */
+void MedDeselectItem(MEDMISSION *m, int item);           /* 0x43d2e0 */
+int MedToggleSelect(MEDMISSION *m, int item);            /* 0x43d350: the item is selected */
+void Vec3Add(float *a, float *b, float *out);    /* 0x446570: out = a + b */
+char *textbin_Find(char *section, char *key);         /* 0x444c60: a text of the text file */
 
-extern float g_8c09c04[3];      /* 0x8c09c04: the map origin */
-extern float g_8c09c10;         /* 0x8c09c10: the map scale */
-extern int g_8c09c24;           /* 0x8c09c24: the map x offset (pixels) */
-extern int g_8c09c28;           /* 0x8c09c28: the map y offset (pixels) */
-extern float g_8c09c2c;         /* 0x8c09c2c: the map zoom */
+extern float g_ViewPos[3];      /* 0x8c09c04: the map origin */
+extern float g_ViewZoom;         /* 0x8c09c10: the map scale */
+extern int g_CenterX;           /* 0x8c09c24: the map x offset (pixels) */
+extern int g_CenterY;           /* 0x8c09c28: the map y offset (pixels) */
+extern float g_ViewScale;         /* 0x8c09c2c: the map zoom */
 extern int g_8498310;           /* 0x8498310: the centre x */
 extern int g_8498314;           /* 0x8498314: the centre y */
 extern int g_8498334;           /* 0x8498334: snap to the grid */
@@ -168,7 +168,7 @@ extern int g_849833c;           /* 0x849833c: the current mission */
 extern MEDOBJGROUP *g_8c082b0;  /* 0x8c082b0: the object groups */
 extern MEDOBJDEF *g_8c082c0;    /* 0x8c082c0: the object definitions */
 extern int g_8c082c4;           /* 0x8c082c4: the number of object definitions */
-extern int g_8c096e4;           /* 0x8c096e4: show all the objects (/SHOWALL) */
+extern int g_cmdShowAll;           /* 0x8c096e4: show all the objects (/SHOWALL) */
 
 /* A file of the list of 0x444060 */
 typedef struct MEDFILE {
@@ -189,16 +189,16 @@ typedef struct MEDCLASSNAME {
 } MEDCLASSNAME;
 
 extern MEDMISSION g_38a25a0[];          /* 0x38a25a0: the missions */
-void med_424690(HWND hDlg);                         /* 0x424690: hide the team controls */
-MEDFILELIST *med_444060(char *pattern);             /* 0x444060: find the files */
-char **med_48f290(void *texts, char *section, char *key); /* 0x48f290: find a text */
-void med_43eae0(HWND hCombo, int data);             /* 0x43eae0: select the entry with this data */
-void med_43ed70(MEDMISSION *m);                     /* 0x43ed70 */
-void med_43b690(MEDMISSION *m);                     /* 0x43b690: load the terrain */
-void med_43ede0(MEDMISSION *m);                     /* 0x43ede0 */
-void med_43eeb0(MEDMISSION *m);                     /* 0x43eeb0: load the environment name */
-void med_42fd90(MEDAPP *app, char *terrain);        /* 0x42fd90: load the terrain */
-void med_4301b0(MEDAPP *app, char *tiles);          /* 0x4301b0: load the tiles */
+void HideTeamControls(HWND hDlg);                         /* 0x424690: hide the team controls */
+MEDFILELIST *FindFiles(char *pattern);             /* 0x444060: find the files */
+char **text_Find(void *texts, char *section, char *key); /* 0x48f290: find a text */
+void SelectComboData(HWND hCombo, int data);             /* 0x43eae0: select the entry with this data */
+void ItemsToAbsolute(MEDMISSION *m);                     /* 0x43ed70 */
+void MedLoadTerrain(MEDMISSION *m);                     /* 0x43b690: load the terrain */
+void ItemsToRelative(MEDMISSION *m);                     /* 0x43ede0 */
+void LoadEnvName(MEDMISSION *m);                     /* 0x43eeb0: load the environment name */
+void med_LoadTrn(MEDAPP *app, char *terrain);        /* 0x42fd90: load the terrain */
+void med_ReloadTiles(MEDAPP *app, char *tiles);          /* 0x4301b0: load the tiles */
 
 /* ------------------------------------------------------------------ */
 /* The globals of this file */
@@ -215,6 +215,15 @@ int g_4a7150 = 1;               /* 0x4a7150: put items in an area */
 int g_4a7154 = 0;               /* 0x4a7154: the number of items in the area */
 int g_4a7158 = 1;               /* 0x4a7158: the area is an ellipse */
 int g_4a715c = 1;               /* 0x4a715c: a random facing (area) */
+
+/* The filters of the search of the items (dialogs.c, dialog SELECTSSN) */
+int g_4a7160 = 9;               /* 0x4a7160: the class filter, 0 for all */
+int g_4a7164 = 0;               /* 0x4a7164: only the items that 0x43f560 marks */
+int g_4a7168 = 1;               /* 0x4a7168: 1 for the SSN first */
+int g_4a716c = 0;               /* 0x4a716c: the first field filter, -1 for none */
+int g_4a7170 = 0;               /* 0x4a7170: the value of the first field filter */
+int g_4a7174 = 0;               /* 0x4a7174: the second field filter, -1 for none */
+int g_4a7178 = 0;               /* 0x4a7178: the value of the second field filter */
 
 /* 0x4a7180: the player classes */
 MEDCLASSNAME g_4a7180[] = {
@@ -243,11 +252,11 @@ static __inline int InRect(int x, int y, int x0, int y0, int x1, int y1)
 static __inline void SelectItem(MEDMISSION *m, int i, int select)
 {
     if (select) {
-        med_43d280(m, i);
-        med_418ef0(m, i, 1);
+        MedSelectItem(m, i);
+        DrawItem(m, i, 1);
     } else {
-        med_43d2e0(m, i);
-        med_418ef0(m, i, 0);
+        MedDeselectItem(m, i);
+        DrawItem(m, i, 0);
     }
 }
 
@@ -259,12 +268,12 @@ void SelectItemsInRect(MEDMISSION *m, int x0, int y0, int x1, int y1, int select
 
     for (i = 0; i < m->numItems; i++) {
         it = &m->items[i];
-        if (med_419820(m, i)) {
+        if (IsItemVisible(m, i)) {
             int sx, sy;
 
-            sx = (int)((int)(((it->x >> 8) - g_8c09c04[0]) * g_8c09c10) * g_8c09c2c + g_8c09c24);
-            sy = (int)(g_8c09c28 - (int)(((it->y >> 8) - g_8c09c04[1]) * g_8c09c10) * g_8c09c2c);
-            if (med_430880(med_425ae0())) {
+            sx = (int)((int)(((it->x >> 8) - g_ViewPos[0]) * g_ViewZoom) * g_ViewScale + g_CenterX);
+            sy = (int)(g_CenterY - (int)(((it->y >> 8) - g_ViewPos[1]) * g_ViewZoom) * g_ViewScale);
+            if (med_430880(GetMed())) {
                 if (it->type == 0x65 && it->unknown0 >= 3 && InRect(sx, sy, x0, y0, x1, y1))
                     SelectItem(m, i, select);
             } else {
@@ -273,7 +282,7 @@ void SelectItemsInRect(MEDMISSION *m, int x0, int y0, int x1, int y1, int select
             }
         }
     }
-    med_4198d0();
+    BlitMap();
 }
 
 /* 0x401250 */
@@ -283,12 +292,12 @@ void ToggleItemAt(MEDMISSION *m, int x, int y)
 
     i = FindItemAt(m, x, y);
     if (i >= 0) {
-        if (med_43d350(m, i) == 1) {
-            med_418ef0(m, i, 1);
-            med_4198d0();
+        if (MedToggleSelect(m, i) == 1) {
+            DrawItem(m, i, 1);
+            BlitMap();
         } else {
-            med_418ef0(m, i, 0);
-            med_4198d0();
+            DrawItem(m, i, 0);
+            BlitMap();
         }
     }
 }
@@ -305,14 +314,14 @@ int FindItemAt(MEDMISSION *m, int x, int y)
     found = -1;
     for (i = 0; i < m->numItems; i++) {
         it = &m->items[i];
-        if (med_419820(m, i)) {
+        if (IsItemVisible(m, i)) {
             __int64 dx, dy;
             __int64 d;
 
-            dx = (int)(((it->x >> 8) - g_8c09c04[0]) * g_8c09c10 * g_8c09c2c + g_8c09c24) - x;
-            dy = (int)(g_8c09c28 - ((it->y >> 8) - g_8c09c04[1]) * g_8c09c10 * g_8c09c2c) - y;
+            dx = (int)(((it->x >> 8) - g_ViewPos[0]) * g_ViewScale * g_ViewZoom + g_CenterX) - x;
+            dy = (int)(g_CenterY - ((it->y >> 8) - g_ViewPos[1]) * g_ViewScale * g_ViewZoom) - y;
             d = dx * dx + dy * dy;
-            if (med_430880(med_425ae0())) {
+            if (med_430880(GetMed())) {
                 if (it->type == 0x65 && it->unknown0 >= 3 && d < best) {
                     best = d;
                     found = i;
@@ -376,7 +385,7 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
         x <<= 8;
         y <<= 8;
     }
-    DialogBoxParamA(med_425ae0()->hInst, MAKEINTRESOURCE(0x1791), med_425ae0()->hWnd, ItemDlgProc, 0);
+    DialogBoxParamA(GetMed()->hInst, MAKEINTRESOURCE(0x1791), GetMed()->hWnd, ItemDlgProc, 0);
     if (g_4a714c)
         return;
     if (g_4a7150) {
@@ -423,15 +432,15 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
                 if (g_4a713c >= 3) {
                     x &= 0xffff0000;
                     y &= 0xffff0000;
-                    r = med_4255f0(med_425ae0()->unknown76cb78[g_849833c],
-                        med_425ae0()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
+                    r = AddMapTile(GetMed()->unknown76cb78[g_849833c],
+                        GetMed()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
                     if (r < 0)
                         return;
                 }
-                n = med_42f2f0(med_425ae0(), g_4a713c, x, y, z);
+                n = med_AddItem(GetMed(), g_4a713c, x, y, z);
                 if (r >= 0)
                     m->items[n].unknown108 = r;
-                med_417100(m);
+                DrawMap(m);
                 continue;
             }
             if (g_8c082b0[g_4a7138].count) {
@@ -442,15 +451,15 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
                         p[1] = 0;
                 }
                 sprintf(buf, "%s%02i", buf, rand() % g_8c082b0[g_4a7138].count + 1);
-                g_4a7138 = med_423a20(buf);
+                g_4a7138 = FindObjDefName(buf);
             }
-            n = med_43ce10(m, g_8c082c0[g_4a7138].unknown20, x, y, z);
+            n = MedAddItem(m, g_8c082c0[g_4a7138].unknown20, x, y, z);
             if (n >= 0) {
-                med_42b0c0();
+                med_LoadModels();
                 if (g_4a715c)
                     m->items[n].facing = rand() % 360;
                 if (g_8c082c0[m->items[n].def].unknown9c) {
-                    v = med_443b70(g_8c082c0[m->items[n].def].unknown9c, "Ground");
+                    v = FindUserPoint(g_8c082c0[m->items[n].def].unknown9c, "Ground");
                     if (v) {
                         m->items[n].x -= v[0];
                         m->items[n].y -= v[1];
@@ -459,24 +468,24 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
                 }
             }
         }
-        med_417100(m);
+        DrawMap(m);
         return;
     }
     if (g_4a7134 == 0x65) {
         if (g_4a713c >= 3) {
             x &= 0xffff0000;
             y &= 0xffff0000;
-            r = med_4255f0(med_425ae0()->unknown76cb78[g_849833c],
-                med_425ae0()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
+            r = AddMapTile(GetMed()->unknown76cb78[g_849833c],
+                GetMed()->aiTypes[g_849833c][g_4a713c].unknown20, x, y, 0, 0);
             if (r < 0)
                 return;
         }
-        n = med_42f2f0(med_425ae0(), g_4a713c, x, y, z);
+        n = med_AddItem(GetMed(), g_4a713c, x, y, z);
         if (r >= 0)
             m->items[n].unknown108 = r;
         if (g_4a7140)
             m->items[n].facing = rand() % 360;
-        med_417100(m);
+        DrawMap(m);
         return;
     }
     if (g_8c082b0[g_4a7138].count) {
@@ -487,23 +496,23 @@ void PlaceItems(MEDMISSION *m, int sx, int sy, int area, int sx2, int sy2)
                 p[1] = 0;
         }
         sprintf(buf, "%s%02i", buf, rand() % g_8c082b0[g_4a7138].count + 1);
-        g_4a7138 = med_423a20(buf);
+        g_4a7138 = FindObjDefName(buf);
     }
-    n = med_43ce10(m, g_8c082c0[g_4a7138].unknown20, x, y, z);
+    n = MedAddItem(m, g_8c082c0[g_4a7138].unknown20, x, y, z);
     if (n < 0)
         return;
-    med_42b0c0();
+    med_LoadModels();
     if (g_4a7140)
         m->items[n].facing = rand() % 360;
     if (g_8c082c0[m->items[n].def].unknown9c) {
-        v = med_443b70(g_8c082c0[m->items[n].def].unknown9c, "Ground");
+        v = FindUserPoint(g_8c082c0[m->items[n].def].unknown9c, "Ground");
         if (v) {
             m->items[n].x -= v[0];
             m->items[n].y -= v[1];
             m->items[n].z -= v[2];
         }
     }
-    med_417100(m);
+    DrawMap(m);
 }
 
 /* 0x401c70 */
@@ -527,11 +536,11 @@ int ScreenToWorld(int sx, int sy, int *x, int *y, int *z)
     float in[3];
     float out[3];
 
-    sx -= g_8c09c24;
-    in[0] = (float)(int)(sx / g_8c09c2c) / g_8c09c10;
-    in[1] = (float)(int)((g_8c09c28 - sy) / g_8c09c2c) / g_8c09c10;
+    sx -= g_CenterX;
+    in[0] = (float)(int)(sx / g_ViewScale) / g_ViewZoom;
+    in[1] = (float)(int)((g_CenterY - sy) / g_ViewScale) / g_ViewZoom;
     in[2] = 0;
-    med_446570(in, g_8c09c04, out);
+    Vec3Add(in, g_ViewPos, out);
     *x = (int)(out[0] * 256.0f);
     *y = (int)(out[1] * 256.0f);
     *z = (int)out[2];
@@ -550,11 +559,11 @@ BOOL CALLBACK GetCenterProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
     switch (msg) {
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "GET_CENTER"));
-        SetDlgItemTextA(hDlg, IDC_XLABEL, med_444c60("Dialog Message", "X_COORD"));
-        SetDlgItemTextA(hDlg, IDC_YLABEL, med_444c60("Dialog Message", "Y_COORD"));
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "GET_CENTER"));
+        SetDlgItemTextA(hDlg, IDC_XLABEL, textbin_Find("Dialog Message", "X_COORD"));
+        SetDlgItemTextA(hDlg, IDC_YLABEL, textbin_Find("Dialog Message", "Y_COORD"));
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         sprintf(buf, "%i", g_8498310 >> 8);
         SetDlgItemTextA(hDlg, IDC_CENTERX, buf);
         sprintf(buf, "%i", g_8498314 >> 8);
@@ -585,7 +594,7 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     switch (msg) {
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "STATUS"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "STATUS"));
         SetDlgItemTextA(hDlg, IDC_STATUSTEXT, g_4bd950);
         return TRUE;
     case WM_COMMAND:
@@ -602,7 +611,7 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     return FALSE;
 }
 
-#define MI_TEXT(k)      med_444c60("Dialog Message", k)
+#define MI_TEXT(k)      textbin_Find("Dialog Message", k)
 #define MI_TBM_SETPOS       0x405
 #define MI_TBM_SETRANGE     0x406
 #define MI_TBM_SETTICFREQ   0x414
@@ -617,12 +626,12 @@ BOOL CALLBACK StatusProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 #define MI_FILLCONDS(id, fmt, section, sel) \
     n = 0; \
     sprintf(buf, fmt, n); \
-    p = med_48f290(med_425ae0()->texts[g_849833c], section, buf); \
+    p = text_Find(GetMed()->texts[g_849833c], section, buf); \
     while (p) { \
         SendDlgItemMessageA(hDlg, id, CB_ADDSTRING, 0, (LPARAM)*p); \
         n++; \
         sprintf(buf, fmt, n); \
-        p = med_48f290(med_425ae0()->texts[g_849833c], section, buf); \
+        p = text_Find(GetMed()->texts[g_849833c], section, buf); \
     } \
     SendDlgItemMessageA(hDlg, id, CB_SETCURSEL, sel, 0)
 
@@ -658,7 +667,7 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
     switch (msg) {
     case WM_INITDIALOG:
-        med_424690(hDlg);
+        HideTeamControls(hDlg);
         SetDlgItemInt(hDlg, 0x402, m->defVal[0], TRUE);
         SetDlgItemInt(hDlg, 0x403, m->defVal[1], TRUE);
         SetDlgItemInt(hDlg, 0x400, m->defVal[2], FALSE);
@@ -737,7 +746,7 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SetDlgItemTextA(hDlg, 0xef4, m->cnvFile);
         SetDlgItemTextA(hDlg, 0xef6, m->ttFile);
 
-        list = med_444060("*.trn");
+        list = FindFiles("*.trn");
         if (list) {
             for (f = list->first; f; f = f->next) {
                 f->name[strlen(f->name) - 4] = 0;
@@ -746,13 +755,13 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             i = SendDlgItemMessageA(hDlg, 0xeda, CB_FINDSTRINGEXACT, -1, (LPARAM)m->terrain);
             SendDlgItemMessageA(hDlg, 0xeda, CB_SETCURSEL, i, 0);
         }
-        list = med_444060("*.env");
+        list = FindFiles("*.env");
         if (list) {
             for (f = list->first; f; f = f->next) {
                 f->name[strlen(f->name) - 4] = 0;
                 _strupr(f->name);
                 sprintf(buf, "STR_ENV_%s", f->name);
-                p = med_48f290(med_425ae0()->medTexts, "ENV", buf);
+                p = text_Find(GetMed()->medTexts, "ENV", buf);
                 if (p)
                     SendMessageA(GetDlgItem(hDlg, 0x486), CB_ADDSTRING, 0, (LPARAM)*p);
                 else
@@ -760,7 +769,7 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             }
             _strupr(m->envName);
             sprintf(buf, "STR_ENV_%s", m->envName);
-            p = med_48f290(med_425ae0()->medTexts, "ENV", buf);
+            p = text_Find(GetMed()->medTexts, "ENV", buf);
             if (p) {
                 i = SendDlgItemMessageA(hDlg, 0x486, CB_FINDSTRINGEXACT, -1, (LPARAM)*p);
                 SendDlgItemMessageA(hDlg, 0x486, CB_SETCURSEL, i, 0);
@@ -769,7 +778,7 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                 SendDlgItemMessageA(hDlg, 0x486, CB_SETCURSEL, i, 0);
             }
         }
-        list = med_444060("trntile*.tga");
+        list = FindFiles("trntile*.tga");
         if (list) {
             for (f = list->first; f; f = f->next) {
                 f->name[strlen(f->name) - 4] = 0;
@@ -781,12 +790,12 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
 
         f = (MEDFILE *)GetDlgItem(hDlg, 0xee4);
         for (k = 0; g_4a7180[k].name; k++) {
-            n = SendMessageA((HWND)f, CB_ADDSTRING, 0, (LPARAM)med_444c60("Characters", g_4a7180[k].name));
+            n = SendMessageA((HWND)f, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Characters", g_4a7180[k].name));
             SendMessageA((HWND)f, CB_SETITEMDATA, n, g_4a7180[k].id);
         }
         if (!m->playerType)
             m->playerType = 1;
-        med_43eae0((HWND)f, m->playerType);
+        SelectComboData((HWND)f, m->playerType);
 
         MI_FILLCONDS(0x496, "STRWINCOND%0.3i", "WinConditions", m->winConds[0]);
         MI_FILLCONDS(0x497, "STRWINCOND%0.3i", "WinConditions", m->winConds[1]);
@@ -838,22 +847,22 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SetDlgItemInt(hDlg, 0x409, m->loseScores[6], FALSE);
         SetDlgItemInt(hDlg, 0x40b, m->loseScores[7], FALSE);
 
-        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "GREEN"));
-        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "BROWN"));
-        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "WHITE"));
-        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "ALPHA"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "GREEN"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "BROWN"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "WHITE"));
+        SendMessageA(GetDlgItem(hDlg, 0xedb), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "ALPHA"));
         switch (m->terrainType) {
         case 0:
-            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "GREEN"));
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Colors", "GREEN"));
             break;
         case 1:
-            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "BROWN"));
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Colors", "BROWN"));
             break;
         case 2:
-            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "WHITE"));
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Colors", "WHITE"));
             break;
         case 3:
-            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Colors", "ALPHA"));
+            i = SendMessageA(GetDlgItem(hDlg, 0xedb), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Colors", "ALPHA"));
             break;
         }
         SendDlgItemMessageA(hDlg, 0xedb, CB_SETCURSEL, i, 0);
@@ -896,18 +905,18 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         CheckDlgButton(hDlg, 0x487, (m->attrib >> 4) & 1);
         i = (m->attrib >> 3) & 1;
         CheckDlgButton(hDlg, 0x485, i);
-        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "NICE_DAY"));
-        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "RAIN"));
-        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)med_444c60("Weather", "SNOW"));
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Weather", "NICE_DAY"));
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Weather", "RAIN"));
+        SendMessageA(GetDlgItem(hDlg, 0x484), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Weather", "SNOW"));
         switch (m->weather) {
         case 0:
-            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "NICE_DAY"));
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Weather", "NICE_DAY"));
             break;
         case 1:
-            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "RAIN"));
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Weather", "RAIN"));
             break;
         case 2:
-            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)med_444c60("Weather", "SNOW"));
+            i = SendMessageA(GetDlgItem(hDlg, 0x484), CB_FINDSTRINGEXACT, -1, (LPARAM)textbin_Find("Weather", "SNOW"));
             break;
         }
         SendDlgItemMessageA(hDlg, 0x484, CB_SETCURSEL, i, 0);
@@ -925,16 +934,16 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         SendMessageA((HWND)f, MI_TBM_SETTICFREQ, 10, 0);
         SendMessageA((HWND)f, MI_TBM_SETPOS, TRUE, (int)(m->mapZoom * 100.0f));
         SetDlgItemInt(hDlg, 0x449, m->bonusExpiration, FALSE);
-        SetDlgItemTextA(hDlg, 0x512, med_444c60("Terrain", "TERRAIN_TYPE"));
-        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "DESERT"));
+        SetDlgItemTextA(hDlg, 0x512, textbin_Find("Terrain", "TERRAIN_TYPE"));
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Terrain", "DESERT"));
         SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 0);
         if (m->terrainType == 0)
             SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
-        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "JUNGLE"));
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Terrain", "JUNGLE"));
         SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 1);
         if (m->terrainType == 1)
             SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
-        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)med_444c60("Terrain", "SNOW"));
+        j = SendMessageA(GetDlgItem(hDlg, 0x511), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Terrain", "SNOW"));
         SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETITEMDATA, j, 2);
         if (m->terrainType == 2)
             SendMessageA(GetDlgItem(hDlg, 0x511), CB_SETCURSEL, j, 0);
@@ -943,7 +952,7 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case IDOK:
-            med_425ae0()->unknown758670[g_849833c] = 1;
+            GetMed()->unknown758670[g_849833c] = 1;
             m->hardWin = 0;
             m->hardWin |= IsDlgButtonChecked(hDlg, 0x414) != 0;
             m->hardWin |= (IsDlgButtonChecked(hDlg, 0x415) != 0) << 1;
@@ -978,9 +987,9 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             m->loseScores[5] = GetDlgItemInt(hDlg, 0x408, NULL, FALSE);
             m->loseScores[6] = GetDlgItemInt(hDlg, 0x409, NULL, FALSE);
             m->loseScores[7] = GetDlgItemInt(hDlg, 0x40b, NULL, FALSE);
-            hStatus = CreateDialogParamA(med_425ae0()->hInst, med_444c60("Dialog Message", "STATUSDIALOG"),
-                med_425ae0()->hWnd, StatusProc, 0);
-            sprintf(buf, med_444c60("Dialog Message", "LOADING..."), g_4bd950);
+            hStatus = CreateDialogParamA(GetMed()->hInst, textbin_Find("Dialog Message", "STATUSDIALOG"),
+                GetMed()->hWnd, StatusProc, 0);
+            sprintf(buf, textbin_Find("Dialog Message", "LOADING..."), g_4bd950);
             SetDlgItemTextA(hStatus, 0xe74, buf);
             GetDlgItemTextA(hDlg, 0xed8, m->name, 0x4e);
             GetDlgItemTextA(hDlg, 0xed9, m->designer, 0x4e);
@@ -993,21 +1002,21 @@ BOOL CALLBACK MissionInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             MI_GETNAME(0xeda);
             if (_stricmp(m->terrain, buf)) {
                 strcpy(m->terrain, buf);
-                med_43ed70(&g_38a25a0[g_849833c]);
-                med_43b690(&g_38a25a0[g_849833c]);
-                med_43ede0(&g_38a25a0[g_849833c]);
-                med_42fd90(med_425ae0(), m->terrain);
+                ItemsToAbsolute(&g_38a25a0[g_849833c]);
+                MedLoadTerrain(&g_38a25a0[g_849833c]);
+                ItemsToRelative(&g_38a25a0[g_849833c]);
+                med_LoadTrn(GetMed(), m->terrain);
             }
             MI_GETNAME(0x486);
             if (_stricmp(m->envName, buf)) {
                 strcpy(m->envName, buf);
-                med_43eeb0(&g_38a25a0[g_849833c]);
+                LoadEnvName(&g_38a25a0[g_849833c]);
             }
             MI_GETNAME(0xedc);
             if (_stricmp(m->tileFile, buf)) {
                 strcpy(m->tileFile, buf);
-                med_43b690(&g_38a25a0[g_849833c]);
-                med_4301b0(med_425ae0(), m->tileFile);
+                MedLoadTerrain(&g_38a25a0[g_849833c]);
+                med_ReloadTiles(GetMed(), m->tileFile);
             }
             n = SendMessageA(GetDlgItem(hDlg, 0xee4), CB_GETCURSEL, 0, 0);
             if (n != -1)
@@ -1153,7 +1162,7 @@ static __inline void FillItemList(HWND hDlg, int cls)
     hList = GetDlgItem(hDlg, IDC_ITEMLIST);
     SendMessageA(hList, LB_RESETCONTENT, 0, 0);
     for (i = 0; i < g_8c082c4; i++) {
-        if (g_8c082c0[i].itemClass == cls && (g_8c096e4 || !(g_8c082c0[i].flags & 0x2000))) {
+        if (g_8c082c0[i].itemClass == cls && (g_cmdShowAll || !(g_8c082c0[i].flags & 0x2000))) {
             n = SendMessageA(hList, LB_ADDSTRING, 0, (LPARAM)g_8c082b0[i].name);
             SendMessageA(hList, LB_SETITEMDATA, n, i);
         }
@@ -1192,7 +1201,7 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
             n = g_4a7158;
             GetWindowRect(dis->hwndItem, &r);
-            b = &med_425ae0()->buttons[2 + n];
+            b = &GetMed()->buttons[2 + n];
             if (b)
                 med_4309d0(b, dis->hDC, 0, 0, r.right - r.left, r.bottom - r.top);
             return FALSE;
@@ -1204,7 +1213,7 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 
             n = g_4a7158 == 0;
             GetWindowRect(dis->hwndItem, &r);
-            b = &med_425ae0()->buttons[n];
+            b = &GetMed()->buttons[n];
             if (b)
                 med_4309d0(b, dis->hDC, 0, 0, r.right - r.left, r.bottom - r.top);
             return FALSE;
@@ -1217,52 +1226,52 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         sel = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETCURSEL, 0, 0);
         if (sel != -1) {
             GetItemClass(hDlg);
-            if (med_425ae0()->unknown76cb78[g_849833c] && g_4a7134 == 0x65 && sel >= 3) {
-                med_4257a0(hdc, med_425ae0()->unknown76cb78[g_849833c], sel - 3, rc.right - 0xd2, rc.top + 10);
+            if (GetMed()->unknown76cb78[g_849833c] && g_4a7134 == 0x65 && sel >= 3) {
+                DrawTileImage(hdc, GetMed()->unknown76cb78[g_849833c], sel - 3, rc.right - 0xd2, rc.top + 10);
                 EndPaint(hDlg, &ps);
                 return TRUE;
             }
             g_4a7138 = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETITEMDATA, sel, 0);
             if (g_4a7138 != -1)
-                med_42c120(g_8c082c0[g_4a7138].unknown2c, hdc, rc.right - 0xd2, rc.top + 10);
+                med_LoadButtonImage(g_8c082c0[g_4a7138].unknown2c, hdc, rc.right - 0xd2, rc.top + 10);
         }
         EndPaint(hDlg, &ps);
         return TRUE;
     case WM_INITDIALOG:
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        med_420bc0(&med_425ae0()->buttons[0]);
-        med_420bc0(&med_425ae0()->buttons[1]);
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        InitImage(&GetMed()->buttons[0]);
+        InitImage(&GetMed()->buttons[1]);
         style = 0;
-        if (!med_420800(&med_425ae0()->buttons[0], "rect_up.pcx")) {
+        if (!LoadPicture(&GetMed()->buttons[0], "rect_up.pcx")) {
             style = BS_OWNERDRAW;
-            if (med_420800(&med_425ae0()->buttons[1], "rect_dn.pcx"))
-                med_420800(&med_425ae0()->buttons[1], "rect_up.pcx");
+            if (LoadPicture(&GetMed()->buttons[1], "rect_dn.pcx"))
+                LoadPicture(&GetMed()->buttons[1], "rect_up.pcx");
         }
         hWnd = CreateWindowExA(0, "button", "RECT", style | 0x4c000000, 0x218, 0xbf, 0x18, 0x18,
-            hDlg, (HMENU)IDC_RECT, med_425ae0()->hInst, 0);
-        med_425ae0()->unknown76cb80 = hWnd;
-        med_420bc0(&med_425ae0()->buttons[2]);
-        med_420bc0(&med_425ae0()->buttons[3]);
+            hDlg, (HMENU)IDC_RECT, GetMed()->hInst, 0);
+        GetMed()->unknown76cb80 = hWnd;
+        InitImage(&GetMed()->buttons[2]);
+        InitImage(&GetMed()->buttons[3]);
         style = 0;
-        if (!med_420800(&med_425ae0()->buttons[2], "circle_up.pcx")) {
+        if (!LoadPicture(&GetMed()->buttons[2], "circle_up.pcx")) {
             style = BS_OWNERDRAW;
-            if (med_420800(&med_425ae0()->buttons[3], "circle_dn.pcx"))
-                med_420800(&med_425ae0()->buttons[3], "circle_up.pcx");
+            if (LoadPicture(&GetMed()->buttons[3], "circle_dn.pcx"))
+                LoadPicture(&GetMed()->buttons[3], "circle_up.pcx");
         }
         hWnd = CreateWindowExA(0, "button", "CIRC", style | 0x4c000000, 0x230, 0xbf, 0x18, 0x18,
-            hDlg, (HMENU)IDC_CIRCLE, med_425ae0()->hInst, 0);
-        med_425ae0()->unknown76cb80 = hWnd;
-        SetDlgItemTextA(hDlg, 0x4b4, med_444c60("Dialog Message", "TYPE"));
-        SetDlgItemTextA(hDlg, 0xaf0, med_444c60("Dialog Message", "FOLIAGE"));
-        SetDlgItemTextA(hDlg, 0xaf1, med_444c60("Dialog Message", "DECORATIONS"));
-        SetDlgItemTextA(hDlg, 0xaf2, med_444c60("Dialog Message", "PEOPLE"));
-        SetDlgItemTextA(hDlg, 0xaf3, med_444c60("Dialog Message", "BUILDINGS"));
-        SetDlgItemTextA(hDlg, 0xaf4, med_444c60("Dialog Message", "VEHICLES"));
-        SetDlgItemTextA(hDlg, 0xaf5, med_444c60("Dialog Message", "OBJECTS"));
-        SetDlgItemTextA(hDlg, 0xaf6, med_444c60("Dialog Message", "POWERUP"));
-        SetDlgItemTextA(hDlg, 0xaf7, med_444c60("Dialog Message", "MARKERS"));
-        SetDlgItemTextA(hDlg, 0xaf8, med_444c60("Dialog Message", "MEDFLY"));
-        SetDlgItemTextA(hDlg, IDC_FACING, med_444c60("Dialog Message", "RANDOM_FACING"));
+            hDlg, (HMENU)IDC_CIRCLE, GetMed()->hInst, 0);
+        GetMed()->unknown76cb80 = hWnd;
+        SetDlgItemTextA(hDlg, 0x4b4, textbin_Find("Dialog Message", "TYPE"));
+        SetDlgItemTextA(hDlg, 0xaf0, textbin_Find("Dialog Message", "FOLIAGE"));
+        SetDlgItemTextA(hDlg, 0xaf1, textbin_Find("Dialog Message", "DECORATIONS"));
+        SetDlgItemTextA(hDlg, 0xaf2, textbin_Find("Dialog Message", "PEOPLE"));
+        SetDlgItemTextA(hDlg, 0xaf3, textbin_Find("Dialog Message", "BUILDINGS"));
+        SetDlgItemTextA(hDlg, 0xaf4, textbin_Find("Dialog Message", "VEHICLES"));
+        SetDlgItemTextA(hDlg, 0xaf5, textbin_Find("Dialog Message", "OBJECTS"));
+        SetDlgItemTextA(hDlg, 0xaf6, textbin_Find("Dialog Message", "POWERUP"));
+        SetDlgItemTextA(hDlg, 0xaf7, textbin_Find("Dialog Message", "MARKERS"));
+        SetDlgItemTextA(hDlg, 0xaf8, textbin_Find("Dialog Message", "MEDFLY"));
+        SetDlgItemTextA(hDlg, IDC_FACING, textbin_Find("Dialog Message", "RANDOM_FACING"));
         switch (g_4a7134) {
         case 2:
             CheckRadioButton(hDlg, 0xaf0, 0xaf8, 0xaf1);
@@ -1356,7 +1365,7 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             EndDialog(hDlg, 0);
             return TRUE;
         case IDOK:
-            med_425ae0()->unknown758670[g_849833c] = 1;
+            GetMed()->unknown758670[g_849833c] = 1;
             g_4a714c = 0;
             sel = SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_GETCURSEL, 0, 0);
             g_4a713c = sel;
@@ -1394,9 +1403,9 @@ BOOL CALLBACK ItemDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
         case 0xaf8:
             SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_RESETCONTENT, 0, 0);
-            for (i = 0; i < med_425ae0()->numAiTypes[g_849833c]; i++)
+            for (i = 0; i < GetMed()->numAiTypes[g_849833c]; i++)
                 SendMessageA(GetDlgItem(hDlg, IDC_ITEMLIST), LB_ADDSTRING, 0,
-                    (LPARAM)med_425ae0()->aiTypes[g_849833c][i].name);
+                    (LPARAM)GetMed()->aiTypes[g_849833c][i].name);
             InvalidateRect(hDlg, &rc, TRUE);
             return TRUE;
         case 0xaf4:
@@ -2137,7 +2146,7 @@ void ShowItemControls(HWND hDlg, MEDMISSION *m, int sub)
                 ShowWindow(GetDlgItem(hDlg, 0x41b), SW_SHOW);
                 ShowWindow(GetDlgItem(hDlg, 0x401), SW_SHOW);
                 ShowWindow(GetDlgItem(hDlg, 0x400), SW_SHOW);
-                med_424750(hDlg);
+                ShowRateControls(hDlg);
                 break;
             case 0x1776:
                 EnableWindow(GetDlgItem(hDlg, 0x4cf), FALSE);
@@ -2750,3 +2759,143 @@ void ShowItemControls(HWND hDlg, MEDMISSION *m, int sub)
         }
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* The tables of names after 0x4a7180 (here, after the functions: before
+   them they change the registers that MissionInfoDlgProc gives to two
+   imported functions). */
+
+/* 0x4a71a8: the rifles (no code reads this table) */
+MEDCLASSNAME g_4a71a8[] = {
+    { 1, "PSG1" },
+    { 2, "BL50" },
+    { 4, "M40A1" },
+    { 8, "M249" },
+    { 9, "FNMAG" },
+    { 10, "MASTER_KEY" },
+    { 11, "G11" },
+    { 12, "STEYR" },
+    { 13, "AK47" },
+    { 14, "OICW" },
+    { 19, "UAR" },
+    { 20, "MM1" },
+    { 21, "PANCOR" },
+    { -1, NULL }
+};
+
+/* 0x4a7218: the submachine guns (no code reads this table) */
+MEDCLASSNAME g_4a7218[] = {
+    { 15, "H&K_MP5_SD" },
+    { 16, "UMP" },
+    { 17, "CALICO" },
+    { -1, NULL }
+};
+
+/* 0x4a7238: the pistols (no code reads this table) */
+MEDCLASSNAME g_4a7238[] = {
+    { 5, "SOCOM" },
+    { 6, "SOCOMS" },
+    { 7, "GLOCK" },
+    { 18, "HK_P11" },
+    { -1, NULL }
+};
+
+/* 0x4a7260: the explosives (no code reads this table) */
+MEDCLASSNAME g_4a7260[] = {
+    { 23, "ROCKET" },
+    { 28, "SATCHEL" },
+    { 29, "CLAYMORE" },
+    { -1, NULL }
+};
+
+/* 0x4a7280: the items (no code reads this table) */
+MEDCLASSNAME g_4a7280[] = {
+    { 31, "DOUBLE_AMMO" },
+    { 32, "KEVLAR_VEST" },
+    { 33, "LARV" },
+    { -1, NULL }
+};
+
+/* 0x4a72a0: the weapons (meddlg.c) */
+MEDCLASSNAME g_4a72a0[] = {
+    { 0, "NONE" },
+    { 43, "KNIFE" },
+    { 5, "SOCOM" },
+    { 6, "SOCOMS" },
+    { 7, "GLOCK_SEMI" },
+    { 8, "GLOCK_AUTO" },
+    { 35, "HK_P11" },
+    { 26, "MP5_AUTO" },
+    { 27, "MP5_BURST" },
+    { 28, "MP5_SEMI" },
+    { 29, "UMP_AUTO" },
+    { 30, "UMP_BURST" },
+    { 31, "UMP_SEMI" },
+    { 32, "CALICO_AUTO" },
+    { 33, "CALICO_BURST" },
+    { 34, "CALICO_SEMI" },
+    { 11, "M4_BURST" },
+    { 12, "M4_SEMI" },
+    { 13, "M4_SHOTGUN" },
+    { 14, "G11_AUTO" },
+    { 15, "G11_BURST" },
+    { 16, "G11_SEMI" },
+    { 17, "STEYR_BURST" },
+    { 18, "STEYR_SEMI" },
+    { 19, "STEYR_GRENADE" },
+    { 20, "AK47_AUTO" },
+    { 21, "AK47_BURST" },
+    { 22, "AK47_SEMI" },
+    { 23, "OICW_BURST" },
+    { 24, "OICW_SEMI" },
+    { 25, "OICW_GRENADE" },
+    { 36, "UAR_AUTO" },
+    { 37, "UAR_SEMI" },
+    { 1, "PSG1" },
+    { 2, "BL50" },
+    { 4, "M40A1" },
+    { 9, "M249" },
+    { 10, "FNMAG" },
+    { 38, "MM1" },
+    { 39, "PANCOR_AUTO" },
+    { 40, "PANCOR_SEMI" },
+    { 42, "ROCKET" },
+    { 44, "GRENADE_FRAG" },
+    { 45, "GRENADE_DELAYED" },
+    { -1, NULL }
+};
+
+/* 0x4a7408: the fields of the conditions (dialogs.c) */
+MEDCLASSNAME g_4a7408[] = {
+    { -1, "NONE" },
+    { 1, "LAYER" },
+    { 10, "MAXATTACKDIST" },
+    { 11, "MAXDIST" },
+    { 12, "MINDIST" },
+    { 13, "GROUP" },
+    { 14, "TEAM" },
+    { 16, "WEAPON_ACCURACY1" },
+    { 17, "WEAPON_ACCURACY2" },
+    { 18, "PERCEPTION" },
+    { 19, "LIST" },
+    { 20, "NUMBER" },
+    { 21, "ACTIVE_AREA" },
+    { -1, NULL }
+};
+
+/* 0x4a7478: the colours of the 2D map (meddlg.c) */
+MEDCLASSNAME g_4a7478[] = {
+    { 0, "NONE" },
+    { 1, "WHITE" },
+    { 2, "BLACK" },
+    { 3, "GREEN" },
+    { 4, "BLUE" },
+    { 5, "YELLOW" },
+    { 6, "RED" },
+    { 7, "VIOLET" },
+    { 8, "ORANGE" },
+    { 9, "GRAY" },
+    { 10, "DARKBLUE" },
+    { 11, "INVISIBLE" },
+    { -1, NULL }
+};

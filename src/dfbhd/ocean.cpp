@@ -57,7 +57,7 @@ float g_64d350 = 1.0000671f;                                 // 0x64d350, the de
 float g_64d354 = 0.20001343f;                                // 0x64d354
 int g_SeaTris;                                               // 0xd4c6e0, the triangles of the sea
 int g_SeaVerts;                                              // 0xd4c6e4, its vertices
-extern int g_Detail;                                         // 0x9f20c0 (render.cpp)
+#include "blk_detail.h"
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
 extern "C" {
@@ -352,7 +352,6 @@ DWORD g_OceanChecker[64] = {
 GTexture *g_OceanSkyTex;                                     // 0xd96820
 GMaterial *g_OceanMat38;                                     // 0xd96838
 GMaterial *g_OceanMat44;                                     // 0xd96844
-extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 
 extern "C" {

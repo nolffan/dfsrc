@@ -24,7 +24,7 @@ struct STRLIST {
 
 void *med_4364b0(char *name, int size);                     /* 0x4364b0: a named allocation */
 void med_4365f0(void *p);                                   /* 0x4365f0: frees it */
-int med_421c80(char *a, char *b);                           /* 0x421c80: not 0 if the strings are equal */
+int StrEqual(char *a, char *b);                           /* 0x421c80: not 0 if the strings are equal */
 
 /* 0x444a50: a new, empty list; 0 if there is no memory. */
 STRLIST *strlist_Create(void)
@@ -109,7 +109,7 @@ STRENTRY *strlist_Find(STRLIST *l, char *s)
 
     if (l && s) {
         for (e = l->first; e; e = e->next) {
-            if (med_421c80(e->str, s))
+            if (StrEqual(e->str, s))
                 return e;
         }
     }

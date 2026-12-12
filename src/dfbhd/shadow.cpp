@@ -27,7 +27,7 @@ void Unknown4fb880(D3DVECTOR *dir, float size);              // 0x4fb880 (texcac
 
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
-extern int g_ShadowDetail;                                   // 0x9f20c4
+#include "blk_detail.h"
 
 // A shadow (0x6c bytes).
 struct SHADOW {
@@ -1277,7 +1277,7 @@ void SetShadowTime(int t, int n)
 // 0x536170
 void CreateShadowTarget2(void)
 {
-    g_ShadowTarget2W = g_ShadowTarget2H = 0x80;
+    g_ShadowTarget2H = g_ShadowTarget2W = 0x80;
     g_ShadowTarget2 = GTarget_New(0x80, 0x80);
 }
 

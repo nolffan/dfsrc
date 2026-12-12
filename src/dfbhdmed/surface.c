@@ -27,7 +27,7 @@ typedef struct SURF {
     int clip[4];                                /* +0x4014: left, top, right, bottom */
 } SURF;
 
-void med_48b0a0(int left, int top, int right, int bottom);  /* 0x48b0a0: an empty function */
+void Nothing(int left, int top, int right, int bottom);  /* 0x48b0a0: an empty function */
 
 /* 0x444900: fills the bits of the surface with the colour. */
 void surf_Clear(SURF *s, int color)
@@ -74,5 +74,5 @@ void surf_ResetClip(SURF *s)
     s->clip[1] = 0;
     s->clip[2] = 0x3ff;
     s->clip[3] = 0x2ff;
-    med_48b0a0(0, 0, 0x3ff, 0x2ff);
+    Nothing(0, 0, 0x3ff, 0x2ff);
 }

@@ -8,7 +8,6 @@
 // literal of the file.
 
 #include <stdio.h>
-#include "dfsrc_blocks.h"
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
@@ -1487,7 +1486,7 @@ extern int g_9f20ac;                                         // 0x9f20ac
 struct OPTDETAIL {
     int v[10];
 };
-extern int g_Unknown9f20b4;                                  // 0x9f20b4, 10 ints
+#include "blk_detail.h"
 extern int g_9f20dc;                                         // 0x9f20dc
 extern int g_9f20e0;                                         // 0x9f20e0
 extern int g_MouseSpeed;                                     // 0x9f20e4
@@ -1642,11 +1641,7 @@ void ApplyGameOptions(void)
     g_9f2128 = g_Options.picinpic;
     g_Unknown9f209c = 0;
     g_Unknown9f25a0 = 1;
-#ifdef DFSRC_MODERN
-    DfsrcCopyBlock(0x9f20b4, &g_Options.terrain_detail, sizeof(OPTDETAIL));  /* a block in retail */
-#else
-    *(OPTDETAIL *)&g_Unknown9f20b4 = *(OPTDETAIL *)&g_Options.terrain_detail;
-#endif
+    *(OPTDETAIL *)&g_Details = *(OPTDETAIL *)&g_Options.terrain_detail;
     g_9f25ab = (char)g_Options.NoSmoke;
     g_9f25aa = (char)g_Options.NoCasings;
     g_SoundVolume = g_Options.SFXLevel;

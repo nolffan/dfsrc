@@ -58,7 +58,7 @@ int g_a348d0;                                                // 0xa348d0
 int g_a348d4;                                                // 0xa348d4 (menu.h; only mnusingle.cpp uses it)
 int g_a348d8;                                                // 0xa348d8
 char g_Eula[10][0x100];                                      // 0xa348e8
-char g_PilotName[0x10];                                      // 0xa352f8 (menu.h)
+char g_PilotName[0x80];                                      // 0xa352f8 (menu.h); initloadgame writes more than 0x10
 int g_a35378;                                                // 0xa35378 (menu.h)
 char g_a3537c[0x200];                                        // 0xa3537c
 int g_EulaLines;                                             // 0xa3557c

@@ -26,7 +26,7 @@ typedef struct STRLIST {
 } STRLIST;
 
 STRLIST *FindFiles(char *pattern);                          /* 0x444060 */
-int file_Exists(char *name);                                /* 0x48fd40 */
+int file_ExistsEx(char *name);                                /* 0x48fd40 */
 void SetExtension(char *name, char *ext);                   /* 0x444f70 */
 int ParseFile(char *name, int (*fn)(TOKENS *t, int line), int a); /* 0x444ff0 */
 
@@ -55,7 +55,7 @@ void LoadEffectNames(void)
                 g_NumEffects = 0;
                 while (g_EffectNames[g_NumEffects][0])
                     g_NumEffects++;
-                if (file_Exists(name))
+                if (file_ExistsEx(name))
                     ParseFile(name, effect_Parse, 0x2a5a8ead);
             }
         }

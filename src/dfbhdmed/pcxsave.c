@@ -25,7 +25,7 @@ typedef struct PCXHEADER {
 
 #define PCX_BUFSIZE 0x1f40
 
-int med_401d00(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
+int ScreenToWorld(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
 
 extern char g_c00514[];                                     /* 0xc00514: the maps (1024 x 1024 bytes each) */
 
@@ -42,7 +42,7 @@ void SetMapPoint(HWND hwnd, int map, char value, int x, int z)
     int y;
     char *p;
 
-    if (med_401d00(x, z, &z, &x, &y)) {
+    if (ScreenToWorld(x, z, &z, &x, &y)) {
         x = (-x >> 8) & 0x3ff;
         z = (z >> 8) & 0x3ff;
         p = g_c00514 + map + (x * 0x400 + z);

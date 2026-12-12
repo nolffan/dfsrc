@@ -62,9 +62,12 @@ struct CAMERA {
 };
 
 // The view that the menus and the HUD draw in (g_Viewport, 0x9f72c0).
+// ResetViewClip and SetViewClip (vshaders.cpp) write the clip.
+// DrawWorldView (shaders.cpp) copies the 0x18 bytes.
 struct VIEWPORT {
     int width;                                  // +0x00
     int height;                                 // +0x04
+    int clip[4];                                // +0x08, x0 y0 x1 y1
 };
 
 // A color of the graphics library (0x00rrggbb), given by value: GLib2's

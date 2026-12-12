@@ -23,8 +23,7 @@ extern "C" char g_Camera[];                                  // 0x715930 (render
 #define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
 extern int g_Unknown9fb3f8;                                  // 0x9fb3f8 (gameloop.cpp)
 extern DWORD g_StanceColors[3];                              // 0xbf6ca8 (hudmisc.cpp)
-extern int g_TeamColor;                                      // 0x9f366c
-extern int g_Unknown9f3680;                                  // 0x9f3680
+#include "blk_colors.h"
 extern int g_Unknown9f36c8;                                  // 0x9f36c8: 1: names, 2: marks
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)

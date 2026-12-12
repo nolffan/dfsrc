@@ -115,7 +115,8 @@ extern int g_Unknownbf6b28[8];                               // 0xbf6b28
 extern int g_Unknownbf6b24;                                  // 0xbf6b24
 extern int g_Unknownbf6b48;                                  // 0xbf6b48
 extern int g_Unknownbf6b4c;                                  // 0xbf6b4c
-extern char g_bf0058[];                                      // 0xbf0058
+#include "blk_colors.h"
+#include "blk_client.h"
 SNDSET *g_LockOnSound;                                       // 0xbf6b20
 
 // 0x500bd0 (near: the north of the compass is a shl, retail neg, sbb):
@@ -621,26 +622,7 @@ struct HUDPOINT {
 extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
-#ifdef DFSRC_MODERN
 char g_bf0058[HUDBLOCK_SIZE];                                // 0xbf0058, the HUD block (hudblock.h)
-#else
-char g_bf0058[0x14];                                         // 0xbf0058 (waypoint.cpp), the size is not known (the space to 0xbf006c)
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-OBJECT *g_MapObj;                                            // 0xbf01b0 (hudmisc.cpp)
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-OBJECT *g_bf01bc;                                            // 0xbf01bc (dlgitems.cpp)
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-int g_ScopeDist;                                             // 0xbf01c0, 16.16
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-char g_HudTeam;                                              // 0xbf01ca (hudmisc.cpp)
-#endif
-#ifndef DFSRC_MODERN  /* hudblock.h */
-unsigned char g_HudRoundsPer;                                // 0xbf01cb (hudmisc.cpp), rounds to one picture
-#endif
 HUDPOINT g_ScopeDistPos;                                     // 0xbf6eb8
 HUDPOINT g_ScopeZeroPos;                                     // 0xbf6ec0
 HUDPOINT g_ScopeMagPos;                                      // 0xbf6ec8
@@ -691,9 +673,6 @@ void DrawScopeText(void)
 extern OBJECT *g_Objects;                                    // 0x715900, 256
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_ReportColor;                                    // 0x9f3660
-extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
-extern int g_Unknown9f3680;                                  // 0x9f3680
 #include "camera.h"                                     // g_CamMode .. g_CamHeight
 extern "C" {
 int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500 (dlgitems.cpp)
@@ -845,7 +824,6 @@ void DrawAmmoText(void)
 }
 
 extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
-extern int g_MsCount;                                        // 0x7c723c
 int g_MsTextX;                                               // 0xbf6a3c
 int g_MsTextY;                                               // 0xbf6a40
 int g_MsTextCentred;                                         // 0xbf6a44
@@ -1027,7 +1005,6 @@ void WaypointName(OBJECT *obj, char **name)
     *name = MenuText("WPNames", key);
 }
 
-extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
 
 extern "C++" int g_9f3710;                                   // 0x9f3710 (gameloop.cpp)
 extern int g_9f212c;                                         // 0x9f212c, 1: the camera of the player, 2: the HUD
@@ -1037,9 +1014,6 @@ extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_Unknown9f36c8;                                  // 0x9f36c8: 1: names, 2: marks
 extern int g_FlagColor;                                      // 0x9f368c
 extern int g_Frame;                                          // 0x9f374c
-#ifndef DFSRC_MODERN  /* hudblock.h */
-extern int g_NumHudBlips;                                    // 0xbf00a0 (hudmisc.cpp)
-#endif
 extern int g_NumHudTargets;                                  // 0xbea81c (hudmisc.cpp)
 extern int g_HudValue[23];                                   // 0xbf6e50 (hudmisc.cpp)
 extern "C" char g_Score[];                                   // 0xa033c8 (score.cpp, CSCORE)

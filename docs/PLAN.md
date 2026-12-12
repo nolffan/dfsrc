@@ -66,8 +66,6 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
   and `_TEXT` sections show hand-written assembly. Identify the assembler.
 * The cl 12.00.8799 objects (C++ ×17, C ×4 in the game; C ×13 in
   `IBGL.dll`). No held toolchain emits build 8799.
-* The Visual C++ .NET 2002 toolchain (cl 13.00.9466) for `UPDATE.EXE`,
-  `pack.exe` and `df4oed.exe`. Add it to `ext/toolchains/`.
 * The 3ds Max 5.1 SDK for `nlascexp.dle`. Add it to `ext/toolchains/`.
 * The code of the game after D3DX (0x5a89a0 to 0x5c1c1f in `dfbhd.exe`).
   It is compiled like the game's code before D3DX. Find which library it

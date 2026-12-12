@@ -35,18 +35,10 @@ const char *DfsrcNetLobby(void);
 void DfsrcNetEnum(int first);
 /* a datagram of the search thread: 1 when it was the list of the master */
 int DfsrcNetHandle(void *data, int size, unsigned long from, int port);
-/* the reply of the NovaWorld gate (novaworld.cpp's g_NwGate, 0x194
-   bytes): in retail g_StatusLobby .. g_StatusAddr are its fields */
-char *DfsrcNwGate(void);
 
 #ifdef __cplusplus
 }
 #endif
-
-#define g_StatusLobby (DfsrcNwGate() + 0x100)                      /* 0x9ddc10 */
-#define g_StatusPort  (*(int *)(DfsrcNwGate() + 0x16c))            /* 0x9ddc7c */
-#define g_StatusLabel (DfsrcNwGate() + 0x170)                      /* 0x9ddc80 */
-#define g_StatusAddr  (*(int *)(DfsrcNwGate() + 0x190))            /* 0x9ddca0 */
 
 #endif /* DFSRC_MODERN */
 

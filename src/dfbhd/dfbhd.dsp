@@ -304,10 +304,6 @@ SOURCE=.\bms.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\blocks.c
-# End Source File
-# Begin Source File
-
 SOURCE=.\netcfg.cpp
 # End Source File
 # Begin Source File
@@ -900,6 +896,10 @@ InputName=mixer
 	t:\msvc-6.00-9044\BIN\ml.exe /nologo /c /coff /Cp /Fo$(IntDir)\$(InputName).obj $(InputPath)
 
 # End Custom Build
+# End Source File
+# Begin Source File
+
+SOURCE=.\dfbhd.rc
 # End Source File
 # End Group
 # End Target

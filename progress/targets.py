@@ -62,6 +62,31 @@ runs on to the runtime.
 """
 
 REFERENCE = "out/reference"     # build/reference.sh writes it
+
+
+def _addr_comments(top, cpp=False):
+    """own_symbols from the source: a function of ours whose definition
+    follows a comment that starts with its shipped address
+    (`/* 0x1000d560 ...`) is placed there by name. For the small binaries
+    whose layout our partial link does not yet follow. With cpp: own_names
+    instead, the names of the C++ files' functions (the leaf of the
+    decorated name: `Class::Name` gives Name)."""
+    import os
+    import re
+    pat = re.compile(r"/\* (0x[0-9a-fA-F]{8})\b[^\n]*\n(?:[^\n]*\*/\n)?"
+                     r"[^\n(;]*?\b(\w+)\s*\(")
+    out = {}
+    root = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), top)
+    for d, _sub, files in os.walk(root):
+        for f in files:
+            if f.endswith(".cpp" if cpp else ".c"):
+                with open(os.path.join(d, f), errors="replace") as fh:
+                    text = re.sub(r"__declspec\([^)]*\)", "", fh.read())
+                    for m in pat.finditer(text):
+                        key = m.group(2) if cpp else "_" + m.group(2)
+                        out[key] = int(m.group(1), 16)
+    return out
 OUT = "out/progress"            # each run's functions.csv and summary.json
 DATA = "progress"               # the recorded baseline and the evidence
 README = "progress/README.md"   # the progress table (ext/tools/ratchet.py)
@@ -120,17 +145,23 @@ TARGETS = [
          third_party=["d3dx8.lib"]),
     dict(label="dfbhdmed.exe", what="the mission editor", kind="image",
          shipped=REFERENCE + "/dfbhdmed.exe", stem="dfbhdmed",
-         built="src/built/Release/dfbhdmed/dfbhdmed.exe", optional=True,
-         # Until the editor links, it is scored from the objects of its
-         # project (src/dfbhdmed/dfbhdmed.dsp): the files that it shares
-         # with the game (GLib2, the C library, the fixed-point math) and
-         # its own files. The unplaced count is then also the functions of
-         # the shared files that the editor does not link.
+         built="src/built/Release/dfbhdmed-link/dfbhdmed.exe", optional=True,
+         # build/medlink.sh links the editor from the objects of its
+         # project (src/dfbhdmed/dfbhdmed.dsp), /OPT:REF as retail, with
+         # stubs for the globals that no file defines yet. Without that
+         # link, it is scored from the objects.
          partial_objs=["src/built/Release/dfbhdmed/*.obj"],
-         # provisional: libcmt.lib from ftol.obj (0x490a30)
-         app=[(0x00401000, 0x00490a30)],
-         middleware=[(0x004523dc, 0x00481ce3 + D3DX_SIZE_INFLATE_FAST)],
-         third_party=["d3dx8.lib"]),
+         # provisional: libcmt.lib from ftol.obj (0x490a30). The two import
+         # thunks of comdlg32.lib (0x4523d0, 0x4523d6: fileio.c calls
+         # GetOpenFileNameA and GetSaveFileNameA without __declspec(dllimport))
+         # are not the editor's code.
+         app=[(0x00401000, 0x004523d0), (0x004523dc, 0x00490a30)],
+         # D3DX: from 0x4523dc to the end of inflate_fast (0x481a2e, 693
+         # bytes, `ret` at 0x481ce2); GLib2 follows at 0x481cf0 (the
+         # bodies `ret` that its link folded, then the guards of its
+         # globals and Ghw_Init)
+         middleware=[(0x004523dc, 0x00481ce3)],
+         third_party=["d3dx8.lib", "stubs.obj", "aliases.obj"]),
     # ---- the game's DLLs -----------------------------------------------
     dict(label="IBrowse.dll", what="the in-game web browser", kind="image",
          shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",
@@ -142,7 +173,9 @@ TARGETS = [
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
          built="src/built/Release/IBGL/IBGL.dll", optional=True,
          # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
-         app=[(0x10001000, 0x100117ce)]),
+         app=[(0x10001000, 0x100117ce)],
+         own_symbols=_addr_comments("src/IBGL"),
+         own_names=_addr_comments("src/IBGL", cpp=True)),
     dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
          shipped=REFERENCE + "/CMPRSSH1.DLL", stem="CMPRSSH1",
          built="src/built/Release/CMPRSSH1/CMPRSSH1.DLL", optional=True,
@@ -163,9 +196,9 @@ TARGETS = [
     dict(label="pack.exe", what="the PFF archive packer", kind="image",
          shipped=REFERENCE + "/pack.exe", stem="pack",
          built="src/built/Release/pack/pack.exe", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # chkstk.obj (0x403f90)
-         app=[(0x00401000, 0x00403f90)]),
+         # libc.lib (msvc-7.00-9466) from printf.obj (0x403f58); the
+         # four WSOCK32 import thunks before it (0x403f40) are the link's
+         app=[(0x00401000, 0x00403f40)]),
     # ---- the mod tools (the Team Sabre disc's MODTools folder) -----------
     dict(label="df4oed.exe", what="the object editor (mod tool)", kind="image",
          shipped=REFERENCE + "/df4oed.exe", stem="df4oed",

@@ -186,7 +186,7 @@ examine the tools.
   builds have it.
 * `g_NwGate` is one structure, as in retail. `g_StatusLobby`,
   `g_StatusPort`, `g_StatusLabel` and `g_StatusAddr` are its fields
-  (`dfsrc_net.h`). Before, the reports of a NovaWorld server went to the
+  (`nwgate.h`, in all builds). Before, the reports of a NovaWorld server went to the
   address 0.
 * The server does not keep a slot for 65.211.238.x:0xdead.
 

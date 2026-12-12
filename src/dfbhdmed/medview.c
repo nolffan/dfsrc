@@ -132,98 +132,98 @@ typedef struct MED {
 } MED;
 
 /* The functions of other files. */
-char *med_444c60(char *label, char *name);                   /* 0x444c60: a text of the text resource */
-void med_42ab70(void);                                       /* 0x42ab70 (e07) */
-int med_444620(void *list);                                  /* 0x444620: a string list (e10) */
-int med_444630(void *list);                                  /* 0x444630 (e10) */
-int med_444650(void *list);                                  /* 0x444650 (e10) */
-int med_444840(void *list);                                  /* 0x444840 (e10) */
-void med_417100(MEDPAGE *pg);                                /* 0x417100 */
-int med_419820(MEDPAGE *pg, int i);                          /* 0x419820 the item is visible */
-void med_41bee0(HWND hwnd, MEDPAGE *pg);                     /* 0x41bee0 OpenMission */
-int med_41c0d0(HWND hwnd, MEDPAGE *pg);                      /* 0x41c0d0 SaveMissionAs */
-int med_41c340(HWND hwnd, MEDPAGE *pg);                      /* 0x41c340 ExportMission */
+char *textbin_Find(char *label, char *name);                   /* 0x444c60: a text of the text resource */
+void med_ShowGridSize(void);                                       /* 0x42ab70 (e07) */
+int list_Count(void *list);                                  /* 0x444620: a string list (e10) */
+int list_First(void *list);                                  /* 0x444630 (e10) */
+int list_Last(void *list);                                  /* 0x444650 (e10) */
+int list_GetCur(void *list);                                  /* 0x444840 (e10) */
+void DrawMap(MEDPAGE *pg);                                /* 0x417100 */
+int IsItemVisible(MEDPAGE *pg, int i);                          /* 0x419820 the item is visible */
+void OpenMission(HWND hwnd, MEDPAGE *pg);                     /* 0x41bee0 OpenMission */
+int SaveMissionAs(HWND hwnd, MEDPAGE *pg);                      /* 0x41c0d0 SaveMissionAs */
+int ExportMission(HWND hwnd, MEDPAGE *pg);                      /* 0x41c340 ExportMission */
 int med_41fe10(void);                                        /* 0x41fe10 */
 void med_41fe20(void);                                       /* 0x41fe20 */
-int med_421f50(void *tb);                                    /* 0x421f50 ShowToolbar */
-int med_421fa0(void *tb);                                    /* 0x421fa0 HideToolbar */
-void med_424fd0(MEDTILE *t);                                 /* 0x424fd0 */
-void med_424fe0(MEDTILE *t);                                 /* 0x424fe0 */
-void med_424ff0(MEDTILE *t);                                 /* 0x424ff0 */
-void med_425000(MEDTILE *t);                                 /* 0x425000 */
-void med_425070(MEDTILE *t);                                 /* 0x425070 */
-void med_425470(MEDTILESET *set);                            /* 0x425470 */
-MEDTILE *med_425730(MEDTILESET *set, int tile);              /* 0x425730 */
-void med_4257a0(HDC hdc, MEDTILESET *set, int tile, int x, int y); /* 0x4257a0 */
-void med_42a9c0(void);                                       /* 0x42a9c0 the check marks of the menus */
+int ShowToolbar(void *tb);                                    /* 0x421f50 ShowToolbar */
+int HideToolbar(void *tb);                                    /* 0x421fa0 HideToolbar */
+void ClearTileRotation(MEDTILE *t);                                 /* 0x424fd0 */
+void FlipTileX(MEDTILE *t);                                 /* 0x424fe0 */
+void FlipTileY(MEDTILE *t);                                 /* 0x424ff0 */
+void TurnTileLeft(MEDTILE *t);                                 /* 0x425000 */
+void TurnTileRight(MEDTILE *t);                                 /* 0x425070 */
+void ClearMapTiles(MEDTILESET *set);                            /* 0x425470 */
+MEDTILE *GetMapTile(MEDTILESET *set, int tile);              /* 0x425730 */
+void DrawTileImage(HDC hdc, MEDTILESET *set, int tile, int x, int y); /* 0x4257a0 */
+void med_CheckMenus(void);                                       /* 0x42a9c0 the check marks of the menus */
 void med_42abf0(int a);                                      /* 0x42abf0 */
 void med_42ad10(void);                                       /* 0x42ad10 */
-void med_42ae20(void);                                       /* 0x42ae20 */
-void med_42af50(void);                                       /* 0x42af50 */
-void med_42b040(void);                                       /* 0x42b040 */
-void med_42b0c0(void);                                       /* 0x42b0c0 */
-void med_42d320(void *med);                                  /* 0x42d320 */
-void med_42d400(void *med);                                  /* 0x42d400 */
-void med_42d6f0(void *med, int a, int b);                    /* 0x42d6f0 */
-void med_42dd40(void *med, int dx, int dy, int dz, int a, int b); /* 0x42dd40 */
-void med_42e200(void *med);                                  /* 0x42e200 */
-void med_42e640(void *med);                                  /* 0x42e640 */
-void med_42eaf0(void *med);                                  /* 0x42eaf0 */
-void med_42ec00(void *med);                                  /* 0x42ec00 */
-void med_42fbc0(void *med, int i);                           /* 0x42fbc0 */
-void med_430450(void *med);                                  /* 0x430450 */
+void med_Cut(void);                                       /* 0x42ae20 */
+void med_Copy(void);                                       /* 0x42af50 */
+void med_Paste(void);                                       /* 0x42b040 */
+void med_LoadModels(void);                                       /* 0x42b0c0 */
+void med_SelectThisGroup(void *med);                                  /* 0x42d320 */
+void med_SnapToGrid(void *med);                                  /* 0x42d400 */
+void med_SaveUndoRotate(void *med, int a, int b);                    /* 0x42d6f0 */
+void med_SaveUndoMove(void *med, int dx, int dy, int dz, int a, int b); /* 0x42dd40 */
+void med_Redo(void *med);                                  /* 0x42e200 */
+void med_Undo(void *med);                                  /* 0x42e640 */
+void med_StartMove(void *med);                                  /* 0x42eaf0 */
+void med_SaveUndoDelete(void *med);                                  /* 0x42ec00 */
+void med_AddTile(void *med, int i);                           /* 0x42fbc0 */
+void med_LoadTil(void *med);                                  /* 0x430450 */
 void med_430700(void *med);                                  /* 0x430700 */
 void med_4308b0(void *med);                                  /* 0x4308b0 */
 void med_4309d0(MEDIMAGE *img, HDC hdc, int x, int y, int w, int h); /* 0x4309d0 */
 void med_430a80(void *med);                                  /* 0x430a80 */
 void med_436680(MEDPAGE *pg);                                /* 0x436680 */
 int med_436aa0(MEDPAGE *pg, char *name, int a);              /* 0x436aa0 */
-void med_43b210(MEDPAGE *pg, char *name);                    /* 0x43b210 */
-int med_43bb10(MEDPAGE *pg, char *name);                     /* 0x43bb10 */
-void med_43d240(MEDPAGE *pg);                                /* 0x43d240 */
-void med_43d280(MEDPAGE *pg, int i);                         /* 0x43d280 */
-void med_43d2e0(MEDPAGE *pg, int i);                         /* 0x43d2e0 */
-void med_43d350(MEDPAGE *pg, int i);                         /* 0x43d350 */
-void med_43d3d0(MEDPAGE *pg);                                /* 0x43d3d0 */
-void med_43d560(MEDPAGE *pg);                                /* 0x43d560 */
-void med_43d5b0(MEDPAGE *pg);                                /* 0x43d5b0 */
-void med_43d610(MEDPAGE *pg);                                /* 0x43d610 */
-void med_43d690(MEDPAGE *pg);                                /* 0x43d690 */
-void med_43d810(MEDPAGE *pg);                                /* 0x43d810 */
-void med_43d870(MEDPAGE *pg);                                /* 0x43d870 */
-void med_43e3d0(MEDPAGE *pg);                                /* 0x43e3d0 */
-void med_43ec80(MEDPAGE *pg);                                /* 0x43ec80 */
-void med_43f170(MEDPAGE *pg);                                /* 0x43f170 */
-void med_4400a0(MEDPAGE *pg);                                /* 0x4400a0 */
-void med_443c50(char *a, char *b, void *c, int w, int h);    /* 0x443c50 */
-void med_444350(void *list);                                 /* 0x444350 */
-void med_444570(MEDRECENT *recent, char *name);              /* 0x444570 */
-void *med_444d10(char *name);                                /* 0x444d10 */
-void med_444f70(char *name, char *ext);                      /* 0x444f70 sets the extension */
-void med_448c70(void *a);                                    /* 0x448c70 */
-void med_44f940(void *a);                                    /* 0x44f940 */
-void med_44fa80(void *a);                                    /* 0x44fa80 */
-LRESULT CALLBACK med_451340(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp); /* 0x451340 */
+void MedLoadMissionText(MEDPAGE *pg, char *name);                    /* 0x43b210 */
+int MedSaveMissionText(MEDPAGE *pg, char *name);                     /* 0x43bb10 */
+void MedClearSelection(MEDPAGE *pg);                                /* 0x43d240 */
+void MedSelectItem(MEDPAGE *pg, int i);                         /* 0x43d280 */
+void MedDeselectItem(MEDPAGE *pg, int i);                         /* 0x43d2e0 */
+void MedToggleSelect(MEDPAGE *pg, int i);                         /* 0x43d350 */
+void MedDeleteSelected(MEDPAGE *pg);                                /* 0x43d3d0 */
+void MedShowAll(MEDPAGE *pg);                                /* 0x43d560 */
+void MedHideSelected(MEDPAGE *pg);                                /* 0x43d5b0 */
+void MedHideUnselected(MEDPAGE *pg);                                /* 0x43d610 */
+void MedBuildWaypointLists(MEDPAGE *pg);                                /* 0x43d690 */
+void MedCountGroups(MEDPAGE *pg);                                /* 0x43d810 */
+void MedBuildAreas(MEDPAGE *pg);                                /* 0x43d870 */
+void GroundSelected(MEDPAGE *pg);                                /* 0x43e3d0 */
+void ReportBlinkGroups(MEDPAGE *pg);                                /* 0x43ec80 */
+void RenumberItems(MEDPAGE *pg);                                /* 0x43f170 */
+void OpenDialog65(MEDPAGE *pg);                                /* 0x4400a0 */
+void SavePcx(char *a, char *b, void *c, int w, int h);    /* 0x443c50 */
+void prefs_Destroy(void *list);                                 /* 0x444350 */
+void prefs_AddRecent(MEDRECENT *recent, char *name);              /* 0x444570 */
+void *textbin_LoadNames(char *name);                                /* 0x444d10 */
+void SetExtension(char *name, char *ext);                      /* 0x444f70 sets the extension */
+void InvalidateView(void *a);                                    /* 0x448c70 */
+void View3DOpen(void *a);                                    /* 0x44f940 */
+void View3DKill(void *a);                                    /* 0x44fa80 */
+LRESULT CALLBACK View3DProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp); /* 0x451340 */
 
 /* The dialog procedures of other files. */
-BOOL CALLBACK med_401dd0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_402000(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_40e3e0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_40f170(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_40fca0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_411a60(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_412f90(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_413180(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_413450(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_4139b0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_413e40(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_413fd0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_4140d0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_4142e0(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_414710(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_415350(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_416170(HWND, UINT, WPARAM, LPARAM);
-BOOL CALLBACK med_451ca0(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK GetCenterProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK MissionInfoDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK EditWaypointsDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK AreaTriggersDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK GroupsDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK EventsDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK IntegrityDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK WavListsDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK VisibleLayersDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK LayerNamesDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK WaypointNamesDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK AboutDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK BriefingDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK GroupRotateDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK SelectBlinkGroupDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK FindItemsDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK LoadoutDlgProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CALLBACK WindDlgProc(HWND, UINT, WPARAM, LPARAM);
 
 extern MED g_8498380;                                        /* 0x8498380: the state of the editor */
 extern HWND g_84983a0;                                       /* 0x84983a0 the main window (= g_8498380.hwnd) */
@@ -313,7 +313,7 @@ extern char g_38a2640[2][sizeof(MEDPAGE)];                   /* 0x38a2640: the n
 extern char g_4bd950[];                                      /* 0x4bd950: an empty string */
 extern char g_568094[];                                      /* 0x568094: the title of the main window */
 extern int g_5682f8;                                         /* 0x5682f8 */
-extern char g_5fdaa4[];                                      /* 0x5fdaa4 */
+extern char g_MedTerrain[];                                  /* 0x5fd880 (mission.c): its pcx is at +0x224 */
 extern int g_8c09884;                                        /* 0x8c09884 */
 extern int g_8c09888;                                        /* 0x8c09888 */
 
@@ -352,79 +352,79 @@ void CreateMapButtons(HWND hwnd)
     g_84983fc = cx;
     g_8498400 = cy;
     ReleaseDC(hwnd, hdc);
-    g_8498410 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "VIEW_3D"), 0x50021000,
+    g_8498410 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "VIEW_3D"), 0x50021000,
         cx * 89, cy / 2, cx * 13, cy * 7 / 4, hwnd, (HMENU)0x800a, g_8498398, 0);
-    g_8498404 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "COLOR_MAP_BUTTON"), 0x50021009,
+    g_8498404 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "COLOR_MAP_BUTTON"), 0x50021009,
         cx, cy / 2, cx * 4, cy * 7 / 4, hwnd, (HMENU)0x3e9, g_8498398, 0);
-    g_8498408 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "DEPTH_MAP_BUTTON"), 0x50001009,
+    g_8498408 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "DEPTH_MAP_BUTTON"), 0x50001009,
         cx * 5, cy / 2, cx * 4, cy * 7 / 4, hwnd, (HMENU)0x3ea, g_8498398, 0);
-    g_849840c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "FIRST_ORDER_MAP_BUTTON"), 0x50001009,
+    g_849840c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "FIRST_ORDER_MAP_BUTTON"), 0x50001009,
         cx * 9, cy / 2, cx * 4, cy * 7 / 4, hwnd, (HMENU)0x3eb, g_8498398, 0);
     g_849831c = 0;
     CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3e9);
-    g_8498480 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "PAGE_1_BUTTON"), 0x50021009,
+    g_8498480 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "PAGE_1_BUTTON"), 0x50021009,
         cx * 18, cy / 2, cx * 4, cy * 7 / 4, hwnd, (HMENU)0x40a, g_8498398, 0);
-    g_8498484 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "PAGE_2_BUTTON"), 0x50001009,
+    g_8498484 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "PAGE_2_BUTTON"), 0x50001009,
         cx * 22, cy / 2, cx * 4, cy * 7 / 4, hwnd, (HMENU)0x40b, g_8498398, 0);
     g_849833c = 0;
     CheckRadioButton(hwnd, 0x40a, 0x40b, 0x40a);
-    g_8498414 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "LAYER_BUTTON"), 0x50020000,
+    g_8498414 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "LAYER_BUTTON"), 0x50020000,
         cx * 61, cy / 2, cx * 13, cy * 7 / 4, hwnd, (HMENU)0x413, g_8498398, 0);
-    g_8498418 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "UNSELECT_ALL_BUTTON"), 0x50020000,
+    g_8498418 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "UNSELECT_ALL_BUTTON"), 0x50020000,
         cx * 75, cy / 2, cx * 13, cy * 7 / 4, hwnd, (HMENU)0x3f2, g_8498398, 0);
     y = cy / 2 + cy * 2;
-    g_849841c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "GRID"), 0x50020007,
+    g_849841c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "GRID"), 0x50020007,
         cx, y, cx * 25, cy * 4, hwnd, (HMENU)0x3f3, g_8498398, 0);
-    g_8498420 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "VIEW"), 0x50000003,
+    g_8498420 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "VIEW"), 0x50000003,
         cx * 2, y + cy / 4 + cy, cx * 14, cy, hwnd, (HMENU)0x410, g_8498398, 0);
-    g_8498430 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "SNAP_TO_GRID"), 0x50000003,
+    g_8498430 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "SNAP_TO_GRID"), 0x50000003,
         cx * 2, y + cy / 2 + cy * 2, cx * 14, cy, hwnd, (HMENU)0x3f7, g_8498398, 0);
-    g_8498428 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "GRID-"), 0x50000000,
+    g_8498428 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "GRID-"), 0x50000000,
         cx * 17, y + cy / 4 + cy, cx * 3, cy, hwnd, (HMENU)0x3f5, g_8498398, 0);
-    g_849842c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "GRID+"), 0x50000000,
+    g_849842c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "GRID+"), 0x50000000,
         cx * 21, y + cy / 4 + cy, cx * 3, cy, hwnd, (HMENU)0x3f6, g_8498398, 0);
-    g_8498424 = CreateWindowExA(0, "Static", med_444c60("Med Window Text", "DEFAULT_GRID_SIZE"), 0x50000000,
+    g_8498424 = CreateWindowExA(0, "Static", textbin_Find("Med Window Text", "DEFAULT_GRID_SIZE"), 0x50000000,
         cx * 17, y + cy / 2 + cy * 2, cx * 8, cy, hwnd, (HMENU)0x3f4, g_8498398, 0);
     g_8498338 = 0x20000;
-    med_42ab70();
+    med_ShowGridSize();
     g_8498334 = 0;
     CheckDlgButton(hwnd, 0x410, 1);
     y = cy / 2 + cy * 6;
-    g_8498434 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "SHOW"), 0x50020007,
+    g_8498434 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "SHOW"), 0x50020007,
         cx, y, cx * 25, cy / 2 + cy * 17, hwnd, (HMENU)0x3f8, g_8498398, 0);
-    g_849846c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "TILE_SHOW"), 0x50000003,
+    g_849846c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "TILE_SHOW"), 0x50000003,
         cx * 2, y + (cy - 1), cx * 19, cy - 1, hwnd, (HMENU)0x419, g_8498398, 0);
-    g_8498438 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "FOLIAGE"), 0x50000003,
+    g_8498438 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "FOLIAGE"), 0x50000003,
         cx * 2, y + (cy - 1) * 2, cx * 19, cy - 1, hwnd, (HMENU)0x418, g_8498398, 0);
-    g_849843c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "VEHICLES"), 0x50000003,
+    g_849843c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "VEHICLES"), 0x50000003,
         cx * 2, y + (cy - 1) * 3, cx * 19, cy - 1, hwnd, (HMENU)0x3f9, g_8498398, 0);
-    g_8498440 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "PEOPLE"), 0x50000003,
+    g_8498440 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "PEOPLE"), 0x50000003,
         cx * 2, y + (cy - 1) * 4, cx * 19, cy - 1, hwnd, (HMENU)0x3fa, g_8498398, 0);
-    g_8498444 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "BUILDINGS"), 0x50000003,
+    g_8498444 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "BUILDINGS"), 0x50000003,
         cx * 2, y + (cy - 1) * 5, cx * 19, cy - 1, hwnd, (HMENU)0x3fb, g_8498398, 0);
-    g_8498448 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "OBJECTS"), 0x50000003,
+    g_8498448 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "OBJECTS"), 0x50000003,
         cx * 2, y + (cy - 1) * 6, cx * 19, cy - 1, hwnd, (HMENU)0x3fc, g_8498398, 0);
-    g_849844c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "DECORATIONS"), 0x50000003,
+    g_849844c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "DECORATIONS"), 0x50000003,
         cx * 2, y + (cy - 1) * 7, cx * 19, cy - 1, hwnd, (HMENU)0x3fd, g_8498398, 0);
-    g_8498450 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "MARKERS"), 0x50000003,
+    g_8498450 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "MARKERS"), 0x50000003,
         cx * 2, y + (cy - 1) * 8, cx * 19, cy - 1, hwnd, (HMENU)0x3fe, g_8498398, 0);
-    g_8498468 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "WP_DIST"), 0x50000003,
+    g_8498468 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "WP_DIST"), 0x50000003,
         cx * 2, y + (cy - 1) * 9, cx * 19, cy - 1, hwnd, (HMENU)0x41a, g_8498398, 0);
-    g_8498454 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "FOV_CONES"), 0x50000003,
+    g_8498454 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "FOV_CONES"), 0x50000003,
         cx * 2, y + (cy - 1) * 10, cx * 19, cy - 1, hwnd, (HMENU)0x411, g_8498398, 0);
-    g_8498458 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "AREA_TRIGGERS"), 0x50000003,
+    g_8498458 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "AREA_TRIGGERS"), 0x50000003,
         cx * 2, y + (cy - 1) * 11, cx * 19, cy - 1, hwnd, (HMENU)0x412, g_8498398, 0);
-    g_849845c = CreateWindowExA(0, "button", med_444c60("Med Window Text", "WATER"), 0x50000003,
+    g_849845c = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "WATER"), 0x50000003,
         cx * 2, y + (cy - 1) * 12, cx * 19, cy - 1, hwnd, (HMENU)0x414, g_8498398, 0);
-    g_8498460 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "TEAM_BLUE"), 0x50000003,
+    g_8498460 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "TEAM_BLUE"), 0x50000003,
         cx * 2, y + (cy - 1) * 13, cx * 19, cy - 1, hwnd, (HMENU)0x3ff, g_8498398, 0);
-    g_8498464 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "TEAM_RED"), 0x50000003,
+    g_8498464 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "TEAM_RED"), 0x50000003,
         cx * 2, y + (cy - 1) * 14, cx * 19, cy - 1, hwnd, (HMENU)0x400, g_8498398, 0);
-    g_8498468 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "TEAM_GREEN"), 0x50000003,
+    g_8498468 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "TEAM_GREEN"), 0x50000003,
         cx * 2, y + (cy - 1) * 15, cx * 19, cy - 1, hwnd, (HMENU)0x401, g_8498398, 0);
-    g_8498474 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "COLLISION_MODELS"), 0x50000003,
+    g_8498474 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "COLLISION_MODELS"), 0x50000003,
         cx * 2, y + (cy - 1) * 16, cx * 19, cy - 1, hwnd, (HMENU)0x402, g_8498398, 0);
-    g_8498478 = CreateWindowExA(0, "button", med_444c60("Med Window Text", "ABSOLUTE_MODE"), 0x50000003,
+    g_8498478 = CreateWindowExA(0, "button", textbin_Find("Med Window Text", "ABSOLUTE_MODE"), 0x50000003,
         cx * 2, y + (cy - 1) * 17, cx * 19, cy - 1, hwnd, (HMENU)0x404, g_8498398, 0);
     g_8498300 = 0x3f3e7e;
     CheckDlgButton(hwnd, 0x419, 1);
@@ -446,11 +446,11 @@ void CreateMapButtons(HWND hwnd)
     CheckDlgButton(hwnd, 0x403, 0);
     undo = 0;
     redo = 0;
-    if (!med_444620(&g_8c04ed0[g_849833c]))
+    if (!list_Count(&g_8c04ed0[g_849833c]))
         redo = undo = 1;
-    if (med_444840(&g_8c04ed0[g_849833c]) == med_444650(&g_8c04ed0[g_849833c]))
+    if (list_GetCur(&g_8c04ed0[g_849833c]) == list_Last(&g_8c04ed0[g_849833c]))
         undo = 1;
-    if (med_444840(&g_8c04ed0[g_849833c]) == med_444630(&g_8c04ed0[g_849833c]))
+    if (list_GetCur(&g_8c04ed0[g_849833c]) == list_First(&g_8c04ed0[g_849833c]))
         redo = 1;
     EnableMenuItem(g_84983f0, 0x9c4e, redo);
     EnableMenuItem(g_84983f0, 0x9c4f, undo);
@@ -468,11 +468,11 @@ void CreateMapButtons(HWND hwnd)
         char *t_ = (name);                                                          \
         if (t_) {                                                                   \
             if (*t_)                                                                \
-                sprintf(g_568094, med_444c60("Dialog Message", "DFMED_TITLE_PLUS_FNAME"), \
-                    med_444c60("Dialog Message", "CONSUMER"), "2.06b", t_);         \
+                sprintf(g_568094, textbin_Find("Dialog Message", "DFMED_TITLE_PLUS_FNAME"), \
+                    textbin_Find("Dialog Message", "CONSUMER"), "2.06b", t_);         \
             else                                                                    \
-                sprintf(g_568094, med_444c60("Dialog Message", "DFMED_TITLE"),       \
-                    med_444c60("Dialog Message", "CONSUMER"), "2.06b");             \
+                sprintf(g_568094, textbin_Find("Dialog Message", "DFMED_TITLE"),       \
+                    textbin_Find("Dialog Message", "CONSUMER"), "2.06b");             \
             SendMessageA(g_84983a0, WM_SETTEXT, 0, (LPARAM)g_568094);               \
         }                                                                           \
     }
@@ -481,12 +481,12 @@ void CreateMapButtons(HWND hwnd)
  * Retail bug: it always saves the first page. */
 #define MED_ASKSAVE()                                                               \
     if (g_8bf09f0[g_849833c]) {                                                     \
-        sprintf(buf, med_444c60("Dialog Message", "LIKETOSAVE-S"), PAGE->filename);  \
-        r = MessageBoxA(g_84983a0, buf, med_444c60("Dialog Message", "NOTICE"), 0x23); \
+        sprintf(buf, textbin_Find("Dialog Message", "LIKETOSAVE-S"), PAGE->filename);  \
+        r = MessageBoxA(g_84983a0, buf, textbin_Find("Dialog Message", "NOTICE"), 0x23); \
         if (r == IDCANCEL)                                                          \
             return 0;                                                               \
         if (r == IDYES) {                                                           \
-            if (!med_41c0d0(g_84983a0, &g_38a25a0[0]))                              \
+            if (!SaveMissionAs(g_84983a0, &g_38a25a0[0]))                              \
                 return 0;                                                           \
             g_8bf09f0[g_849833c] = 0;                                               \
         }                                                                           \
@@ -560,13 +560,13 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (img)
                 med_4309d0(img, ((DRAWITEMSTRUCT *)lParam)->hDC, rc.left - 2, rc.top,
                     rc.right - rc.left + 2, rc.bottom - rc.top);
-            sprintf(buf, "%s (%.2d) ", med_444c60("Med Window Text", "CHAR_TILE"), id + 1);
+            sprintf(buf, "%s (%.2d) ", textbin_Find("Med Window Text", "CHAR_TILE"), id + 1);
             rc.top += 2;
             rc.left++;
             DrawTextA(hdc, buf, -1, &rc, 0x120);
             rc.top -= 2;
             rc.left--;
-            med_4257a0(hdc, g_8c04ef8[g_849833c], id, rc.left + g_84983fc * 27 / 2, rc.top + 2);
+            DrawTileImage(hdc, g_8c04ef8[g_849833c], id, rc.left + g_84983fc * 27 / 2, rc.top + 2);
             ReleaseDC(g_8c04f24[g_849833c], hdc);
         } else {
             item = ((DRAWITEMSTRUCT *)lParam)->hwndItem;
@@ -607,12 +607,12 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_QUERYENDSESSION:
         MED_ASKSAVE();
         if (PAGE->mapchanged == 1) {
-            r = MessageBoxA(hwnd, med_444c60("Dialog Message", "SAVE_CHARACTER_MAP?"),
-                med_444c60("Dialog Message", "EXIT"), 0x23);
+            r = MessageBoxA(hwnd, textbin_Find("Dialog Message", "SAVE_CHARACTER_MAP?"),
+                textbin_Find("Dialog Message", "EXIT"), 0x23);
             if (r == IDCANCEL)
                 return 0;
             if (r == IDYES) {
-                med_443c50(PAGE->map1, PAGE->map2, g_5fdaa4, 0x400, 0x400);
+                SavePcx(PAGE->map1, PAGE->map2, g_MedTerrain + 0x224, 0x400, 0x400);
                 PAGE->mapchanged = 0;
                 return 0;
             }
@@ -638,7 +638,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_KEYUP:
         g_8beb8cc[(char)wParam].down = 0;
         if (g_8bf092c)
-            return med_451340(g_8bf0934, WM_KEYUP, wParam, lParam);
+            return View3DProc(g_8bf0934, WM_KEYUP, wParam, lParam);
         break;
 
     case WM_KEYDOWN:
@@ -655,16 +655,16 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         g_8beb8cc[(char)wParam].count++;
         undo = 0;
         redo = 0;
-        if (!med_444620(&g_8c04ed0[g_849833c]))
+        if (!list_Count(&g_8c04ed0[g_849833c]))
             redo = undo = 1;
-        if (med_444840(&g_8c04ed0[g_849833c]) == med_444650(&g_8c04ed0[g_849833c]))
+        if (list_GetCur(&g_8c04ed0[g_849833c]) == list_Last(&g_8c04ed0[g_849833c]))
             undo = 1;
-        if (med_444840(&g_8c04ed0[g_849833c]) == med_444630(&g_8c04ed0[g_849833c]))
+        if (list_GetCur(&g_8c04ed0[g_849833c]) == list_First(&g_8c04ed0[g_849833c]))
             redo = 1;
         EnableMenuItem(g_84983f0, 0x9c4e, redo);
         EnableMenuItem(g_84983f0, 0x9c4f, undo);
         if (g_8bf092c)
-            return med_451340(g_8bf0934, WM_KEYDOWN, wParam, lParam);
+            return View3DProc(g_8bf0934, WM_KEYDOWN, wParam, lParam);
         switch (wParam) {
         case VK_TAB:
             if (PAGE->hwnd)
@@ -678,43 +678,43 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case VK_LEFT:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
-                med_42d6f0(&g_8498380, -90, g_8498300 & 0x800000);
+                med_SaveUndoRotate(&g_8498380, -90, g_8498300 & 0x800000);
             else if (mods & MK_SHIFT_)
-                med_42d6f0(&g_8498380, -1, g_8498300 & 0x800000);
+                med_SaveUndoRotate(&g_8498380, -1, g_8498300 & 0x800000);
             else if (mods & MK_CONTROL_)
-                med_42dd40(&g_8498380, -0x100, 0, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, -0x100, 0, 0, g_8498300 & 0x800000, 1);
             else
-                med_42dd40(&g_8498380, -0x10000, 0, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, -0x10000, 0, 0, g_8498300 & 0x800000, 1);
             return 0;
         case VK_RIGHT:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
-                med_42d6f0(&g_8498380, 90, g_8498300 & 0x800000);
+                med_SaveUndoRotate(&g_8498380, 90, g_8498300 & 0x800000);
             else if (mods & MK_SHIFT_)
-                med_42d6f0(&g_8498380, 1, g_8498300 & 0x800000);
+                med_SaveUndoRotate(&g_8498380, 1, g_8498300 & 0x800000);
             else if (mods & MK_CONTROL_)
-                med_42dd40(&g_8498380, 0x100, 0, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0x100, 0, 0, g_8498300 & 0x800000, 1);
             else
-                med_42dd40(&g_8498380, 0x10000, 0, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0x10000, 0, 0, g_8498300 & 0x800000, 1);
             return 0;
         case VK_UP:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
-                med_42dd40(&g_8498380, 0, 0, 0x100, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0, 0x100, g_8498300 & 0x800000, 1);
             else if (mods & MK_SHIFT_)
-                med_42dd40(&g_8498380, 0, 0, 0x10000, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0, 0x10000, g_8498300 & 0x800000, 1);
             else if (mods & MK_CONTROL_)
-                med_42dd40(&g_8498380, 0, 0x100, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0x100, 0, g_8498300 & 0x800000, 1);
             else
-                med_42dd40(&g_8498380, 0, 0x10000, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0x10000, 0, g_8498300 & 0x800000, 1);
             return 0;
         case VK_DOWN:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
-                med_42dd40(&g_8498380, 0, 0, -0x100, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0, -0x100, g_8498300 & 0x800000, 1);
             else if (mods & MK_SHIFT_)
-                med_42dd40(&g_8498380, 0, 0, -0x10000, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, 0, -0x10000, g_8498300 & 0x800000, 1);
             else if (mods & MK_CONTROL_)
-                med_42dd40(&g_8498380, 0, -0x100, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, -0x100, 0, g_8498300 & 0x800000, 1);
             else
-                med_42dd40(&g_8498380, 0, -0x10000, 0, g_8498300 & 0x800000, 1);
+                med_SaveUndoMove(&g_8498380, 0, -0x10000, 0, g_8498300 & 0x800000, 1);
             return 0;
         case VK_RETURN:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
@@ -732,20 +732,20 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case VK_NUMPAD4:
             g_8498310 += g_8498338 / -10;
             InvalidateRect(g_84983e4, NULL, TRUE);
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_NUMPAD2:
             g_8498314 += g_8498338 / -10;
             InvalidateRect(g_84983e4, NULL, TRUE);
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_NUMPAD6:
             g_8498310 += g_8498338 / 10;
             InvalidateRect(g_84983e4, NULL, TRUE);
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_SPACE:
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_F1:
             SendMessageA(g_84983a0, WM_COMMAND, 0x65, 0);
@@ -775,13 +775,13 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x143:
             GetAsyncKeyState(VK_CONTROL);
             if (GetAsyncKeyState(VK_CONTROL))
-                med_42af50();
+                med_Copy();
             return 0;
         case 'D':
         case 0x144:
             SendMessageA(g_8498410, BM_SETSTYLE, 0x8000, 1);
             ShowWindow(g_84983d8, SW_HIDE);
-            med_44f940(&g_8bf0524);
+            View3DOpen(&g_8bf0524);
             return 0;
         case 'E':
         case 0x145:
@@ -801,7 +801,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x14d:
             g_8c09884 = 0;
             g_8c09888 = 0;
-            med_42eaf0(GetMed());
+            med_StartMove(GetMed());
             return 0;
         case 'R':
         case 0x152:
@@ -830,7 +830,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (mods & MK_SHIFT_)
                 return 0;
             if (mods & MK_CONTROL_) {
-                med_42b040();
+                med_Paste();
                 return 0;
             }
             SendMessageA(g_84983a0, WM_COMMAND, 0x4af9, 0);
@@ -839,7 +839,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x158:
             GetAsyncKeyState(VK_CONTROL);
             if (GetAsyncKeyState(VK_CONTROL))
-                med_42ae20();
+                med_Cut();
             return 0;
         case 'Y':
         case 0x159:
@@ -848,7 +848,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (mods & MK_SHIFT_)
                 return 0;
             if (mods & MK_CONTROL_)
-                med_42e200(&g_8498380);
+                med_Redo(&g_8498380);
             return 0;
         case 'Z':
         case 0x15a:
@@ -857,19 +857,19 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (mods & MK_SHIFT_)
                 return 0;
             if (mods & MK_CONTROL_) {
-                med_42e640(&g_8498380);
+                med_Undo(&g_8498380);
                 return 0;
             }
             g_849830c = 0.001f;
             if (!SendMessageA(g_8bf0520, 0x132f, 0, 0))
                 InvalidateRect(g_84983e0, NULL, TRUE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case VK_NUMPAD8:
             g_8498314 += g_8498338 / 10;
             InvalidateRect(g_84983e4, NULL, TRUE);
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_PRIOR:
         case VK_NUMPAD9:
@@ -879,7 +879,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 g_849830c = 1000.0f;
                 return 0;
             }
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case VK_NEXT:
         case VK_NUMPAD3:
@@ -889,7 +889,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 g_849830c = 0.0001f;
                 return 0;
             }
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         }
         break;
@@ -904,179 +904,179 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x65:
             g_849831c = 0;
             CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3e9);
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x66:
             g_849831c = 1;
             CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3ea);
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x67:
             g_849831c = 2;
             CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3eb);
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x69:
             g_849831c = 4;
             CheckRadioButton(hwnd, 0x3e9, 0x3ec, 0x3ec);
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983d8, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x6b:
-            med_42af50();
+            med_Copy();
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x6f:
             g_8498334 ^= 1;
-            med_42a9c0();
+            med_CheckMenus();
             return 0;
         case 0x3f3:
         case 0x3f4:
             SetFocus(g_84983a0);
             return 0;
         case 0xb8:
-            med_42eaf0(GetMed());
+            med_StartMove(GetMed());
             return 0;
         case 0x86:
             if (g_8bf09f0[g_849833c]) {
-                sprintf(buf, med_444c60("Dialog Message", "AREYOUSURE-S"),
-                    med_444c60("Dialog Message", "CLEAR_THIS_MISSION"));
-                if (MessageBoxA(g_84983a0, buf, med_444c60("Dialog Message", "MED"), 0x23) != IDYES)
+                sprintf(buf, textbin_Find("Dialog Message", "AREYOUSURE-S"),
+                    textbin_Find("Dialog Message", "CLEAR_THIS_MISSION"));
+                if (MessageBoxA(g_84983a0, buf, textbin_Find("Dialog Message", "MED"), 0x23) != IDYES)
                     return 0;
                 MED_ASKSAVE();
             }
             g_8bf09f0[g_849833c] = 0;
             med_436680(PAGE);
             MED_SETTITLE(FNAME);
-            med_444350(g_8c05464[g_849833c]);
+            prefs_Destroy(g_8c05464[g_849833c]);
             g_8498318 = 0;
             g_8498314 = 0;
             g_8498310 = 0;
             g_849830c = 0.001f;
-            med_417100(PAGE);
+            DrawMap(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             InvalidateRect(g_84983d8, NULL, FALSE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x87:
             MED_ASKSAVE();
-            med_41bee0(hwnd, PAGE);
-            med_42b0c0();
+            OpenMission(hwnd, PAGE);
+            med_LoadModels();
             MED_SETTITLE(FNAME);
-            med_444350(g_8c05464[g_849833c]);
-            g_8c05464[g_849833c] = med_444d10(PAGE->filename);
-            med_417100(PAGE);
+            prefs_Destroy(g_8c05464[g_849833c]);
+            g_8c05464[g_849833c] = textbin_LoadNames(PAGE->filename);
+            DrawMap(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             InvalidateRect(g_84983d8, NULL, FALSE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x88:
-            med_41c0d0(hwnd, PAGE);
+            SaveMissionAs(hwnd, PAGE);
             MED_SETTITLE(FNAME);
             return 0;
         case 0xcf:
-            med_41c340(hwnd, PAGE);
+            ExportMission(hwnd, PAGE);
             return 0;
         case 0x89:
             SendMessageA(g_84983a0, WM_CLOSE, 0, 0);
             return 0;
         case 0x91:
             g_8498330 ^= 1;
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x92:
             if (g_8498338 < 0x100000)
                 g_8498338 <<= 1;
-            med_42ab70();
+            med_ShowGridSize();
             if (g_8498330)
                 InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x93:
             if (g_8498338 > 1)
                 g_8498338 >>= 1;
-            med_42ab70();
+            med_ShowGridSize();
             if (g_8498330)
                 InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x94:
             g_8498300 ^= 2;
             CheckDlgButton(hwnd, 0x3f9, (g_8498300 >> 1) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x95:
             g_8498300 ^= 8;
             CheckDlgButton(hwnd, 0x3fa, (g_8498300 >> 3) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x98:
             g_8498300 ^= 0x20;
             CheckDlgButton(hwnd, 0x3fb, (g_8498300 >> 5) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x96:
             g_8498300 ^= 0x40;
             CheckDlgButton(hwnd, 0x3fc, (g_8498300 >> 6) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x97:
             g_8498300 ^= 4;
             CheckDlgButton(hwnd, 0x3fd, (g_8498300 >> 2) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x99:
             g_8498300 ^= 0x10;
             CheckDlgButton(hwnd, 0x3fe, (g_8498300 >> 4) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x9a:
             g_8498300 ^= 0x20000;
             CheckDlgButton(hwnd, 0x3ff, (g_8498300 >> 17) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x9b:
             g_8498300 ^= 0x40000;
             CheckDlgButton(hwnd, 0x400, (g_8498300 >> 18) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xba:
-            med_43d560(PAGE);
-            med_417100(PAGE);
+            MedShowAll(PAGE);
+            DrawMap(PAGE);
             return 0;
         case 0xbb:
-            med_43d5b0(PAGE);
-            med_43d240(PAGE);
+            MedHideSelected(PAGE);
+            MedClearSelection(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case 0xbc:
-            med_43d610(PAGE);
-            med_417100(PAGE);
+            MedHideUnselected(PAGE);
+            DrawMap(PAGE);
             return 0;
         case 0x7b:
-            DialogBoxParamA(g_8498398, "INTEGRITYCHECK", g_84983a0, med_412f90, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "INTEGRITYCHECK", g_84983a0, IntegrityDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xa5:
             if (g_849833c == 0)
                 return 0;
             g_849833c = 0;
             CheckRadioButton(hwnd, 0x40a, 0x40b, 0x40a);
-            med_42a9c0();
+            med_CheckMenus();
             MED_SETTITLE(FNAME);
             ShowWindow(g_8c04f24[1], SW_HIDE);
             EnableWindow(g_8c04f24[1], FALSE);
@@ -1085,14 +1085,14 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             EnableWindow(g_8c04f24[0], TRUE);
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xa6:
             if (g_849833c == 1)
                 return 0;
             g_849833c = 1;
             CheckRadioButton(hwnd, 0x40a, 0x40b, 0x40b);
-            med_42a9c0();
+            med_CheckMenus();
             MED_SETTITLE(FNAME);
             ShowWindow(g_8c04f24[0], SW_HIDE);
             EnableWindow(g_8c04f24[0], FALSE);
@@ -1101,7 +1101,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             EnableWindow(g_8c04f24[1], TRUE);
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xaa:
             if ((mods & MK_SHIFT_) && (mods & MK_CONTROL_))
@@ -1114,46 +1114,46 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 med_42abf0(0);
             InvalidateRect(g_84983e0, NULL, TRUE);
             InvalidateRect(g_84983d8, NULL, FALSE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xb9:
-            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x67), g_84983a0, med_402000, 0);
+            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x67), g_84983a0, MissionInfoDlgProc, 0);
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0xa3:
             if (g_8498324 == 0) {
                 g_8498320 ^= 1;
-                med_42a9c0();
+                med_CheckMenus();
                 InvalidateRect(g_84983d8, NULL, TRUE);
             }
             return 0;
         case 0x73:
-            DialogBoxParamA(g_8498398, "GETCENTER", g_84983a0, med_401dd0, 0);
+            DialogBoxParamA(g_8498398, "GETCENTER", g_84983a0, GetCenterProc, 0);
             InvalidateRect(g_84983e4, NULL, TRUE);
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0xa0:
-            med_42ae20();
+            med_Cut();
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xa1:
-            med_42b040();
+            med_Paste();
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xa2:
-            med_42ec00(&g_8498380);
+            med_SaveUndoDelete(&g_8498380);
             return 0;
         case 0x7d:
             med_42ad10();
-            med_417100(PAGE);
+            DrawMap(PAGE);
             return 0;
         case 0x90:
-            med_43d240(PAGE);
-            med_417100(PAGE);
+            MedClearSelection(PAGE);
+            DrawMap(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             return 0;
         case 0xd0:
@@ -1172,18 +1172,18 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0xd9:
             g_8498300 ^= 0x10000;
             CheckDlgButton(hwnd, 0x401, (g_8498300 >> 16) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xda:
             g_849832c = 0;
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xdb:
             g_849832c = 1;
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xf1:
             g_8498300 ^= 0x1000;
@@ -1192,51 +1192,51 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 pg = PAGE;
                 for (i = 0; i < pg->nsel; i++) {
                     if (pg->items[pg->sel[i]].type == 0x65 && pg->items[pg->sel[i]].f0 >= 3) {
-                        med_43d350(pg, pg->sel[i]);
+                        MedToggleSelect(pg, pg->sel[i]);
                         i--;
                     }
                 }
             }
             CheckDlgButton(hwnd, 0x419, v);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             return 0;
         case 0xf0:
             g_8498300 ^= 0x200;
             CheckDlgButton(hwnd, 0x418, (g_8498300 >> 9) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xf3:
             g_8498300 ^= 0x2000;
             CheckDlgButton(hwnd, 0x41a, (g_8498300 >> 13) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xe4:
             g_8498300 ^= 0x800;
             CheckDlgButton(hwnd, 0x411, (g_8498300 >> 11) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xe5:
             g_8498300 ^= 0x200000;
             CheckDlgButton(hwnd, 0x412, (g_8498300 >> 21) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xdc:
             g_8498300 ^= 0x80000;
             CheckDlgButton(hwnd, 0x416, (g_8498300 >> 19) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xdd:
             g_8498300 ^= 0x100000;
             CheckDlgButton(hwnd, 0x417, (g_8498300 >> 20) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0xeb:
             g_8498300 ^= 0x800000;
@@ -1247,103 +1247,103 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 med = GetMed();
                 if (med) {
                     med->toolbar = 0;
-                    med_421fa0(med->tb);
+                    HideToolbar(med->tb);
                 }
             } else {
                 med = GetMed();
                 if (med) {
                     med->toolbar = 1;
-                    med_421f50(med->tb);
+                    ShowToolbar(med->tb);
                 }
             }
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983e0, NULL, TRUE);
             SetFocus(g_84983a0);
             return 0;
         case 0xe1:
-            med_43d810(PAGE);
-            DialogBoxParamA(g_8498398, "EDITGROUPS", g_84983a0, med_40fca0, 0);
-            med_417100(PAGE);
+            MedCountGroups(PAGE);
+            DialogBoxParamA(g_8498398, "EDITGROUPS", g_84983a0, GroupsDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xe3:
-            DialogBoxParamA(g_8498398, "WAVLISTS", g_84983a0, med_413180, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "WAVLISTS", g_84983a0, WavListsDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xe7:
-            DialogBoxParamA(g_8498398, "LAYERNAMES", g_84983a0, med_4139b0, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "LAYERNAMES", g_84983a0, LayerNamesDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xdf:
-            med_43d690(PAGE);
-            DialogBoxParamA(g_8498398, "EDITWAYPOINTS", g_84983a0, med_40e3e0, 0);
-            med_417100(PAGE);
+            MedBuildWaypointLists(PAGE);
+            DialogBoxParamA(g_8498398, "EDITWAYPOINTS", g_84983a0, EditWaypointsDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xe8:
-            DialogBoxParamA(g_8498398, "WAYPOINTNAMES", g_84983a0, med_413e40, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "WAYPOINTNAMES", g_84983a0, WaypointNamesDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xe0:
-            DialogBoxParamA(g_8498398, "EDITEVENTS", g_84983a0, med_411a60, 0);
+            DialogBoxParamA(g_8498398, "EDITEVENTS", g_84983a0, EventsDlgProc, 0);
             return 0;
         case 0xe2:
             pg = PAGE;
             v = pg->items[pg->sel[pg->nsel - 1]].f0;
             for (i = 0; i < pg->nitems; i++) {
-                if (med_419820(pg, i) && pg->items[i].f0 == v)
-                    med_43d280(pg, i);
+                if (IsItemVisible(pg, i) && pg->items[i].f0 == v)
+                    MedSelectItem(pg, i);
             }
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xee:
             pg = PAGE;
             v = pg->items[pg->sel[pg->nsel - 1]].f48;
             if (v) {
                 for (i = 0; i < pg->nitems; i++) {
-                    if (med_419820(pg, i) && pg->items[i].f48 == v)
-                        med_43d280(pg, i);
+                    if (IsItemVisible(pg, i) && pg->items[i].f48 == v)
+                        MedSelectItem(pg, i);
                 }
             }
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xec:
             pg = PAGE;
             v = pg->items[pg->sel[pg->nsel - 1]].f44;
             if (v) {
                 for (i = 0; i < pg->nitems; i++) {
-                    if (med_419820(pg, i) && pg->items[i].f44 == v)
-                        med_43d280(pg, i);
+                    if (IsItemVisible(pg, i) && pg->items[i].f44 == v)
+                        MedSelectItem(pg, i);
                 }
             }
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xed:
-            med_42d320(&g_8498380);
+            med_SelectThisGroup(&g_8498380);
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xef:
             pg = PAGE;
             v = pg->items[pg->sel[pg->nsel - 1]].f44;
             if (v) {
                 for (i = 0; i < pg->nitems; i++) {
-                    if (med_419820(pg, i) && pg->items[i].f44 == v)
-                        med_43d2e0(pg, i);
+                    if (IsItemVisible(pg, i) && pg->items[i].f44 == v)
+                        MedDeselectItem(pg, i);
                 }
             }
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0xe6:
-            DialogBoxParamA(g_8498398, "VISIBLELAYERS", g_84983a0, med_413450, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "VISIBLELAYERS", g_84983a0, VisibleLayersDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0xe9:
         case 0xea:
@@ -1383,8 +1383,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x415:
             g_8498300 ^= 0x400;
             CheckDlgButton(hwnd, 0x414, (g_8498300 >> 10) & 1);
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x40c:
             SendMessageA(g_84983a0, WM_COMMAND, 0xd0, 0);
@@ -1487,7 +1487,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             g_8bf09fc = g_8bf09fc == 0;
             SetFocus(g_84983a0);
             InvalidateRect(g_84983d8, NULL, FALSE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x403:
             SendMessageA(g_84983a0, WM_COMMAND, 0xea, 0);
@@ -1511,8 +1511,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 return 0;
             for (i = 0; i < pg->nsel; i++) {
                 if (pg->items[pg->sel[i]].type == 0x65 && pg->items[pg->sel[i]].f0 >= 3) {
-                    tile = med_425730(g_8c04ef8[g_849833c], pg->items[pg->sel[i]].tile);
-                    med_425000(tile);
+                    tile = GetMapTile(g_8c04ef8[g_849833c], pg->items[pg->sel[i]].tile);
+                    TurnTileLeft(tile);
                     pg->items[pg->sel[i]].f4 = tile->flags;
                 }
             }
@@ -1531,14 +1531,14 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x8017:
             n = LOWORD(wParam) - 0x800e;
             MED_ASKSAVE();
-            med_43b210(PAGE, g_8c05460->names[n]);
-            med_42b0c0();
+            MedLoadMissionText(PAGE, g_8c05460->names[n]);
+            med_LoadModels();
             strcpy(PAGE->filename, g_8c05460->names[n]);
             strcpy(g_8c04f2c[g_849833c], PAGE->filename);
-            med_444570(g_8c05460, PAGE->filename);
+            prefs_AddRecent(g_8c05460, PAGE->filename);
             med_430a80(&g_8498380);
-            med_444350(g_8c05464[g_849833c]);
-            g_8c05464[g_849833c] = med_444d10(PAGE->filename);
+            prefs_Destroy(g_8c05464[g_849833c]);
+            g_8c05464[g_849833c] = textbin_LoadNames(PAGE->filename);
             MED_SETTITLE(FNAME);
             InvalidateRect(hwnd, NULL, TRUE);
             break;
@@ -1547,7 +1547,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (HIWORD(wParam) == 1) {
                 i = SendMessageA(g_8c04f24[g_849833c], LB_GETCURSEL, 0, 0);
                 SendMessageA(g_8c04f24[g_849833c], LB_SETCURSEL, (WPARAM)-1, 0);
-                med_42fbc0(&g_8498380, i);
+                med_AddTile(&g_8498380, i);
                 SetFocus(g_84983a0);
             }
             return 0;
@@ -1555,11 +1555,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (g_8bf092c == 0) {
                 SendMessageA(g_8498410, BM_SETSTYLE, 0x8000, 1);
                 ShowWindow(g_84983d8, SW_HIDE);
-                med_44f940(&g_8bf0524);
+                View3DOpen(&g_8bf0524);
                 return 0;
             }
             SendMessageA(g_8498410, BM_SETSTYLE, 0x1000, 1);
-            med_44fa80(&g_8bf0524);
+            View3DKill(&g_8bf0524);
             return 0;
         case 0x8001:
             pg = PAGE;
@@ -1568,8 +1568,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             for (i = 0; i < pg->nsel; i++) {
                 MEDITEM *it = &pg->items[pg->sel[i]];
                 if (it->type == 0x65 && it->f0 >= 3) {
-                    tile = med_425730(g_8c04ef8[g_849833c], it->tile);
-                    med_425070(tile);
+                    tile = GetMapTile(g_8c04ef8[g_849833c], it->tile);
+                    TurnTileRight(tile);
                     pg->items[pg->sel[i]].f4 = tile->flags;
                 }
             }
@@ -1583,8 +1583,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             for (i = 0; i < pg->nsel; i++) {
                 MEDITEM *it = &pg->items[pg->sel[i]];
                 if (it->type == 0x65 && it->f0 >= 3) {
-                    tile = med_425730(g_8c04ef8[g_849833c], it->tile);
-                    med_424fe0(tile);
+                    tile = GetMapTile(g_8c04ef8[g_849833c], it->tile);
+                    FlipTileX(tile);
                     pg->items[pg->sel[i]].f4 = tile->flags;
                 }
             }
@@ -1598,8 +1598,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             for (i = 0; i < pg->nsel; i++) {
                 MEDITEM *it = &pg->items[pg->sel[i]];
                 if (it->type == 0x65 && it->f0 >= 3) {
-                    tile = med_425730(g_8c04ef8[g_849833c], it->tile);
-                    med_424ff0(tile);
+                    tile = GetMapTile(g_8c04ef8[g_849833c], it->tile);
+                    FlipTileY(tile);
                     pg->items[pg->sel[i]].f4 = tile->flags;
                 }
             }
@@ -1613,8 +1613,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             for (i = 0; i < pg->nsel; i++) {
                 MEDITEM *it = &pg->items[pg->sel[i]];
                 if (it->type == 0x65 && it->f0 >= 3) {
-                    tile = med_425730(g_8c04ef8[g_849833c], it->tile);
-                    med_424fd0(tile);
+                    tile = GetMapTile(g_8c04ef8[g_849833c], it->tile);
+                    ClearTileRotation(tile);
                     pg->items[pg->sel[i]].f4 = tile->flags;
                 }
             }
@@ -1631,11 +1631,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case 0x8008:
             if (g_8c04ef8[g_849833c] && g_8c04ef8[g_849833c]->count && GetMed()) {
-                if (MessageBoxA(g_84983a0, med_444c60("Dialog Message", "SAVE_CHAR_INFO"),
+                if (MessageBoxA(g_84983a0, textbin_Find("Dialog Message", "SAVE_CHAR_INFO"),
                         "Tiler Warning", 0x24) == IDYES)
                     med_430700(&g_8498380);
             }
-            med_430450(&g_8498380);
+            med_LoadTil(&g_8498380);
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             SetFocus(g_84983a0);
@@ -1643,18 +1643,18 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x8009:
             pg = PAGE;
             if (g_8c04ef8[g_849833c]->count) {
-                sprintf(buf, med_444c60("Dialog Message", "AREYOUSURE-S"),
-                    med_444c60("Dialog Message", "CLEAR_THIS_TILESET"));
-                if (MessageBoxA(g_84983a0, buf, med_444c60("Dialog Message", "MED"), 0x23) != IDYES)
+                sprintf(buf, textbin_Find("Dialog Message", "AREYOUSURE-S"),
+                    textbin_Find("Dialog Message", "CLEAR_THIS_TILESET"));
+                if (MessageBoxA(g_84983a0, buf, textbin_Find("Dialog Message", "MED"), 0x23) != IDYES)
                     return 0;
             }
-            med_43d240(pg);
+            MedClearSelection(pg);
             for (i = 0; i < pg->nitems; i++) {
                 if (pg->items[i].type == 0x65 && pg->items[i].f0 >= 3)
-                    med_43d280(pg, i);
+                    MedSelectItem(pg, i);
             }
-            med_43d3d0(pg);
-            med_425470(g_8c04ef8[g_849833c]);
+            MedDeleteSelected(pg);
+            ClearMapTiles(g_8c04ef8[g_849833c]);
             InvalidateRect(g_84983d8, NULL, TRUE);
             InvalidateRect(g_84983e0, NULL, FALSE);
             SetFocus(g_84983a0);
@@ -1662,118 +1662,118 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case 0x8006:
             return 0;
         case 0x9c41:
-            med_42d400(&g_8498380);
+            med_SnapToGrid(&g_8498380);
             InvalidateRect(g_84983d8, NULL, FALSE);
             InvalidateRect(g_84983e0, NULL, TRUE);
-            med_448c70(&g_8bf0524);
+            InvalidateView(&g_8bf0524);
             return 0;
         case 0x9c54:
             if (PAGE->filename[0]) {
                 strcpy(buf, PAGE->filename);
-                med_444f70(buf, "WAC");
+                SetExtension(buf, "WAC");
                 _spawnl(_P_NOWAIT, "C:\\windows\\notepad.exe", "notepad.exe", buf, NULL);
             }
             break;
         case 0x9c52:
             if (PAGE->filename[0]) {
                 strcpy(buf, PAGE->filename);
-                med_444f70(buf, "SCR");
+                SetExtension(buf, "SCR");
                 _spawnl(_P_NOWAIT, "C:\\windows\\notepad.exe", "notepad.exe", buf, NULL);
             }
             break;
         case 0x9c50:
             if (PAGE->filename[0]) {
                 strcpy(buf, PAGE->filename);
-                med_444f70(buf, "SCR");
+                SetExtension(buf, "SCR");
                 _spawnl(_P_WAIT, "sndc.exe", "sndc.exe", buf, NULL);
-                med_444350(g_8c05464[g_849833c]);
-                g_8c05464[g_849833c] = med_444d10(buf);
-                med_417100(PAGE);
+                prefs_Destroy(g_8c05464[g_849833c]);
+                g_8c05464[g_849833c] = textbin_LoadNames(buf);
+                DrawMap(PAGE);
                 InvalidateRect(g_84983e0, NULL, TRUE);
                 InvalidateRect(g_84983d8, NULL, FALSE);
-                med_448c70(&g_8bf0524);
+                InvalidateView(&g_8bf0524);
             }
             break;
         case 0x9c51:
             if (PAGE->filename[0]) {
                 strcpy(buf, PAGE->filename);
-                med_444f70(buf, "RC");
+                SetExtension(buf, "RC");
                 _spawnl(_P_NOWAIT, "texttool.exe", "texttool.exe", buf, NULL);
             }
             break;
         case 0x9c53:
             g_8498328 ^= 1;
-            med_42a9c0();
+            med_CheckMenus();
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x9c5c:
             g_5682f8 = 1;
         case 0x9c5b:
             if (PAGE->filename[0])
-                ok = med_43bb10(PAGE, PAGE->filename);
+                ok = MedSaveMissionText(PAGE, PAGE->filename);
             else
-                ok = med_41c0d0(hwnd, PAGE);
+                ok = SaveMissionAs(hwnd, PAGE);
             strcpy(buf, PAGE->filename);
-            med_444f70(buf, "bms");
+            SetExtension(buf, "bms");
             ok2 = med_436aa0(PAGE, buf, 0);
             g_8bf09f0[g_849833c] = 0;
-            med_444570(g_8c05460, PAGE->filename);
+            prefs_AddRecent(g_8c05460, PAGE->filename);
             if (ok && ok2)
-                MessageBoxA(hwnd, med_444c60("Dialog Message", "SAVED_AND_EXPORTED"), g_4bd950, 0);
+                MessageBoxA(hwnd, textbin_Find("Dialog Message", "SAVED_AND_EXPORTED"), g_4bd950, 0);
             return 0;
         case 0x9c4a:
             g_849832c = 2;
-            med_42a9c0();
-            med_417100(PAGE);
+            med_CheckMenus();
+            DrawMap(PAGE);
             return 0;
         case 0x9c58:
-            med_43e3d0(PAGE);
+            GroundSelected(PAGE);
             break;
         case 0x9c4b:
-            med_43ec80(PAGE);
+            ReportBlinkGroups(PAGE);
             return 0;
         case 0x9c46:
-            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x1790), g_84983a0, med_413fd0, 0);
+            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x1790), g_84983a0, AboutDlgProc, 0);
             return 0;
         case 0x9c47:
-            DialogBoxParamA(g_8498398, "EDITBRIEFING", g_84983a0, med_4140d0, 0);
+            DialogBoxParamA(g_8498398, "EDITBRIEFING", g_84983a0, BriefingDlgProc, 0);
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x9c44:
-            med_43d870(PAGE);
-            DialogBoxParamA(g_8498398, "EDITAREATRIGGERS", g_84983a0, med_40f170, 0);
-            med_417100(PAGE);
+            MedBuildAreas(PAGE);
+            DialogBoxParamA(g_8498398, "EDITAREATRIGGERS", g_84983a0, AreaTriggersDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0x9c56:
-            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x1793), g_84983a0, med_415350, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, MAKEINTRESOURCE(0x1793), g_84983a0, FindItemsDlgProc, 0);
+            DrawMap(PAGE);
             return 0;
         case 0x9c42:
-            DialogBoxParamA(g_8498398, "WIND", g_84983a0, med_451ca0, 0);
+            DialogBoxParamA(g_8498398, "WIND", g_84983a0, WindDlgProc, 0);
             return 0;
         case 0x9c5a:
-            DialogBoxParamA(g_8498398, "WEAPON_LOADOUTS", g_84983a0, med_416170, 0);
+            DialogBoxParamA(g_8498398, "WEAPON_LOADOUTS", g_84983a0, LoadoutDlgProc, 0);
             InvalidateRect(g_84983d8, NULL, TRUE);
             return 0;
         case 0x9c48:
-            DialogBoxParamA(g_8498398, "GROUPROTATE", g_84983a0, med_4142e0, 0);
+            DialogBoxParamA(g_8498398, "GROUPROTATE", g_84983a0, GroupRotateDlgProc, 0);
             return 0;
         case 0x9c4d:
-            DialogBoxParamA(g_8498398, "SELECTBLINKGROUP", g_84983a0, med_414710, 0);
-            med_417100(PAGE);
+            DialogBoxParamA(g_8498398, "SELECTBLINKGROUP", g_84983a0, SelectBlinkGroupDlgProc, 0);
+            DrawMap(PAGE);
             InvalidateRect(g_84983e0, NULL, TRUE);
             return 0;
         case 0x9c57:
-            med_43f170(PAGE);
+            RenumberItems(PAGE);
             break;
         case 0x9c59:
-            med_4400a0(PAGE);
+            OpenDialog65(PAGE);
             break;
         case 0x9c4e:
-            med_42e640(&g_8498380);
+            med_Undo(&g_8498380);
             return 0;
         case 0x9c4f:
-            med_42e200(&g_8498380);
+            med_Redo(&g_8498380);
             return 0;
         case 0x9c45:
             return 0;
@@ -1784,9 +1784,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         switch (wParam) {
         case 1:
             if (g_38a25a0[0].nitems)
-                med_43bb10(&g_38a25a0[0], "C:\\MEDP1BCK.MIS");
+                MedSaveMissionText(&g_38a25a0[0], "C:\\MEDP1BCK.MIS");
             if (g_38a25a0[1].nitems)
-                med_43bb10(&g_38a25a0[1], "C:\\MEDP2BCK.MIS");
+                MedSaveMissionText(&g_38a25a0[1], "C:\\MEDP2BCK.MIS");
             return 0;
         }
         break;

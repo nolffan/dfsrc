@@ -183,7 +183,7 @@ MedList g_4ab808[] = {   /* 0x4ab808: the sub types of each type */
    after case 7 (case 7 then matches, case 6 does not), return in case 6. */
 void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
 {
-    label[0] = label[1] = label[2] = label[3] = med_444c60("Triggers", "NULL");
+    label[0] = label[1] = label[2] = label[3] = textbin_Find("Triggers", "NULL");
     fill[0] = fill[1] = fill[2] = fill[3] = 0;
     switch (type) {
     case 0:
@@ -196,9 +196,9 @@ void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
         case 1:
         case 2:
         case 13:
-            label[0] = med_444c60("Triggers", "GROUP1");
+            label[0] = textbin_Find("Triggers", "GROUP1");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "GROUP2");
+            label[1] = textbin_Find("Triggers", "GROUP2");
             fill[1] = med_4353b0;
             break;
         case 3:
@@ -206,42 +206,42 @@ void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
         case 5:
         case 9:
         case 14:
-            label[0] = med_444c60("Triggers", "GROUP1");
+            label[0] = textbin_Find("Triggers", "GROUP1");
             fill[0] = med_4353b0;
             break;
         case 7:
-            label[0] = med_444c60("Triggers", "GROUP1");
+            label[0] = textbin_Find("Triggers", "GROUP1");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "WAYPOINT_LIST");
+            label[1] = textbin_Find("Triggers", "WAYPOINT_LIST");
             fill[1] = med_436080;
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_436130;
             break;
         case 6:
         case 12:
-            label[0] = med_444c60("Triggers", "GROUP1");
+            label[0] = textbin_Find("Triggers", "GROUP1");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "NUM_UNITS");
+            label[1] = textbin_Find("Triggers", "NUM_UNITS");
             fill[1] = med_435a50;
             break;
         case 10:
-            label[0] = med_444c60("Triggers", "GROUP");
+            label[0] = textbin_Find("Triggers", "GROUP");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "AREA");
+            label[1] = textbin_Find("Triggers", "AREA");
             fill[1] = med_435120;
             break;
         case 11:
-            label[0] = med_444c60("Triggers", "GROUP");
+            label[0] = textbin_Find("Triggers", "GROUP");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "ITEM_GROUP");
+            label[1] = textbin_Find("Triggers", "ITEM_GROUP");
             fill[1] = med_4353b0;
             break;
         case 15:
         case 16:
         case 17:
-            label[0] = med_444c60("Triggers", "GROUP1");
+            label[0] = textbin_Find("Triggers", "GROUP1");
             fill[0] = med_4353b0;
-            label[1] = med_444c60("Triggers", "SINGLE2");
+            label[1] = textbin_Find("Triggers", "SINGLE2");
             fill[1] = med_435620;
             break;
         }
@@ -251,71 +251,71 @@ void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
         switch (sub) {
         case 3:
         case 14:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435620;
             break;
         case 4:
         case 5:
         case 9:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435780;
             break;
         case 7:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435780;
-            label[1] = med_444c60("Triggers", "WAYPOINT_LIST");
+            label[1] = textbin_Find("Triggers", "WAYPOINT_LIST");
             fill[1] = med_436080;
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_436130;
             break;
         case 6:
         case 12:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435780;
-            label[1] = med_444c60("Triggers", "NUM_HITS");
+            label[1] = textbin_Find("Triggers", "NUM_HITS");
             fill[1] = med_435ab0;
             break;
         case 10:
-            label[0] = med_444c60("Triggers", "SINGLE");
+            label[0] = textbin_Find("Triggers", "SINGLE");
             fill[0] = med_435780;
-            label[1] = med_444c60("Triggers", "AREA");
+            label[1] = textbin_Find("Triggers", "AREA");
             fill[1] = med_435120;
             break;
         case 11:
-            label[0] = med_444c60("Triggers", "SINGLE");
+            label[0] = textbin_Find("Triggers", "SINGLE");
             fill[0] = med_435780;
-            label[1] = med_444c60("Triggers", "ITEM_GROUP");
+            label[1] = textbin_Find("Triggers", "ITEM_GROUP");
             fill[1] = med_4353b0;
             break;
         case 15:
         case 16:
         case 17:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435780;
-            label[1] = med_444c60("Triggers", "SINGLE2");
+            label[1] = textbin_Find("Triggers", "SINGLE2");
             fill[1] = med_435780;
             break;
         case 1:
         case 2:
         case 13:
-            label[0] = med_444c60("Triggers", "SINGLE1");
+            label[0] = textbin_Find("Triggers", "SINGLE1");
             fill[0] = med_435620;
-            label[1] = med_444c60("Triggers", "GROUP2");
+            label[1] = textbin_Find("Triggers", "GROUP2");
             fill[1] = med_4353b0;
             break;
         }
         break;
     case 3:
         *n = 0;
-        label[0] = med_444c60("Triggers", "EVENT_NUMBER_STRING");
+        label[0] = textbin_Find("Triggers", "EVENT_NUMBER_STRING");
         fill[0] = med_435330;
         break;
     case 4:
         *n = 1;
         if (sub > 0 && sub <= 5) {
-            label[0] = med_444c60("Triggers", "VARIABLE_NUMBER_STRING");
+            label[0] = textbin_Find("Triggers", "VARIABLE_NUMBER_STRING");
             fill[0] = med_4352d0;
-            label[1] = med_444c60("Triggers", "VALUE");
+            label[1] = textbin_Find("Triggers", "VALUE");
             fill[1] = med_435460;
         }
         break;
@@ -327,15 +327,15 @@ void med_4312a0(char **label, FillFn *fill, int type, int sub, int *n)
         switch (sub) {
         case 0x22:
         case 0x23:
-            label[0] = med_444c60("Triggers", "WAV_LIST_NUMBER");
+            label[0] = textbin_Find("Triggers", "WAV_LIST_NUMBER");
             fill[0] = med_436350;
             break;
         case 0x24:
-            label[0] = med_444c60("Triggers", "TIME_SEC");
+            label[0] = textbin_Find("Triggers", "TIME_SEC");
             fill[0] = med_4359f0;
             break;
         case 0x25:
-            label[0] = med_444c60("Triggers", "AREA");
+            label[0] = textbin_Find("Triggers", "AREA");
             fill[0] = med_435120;
             break;
         }
@@ -357,84 +357,84 @@ char *med_431760(int type, FillFn *fill, int sub)
 {
     char *s;
 
-    s = med_444c60("Triggers", "NULL");
+    s = textbin_Find("Triggers", "NULL");
     *fill = 0;
     switch (type) {
     case 2:
         if (sub == 0) {
-            s = med_444c60("Triggers", "GUARD_BIT");
+            s = textbin_Find("Triggers", "GUARD_BIT");
             *fill = med_435270;
         }
         break;
     case 8:
         if (sub == 0) {
-            s = med_444c60("Triggers", "ACCURACY_100");
+            s = textbin_Find("Triggers", "ACCURACY_100");
             *fill = med_435b10;
         }
         break;
     case 15:
         if (sub == 0) {
-            s = med_444c60("Triggers", "BLIND_BIT");
+            s = textbin_Find("Triggers", "BLIND_BIT");
             *fill = med_435270;
         }
         break;
     case 16:
         if (sub == 0) {
-            s = med_444c60("Triggers", "BERSERK_BIT");
+            s = textbin_Find("Triggers", "BERSERK_BIT");
             *fill = med_435270;
         }
         break;
     case 17:
         if (sub == 0) {
-            s = med_444c60("Triggers", "CLIMBER_BIT");
+            s = textbin_Find("Triggers", "CLIMBER_BIT");
             *fill = med_435270;
         }
         break;
     case 21:
         if (sub == 0) {
-            s = med_444c60("Triggers", "COWARD_BIT");
+            s = textbin_Find("Triggers", "COWARD_BIT");
             *fill = med_435270;
         }
         break;
     case 26:
     case 27:
         if (sub == 0) {
-            s = med_444c60("Triggers", "SKILL");
+            s = textbin_Find("Triggers", "SKILL");
             *fill = med_436290;
         }
         break;
     case 28:
         if (sub == 0) {
-            s = med_444c60("Triggers", "AISTATE");
+            s = textbin_Find("Triggers", "AISTATE");
             *fill = med_436230;
         }
         break;
     case 29:
     case 30:
         if (sub == 0) {
-            s = med_444c60("Triggers", "SPEEDKMH");
+            s = textbin_Find("Triggers", "SPEEDKMH");
             *fill = med_4359f0;
         }
         break;
     case 31:
     case 44:
         if (sub == 0) {
-            s = med_444c60("Triggers", "TARGETSSN");
+            s = textbin_Find("Triggers", "TARGETSSN");
             *fill = med_435780;
         }
         break;
     case 34:
         switch (sub) {
         case 0:
-            s = med_444c60("Triggers", "ANIMNUM");
+            s = textbin_Find("Triggers", "ANIMNUM");
             *fill = med_4359f0;
             break;
         case 1:
-            s = med_444c60("Triggers", "ANIMPLAYTYPE");
+            s = textbin_Find("Triggers", "ANIMPLAYTYPE");
             *fill = med_4362f0;
             break;
         case 2:
-            s = med_444c60("Triggers", "ANIMTIME");
+            s = textbin_Find("Triggers", "ANIMTIME");
             *fill = med_4363b0;
             break;
         }
@@ -442,60 +442,60 @@ char *med_431760(int type, FillFn *fill, int sub)
     case 37:
         switch (sub) {
         case 0:
-            s = med_444c60("Triggers", "HUDITEM");
+            s = textbin_Find("Triggers", "HUDITEM");
             *fill = med_436450;
             break;
         case 1:
-            s = med_444c60("Triggers", "TICKS");
+            s = textbin_Find("Triggers", "TICKS");
             *fill = med_4359f0;
             break;
         }
         break;
     case 39:
         if (sub == 0) {
-            s = med_444c60("Triggers", "TMATESTATUS");
+            s = textbin_Find("Triggers", "TMATESTATUS");
             *fill = med_435270;
         }
         break;
     case 40:
         if (sub == 0) {
-            s = med_444c60("Triggers", "AINODEPATH_BIT");
+            s = textbin_Find("Triggers", "AINODEPATH_BIT");
             *fill = med_435270;
         }
         break;
     case 41:
         if (sub == 0) {
-            s = med_444c60("Triggers", "ATTACKDISTANCE_VALUE");
+            s = textbin_Find("Triggers", "ATTACKDISTANCE_VALUE");
             *fill = med_4359f0;
         }
         break;
     case 42:
         switch (sub) {
         case 0:
-            s = med_444c60("Triggers", "ENGAGEDISTANCE_MINVALUE");
+            s = textbin_Find("Triggers", "ENGAGEDISTANCE_MINVALUE");
             *fill = med_4359f0;
             break;
         case 1:
-            s = med_444c60("Triggers", "ENGAGEDISTANCE_MAXVALUE");
+            s = textbin_Find("Triggers", "ENGAGEDISTANCE_MAXVALUE");
             *fill = med_4359f0;
             break;
         }
         break;
     case 43:
         if (sub == 0) {
-            s = med_444c60("Triggers", "INDESTRUCTABLE_BIT");
+            s = textbin_Find("Triggers", "INDESTRUCTABLE_BIT");
             *fill = med_435270;
         }
         break;
     case 45:
         if (sub == 0) {
-            s = med_444c60("Triggers", "STARTFIRING_BIT");
+            s = textbin_Find("Triggers", "STARTFIRING_BIT");
             *fill = med_435270;
         }
         break;
     case 46:
         if (sub == 0) {
-            s = med_444c60("Triggers", "FIRING_ANGLE");
+            s = textbin_Find("Triggers", "FIRING_ANGLE");
             *fill = med_435990;
         }
         break;
@@ -529,7 +529,7 @@ void med_4361b0(HWND combo);    /* 0x4361b0 */
    the same bodies. */
 void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
 {
-    label[0] = label[1] = label[2] = label[3] = med_444c60("Triggers", "NULL");
+    label[0] = label[1] = label[2] = label[3] = textbin_Find("Triggers", "NULL");
     fill[3] = 0;
     fill[2] = 0;
     fill[1] = 0;
@@ -542,27 +542,27 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         break;
     case 1:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "WAYPOINT_LIST");
+        label[1] = textbin_Find("Triggers", "WAYPOINT_LIST");
         fill[1] = med_436080;
-        label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+        label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
         if (act->x10 < 125) {
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_4361b0;
         } else if (act->x10 == 125) {
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_435620;
         }
         break;
     case 2:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
         break;
     case 3:
         *n = 1;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
         label[1] = med_431760(act->sub, &fill[1], 0);
         label[2] = med_431760(act->sub, &fill[2], 1);
@@ -574,28 +574,28 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         case 1:
         case 2:
         case 3:
-            label[0] = med_444c60("Triggers", "MISSION_VARIABLE");
+            label[0] = textbin_Find("Triggers", "MISSION_VARIABLE");
             fill[0] = med_4352d0;
-            label[1] = med_444c60("Triggers", "VALUE");
+            label[1] = textbin_Find("Triggers", "VALUE");
             fill[1] = med_435460;
             break;
         case 4:
         case 5:
-            label[0] = med_444c60("Triggers", "MISSION_VARIABLE");
+            label[0] = textbin_Find("Triggers", "MISSION_VARIABLE");
             fill[0] = med_4352d0;
             break;
         }
         break;
     case 6:
         *n = 0;
-        label[0] = med_444c60("Triggers", "TEXT_ID");
+        label[0] = textbin_Find("Triggers", "TEXT_ID");
         fill[0] = med_4359f0;
         break;
     case 7:
         *n = 0;
-        label[0] = med_444c60("Triggers", "WAV_LIST_NUMBER");
+        label[0] = textbin_Find("Triggers", "WAV_LIST_NUMBER");
         fill[0] = med_436350;
-        label[1] = med_444c60("Triggers", "PLAY_AFTER_END");
+        label[1] = textbin_Find("Triggers", "PLAY_AFTER_END");
         fill[1] = med_435270;
         break;
     case 9:
@@ -606,15 +606,15 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         break;
     case 11:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "VELOCITY_KPH");
+        label[1] = textbin_Find("Triggers", "VELOCITY_KPH");
         fill[1] = med_435b10;
         break;
     case 12:
     case 13:
         *n = 1;
-        label[0] = med_444c60("Triggers", "AREA_ID");
+        label[0] = textbin_Find("Triggers", "AREA_ID");
         fill[0] = med_435120;
         label[1] = med_431760(act->sub, &fill[1], 0);
         label[2] = med_431760(act->sub, &fill[2], 1);
@@ -622,50 +622,50 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         break;
     case 14:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SUB_GOAL_NUMBER");
+        label[0] = textbin_Find("Triggers", "SUB_GOAL_NUMBER");
         fill[0] = med_435b80;
         break;
     case 15:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SUB_GOAL_NUMBER");
+        label[0] = textbin_Find("Triggers", "SUB_GOAL_NUMBER");
         fill[0] = med_435ca0;
         break;
     case 16:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "TEAM");
+        label[1] = textbin_Find("Triggers", "TEAM");
         fill[1] = med_435f00;
         break;
     case 18:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "TELEPORT_TARGET_NUM");
+        label[1] = textbin_Find("Triggers", "TELEPORT_TARGET_NUM");
         fill[1] = med_435f60;
         break;
     case 19:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
-        label[1] = med_444c60("Triggers", "WAYPOINT_LIST");
+        label[1] = textbin_Find("Triggers", "WAYPOINT_LIST");
         fill[1] = med_436080;
         if (act->x10 < 125) {
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_4361b0;
         } else if (act->x10 == 125) {
-            label[2] = med_444c60("Triggers", "WAYPOINT_NUMBER");
+            label[2] = textbin_Find("Triggers", "WAYPOINT_NUMBER");
             fill[2] = med_435620;
         }
         break;
     case 20:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435780;
         break;
     case 21:
         *n = 1;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435780;
         label[1] = med_431760(act->sub, &fill[1], 0);
         label[2] = med_431760(act->sub, &fill[2], 1);
@@ -673,92 +673,92 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         break;
     case 22:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435920;
         break;
     case 23:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
-        label[1] = med_444c60("Triggers", "VELOCITY_KPH");
+        label[1] = textbin_Find("Triggers", "VELOCITY_KPH");
         fill[1] = med_435b10;
         break;
     case 24:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
-        label[1] = med_444c60("Triggers", "TEAM");
+        label[1] = textbin_Find("Triggers", "TEAM");
         fill[1] = med_435f00;
         break;
     case 25:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
-        label[1] = med_444c60("Triggers", "GROUP");
+        label[1] = textbin_Find("Triggers", "GROUP");
         fill[1] = med_4353b0;
         break;
     case 26:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435920;
-        label[1] = med_444c60("Triggers", "TELEPORT_TARGET_NUM");
+        label[1] = textbin_Find("Triggers", "TELEPORT_TARGET_NUM");
         fill[1] = med_435f60;
         break;
     case 27:
         *n = 0;
-        label[0] = med_444c60("Triggers", "TELEPORT_TARGET_NUM");
+        label[0] = textbin_Find("Triggers", "TELEPORT_TARGET_NUM");
         fill[0] = med_435f60;
         break;
     case 30:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
         break;
     case 4:
     case 31:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
         break;
     case 32:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
         break;
     case 33:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
         break;
     case 34:
         *n = 0;
-        label[0] = med_444c60("Triggers", "EVENT_NUMBER_STRING");
+        label[0] = textbin_Find("Triggers", "EVENT_NUMBER_STRING");
         fill[0] = med_435330;
         break;
     case 35:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SUB_GOAL_NUMBER");
+        label[0] = textbin_Find("Triggers", "SUB_GOAL_NUMBER");
         fill[0] = med_435b80;
-        label[1] = med_444c60("Triggers", "VARIABLE_STATUS");
+        label[1] = textbin_Find("Triggers", "VARIABLE_STATUS");
         fill[1] = med_435270;
         break;
     case 36:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SUB_GOAL_NUMBER");
+        label[0] = textbin_Find("Triggers", "SUB_GOAL_NUMBER");
         fill[0] = med_435ca0;
-        label[1] = med_444c60("Triggers", "VARIABLE_STATUS");
+        label[1] = textbin_Find("Triggers", "VARIABLE_STATUS");
         fill[1] = med_435270;
         break;
     case 37:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SINGLE");
+        label[0] = textbin_Find("Triggers", "SINGLE");
         fill[0] = med_435620;
         break;
     case 38:
         *n = 0;
-        label[0] = med_444c60("Triggers", "VARIABLE_NUMBER_STRING");
+        label[0] = textbin_Find("Triggers", "VARIABLE_NUMBER_STRING");
         fill[0] = med_4359f0;
-        label[1] = med_444c60("Triggers", "VARIABLE_STATUS");
+        label[1] = textbin_Find("Triggers", "VARIABLE_STATUS");
         fill[1] = med_435270;
         break;
     case 39:
@@ -766,55 +766,55 @@ void med_431a70(char **label, FillFn *fill, MedAction *act, int *n)
         switch (act->sub) {
         case 1:
         case 2:
-            label[0] = med_444c60("Triggers", "TEAMMATES");
+            label[0] = textbin_Find("Triggers", "TEAMMATES");
             fill[0] = med_435dc0;
-            label[1] = med_444c60("Triggers", "TELEPORT_TARGET_NUM");
+            label[1] = textbin_Find("Triggers", "TELEPORT_TARGET_NUM");
             fill[1] = med_435f60;
             break;
         case 3:
-            label[0] = med_444c60("Triggers", "TEAMMATES");
+            label[0] = textbin_Find("Triggers", "TEAMMATES");
             fill[0] = med_435dc0;
-            label[1] = med_444c60("Triggers", "AREA");
+            label[1] = textbin_Find("Triggers", "AREA");
             fill[1] = med_435120;
             break;
         }
         break;
     case 40:
         *n = 0;
-        label[0] = med_444c60("Triggers", "SHOW_WAYPOINTS");
+        label[0] = textbin_Find("Triggers", "SHOW_WAYPOINTS");
         fill[0] = med_435270;
         break;
     case 42:
     case 43:
         *n = 0;
-        label[0] = med_444c60("Triggers", "PERSON");
+        label[0] = textbin_Find("Triggers", "PERSON");
         fill[0] = med_4354c0;
-        label[1] = med_444c60("Triggers", "SINGLE");
+        label[1] = textbin_Find("Triggers", "SINGLE");
         fill[1] = med_435780;
         break;
     case 44:
     case 45:
         *n = 0;
-        label[0] = med_444c60("Triggers", "PERSON");
+        label[0] = textbin_Find("Triggers", "PERSON");
         fill[0] = med_4354c0;
-        label[1] = med_444c60("Triggers", "GROUP");
+        label[1] = textbin_Find("Triggers", "GROUP");
         fill[1] = med_4353b0;
         break;
     case 46:
     case 47:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "SINGLE");
+        label[1] = textbin_Find("Triggers", "SINGLE");
         fill[1] = med_435780;
         break;
     case 17:
     case 48:
     case 49:
         *n = 0;
-        label[0] = med_444c60("Triggers", "GROUP");
+        label[0] = textbin_Find("Triggers", "GROUP");
         fill[0] = med_4353b0;
-        label[1] = med_444c60("Triggers", "GROUP");
+        label[1] = textbin_Find("Triggers", "GROUP");
         fill[1] = med_4353b0;
         break;
     }
@@ -825,23 +825,23 @@ char *med_4323e0(int type)
 {
     switch (type) {
     case 0:
-        return med_444c60("Triggers", "NULL");
+        return textbin_Find("Triggers", "NULL");
     case 1:
-        return med_444c60("Triggers", "GROUP");
+        return textbin_Find("Triggers", "GROUP");
     case 2:
-        return med_444c60("Triggers", "SINGLE");
+        return textbin_Find("Triggers", "SINGLE");
     case 3:
-        return med_444c60("Triggers", "EVENT");
+        return textbin_Find("Triggers", "EVENT");
     case 4:
-        return med_444c60("Triggers", "MISSION_VARIABLE");
+        return textbin_Find("Triggers", "MISSION_VARIABLE");
     case 5:
-        return med_444c60("Triggers", "SECOND_TIME");
+        return textbin_Find("Triggers", "SECOND_TIME");
     case 6:
-        return med_444c60("Triggers", "TEAMMATES");
+        return textbin_Find("Triggers", "TEAMMATES");
     case 7:
-        return med_444c60("Triggers", "PLAYER");
+        return textbin_Find("Triggers", "PLAYER");
     }
-    return med_444c60("Triggers", "UNKNOWN");
+    return textbin_Find("Triggers", "UNKNOWN");
 }
 
 /* 0x4324c0 */
@@ -849,103 +849,103 @@ char *med_4324c0(int type)
 {
     switch (type) {
     case 0:
-        return med_444c60("Triggers", "NULL");
+        return textbin_Find("Triggers", "NULL");
     case 1:
-        return med_444c60("Triggers", "REDIRECT_GROUP_TO");
+        return textbin_Find("Triggers", "REDIRECT_GROUP_TO");
     case 2:
-        return med_444c60("Triggers", "KILL_GROUP");
+        return textbin_Find("Triggers", "KILL_GROUP");
     case 3:
-        return med_444c60("Triggers", "CHANGE_GROUP_AI");
+        return textbin_Find("Triggers", "CHANGE_GROUP_AI");
     case 4:
-        return med_444c60("Triggers", "VAPORIZE_GROUP");
+        return textbin_Find("Triggers", "VAPORIZE_GROUP");
     case 5:
-        return med_444c60("Triggers", "MISVAR_CHANGE");
+        return textbin_Find("Triggers", "MISVAR_CHANGE");
     case 6:
-        return med_444c60("Triggers", "OUTPUT_TEXT");
+        return textbin_Find("Triggers", "OUTPUT_TEXT");
     case 7:
-        return med_444c60("Triggers", "PLAY_WAVLIST");
+        return textbin_Find("Triggers", "PLAY_WAVLIST");
     case 8:
-        return med_444c60("Triggers", "BLUE_WIN");
+        return textbin_Find("Triggers", "BLUE_WIN");
     case 9:
-        return med_444c60("Triggers", "RED_WIN");
+        return textbin_Find("Triggers", "RED_WIN");
     case 10:
-        return med_444c60("Triggers", "GREEN_WIN");
+        return textbin_Find("Triggers", "GREEN_WIN");
     case 11:
-        return med_444c60("Triggers", "GROUP_VELOCITY");
+        return textbin_Find("Triggers", "GROUP_VELOCITY");
     case 12:
-        return med_444c60("Triggers", "AREA_AI_RED");
+        return textbin_Find("Triggers", "AREA_AI_RED");
     case 13:
-        return med_444c60("Triggers", "AREA_AI_BLUE");
+        return textbin_Find("Triggers", "AREA_AI_BLUE");
     case 14:
-        return med_444c60("Triggers", "SUB_GOAL_WON");
+        return textbin_Find("Triggers", "SUB_GOAL_WON");
     case 15:
-        return med_444c60("Triggers", "SUB_GOAL_LOST");
+        return textbin_Find("Triggers", "SUB_GOAL_LOST");
     case 16:
-        return med_444c60("Triggers", "CHANGE_GTEAM_ACTION");
+        return textbin_Find("Triggers", "CHANGE_GTEAM_ACTION");
     case 17:
-        return med_444c60("Triggers", "CHANGE_GROUP_ACTION");
+        return textbin_Find("Triggers", "CHANGE_GROUP_ACTION");
     case 18:
-        return med_444c60("Triggers", "GROUP_TELEPORT_ACTION");
+        return textbin_Find("Triggers", "GROUP_TELEPORT_ACTION");
     case 19:
-        return med_444c60("Triggers", "REDIRECT_SINGLE_TO");
+        return textbin_Find("Triggers", "REDIRECT_SINGLE_TO");
     case 20:
-        return med_444c60("Triggers", "KILL_SINGLE");
+        return textbin_Find("Triggers", "KILL_SINGLE");
     case 21:
-        return med_444c60("Triggers", "CHANGE_SINGLE_AI");
+        return textbin_Find("Triggers", "CHANGE_SINGLE_AI");
     case 22:
-        return med_444c60("Triggers", "VAPORIZE_SINGLE");
+        return textbin_Find("Triggers", "VAPORIZE_SINGLE");
     case 23:
-        return med_444c60("Triggers", "SINGLE_VELOCITY");
+        return textbin_Find("Triggers", "SINGLE_VELOCITY");
     case 24:
-        return med_444c60("Triggers", "CHANGE_STEAM_ACTION");
+        return textbin_Find("Triggers", "CHANGE_STEAM_ACTION");
     case 25:
-        return med_444c60("Triggers", "SINGLE_CHANGE_GROUP");
+        return textbin_Find("Triggers", "SINGLE_CHANGE_GROUP");
     case 26:
-        return med_444c60("Triggers", "SINGLE_TELEPORT_ACTION");
+        return textbin_Find("Triggers", "SINGLE_TELEPORT_ACTION");
     case 27:
-        return med_444c60("Triggers", "PARTICLE_EFFECT_ACTION");
+        return textbin_Find("Triggers", "PARTICLE_EFFECT_ACTION");
     case 30:
-        return med_444c60("Triggers", "GROUP_OPEN_DOOR_ACTION");
+        return textbin_Find("Triggers", "GROUP_OPEN_DOOR_ACTION");
     case 31:
-        return med_444c60("Triggers", "GROUP_CLOSE_DOOR_ACTION");
+        return textbin_Find("Triggers", "GROUP_CLOSE_DOOR_ACTION");
     case 32:
-        return med_444c60("Triggers", "GROUP_RESET_HASVISITED");
+        return textbin_Find("Triggers", "GROUP_RESET_HASVISITED");
     case 33:
-        return med_444c60("Triggers", "SINGLE_RESET_HASVISITED");
+        return textbin_Find("Triggers", "SINGLE_RESET_HASVISITED");
     case 34:
-        return med_444c60("Triggers", "RESET_EVENT");
+        return textbin_Find("Triggers", "RESET_EVENT");
     case 35:
-        return med_444c60("Triggers", "SHOW_WIN_SUBGOAL");
+        return textbin_Find("Triggers", "SHOW_WIN_SUBGOAL");
     case 36:
-        return med_444c60("Triggers", "SHOW_LOSE_SUBGOAL");
+        return textbin_Find("Triggers", "SHOW_LOSE_SUBGOAL");
     case 37:
-        return med_444c60("Triggers", "ATTACH_TO_EMPLACED");
+        return textbin_Find("Triggers", "ATTACH_TO_EMPLACED");
     case 38:
-        return med_444c60("Triggers", "SET_LIGHT_STATE");
+        return textbin_Find("Triggers", "SET_LIGHT_STATE");
     case 39:
-        return med_444c60("Triggers", "TEAMMATES");
+        return textbin_Find("Triggers", "TEAMMATES");
     case 40:
-        return med_444c60("Triggers", "SHOW_WAYPOINTS");
+        return textbin_Find("Triggers", "SHOW_WAYPOINTS");
     case 41:
-        return med_444c60("Triggers", "EXECUTE_WAC");
+        return textbin_Find("Triggers", "EXECUTE_WAC");
     case 43:
-        return med_444c60("Triggers", "SSN_TARGET_SSN_EXC");
+        return textbin_Find("Triggers", "SSN_TARGET_SSN_EXC");
     case 42:
-        return med_444c60("Triggers", "SSN_TARGET_SSN_PRI");
+        return textbin_Find("Triggers", "SSN_TARGET_SSN_PRI");
     case 45:
-        return med_444c60("Triggers", "SSN_TARGET_GROUP_EXC");
+        return textbin_Find("Triggers", "SSN_TARGET_GROUP_EXC");
     case 44:
-        return med_444c60("Triggers", "SSN_TARGET_GROUP_PRI");
+        return textbin_Find("Triggers", "SSN_TARGET_GROUP_PRI");
     case 47:
-        return med_444c60("Triggers", "GROUP_TARGET_SSN_EXC");
+        return textbin_Find("Triggers", "GROUP_TARGET_SSN_EXC");
     case 46:
-        return med_444c60("Triggers", "GROUP_TARGET_SSN_PRI");
+        return textbin_Find("Triggers", "GROUP_TARGET_SSN_PRI");
     case 49:
-        return med_444c60("Triggers", "GROUP_TARGET_GROUP_EXC");
+        return textbin_Find("Triggers", "GROUP_TARGET_GROUP_EXC");
     case 48:
-        return med_444c60("Triggers", "GROUP_TARGET_GROUP_PRI");
+        return textbin_Find("Triggers", "GROUP_TARGET_GROUP_PRI");
     }
-    return med_444c60("Triggers", "UNKNOWN");
+    return textbin_Find("Triggers", "UNKNOWN");
 }
 
 /* 0x432940 */
@@ -958,93 +958,93 @@ char *med_432940(int type, int sub)
     case 21:
         switch (sub) {
         case 2:
-            return med_444c60("Triggers", "GUARDER");
+            return textbin_Find("Triggers", "GUARDER");
         case 5:
-            return med_444c60("Triggers", "RED_ALERT");
+            return textbin_Find("Triggers", "RED_ALERT");
         case 22:
-            return med_444c60("Triggers", "YELLOW_ALERT");
+            return textbin_Find("Triggers", "YELLOW_ALERT");
         case 6:
-            return med_444c60("Triggers", "GREEN_ALERT");
+            return textbin_Find("Triggers", "GREEN_ALERT");
         case 8:
-            return med_444c60("Triggers", "ACCURACY");
+            return textbin_Find("Triggers", "ACCURACY");
         case 15:
-            return med_444c60("Triggers", "BLIND");
+            return textbin_Find("Triggers", "BLIND");
         case 16:
-            return med_444c60("Triggers", "BERSERK");
+            return textbin_Find("Triggers", "BERSERK");
         case 21:
-            return med_444c60("Triggers", "COWARD");
+            return textbin_Find("Triggers", "COWARD");
         case 44:
-            return med_444c60("Triggers", "TARGETSSN");
+            return textbin_Find("Triggers", "TARGETSSN");
         case 29:
-            return med_444c60("Triggers", "COMBATSPEED");
+            return textbin_Find("Triggers", "COMBATSPEED");
         case 30:
-            return med_444c60("Triggers", "PATROLSPEED");
+            return textbin_Find("Triggers", "PATROLSPEED");
         case 41:
-            return med_444c60("Triggers", "ATTACKDISTANCE");
+            return textbin_Find("Triggers", "ATTACKDISTANCE");
         case 42:
-            return med_444c60("Triggers", "ENGAGEDISTANCE");
+            return textbin_Find("Triggers", "ENGAGEDISTANCE");
         case 43:
-            return med_444c60("Triggers", "INDESTRUCTABLE");
+            return textbin_Find("Triggers", "INDESTRUCTABLE");
         case 45:
-            return med_444c60("Triggers", "STARTFIRING");
+            return textbin_Find("Triggers", "STARTFIRING");
         case 46:
-            return med_444c60("Triggers", "FIRING_ANGLE");
+            return textbin_Find("Triggers", "FIRING_ANGLE");
         case 17:
-            return med_444c60("Triggers", "CLIMBER");
+            return textbin_Find("Triggers", "CLIMBER");
         case 26:
-            return med_444c60("Triggers", "DRIVESKILL");
+            return textbin_Find("Triggers", "DRIVESKILL");
         case 27:
-            return med_444c60("Triggers", "AIMSKILL");
+            return textbin_Find("Triggers", "AIMSKILL");
         case 34:
-            return med_444c60("Triggers", "PLAYPARTANIM");
+            return textbin_Find("Triggers", "PLAYPARTANIM");
         case 28:
-            return med_444c60("Triggers", "AISETSTATE");
+            return textbin_Find("Triggers", "AISETSTATE");
         case 40:
-            return med_444c60("Triggers", "AINODEPATH");
+            return textbin_Find("Triggers", "AINODEPATH");
         case 32:
-            return med_444c60("Triggers", "AIUSEWPZ");
+            return textbin_Find("Triggers", "AIUSEWPZ");
         case 33:
-            return med_444c60("Triggers", "AICLEARWPZ");
+            return textbin_Find("Triggers", "AICLEARWPZ");
         case 31:
-            return med_444c60("Triggers", "FIND_AND_USE");
+            return textbin_Find("Triggers", "FIND_AND_USE");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 5:
         switch (sub) {
         case 1:
-            return med_444c60("Triggers", "SET_VARIABLE");
+            return textbin_Find("Triggers", "SET_VARIABLE");
         case 2:
-            return med_444c60("Triggers", "ADD_VARIABLE");
+            return textbin_Find("Triggers", "ADD_VARIABLE");
         case 3:
-            return med_444c60("Triggers", "SUB_VARIABLE");
+            return textbin_Find("Triggers", "SUB_VARIABLE");
         case 4:
-            return med_444c60("Triggers", "INCREMENT_VARIABLE");
+            return textbin_Find("Triggers", "INCREMENT_VARIABLE");
         case 5:
-            return med_444c60("Triggers", "DECREMENT_VARIABLE");
+            return textbin_Find("Triggers", "DECREMENT_VARIABLE");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 39:
         switch (sub) {
         case 1:
-            return med_444c60("Triggers", "TEAMMATE_CALL_MEDIC");
+            return textbin_Find("Triggers", "TEAMMATE_CALL_MEDIC");
         case 2:
-            return med_444c60("Triggers", "TEAMMATE_CALL_EVAC_TT");
+            return textbin_Find("Triggers", "TEAMMATE_CALL_EVAC_TT");
         case 3:
-            return med_444c60("Triggers", "TEAMMATE_CALL_EVAC_AT");
+            return textbin_Find("Triggers", "TEAMMATE_CALL_EVAC_AT");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 0:
-        return med_444c60("Triggers", "NULL");
+        return textbin_Find("Triggers", "NULL");
     }
     if (sub == 0)
-        return med_444c60("Triggers", "NULL");
-    return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "NULL");
+    return textbin_Find("Triggers", "UNKNOWN");
 }
 
 /* 0x432d40 */
@@ -1054,137 +1054,137 @@ char *med_432d40(int type, int sub)
     case 1:
         switch (sub) {
         case 4:
-            return med_444c60("Triggers", "ALL_DESTROYED");
+            return textbin_Find("Triggers", "ALL_DESTROYED");
         case 5:
-            return med_444c60("Triggers", "ANY_ALIVE");
+            return textbin_Find("Triggers", "ANY_ALIVE");
         case 9:
-            return med_444c60("Triggers", "ALL_INTACT");
+            return textbin_Find("Triggers", "ALL_INTACT");
         case 6:
-            return med_444c60("Triggers", "LOST_X_UNITS");
+            return textbin_Find("Triggers", "LOST_X_UNITS");
         case 12:
-            return med_444c60("Triggers", "HAS_X_UNITS");
+            return textbin_Find("Triggers", "HAS_X_UNITS");
         case 3:
-            return med_444c60("Triggers", "CONDITION_RED");
+            return textbin_Find("Triggers", "CONDITION_RED");
         case 14:
-            return med_444c60("Triggers", "CONDITION_YELLOW");
+            return textbin_Find("Triggers", "CONDITION_YELLOW");
         case 7:
-            return med_444c60("Triggers", "REACHED_WAYPOINT");
+            return textbin_Find("Triggers", "REACHED_WAYPOINT");
         case 10:
-            return med_444c60("Triggers", "AREA_TRIGGER");
+            return textbin_Find("Triggers", "AREA_TRIGGER");
         case 11:
-            return med_444c60("Triggers", "HOLDS_ITEM");
+            return textbin_Find("Triggers", "HOLDS_ITEM");
         case 16:
-            return med_444c60("Triggers", "SAW_SINGLE");
+            return textbin_Find("Triggers", "SAW_SINGLE");
         case 15:
-            return med_444c60("Triggers", "TARGETED_SINGLE");
+            return textbin_Find("Triggers", "TARGETED_SINGLE");
         case 17:
-            return med_444c60("Triggers", "SHOT_SINGLE");
+            return textbin_Find("Triggers", "SHOT_SINGLE");
         case 2:
-            return med_444c60("Triggers", "TARGETED_GROUP");
+            return textbin_Find("Triggers", "TARGETED_GROUP");
         case 1:
-            return med_444c60("Triggers", "SAW_GROUP");
+            return textbin_Find("Triggers", "SAW_GROUP");
         case 13:
-            return med_444c60("Triggers", "SHOT_GROUP");
+            return textbin_Find("Triggers", "SHOT_GROUP");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 2:
         switch (sub) {
         case 3:
-            return med_444c60("Triggers", "CONDITION_RED");
+            return textbin_Find("Triggers", "CONDITION_RED");
         case 14:
-            return med_444c60("Triggers", "CONDITION_YELLOW");
+            return textbin_Find("Triggers", "CONDITION_YELLOW");
         case 4:
-            return med_444c60("Triggers", "DEAD");
+            return textbin_Find("Triggers", "DEAD");
         case 5:
-            return med_444c60("Triggers", "ALIVE");
+            return textbin_Find("Triggers", "ALIVE");
         case 7:
-            return med_444c60("Triggers", "REACHED_WAYPOINT");
+            return textbin_Find("Triggers", "REACHED_WAYPOINT");
         case 9:
-            return med_444c60("Triggers", "FULL_HP");
+            return textbin_Find("Triggers", "FULL_HP");
         case 6:
-            return med_444c60("Triggers", "LOST_X_HP");
+            return textbin_Find("Triggers", "LOST_X_HP");
         case 10:
-            return med_444c60("Triggers", "AREA_TRIGGER");
+            return textbin_Find("Triggers", "AREA_TRIGGER");
         case 11:
-            return med_444c60("Triggers", "HOLDS_ITEM");
+            return textbin_Find("Triggers", "HOLDS_ITEM");
         case 12:
-            return med_444c60("Triggers", "HAS_X_HP");
+            return textbin_Find("Triggers", "HAS_X_HP");
         case 16:
-            return med_444c60("Triggers", "SAW_SINGLE");
+            return textbin_Find("Triggers", "SAW_SINGLE");
         case 15:
-            return med_444c60("Triggers", "TARGETED_SINGLE");
+            return textbin_Find("Triggers", "TARGETED_SINGLE");
         case 17:
-            return med_444c60("Triggers", "SHOT_SINGLE");
+            return textbin_Find("Triggers", "SHOT_SINGLE");
         case 2:
-            return med_444c60("Triggers", "TARGETED_GROUP");
+            return textbin_Find("Triggers", "TARGETED_GROUP");
         case 1:
-            return med_444c60("Triggers", "SAW_GROUP");
+            return textbin_Find("Triggers", "SAW_GROUP");
         case 13:
-            return med_444c60("Triggers", "SHOT_GROUP");
+            return textbin_Find("Triggers", "SHOT_GROUP");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 4:
         switch (sub) {
         case 1:
-            return med_444c60("Triggers", "EQUALS");
+            return textbin_Find("Triggers", "EQUALS");
         case 2:
-            return med_444c60("Triggers", "LESS_THAN");
+            return textbin_Find("Triggers", "LESS_THAN");
         case 3:
-            return med_444c60("Triggers", "GREATER_THAN");
+            return textbin_Find("Triggers", "GREATER_THAN");
         case 4:
-            return med_444c60("Triggers", "LESS_THAN_EQUAL");
+            return textbin_Find("Triggers", "LESS_THAN_EQUAL");
         case 5:
-            return med_444c60("Triggers", "GREATER_THAN_EQUAL");
+            return textbin_Find("Triggers", "GREATER_THAN_EQUAL");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 6:
         switch (sub) {
         case 1:
-            return med_444c60("Triggers", "TEAMMATE_ENABLED");
+            return textbin_Find("Triggers", "TEAMMATE_ENABLED");
         case 2:
-            return med_444c60("Triggers", "TEAMMATE_MEDIC");
+            return textbin_Find("Triggers", "TEAMMATE_MEDIC");
         case 3:
-            return med_444c60("Triggers", "TEAMMATE_EVAC");
+            return textbin_Find("Triggers", "TEAMMATE_EVAC");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 7:
         switch (sub) {
         case 18:
-            return med_444c60("Triggers", "PLAYER_BERSERK_TEST");
+            return textbin_Find("Triggers", "PLAYER_BERSERK_TEST");
         case 19:
-            return med_444c60("Triggers", "PLAYER_1STPERSON_TEST");
+            return textbin_Find("Triggers", "PLAYER_1STPERSON_TEST");
         case 20:
-            return med_444c60("Triggers", "PLAYER_3RDPERSON_TEST");
+            return textbin_Find("Triggers", "PLAYER_3RDPERSON_TEST");
         case 21:
-            return med_444c60("Triggers", "PLAYER_COCKPITVIEW_TEST");
+            return textbin_Find("Triggers", "PLAYER_COCKPITVIEW_TEST");
         case 34:
-            return med_444c60("Triggers", "PLAYER_DLGDONE_TEST");
+            return textbin_Find("Triggers", "PLAYER_DLGDONE_TEST");
         case 35:
-            return med_444c60("Triggers", "PLAYER_DLGFINISHED_TEST");
+            return textbin_Find("Triggers", "PLAYER_DLGFINISHED_TEST");
         case 36:
-            return med_444c60("Triggers", "PLAYER_AWOL_TEST");
+            return textbin_Find("Triggers", "PLAYER_AWOL_TEST");
         case 37:
-            return med_444c60("Triggers", "PLAYER_SATCHEL_TEST");
+            return textbin_Find("Triggers", "PLAYER_SATCHEL_TEST");
         case 0:
-            return med_444c60("Triggers", "NULL");
+            return textbin_Find("Triggers", "NULL");
         }
-        return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "UNKNOWN");
     case 0:
     case 3:
     case 5:
-        return med_444c60("Triggers", "NULL");
+        return textbin_Find("Triggers", "NULL");
     }
     if (sub == 0)
-        return med_444c60("Triggers", "NULL");
-    return med_444c60("Triggers", "UNKNOWN");
+        return textbin_Find("Triggers", "NULL");
+    return textbin_Find("Triggers", "UNKNOWN");
 }
 
 /* A condition of a trigger. */
@@ -1203,333 +1203,333 @@ char g_568428[300];             /* 0x568428: the text of a condition or an actio
 char *med_4331e0(MedCond *c, int nologic)
 {
     if (c->type == 0) {
-        strcpy(g_568428, med_444c60("Triggers", "NULL"));
+        strcpy(g_568428, textbin_Find("Triggers", "NULL"));
     } else if (c->type == 1) {
         switch (c->sub) {
         case 0:
-            sprintf(g_568428, med_444c60("Triggers", "GROUP-NULL"));
+            sprintf(g_568428, textbin_Find("Triggers", "GROUP-NULL"));
             break;
         case 1:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_SEES_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_SEES_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_SEES_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_SEES_GROUP"), c->xc, c->x10);
             break;
         case 2:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_TARGETED_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_TARGETED_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_TARGETED_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_TARGETED_GROUP"), c->xc, c->x10);
             break;
         case 13:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_SHOT_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_SHOT_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_SHOT_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_SHOT_GROUP"), c->xc, c->x10);
             break;
         case 3:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_AT_RED_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_AT_RED_ALERT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_AT_RED_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_AT_RED_ALERT"), c->xc);
             break;
         case 14:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_AT_YELLOW_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_AT_YELLOW_ALERT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_AT_YELLOW_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_AT_YELLOW_ALERT"), c->xc);
             break;
         case 4:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_DESTROYED"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_DESTROYED"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_DESTROYED"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_DESTROYED"), c->xc);
             break;
         case 5:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_ALIVE"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_ALIVE"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_ALIVE"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_ALIVE"), c->xc);
             break;
         case 7:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             break;
         case 9:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_INTACT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_INTACT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_INTACT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_INTACT"), c->xc);
             break;
         case 6:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_LOST_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_LOST_MORE_UNITS"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_LOST_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_LOST_MORE_UNITS"), c->xc, c->x10);
             break;
         case 10:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_IS_NOT_WITHIN_AREA"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_IS_NOT_WITHIN_AREA"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_IS_WITHIN_AREA"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_IS_WITHIN_AREA"), c->xc, c->x10);
             break;
         case 11:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_HOLDING_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_HOLDING_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HOLDING_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HOLDING_GROUP"), c->xc, c->x10);
             break;
         case 12:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_LESS_THAN"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_LESS_THAN"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_MORE_UNITS"), c->xc, c->x10);
             break;
         case 16:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_NOT_SEES_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_NOT_SEES_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_SEES_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_SEES_SINGLE"), c->xc, c->x10);
             break;
         case 15:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_TARGETED_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_TARGETED_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_TARGETED_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_TARGETED_SINGLE"), c->xc, c->x10);
             break;
         case 17:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_SHOT_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_SHOT_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_SHOT_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_SHOT_SINGLE"), c->xc, c->x10);
             break;
         }
     } else if (c->type == 2) {
         switch (c->sub) {
         case 0:
-            sprintf(g_568428, med_444c60("Triggers", "GROUP-NULL"));
+            sprintf(g_568428, textbin_Find("Triggers", "GROUP-NULL"));
             break;
         case 3:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_AT_RED_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_AT_RED_ALERT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_AT_RED_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_AT_RED_ALERT"), c->xc);
             break;
         case 14:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_AT_YELLOW_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_AT_YELLOW_ALERT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_AT_YELLOW_ALERT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_AT_YELLOW_ALERT"), c->xc);
             break;
         case 4:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_DESTROYED"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_DESTROYED"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_DESTROYED"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_DESTROYED"), c->xc);
             break;
         case 5:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_ALIVE"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_ALIVE"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_ALIVE"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_ALIVE"), c->xc);
             break;
         case 7:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_AT_WAYPOINT"), c->xc, c->x10, c->x14);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_AT_WAYPOINT"), c->xc, c->x10, c->x14);
             break;
         case 9:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_INTACT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_INTACT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_INTACT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_INTACT"), c->xc);
             break;
         case 6:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_NOT_LOST_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_NOT_LOST_MORE_UNITS"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_LOST_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_LOST_MORE_UNITS"), c->xc, c->x10);
             break;
         case 10:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_IS_NOT_WITHIN_AREA"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_IS_NOT_WITHIN_AREA"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_IS_WITHIN_AREA"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_IS_WITHIN_AREA"), c->xc, c->x10);
             break;
         case 11:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_HOLDING_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_HOLDING_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HOLDING_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HOLDING_GROUP"), c->xc, c->x10);
             break;
         case 12:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_LESS_THAN"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_LESS_THAN"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_MORE_UNITS"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_MORE_UNITS"), c->xc, c->x10);
             break;
         case 16:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_SEES_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_SEES_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_SEES_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_SEES_SINGLE"), c->xc, c->x10);
             break;
         case 15:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_NOT_TARGETED_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_NOT_TARGETED_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_TARGETED_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_TARGETED_SINGLE"), c->xc, c->x10);
             break;
         case 17:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_NOT_SHOT_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_NOT_SHOT_SINGLE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "GROUP_HAS_SHOT_SINGLE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "GROUP_HAS_SHOT_SINGLE"), c->xc, c->x10);
             break;
         case 1:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_NOT_SEES_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_NOT_SEES_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_SEES_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_SEES_GROUP"), c->xc, c->x10);
             break;
         case 2:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_NOT_TARGETED_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_NOT_TARGETED_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_TARGETED_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_TARGETED_GROUP"), c->xc, c->x10);
             break;
         case 13:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_NOT_SHOT_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_NOT_SHOT_GROUP"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "SINGLE_HAS_SHOT_GROUP"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "SINGLE_HAS_SHOT_GROUP"), c->xc, c->x10);
             break;
         }
     } else if (c->type == 3) {
         if (c->flags & 1)
-            sprintf(g_568428, med_444c60("Triggers", "EVENT_NOT_TRIGGERED"), c->xc);
+            sprintf(g_568428, textbin_Find("Triggers", "EVENT_NOT_TRIGGERED"), c->xc);
         else
-            sprintf(g_568428, med_444c60("Triggers", "EVENT_TRIGGERED"), c->xc);
+            sprintf(g_568428, textbin_Find("Triggers", "EVENT_TRIGGERED"), c->xc);
     } else if (c->type == 4) {
         switch (c->sub) {
         case 0:
-            sprintf(g_568428, med_444c60("Triggers", "MISVAR-NULL"));
+            sprintf(g_568428, textbin_Find("Triggers", "MISVAR-NULL"));
             break;
         case 1:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_NOT_EQUAL"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_NOT_EQUAL"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_EQUAL"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_EQUAL"), c->xc, c->x10);
             break;
         case 2:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_GTE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_GTE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_LT"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_LT"), c->xc, c->x10);
             break;
         case 3:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_LTE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_LTE"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_GT"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_GT"), c->xc, c->x10);
             break;
         case 4:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_GT"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_GT"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_LTE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_LTE"), c->xc, c->x10);
             break;
         case 5:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_LT"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_LT"), c->xc, c->x10);
             else
-                sprintf(g_568428, med_444c60("Triggers", "MISVAR_IS_GTE"), c->xc, c->x10);
+                sprintf(g_568428, textbin_Find("Triggers", "MISVAR_IS_GTE"), c->xc, c->x10);
             break;
         }
     } else if (c->type == 5) {
         if (c->flags & 1)
-            sprintf(g_568428, med_444c60("Triggers", "NOT_SECOND_TIME_THROUGH"));
+            sprintf(g_568428, textbin_Find("Triggers", "NOT_SECOND_TIME_THROUGH"));
         else
-            sprintf(g_568428, med_444c60("Triggers", "SECOND_TIME_THROUGH"));
+            sprintf(g_568428, textbin_Find("Triggers", "SECOND_TIME_THROUGH"));
     } else if (c->type == 6) {
         switch (c->sub) {
         case 0:
-            sprintf(g_568428, med_444c60("Triggers", "TEAMMATE-NULL"));
+            sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE-NULL"));
             break;
         case 1:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_IS_DISABLED"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_IS_DISABLED"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_IS_ENABLED"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_IS_ENABLED"));
             break;
         case 2:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_MEDIC_ASSISTING_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_MEDIC_ASSISTING_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_MEDIC_ASSISTING"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_MEDIC_ASSISTING"));
             break;
         case 3:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_EVACUATING_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_EVACUATING_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "TEAMMATE_EVACUATING"));
+                sprintf(g_568428, textbin_Find("Triggers", "TEAMMATE_EVACUATING"));
             break;
         }
     } else if (c->type == 7) {
         switch (c->sub) {
         case 0:
-            sprintf(g_568428, med_444c60("Triggers", "PLAYER-NULL"));
+            sprintf(g_568428, textbin_Find("Triggers", "PLAYER-NULL"));
             break;
         case 18:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_BERSERK_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_BERSERK_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_BERSERK"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_BERSERK"));
             break;
         case 19:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_1STPERSON_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_1STPERSON_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_1STPERSON"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_1STPERSON"));
             break;
         case 20:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_3RDPERSON_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_3RDPERSON_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_3RDPERSON"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_3RDPERSON"));
             break;
         case 21:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_COCKPITVIEW_NOT"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_COCKPITVIEW_NOT"));
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_COCKPITVIEW"));
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_COCKPITVIEW"));
             break;
         case 34:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_DLGDONE_NOT"), med_425ae0()->dlgs[g_849833c][c->xc].name);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_DLGDONE_NOT"), GetMed()->dlgs[g_849833c][c->xc].name);
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_DLGDONE"), med_425ae0()->dlgs[g_849833c][c->xc].name);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_DLGDONE"), GetMed()->dlgs[g_849833c][c->xc].name);
             break;
         case 35:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_DLGFINISHED_NOT"), med_425ae0()->dlgs[g_849833c][c->xc].name);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_DLGFINISHED_NOT"), GetMed()->dlgs[g_849833c][c->xc].name);
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_DLGFINISHED"), med_425ae0()->dlgs[g_849833c][c->xc].name);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_DLGFINISHED"), GetMed()->dlgs[g_849833c][c->xc].name);
             break;
         case 36:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_AWOL_NOT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_AWOL_NOT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_AWOL"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_AWOL"), c->xc);
             break;
         case 37:
             if (c->flags & 1)
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_SATCHEL_NOT"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_SATCHEL_NOT"), c->xc);
             else
-                sprintf(g_568428, med_444c60("Triggers", "PLAYER_SATCHEL"), c->xc);
+                sprintf(g_568428, textbin_Find("Triggers", "PLAYER_SATCHEL"), c->xc);
             break;
         }
     } else {
@@ -1540,11 +1540,11 @@ char *med_4331e0(MedCond *c, int nologic)
         char *p = g_568428 + strlen(g_568428);
 
         if (flags & 2)
-            sprintf(p, med_444c60("Trigger Logic", "OR"));
+            sprintf(p, textbin_Find("Trigger Logic", "OR"));
         else if (flags & 4)
-            sprintf(p, med_444c60("Trigger Logic", "XOR"));
+            sprintf(p, textbin_Find("Trigger Logic", "XOR"));
         else
-            sprintf(p, med_444c60("Trigger Logic", "AND"));
+            sprintf(p, textbin_Find("Trigger Logic", "AND"));
     }
     return g_568428;
 }
@@ -1571,134 +1571,134 @@ char *med_433ef0(MedAction *a)
 {
     switch (a->sub) {
     case 0:
-        sprintf(g_5682fc, med_444c60("Triggers", "NULL"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "NULL"));
         break;
     case 2:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "GUARD_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "GUARD_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "GUARD_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "GUARD_OFF"));
         break;
     case 5:
-        sprintf(g_5682fc, med_444c60("Triggers", "TO_RED_ALERT"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "TO_RED_ALERT"));
         break;
     case 22:
-        sprintf(g_5682fc, med_444c60("Triggers", "TO_YELLOW_ALERT"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "TO_YELLOW_ALERT"));
         break;
     case 6:
-        sprintf(g_5682fc, med_444c60("Triggers", "TO_GREEN_ALERT"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "TO_GREEN_ALERT"));
         break;
     case 8:
-        sprintf(g_5682fc, med_444c60("Triggers", "ACCURACY_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "ACCURACY_TO"), a->x10);
         break;
     case 15:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "BLIND_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "BLIND_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "BLIND_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "BLIND_OFF"));
         break;
     case 16:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "BERSERK_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "BERSERK_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "BERSERK_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "BERSERK_OFF"));
         break;
     case 17:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "CLIMBER_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "CLIMBER_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "CLIMBER_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "CLIMBER_OFF"));
         break;
     case 21:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "COWARD_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "COWARD_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "COWARD_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "COWARD_OFF"));
         break;
     case 26:
-        sprintf(g_5682fc, med_444c60("Triggers", "AIDRIVESKILL_TO"),
-                med_444c60("Fsm", g_4ab5a8[FindName(g_4ab5a8, a->x10)].name));
+        sprintf(g_5682fc, textbin_Find("Triggers", "AIDRIVESKILL_TO"),
+                textbin_Find("Fsm", g_4ab5a8[FindName(g_4ab5a8, a->x10)].name));
         break;
     case 27:
-        sprintf(g_5682fc, med_444c60("Triggers", "AIAIMSKILL_TO"),
-                med_444c60("Fsm", g_4ab5a8[FindName(g_4ab5a8, a->x10)].name));
+        sprintf(g_5682fc, textbin_Find("Triggers", "AIAIMSKILL_TO"),
+                textbin_Find("Fsm", g_4ab5a8[FindName(g_4ab5a8, a->x10)].name));
         break;
     case 28:
-        sprintf(g_5682fc, med_444c60("Triggers", "AISTATE_TO"),
-                med_444c60("Fsm", g_4ab5d8[FindName(g_4ab5d8, a->x10)].name));
+        sprintf(g_5682fc, textbin_Find("Triggers", "AISTATE_TO"),
+                textbin_Find("Fsm", g_4ab5d8[FindName(g_4ab5d8, a->x10)].name));
         break;
     case 29:
-        sprintf(g_5682fc, med_444c60("Triggers", "AICOMBAT_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "AICOMBAT_TO"), a->x10);
         break;
     case 30:
-        sprintf(g_5682fc, med_444c60("Triggers", "AIPATROL_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "AIPATROL_TO"), a->x10);
         break;
     case 44:
-        sprintf(g_5682fc, med_444c60("Triggers", "AITARGET_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "AITARGET_TO"), a->x10);
         break;
     case 32:
-        sprintf(g_5682fc, med_444c60("Triggers", "AIUSEWPZ_TO"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "AIUSEWPZ_TO"));
         break;
     case 33:
-        sprintf(g_5682fc, med_444c60("Triggers", "AICLEARWPZ_TO"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "AICLEARWPZ_TO"));
         break;
     case 34: {
         int i = FindName(g_4ab608, a->x14);
         int t;
 
         if (a->x14 && (t = a->x18) != 0)
-            sprintf(g_5682fc, med_444c60("Triggers", "PLAYPARTANIM_TO_S"),
-                    med_444c60("Fsm", g_4ab608[i].name), a->x10, (double)((float)t * (1.0f / 65536.0f)));
+            sprintf(g_5682fc, textbin_Find("Triggers", "PLAYPARTANIM_TO_S"),
+                    textbin_Find("Fsm", g_4ab608[i].name), a->x10, (double)((float)t * (1.0f / 65536.0f)));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "PLAYPARTANIM_TO"),
-                    med_444c60("Fsm", g_4ab608[i].name), a->x10);
+            sprintf(g_5682fc, textbin_Find("Triggers", "PLAYPARTANIM_TO"),
+                    textbin_Find("Fsm", g_4ab608[i].name), a->x10);
         break;
     }
     case 40:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "AINODEPATH_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "AINODEPATH_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "AINODEPATH_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "AINODEPATH_OFF"));
         break;
     case 36:
-        sprintf(g_5682fc, med_444c60("Triggers", "PLAYER_STARTUP_STRING"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "PLAYER_STARTUP_STRING"));
         break;
     case 37:
-        sprintf(g_5682fc, med_444c60("Triggers", "PLAYER_HUDFLASH_STRING"),
-                med_444c60("Hud", g_4ab520[a->xc].name), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "PLAYER_HUDFLASH_STRING"),
+                textbin_Find("Hud", g_4ab520[a->xc].name), a->x10);
         break;
     case 38:
-        sprintf(g_5682fc, med_444c60("Triggers", "PLAYER_CLEARINPUT_STRING"));
+        sprintf(g_5682fc, textbin_Find("Triggers", "PLAYER_CLEARINPUT_STRING"));
         break;
     case 39:
         if (a->xc)
-            sprintf(g_5682fc, med_444c60("Triggers", "TMATETOGGLE_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "TMATETOGGLE_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "TMATETOGGLE_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "TMATETOGGLE_OFF"));
         break;
     case 41:
-        sprintf(g_5682fc, med_444c60("Triggers", "ATTACK_DISTANCE_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "ATTACK_DISTANCE_TO"), a->x10);
         break;
     case 42:
-        sprintf(g_5682fc, med_444c60("Triggers", "ENGAGE_DISTANCE_TO"), a->x10, a->x14);
+        sprintf(g_5682fc, textbin_Find("Triggers", "ENGAGE_DISTANCE_TO"), a->x10, a->x14);
         break;
     case 43:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "INDESTRUCTABLE_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "INDESTRUCTABLE_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "INDESTRUCTABLE_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "INDESTRUCTABLE_OFF"));
         break;
     case 31:
-        sprintf(g_5682fc, med_444c60("Triggers", "FIND_AND_USE_SSN"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "FIND_AND_USE_SSN"), a->x10);
         break;
     case 45:
         if (a->x10)
-            sprintf(g_5682fc, med_444c60("Triggers", "STARTFIRING_ON"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "STARTFIRING_ON"));
         else
-            sprintf(g_5682fc, med_444c60("Triggers", "STARTFIRING_OFF"));
+            sprintf(g_5682fc, textbin_Find("Triggers", "STARTFIRING_OFF"));
         break;
     case 46:
-        sprintf(g_5682fc, med_444c60("Triggers", "FIRING_ANGLE_TO"), a->x10);
+        sprintf(g_5682fc, textbin_Find("Triggers", "FIRING_ANGLE_TO"), a->x10);
         break;
     }
     return g_5682fc;
@@ -1711,221 +1711,221 @@ char *med_4343b0(MedAction *a)
 {
     switch (a->type) {
     case 0:
-        strcpy(g_568554, med_444c60("Triggers", "NULL"));
+        strcpy(g_568554, textbin_Find("Triggers", "NULL"));
         break;
     case 1:
         if (a->x14 == -1)
-            sprintf(g_568554, med_444c60("Triggers", "GROUP_REDIRECT_TO"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "GROUP_REDIRECT_TO"), a->xc, a->x10);
         else
-            sprintf(g_568554, med_444c60("Triggers", "GROUP_REDIRECT_TO_POINT"), a->xc, a->x10, a->x14);
+            sprintf(g_568554, textbin_Find("Triggers", "GROUP_REDIRECT_TO_POINT"), a->xc, a->x10, a->x14);
         break;
     case 2:
-        sprintf(g_568554, med_444c60("Triggers", "KILL_GROUP_X"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "KILL_GROUP_X"), a->xc);
         break;
     case 3:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_GROUP"), a->xc, med_433ef0(a));
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_GROUP"), a->xc, med_433ef0(a));
         break;
     case 4:
-        sprintf(g_568554, med_444c60("Triggers", "VAPORIZE_GROUP_NUM"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "VAPORIZE_GROUP_NUM"), a->xc);
         break;
     case 5:
         switch (a->sub) {
         case 0:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR-NULL"));
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR-NULL"));
             break;
         case 1:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR_SET"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR_SET"), a->xc, a->x10);
             break;
         case 2:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR_ADD"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR_ADD"), a->xc, a->x10);
             break;
         case 3:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR_SUB"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR_SUB"), a->xc, a->x10);
             break;
         case 4:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR_INC"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR_INC"), a->xc);
             break;
         case 5:
-            sprintf(g_568554, med_444c60("Triggers", "MISVAR_DEC"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "MISVAR_DEC"), a->xc);
             break;
         }
         break;
     case 6:
-        sprintf(g_568554, med_444c60("Triggers", "TEXT_MESSAGE"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "TEXT_MESSAGE"), a->xc);
         break;
     case 7:
-        sprintf(g_568554, med_444c60("Triggers", "PLAY_WAV_FILE_LIST"),
-                med_425ae0()->dlgs[g_849833c][a->xc].name,
-                a->x10 == 1 ? med_444c60("Triggers", "PLAYS_AFTER_END") : "");
+        sprintf(g_568554, textbin_Find("Triggers", "PLAY_WAV_FILE_LIST"),
+                GetMed()->dlgs[g_849833c][a->xc].name,
+                a->x10 == 1 ? textbin_Find("Triggers", "PLAYS_AFTER_END") : "");
         break;
     case 8:
-        strcpy(g_568554, med_444c60("Triggers", "BLUE_WIN"));
+        strcpy(g_568554, textbin_Find("Triggers", "BLUE_WIN"));
         break;
     case 9:
-        strcpy(g_568554, med_444c60("Triggers", "RED_WIN"));
+        strcpy(g_568554, textbin_Find("Triggers", "RED_WIN"));
         break;
     case 10:
-        strcpy(g_568554, med_444c60("Triggers", "GREEN_WIN"));
+        strcpy(g_568554, textbin_Find("Triggers", "GREEN_WIN"));
         break;
     case 11:
-        sprintf(g_568554, med_444c60("Triggers", "SET_GROUP_TO_SPEED"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SET_GROUP_TO_SPEED"), a->xc, a->x10);
         break;
     case 12:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_ALL_RED_IN_AREA"), a->xc, med_433ef0(a));
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_ALL_RED_IN_AREA"), a->xc, med_433ef0(a));
         break;
     case 13:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_ALL_BLUE_IN_AREA"), a->xc, med_433ef0(a));
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_ALL_BLUE_IN_AREA"), a->xc, med_433ef0(a));
         break;
     case 14:
-        sprintf(g_568554, med_444c60("Triggers", "SUB_GOAL_NUM_WON"), a->xc,
-                (g_38a25a0[g_849833c].winGoals & (1 << (a->xc - 1))) ? med_444c60("Triggers", "MISSION_CRITICAL") : "");
+        sprintf(g_568554, textbin_Find("Triggers", "SUB_GOAL_NUM_WON"), a->xc,
+                (g_38a25a0[g_849833c].winGoals & (1 << (a->xc - 1))) ? textbin_Find("Triggers", "MISSION_CRITICAL") : "");
         break;
     case 15:
-        sprintf(g_568554, med_444c60("Triggers", "SUB_GOAL_NUM_LOST"), a->xc,
-                (g_38a25a0[g_849833c].loseGoals & (1 << (a->xc - 1))) ? med_444c60("Triggers", "MISSION_CRITICAL") : "");
+        sprintf(g_568554, textbin_Find("Triggers", "SUB_GOAL_NUM_LOST"), a->xc,
+                (g_38a25a0[g_849833c].loseGoals & (1 << (a->xc - 1))) ? textbin_Find("Triggers", "MISSION_CRITICAL") : "");
         break;
     case 16:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_GTEAM_STRING"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_GTEAM_STRING"), a->xc);
         if (a->x10 == 0)
-            strcat(g_568554, med_444c60("Colors", "GREEN"));
+            strcat(g_568554, textbin_Find("Colors", "GREEN"));
         else if (a->x10 == 1)
-            strcat(g_568554, med_444c60("Colors", "BLUE"));
+            strcat(g_568554, textbin_Find("Colors", "BLUE"));
         else if (a->x10 == 2)
-            strcat(g_568554, med_444c60("Colors", "RED"));
+            strcat(g_568554, textbin_Find("Colors", "RED"));
         break;
     case 17:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_GROUP_STRING"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_GROUP_STRING"), a->xc, a->x10);
         break;
     case 18:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_TELEPORT_STRING"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_TELEPORT_STRING"), a->xc, a->x10);
         break;
     case 19:
         if (a->x14 == -1)
-            sprintf(g_568554, med_444c60("Triggers", "SINGLE_REDIRECT_TO"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "SINGLE_REDIRECT_TO"), a->xc, a->x10);
         else
-            sprintf(g_568554, med_444c60("Triggers", "SINGLE_REDIRECT_TO_POINT"), a->xc, a->x10, a->x14);
+            sprintf(g_568554, textbin_Find("Triggers", "SINGLE_REDIRECT_TO_POINT"), a->xc, a->x10, a->x14);
         break;
     case 20:
-        sprintf(g_568554, med_444c60("Triggers", "KILL_SINGLE_X"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "KILL_SINGLE_X"), a->xc);
         break;
     case 21:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_SINGLE"), a->xc, med_433ef0(a));
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_SINGLE"), a->xc, med_433ef0(a));
         break;
     case 22:
-        sprintf(g_568554, med_444c60("Triggers", "VAPORIZE_SINGLE_NUM"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "VAPORIZE_SINGLE_NUM"), a->xc);
         break;
     case 23:
-        sprintf(g_568554, med_444c60("Triggers", "SET_SINGLE_TO_SPEED"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SET_SINGLE_TO_SPEED"), a->xc, a->x10);
         break;
     case 24:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_STEAM_STRING"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_STEAM_STRING"), a->xc);
         if (a->x10 == 0)
-            strcat(g_568554, med_444c60("Colors", "GREEN"));
+            strcat(g_568554, textbin_Find("Colors", "GREEN"));
         else if (a->x10 == 1)
-            strcat(g_568554, med_444c60("Colors", "BLUE"));
+            strcat(g_568554, textbin_Find("Colors", "BLUE"));
         else if (a->x10 == 2)
-            strcat(g_568554, med_444c60("Colors", "RED"));
+            strcat(g_568554, textbin_Find("Colors", "RED"));
         break;
     case 25:
-        sprintf(g_568554, med_444c60("Triggers", "CHANGE_SINGLE_STRING"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "CHANGE_SINGLE_STRING"), a->xc, a->x10);
         break;
     case 26:
-        sprintf(g_568554, med_444c60("Triggers", "SINGLE_TELEPORT_STRING"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SINGLE_TELEPORT_STRING"), a->xc, a->x10);
         break;
     case 27:
-        sprintf(g_568554, med_444c60("Triggers", "PARTICLE_EFFECT_STRING"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "PARTICLE_EFFECT_STRING"), a->xc);
         break;
     case 30:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_OPEN_DOOR_STRING"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_OPEN_DOOR_STRING"), a->xc);
         break;
     case 31:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_CLOSE_DOOR_STRING"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_CLOSE_DOOR_STRING"), a->xc);
         break;
     case 32:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_RESET_HASVISITED_TO"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_RESET_HASVISITED_TO"), a->xc);
         break;
     case 33:
-        sprintf(g_568554, med_444c60("Triggers", "SINGLE_RESET_HASVISITED_TO"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "SINGLE_RESET_HASVISITED_TO"), a->xc);
         break;
     case 34:
-        sprintf(g_568554, med_444c60("Triggers", "RESET_EVENT_TO"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "RESET_EVENT_TO"), a->xc);
         break;
     case 35:
         if (a->x10)
-            sprintf(g_568554, med_444c60("Triggers", "SHOW_WIN_SUBGOAL_TO"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "SHOW_WIN_SUBGOAL_TO"), a->xc);
         else
-            sprintf(g_568554, med_444c60("Triggers", "HIDE_WIN_SUBGOAL_TO"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "HIDE_WIN_SUBGOAL_TO"), a->xc);
         break;
     case 36:
         if (a->x10)
-            sprintf(g_568554, med_444c60("Triggers", "SHOW_LOSE_SUBGOAL_TO"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "SHOW_LOSE_SUBGOAL_TO"), a->xc);
         else
-            sprintf(g_568554, med_444c60("Triggers", "HIDE_LOSE_SUBGOAL_TO"), a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "HIDE_LOSE_SUBGOAL_TO"), a->xc);
         break;
     case 37:
-        sprintf(g_568554, med_444c60("Triggers", "ATTACH_TO_EMPLACED_TO"), a->xc);
+        sprintf(g_568554, textbin_Find("Triggers", "ATTACH_TO_EMPLACED_TO"), a->xc);
         break;
     case 38:
-        sprintf(g_568554, med_444c60("Triggers", "SET_LIGHT_STATE_TO"), a->xc,
-                med_444c60("Dialog Message", a->x10 ? "ON" : "OFF"));
+        sprintf(g_568554, textbin_Find("Triggers", "SET_LIGHT_STATE_TO"), a->xc,
+                textbin_Find("Dialog Message", a->x10 ? "ON" : "OFF"));
         break;
     case 39:
         switch (a->sub) {
         case 0:
-            sprintf(g_568554, med_444c60("Triggers", "TEAMMATE-NULL"));
+            sprintf(g_568554, textbin_Find("Triggers", "TEAMMATE-NULL"));
             break;
         case 1:
-            sprintf(g_568554, med_444c60("Triggers", "TEAMMATE_MEDIC_ASSIST"), a->x10, a->xc);
+            sprintf(g_568554, textbin_Find("Triggers", "TEAMMATE_MEDIC_ASSIST"), a->x10, a->xc);
             break;
         case 2:
-            sprintf(g_568554, med_444c60("Triggers", "TEAMMATE_EVACUATE_TT"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "TEAMMATE_EVACUATE_TT"), a->xc, a->x10);
             break;
         case 3:
-            sprintf(g_568554, med_444c60("Triggers", "TEAMMATE_EVACUATE_AT"), a->xc, a->x10);
+            sprintf(g_568554, textbin_Find("Triggers", "TEAMMATE_EVACUATE_AT"), a->xc, a->x10);
             break;
         }
         break;
     case 40:
         if (a->xc)
-            sprintf(g_568554, med_444c60("Triggers", "SHOW_WAYPOINTS_TO"));
+            sprintf(g_568554, textbin_Find("Triggers", "SHOW_WAYPOINTS_TO"));
         else
-            sprintf(g_568554, med_444c60("Triggers", "HIDE_WAYPOINTS_TO"));
+            sprintf(g_568554, textbin_Find("Triggers", "HIDE_WAYPOINTS_TO"));
         break;
     case 41:
-        sprintf(g_568554, med_444c60("Triggers", "EXECUTE_WAC"));
+        sprintf(g_568554, textbin_Find("Triggers", "EXECUTE_WAC"));
         break;
     case 43:
-        sprintf(g_568554, med_444c60("Triggers", "SSN_TARGET_SSN_EXC_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SSN_TARGET_SSN_EXC_STR"), a->xc, a->x10);
         break;
     case 42:
-        sprintf(g_568554, med_444c60("Triggers", "SSN_TARGET_SSN_PRI_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SSN_TARGET_SSN_PRI_STR"), a->xc, a->x10);
         break;
     case 45:
-        sprintf(g_568554, med_444c60("Triggers", "SSN_TARGET_GROUP_EXC_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SSN_TARGET_GROUP_EXC_STR"), a->xc, a->x10);
         break;
     case 44:
-        sprintf(g_568554, med_444c60("Triggers", "SSN_TARGET_GROUP_PRI_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "SSN_TARGET_GROUP_PRI_STR"), a->xc, a->x10);
         break;
     case 47:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_TARGET_SSN_EXC_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_TARGET_SSN_EXC_STR"), a->xc, a->x10);
         break;
     case 46:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_TARGET_SSN_PRI_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_TARGET_SSN_PRI_STR"), a->xc, a->x10);
         break;
     case 49:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_TARGET_GROUP_EXC_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_TARGET_GROUP_EXC_STR"), a->xc, a->x10);
         break;
     case 48:
-        sprintf(g_568554, med_444c60("Triggers", "GROUP_TARGET_GROUP_PRI_STR"), a->xc, a->x10);
+        sprintf(g_568554, textbin_Find("Triggers", "GROUP_TARGET_GROUP_PRI_STR"), a->xc, a->x10);
         break;
     default:
-        strcpy(g_568554, med_444c60("Triggers", "RESERVED2"));
+        strcpy(g_568554, textbin_Find("Triggers", "RESERVED2"));
         break;
     }
     return g_568554;
 }
 
-void med_43eae0(HWND combo, int value);    /* 0x43eae0: select the item of the value */
+void SelectComboData(HWND combo, int value);    /* 0x43eae0: select the item of the value */
 
 /* 0x434e90: fill the combo boxes of the parameters of an action. */
 void med_434e90(HWND dlg, MedAction *a, FillFn *fill)
@@ -1945,28 +1945,28 @@ void med_434e90(HWND dlg, MedAction *a, FillFn *fill)
     } else {
         EnableWindow(h0, TRUE);
         fill[0](h0);
-        med_43eae0(h0, a->xc);
+        SelectComboData(h0, a->xc);
     }
     if (!fill[1]) {
         EnableWindow(h1, FALSE);
     } else {
         EnableWindow(h1, TRUE);
         fill[1](h1);
-        med_43eae0(h1, a->x10);
+        SelectComboData(h1, a->x10);
     }
     if (!fill[2]) {
         EnableWindow(h2, FALSE);
     } else {
         EnableWindow(h2, TRUE);
         fill[2](h2);
-        med_43eae0(h2, a->x14);
+        SelectComboData(h2, a->x14);
     }
     if (!fill[3]) {
         EnableWindow(h3, FALSE);
     } else {
         EnableWindow(h3, TRUE);
         fill[3](h3);
-        med_43eae0(h3, a->x18);
+        SelectComboData(h3, a->x18);
     }
 }
 
@@ -1990,33 +1990,33 @@ void med_434fd0(HWND dlg, MedAction *c, FillFn *fill)
     } else {
         EnableWindow(h0, TRUE);
         fill[0](h0);
-        med_43eae0(h0, c->xc);
+        SelectComboData(h0, c->xc);
     }
     if (!fill[1]) {
         EnableWindow(h1, FALSE);
     } else {
         EnableWindow(h1, TRUE);
         fill[1](h1);
-        med_43eae0(h1, c->x10);
+        SelectComboData(h1, c->x10);
     }
     if (!fill[2]) {
         EnableWindow(h2, FALSE);
     } else {
         EnableWindow(h2, TRUE);
         fill[2](h2);
-        med_43eae0(h2, c->x14);
+        SelectComboData(h2, c->x14);
     }
     if (!fill[3]) {
         EnableWindow(h3, FALSE);
     } else {
         EnableWindow(h3, TRUE);
         fill[3](h3);
-        med_43eae0(h0, c->x18);
+        SelectComboData(h0, c->x18);
     }
 }
 
-void med_43d870(MedMap *m);                             /* 0x43d870: update the areas of the map */
-char **med_48f290(void *texts, char *section, char *key);  /* 0x48f290 (C library copy): find a text */
+void MedBuildAreas(MedMap *m);                             /* 0x43d870: update the areas of the map */
+char **text_Find(void *texts, char *section, char *key);  /* 0x48f290 (C library copy): find a text */
 
 /* 0x435120: the areas that have an area object. */
 void med_435120(HWND combo)
@@ -2025,9 +2025,9 @@ void med_435120(HWND combo)
     int i, idx;
     MedObj *o;
 
-    med_43d870(&g_38a25a0[g_849833c]);
+    MedBuildAreas(&g_38a25a0[g_849833c]);
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)textbin_Find("Triggers", "NULL"));
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
     for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
         o = &g_38a25a0[g_849833c].objs[i];
@@ -2096,7 +2096,7 @@ void med_4353b0(HWND combo)
         idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
         SendMessageA(combo, CB_SETITEMDATA, idx, i);
     }
-    idx = SendMessageA(combo, CB_INSERTSTRING, 0, (LPARAM)med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_INSERTSTRING, 0, (LPARAM)textbin_Find("Triggers", "NULL"));
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
 }
 
@@ -2121,7 +2121,7 @@ void med_4354c0(HWND combo)
     int i, idx;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    sprintf(buf, "%4i - %s", 0, med_444c60("Triggers", "NULL"));
+    sprintf(buf, "%4i - %s", 0, textbin_Find("Triggers", "NULL"));
     idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
     for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
@@ -2142,7 +2142,7 @@ void med_435620(HWND combo)
     int i, idx;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    sprintf(buf, "%4i - %s", 0, med_444c60("Triggers", "NULL"));
+    sprintf(buf, "%4i - %s", 0, textbin_Find("Triggers", "NULL"));
     idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
     for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
@@ -2162,7 +2162,7 @@ void med_435780(HWND combo)
     int idx;
 
     med_435620(combo);
-    sprintf(buf, "%s", med_444c60("Triggers", "PLAYER"));
+    sprintf(buf, "%s", textbin_Find("Triggers", "PLAYER"));
     idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
     SendMessageA(combo, CB_SETITEMDATA, idx, 10000);
 }
@@ -2193,7 +2193,7 @@ void med_435920(HWND combo)
     int idx;
 
     med_435620(combo);
-    sprintf(buf, "%s", med_444c60("Triggers", "PLAYER"));
+    sprintf(buf, "%s", textbin_Find("Triggers", "PLAYER"));
     idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
     SendMessageA(combo, CB_SETITEMDATA, idx, 10000);
     med_4357f0(combo);
@@ -2283,13 +2283,13 @@ void med_435b80(HWND combo)
     for (i = 1; i <= 8; i++) {
         sprintf(key, "STRWINCOND%.3d", g_38a25a0[g_849833c].winConds[i - 1]);
         if (g_38a25a0[g_849833c].winConds[i - 1] != -1) {
-            t = med_48f290(med_425ae0()->texts[g_849833c], "WinConditions", key);
+            t = text_Find(GetMed()->texts[g_849833c], "WinConditions", key);
             if (t && *t)
                 sprintf(buf, "%d - %s", i, *t);
             else
                 sprintf(buf, "%d - %s", i, "[undefined]");
         } else {
-            sprintf(buf, "%d - %s", i, med_444c60("Triggers", "NULL"));
+            sprintf(buf, "%d - %s", i, textbin_Find("Triggers", "NULL"));
         }
         idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
         SendMessageA(combo, CB_SETITEMDATA, idx, i);
@@ -2308,13 +2308,13 @@ void med_435ca0(HWND combo)
     for (i = 1; i <= 8; i++) {
         sprintf(key, "STRLOSECOND%.3d", g_38a25a0[g_849833c].loseConds[i - 1]);
         if (g_38a25a0[g_849833c].loseConds[i - 1] != -1) {
-            t = med_48f290(med_425ae0()->texts[g_849833c], "LoseConditions", key);
+            t = text_Find(GetMed()->texts[g_849833c], "LoseConditions", key);
             if (t && *t)
                 sprintf(buf, "%d - %s", i, *t);
             else
                 sprintf(buf, "%d - %s", i, "[undefined]");
         } else {
-            sprintf(buf, "%d - %s", i, med_444c60("Triggers", "NULL"));
+            sprintf(buf, "%d - %s", i, textbin_Find("Triggers", "NULL"));
         }
         idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)buf);
         SendMessageA(combo, CB_SETITEMDATA, idx, i);
@@ -2329,7 +2329,7 @@ void med_435dc0(HWND combo)
     MedObj *o;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "000_NULL"));
+    idx = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Triggers", "000_NULL"));
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
     for (i = 0; i < g_38a25a0[g_849833c].numObjs; i++) {
         o = &g_38a25a0[g_849833c].objs[i];
@@ -2348,7 +2348,7 @@ void med_435f00(HWND combo)
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (i = 0; g_4ab4c0[i].name; i++) {
-        idx = SendMessageA(combo, CB_ADDSTRING, g_4ab4c0[i].id, (LPARAM)med_444c60("Teams", g_4ab4c0[i].name));
+        idx = SendMessageA(combo, CB_ADDSTRING, g_4ab4c0[i].id, (LPARAM)textbin_Find("Teams", g_4ab4c0[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab4c0[i].id);
     }
 }
@@ -2366,7 +2366,7 @@ void med_435f60(HWND combo)
         if (o->x0 == 0x17c8 && o->area > 0 && o->area < 100) {
             sprintf(buf, "%2i ", o->area);
             if (SendMessageA(combo, CB_FINDSTRING, 0, (LPARAM)buf) == -1) {
-                sprintf(buf, med_444c60("Triggers", "TARGET_SSN"), o->area, o->id);
+                sprintf(buf, textbin_Find("Triggers", "TARGET_SSN"), o->area, o->id);
                 idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)buf);
                 SendMessageA(combo, CB_SETITEMDATA, idx, o->area);
             }
@@ -2381,7 +2381,7 @@ void med_436080(HWND combo)
     int i, idx;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)textbin_Find("Triggers", "NULL"));
     SendMessageA(combo, CB_SETITEMDATA, idx, 0);
     for (i = 1; i < 128; i++) {
         sprintf(buf, "%2i - %s", i, g_38a25a0[g_849833c].wplists[i].name);
@@ -2397,7 +2397,7 @@ void med_436130(HWND combo)
     int i, idx;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NULL"));
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)textbin_Find("Triggers", "NULL"));
     SendMessageA(combo, CB_SETITEMDATA, idx, -1);
     for (i = 0; i < 32; i++) {
         sprintf(buf, "%i", i);
@@ -2413,7 +2413,7 @@ void med_4361b0(HWND combo)
     int i, idx;
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Triggers", "NEAREST"));
+    idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)textbin_Find("Triggers", "NEAREST"));
     SendMessageA(combo, CB_SETITEMDATA, idx, -1);
     for (i = 0; i < 32; i++) {
         sprintf(buf, "%i", i);
@@ -2430,7 +2430,7 @@ void med_436230(HWND combo)
     i = 0;
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (; g_4ab5d8[i].name; i++) {
-        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab5d8[i].name));
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)textbin_Find("Fsm", g_4ab5d8[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab5d8[i].id);
     }
 }
@@ -2443,7 +2443,7 @@ void med_436290(HWND combo)
     i = 0;
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (; g_4ab5a8[i].name; i++) {
-        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab5a8[i].name));
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)textbin_Find("Fsm", g_4ab5a8[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab5a8[i].id);
     }
 }
@@ -2456,7 +2456,7 @@ void med_4362f0(HWND combo)
     i = 0;
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (; g_4ab608[i].name; i++) {
-        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)med_444c60("Fsm", g_4ab608[i].name));
+        idx = SendMessageA(combo, CB_INSERTSTRING, i, (LPARAM)textbin_Find("Fsm", g_4ab608[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab608[i].id);
     }
 }
@@ -2469,7 +2469,7 @@ void med_436350(HWND combo)
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (i = 0; i < 128; i++) {
         idx = SendMessageA(combo, CB_INSERTSTRING, -1,
-                           (LPARAM)med_425ae0()->dlgs[g_849833c][i].name);
+                           (LPARAM)GetMed()->dlgs[g_849833c][i].name);
         SendMessageA(combo, CB_SETITEMDATA, idx, i);
     }
 }
@@ -2498,7 +2498,7 @@ void med_436450(HWND combo)
 
     SendMessageA(combo, CB_RESETCONTENT, 0, 0);
     for (i = 0; g_4ab520[i].name; i++) {
-        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)med_444c60("Hud", g_4ab520[i].name));
+        idx = SendMessageA(combo, CB_INSERTSTRING, -1, (LPARAM)textbin_Find("Hud", g_4ab520[i].name));
         SendMessageA(combo, CB_SETITEMDATA, idx, g_4ab520[i].id);
     }
 }
@@ -2506,7 +2506,7 @@ void med_436450(HWND combo)
 /* A field of a map that has no name in MedMap yet. */
 #define MAPF(m, off, t) (*(t *)((char *)(m) + (off)))
 
-/* A file that med_444060 finds. */
+/* A file that FindFiles finds. */
 typedef struct MedFind {
     int x0;
     int x4;
@@ -2514,14 +2514,14 @@ typedef struct MedFind {
     char *name;                 /* 0xc */
 } MedFind;
 
-MedFind **med_444060(char *pattern);                    /* 0x444060: find the files */
-void med_444f70(char *path, char *ext);                 /* 0x444f70: set the extension */
-int med_48fd40(char *path);                             /* 0x48fd40 (C library copy) */
-void med_444ff0(char *path, void (*fn)(void), int key); /* 0x444ff0: read a file */
-void med_43ee50(void);                                  /* 0x43ee50 */
-void med_43e960(MedMap *m);                             /* 0x43e960 */
-void med_425470(int x);                                 /* 0x425470 (e07) */
-void *med_48f1f0(char *path);                           /* 0x48f1f0 (C library copy): load the texts */
+MedFind **FindFiles(char *pattern);                    /* 0x444060: find the files */
+void SetExtension(char *path, char *ext);                 /* 0x444f70: set the extension */
+int file_ExistsEx(char *path);                             /* 0x48fd40 (C library copy) */
+void ParseFile(char *path, void (*fn)(void), int key); /* 0x444ff0: read a file */
+void env_Parse(void);                                  /* 0x43ee50 */
+void SetMissionColors(MedMap *m);                             /* 0x43e960 */
+void ClearMapTiles(int x);                                 /* 0x425470 (e07) */
+void *text_LoadFile(char *path);                           /* 0x48f1f0 (C library copy): load the texts */
 extern char g_4bd950[];                                 /* 0x4bd950 */
 
 int g_5686b0;                   /* 0x5686b0: 1 when the warning was shown */
@@ -2538,38 +2538,38 @@ void med_436680(MedMap *m)
 
     memset(m, 0, sizeof(MedMap));
     if (!m->groups[2].name[0])
-        strcpy(m->groups[2].name, med_444c60("Players", "BLUEPLAYERS"));
+        strcpy(m->groups[2].name, textbin_Find("Players", "BLUEPLAYERS"));
     if (!m->groups[3].name[0])
-        strcpy(m->groups[3].name, med_444c60("Players", "REDPLAYERS"));
-    med_43e960(m);
-    strcpy((char *)m + 0x18e7760, med_444c60("Waypoints", "GOTO_SSN"));
-    strcpy((char *)m + 0x18e7d6c, med_444c60("Waypoints", "GOTO_GROUP"));
-    strcpy((char *)m + 0x18e8378, med_444c60("Waypoints", "GOTO_PLAYER"));
+        strcpy(m->groups[3].name, textbin_Find("Players", "REDPLAYERS"));
+    SetMissionColors(m);
+    strcpy((char *)m + 0x18e7760, textbin_Find("Waypoints", "GOTO_SSN"));
+    strcpy((char *)m + 0x18e7d6c, textbin_Find("Waypoints", "GOTO_GROUP"));
+    strcpy((char *)m + 0x18e8378, textbin_Find("Waypoints", "GOTO_PLAYER"));
     if (m == &g_38a25a0[g_849833c]) {
-        t = med_444060("*.env");
+        t = FindFiles("*.env");
         if (t && (f = *t) != 0 && f->name) {
             f->name[strlen(f->name) - 4] = 0;
             strcpy((char *)m + 0x194fa38, f->name);
             strcpy(buf, (char *)m + 0x194fa38);
-            med_444f70(buf, "env");
+            SetExtension(buf, "env");
             MAPF(m, 0x194fa68, char) = g_4bd950[0];
-            if (med_48fd40(buf))
-                med_444ff0(buf, med_43ee50, 0x2a5a8ead);
+            if (file_ExistsEx(buf))
+                ParseFile(buf, env_Parse, 0x2a5a8ead);
         }
-        strcpy((char *)m + 0x194fa48, med_444c60("Dialog Message", "DEFAULT"));
-        med_425470(med_425ae0()->x76cb78[g_849833c]);
-        med_425ae0()->x76cb78[g_849833c] = 0;
-        med_425ae0()->x758688[g_849833c] = 3;
-        med_425ae0()->x76cbac[g_849833c][0] = 0;
-        med_425ae0()->x76cbac[g_849833c + 2][0] = 0;
+        strcpy((char *)m + 0x194fa48, textbin_Find("Dialog Message", "DEFAULT"));
+        ClearMapTiles(GetMed()->x76cb78[g_849833c]);
+        GetMed()->x76cb78[g_849833c] = 0;
+        GetMed()->x758688[g_849833c] = 3;
+        GetMed()->x76cbac[g_849833c][0] = 0;
+        GetMed()->x76cbac[g_849833c + 2][0] = 0;
         item.mask = TCIF_TEXT;
         item.iImage = -1;
         item.pszText = "Tiler";
-        SendMessageA(med_425ae0()->x7581a0, TCM_SETITEMA, 2, (LPARAM)&item);
-        p = med_48f1f0("medmssn.bin");
-        med_425ae0()->texts[g_849833c] = p;
+        SendMessageA(GetMed()->x7581a0, TCM_SETITEMA, 2, (LPARAM)&item);
+        p = text_LoadFile("medmssn.bin");
+        GetMed()->texts[g_849833c] = p;
         if (!p && !g_5686b0) {
-            MessageBoxA(med_425ae0()->hwnd, "Warning: Unable to load default waypoint bin file", 0, 0);
+            MessageBoxA(GetMed()->hwnd, "Warning: Unable to load default waypoint bin file", 0, 0);
             g_5686b0 = 1;
         }
         MAPF(m, 0xa0, char) = 0;
@@ -2917,11 +2917,11 @@ char *MakeLoadout(char *primary, char *secondary, char *accessory, short *size);
 char *MakeSelectable(int *states, short *size);         /* 0x424430 (loadout.c) */
 void ExportMarks(MSMAP *m);                             /* 0x424810 (medexport.c) */
 int SavePageTiles(void *mgr);                           /* 0x424f50 (medexport.c) */
-int med_424f90(MSMAP *m, int x, int y);                 /* 0x424f90: the height of the ground */
-void med_42fc90(MedWnd *med, char *name, int x, int y, int z); /* 0x42fc90 (medmain.c) */
-void med_43d020(MSITEM *src, void *dst);                /* 0x43d020 (mission.c): the record of an item */
-void med_43d690(MSMAP *m);                              /* 0x43d690 (mission.c) */
-void med_43d3d0(MSMAP *m);                              /* 0x43d3d0 (mission.c): delete the selection */
+int GroundHeight(MSMAP *m, int x, int y);                 /* 0x424f90: the height of the ground */
+void med_LoadStx(MedWnd *med, char *name, int x, int y, int z); /* 0x42fc90 (medmain.c) */
+void MedItemToRecord(MSITEM *src, void *dst);                /* 0x43d020 (mission.c): the record of an item */
+void MedBuildWaypointLists(MSMAP *m);                              /* 0x43d690 (mission.c) */
+void MedDeleteSelected(MSMAP *m);                              /* 0x43d3d0 (mission.c): delete the selection */
 
 /* The copies of MedClearSelection (0x43d260) and MedSelectItem (0x43d280)
    of mission.c that retail inlines here. */
@@ -2974,15 +2974,15 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
     npers = 0;
     /* Retail bug: the find handle is not closed. */
     if (FindFirstFileA(path, &fd) != INVALID_HANDLE_VALUE && (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY)) {
-        sprintf(g_8c05480, med_444c60("Dialog Message", "OPENNING_READONLY"), path);
-        MessageBoxA(med_425ae0()->hwnd, g_8c05480, 0, 0);
+        sprintf(g_8c05480, textbin_Find("Dialog Message", "OPENNING_READONLY"), path);
+        MessageBoxA(GetMed()->hwnd, g_8c05480, 0, 0);
     }
     for (i = m->nitems - 1; i >= 0; i--) {
         _itoa(MAPF(&g_8c082c0[m->items[i].def], 0x20, int) + 100000, buf, 10);
-        med_42fc90(med_425ae0(), buf, m->items[i].pos[0], m->items[i].pos[1], m->items[i].pos[2]);
+        med_LoadStx(GetMed(), buf, m->items[i].pos[0], m->items[i].pos[1], m->items[i].pos[2]);
     }
     for (i = 0; i < m->nitems; i++) {
-        h = med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+        h = GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
         m->items[i].pos[2] += h;
         m->items[i].extra_bheight += h;
     }
@@ -3016,7 +3016,7 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
             }
         }
     }
-    med_43d870((MedMap *)m);
+    MedBuildAreas((MedMap *)m);
     if (file_Create(path) == HFILE_ERROR)
         return 0;
 
@@ -3111,23 +3111,23 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
         if (m->areas[i].id && m->items[m->areas[i].first].extra_valmode == 0)
             hdr.nareas++;
     if (hdr.ndecor > 1200) {
-        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_DECOR"), hdr.ndecor, 1200);
-        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_DECOR"), hdr.ndecor, 1200);
+        MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         hdr.ndecor = 1200;
     }
     if (hdr.nmarkers > 0x300) {
-        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_MARKERS"), hdr.nmarkers, 0x300);
-        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_MARKERS"), hdr.nmarkers, 0x300);
+        MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         hdr.nmarkers = 0x300;
     }
     if (hdr.norganics > 0x100) {
-        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_ORGANICS"), hdr.norganics, 0x100);
-        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_ORGANICS"), hdr.norganics, 0x100);
+        MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         hdr.norganics = 0x100;
     }
     if (hdr.nitems > 1200) {
-        sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_ITEMS"), hdr.nitems, 1200);
-        MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+        sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_ITEMS"), hdr.nitems, 1200);
+        MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         hdr.nitems = 1200;
     }
     if (hdr.attrib & 0xf7800000) {
@@ -3150,14 +3150,14 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
             }
         }
         if (npers + norg > 0x40) {
-            sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_OPLUSMITEMSNET"), npers + norg, 0x40);
-            MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+            sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_OPLUSMITEMSNET"), npers + norg, 0x40);
+            MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         }
     } else {
         npers++;
         if (npers > 0x100) {
-            sprintf(buf, med_444c60("Dialog Message", "TOO_MANY_MITEMS"), npers, 0x100);
-            MessageBoxA(med_425ae0()->hwnd, buf, med_444c60("Dialog Message", "WARNING"), 0);
+            sprintf(buf, textbin_Find("Dialog Message", "TOO_MANY_MITEMS"), npers, 0x100);
+            MessageBoxA(GetMed()->hwnd, buf, textbin_Find("Dialog Message", "WARNING"), 0);
         }
     }
     hdr.nevents = m->nevents;
@@ -3182,7 +3182,7 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
         }
         if (m->items[i].cls != 2 && m->items[i].cls != 9 && m->items[i].cls != 5
             && m->items[i].cls != 4 && m->items[i].cls != 3 && m->items[i].cls != 0x65) {
-            med_43d020(&m->items[i], rec);
+            MedItemToRecord(&m->items[i], rec);
             file_Write(rec, sizeof(rec));
             if (++j >= hdr.nitems)
                 break;
@@ -3199,7 +3199,7 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
                 continue;
         }
         if (m->items[i].cls == 2 || m->items[i].cls == 9 || m->items[i].cls == 5) {
-            med_43d020(&m->items[i], rec);
+            MedItemToRecord(&m->items[i], rec);
             file_Write(rec, sizeof(rec));
             if (++j >= hdr.ndecor)
                 break;
@@ -3210,7 +3210,7 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
     for (i = 0; i < m->nitems; i++) {
         z = m->items[i].pos[2];
         if (m->items[i].cls == 4 && m->items[i].type_id != 0x177d) {
-            med_43d020(&m->items[i], rec);
+            MedItemToRecord(&m->items[i], rec);
             file_Write(rec, sizeof(rec));
             m->items[i].pos[2] = z;
             if (++j >= hdr.nmarkers)
@@ -3228,13 +3228,13 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
                 continue;
         }
         if (m->items[i].cls == 3) {
-            med_43d020(&m->items[i], rec);
+            MedItemToRecord(&m->items[i], rec);
             file_Write(rec, sizeof(rec));
             if (++j >= hdr.norganics)
                 break;
         }
     }
-    med_43d690(m);
+    MedBuildWaypointLists(m);
 
     /* the waypoint lists */
     for (i = 0; i < 128; i++) {
@@ -3338,19 +3338,19 @@ int med_436aa0(MSMAP *m, char *path, int selonly)
     }
     ExportMarks(m);
     file_Close();
-    SavePageTiles((void *)med_425ae0()->x76cb78[g_849833c]);
+    SavePageTiles((void *)GetMed()->x76cb78[g_849833c]);
 
     for (i = 0; i < m->nitems; i++) {
-        h = med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+        h = GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
         m->items[i].pos[2] -= h;
         m->items[i].extra_bheight -= h;
     }
-    med_43d870((MedMap *)m);
+    MedBuildAreas((MedMap *)m);
     ClearSel(m);
     for (i = 0; i < m->nitems; i++) {
         if (m->items[i].extra_valmode & 0x80000000) {
             SelectItem(m, i);
-            med_43d3d0(m);
+            MedDeleteSelected(m);
             i--;
         }
     }
