@@ -145,6 +145,10 @@ SOURCE=.\oed3da.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oedase.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oed.h
 # End Source File
 # End Group

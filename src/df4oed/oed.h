@@ -383,10 +383,47 @@ typedef struct ASEFACE {
     int mat;                    // +0x04, of MODEL.asemats
 } ASEFACE;
 
+// A face of an object of a .ase or .asc file.
+typedef struct ASEOBJFACE {
+    char unknown00[8];
+    DWORD smooth;               // +0x08, the smoothing groups
+    int v[4];                   // +0x0c, the vertices (v[3] = v[0])
+    BYTE edge[4];               // +0x1c, AB, BC, CA, AB
+    int t[4];                   // +0x20, the texture vertices
+    char unknown30[0x44 - 0x30];
+} ASEOBJFACE;                   // 0x44 bytes
+
+// An object of a .ase or .asc file.
+typedef struct ASEOBJ {
+    char name[0x48];            // +0x00
+    int trimesh;                // +0x48
+    char unknown4c[0x90 - 0x4c];
+    int nverts;                 // +0x90
+    VEC3 *verts;                // +0x94
+    char unknown98[0xa0 - 0x98];
+    int ntverts;                // +0xa0
+    VEC3 *tverts;               // +0xa4
+    int nfaces;                 // +0xa8
+    ASEOBJFACE *faces;          // +0xac
+    char unknownb0[0xec - 0xb0];
+    DWORD flags;                // +0xec
+} ASEOBJ;                       // 0xf0 bytes
+
+// A material of a .ase file as it is read (0x64 bytes).
+typedef struct ASEMATDEF {
+    char unknown00[0x64];
+} ASEMATDEF;
+
 // A scene read from a .ase or .asc file.
 typedef struct ASESCENE {
-    char name[96];              // +0x00
-} ASESCENE;                     // 0x60 bytes (a guess from the stack)
+    char name[64];              // +0x00, the file without its extension
+    int nobjects;               // +0x40
+    char unknown44[0x50 - 0x44];
+    ASEOBJ *objects;            // +0x50
+    void *mats;                 // +0x54
+    void *unknown58;            // +0x58
+    DWORD flags;                // +0x5c, the flags of the objects
+} ASESCENE;                     // 0x60 bytes
 void AseInit(ASESCENE *s);                                      // 0x427a40
 void AseFree(ASESCENE *s);                                      // 0x427a50
 int ReadAsc(ASESCENE *s, char *file);                           // 0x428640

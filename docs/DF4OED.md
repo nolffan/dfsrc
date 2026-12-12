@@ -82,6 +82,7 @@ these files are ours. `oed.h` holds the shared types (`MATERIAL`,
 | `oedcad.cpp` | the CAD views: the projection of the front, top, side and perspective views, the clip and the draw of the lines, the grid, the objects, the points and the parts |
 | `oedmodel.cpp` | the functions of a model: the progress window of the readers, the texture frames of the triangles, the clear and the free, the bone boxes, the convex hull test, the add of a material of a .ase file |
 | `oed3da.cpp` | the .3da file (the text form of a model): the writer and the reader |
+| `oedase.cpp` | the mesh files of 3D Studio: the scene, the index and the objects of an .asc file, the braces of an .ase file, the reload of the mesh of a model |
 | `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
 
 Rules for these files (cl 13.00, `/O2`):

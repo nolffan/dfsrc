@@ -1331,3 +1331,14 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `Write3da` (0x421120) writes the number of the part animations as the
   number of the `ambientlight` and `directlight` sections. The reader
   does not use the number.
+
+### The mesh files (`oedase.cpp`)
+
+* `ReadAsc` (0x428640) does not close the file when the file has no
+  mesh object (it returns 3).
+* `AscReadObject` (0x427dd0), the `Smoothing:` line of a face: for each
+  smoothing group, the reader uses token 1. Thus a face gets only the
+  first group of its list.
+* `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
+  (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
+  line writes to address 0.
