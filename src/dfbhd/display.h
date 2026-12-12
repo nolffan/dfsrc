@@ -39,8 +39,10 @@ extern DISPLAYCFG g_Display;
 /* The settings: the defaults (ResetOptions), a key of dfv.cfg (1 if it is
  * a key of the display), the lines of dfv.cfg (SaveOptions). */
 void display_Reset(void);
-int display_ParseOption(const char *key, const char *value);
-void display_SaveOptions(FILE *f);
+/* the section [Display] of modern.ini (modcfg.c); windowed and aa are the
+ * fields of g_Options that retail also keeps in dfv.cfg */
+void display_LoadOptions(int *windowed, int *aa);
+void display_SaveOptions(int windowed, int aa);
 
 /* The screen modes of the adapter (32 bits, 640 x 480 or larger), index
  * 1..n. display_SetResolutions makes the list and gives the index of the

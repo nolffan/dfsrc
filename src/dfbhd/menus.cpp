@@ -673,10 +673,11 @@ void SaveOptions(void)
     fprintf(f, "AltLock     = %i\n", g_Options.AltLock);
     fprintf(f, "AltLockType = %i\n", g_Options.AltLockType);
     fprintf(f, "\n");
-#ifdef DFSRC_MODERN
-    display_SaveOptions(f);
-#endif
     fclose(f);
+#ifdef DFSRC_MODERN
+    /* the settings of the modern display: modern.ini (display.cpp) */
+    display_SaveOptions(g_Options.windowed, g_Options.antialias_mode);
+#endif
 }
 
 // 0x4d8400: the default options.
@@ -795,6 +796,10 @@ void LoadOptions(void)
     ParseTextFile("dfv.cfg", ParseOptions);
     if (g_Options.version != 8)
         ResetOptions();
+#ifdef DFSRC_MODERN
+    /* the settings of the modern display: modern.ini (display.cpp) */
+    display_LoadOptions(&g_Options.windowed, &g_Options.antialias_mode);
+#endif
     CheckOptions();
     g_GameGamma = g_Options.gamma;
     SetResolutions();
@@ -896,10 +901,6 @@ int ParseOptions2(TOKENS *t, int line)
         g_Options.mp_NoRespawnWithPrimary = atoi(t->token[2]);
         found = 1;
     }
-#ifdef DFSRC_MODERN
-    else
-        found = display_ParseOption(t->token[0], t->token[2]);
-#endif
     return found;
 }
 

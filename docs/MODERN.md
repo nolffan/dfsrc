@@ -525,6 +525,14 @@ area has its section; other modern work can add sections.
 | `[Controller]` | `MoveDeadZone` | 25 | percent of the travel of the left stick |
 | `[Controller]` | `MenuCursorSpeed` | 800 | pixels each second of the cursor in the menus at a full push |
 | `[Controller]` | `A`, `B`, `X`, `Y`, `LeftBumper`, `RightBumper`, `Back`, `Start`, `LeftStickClick`, `RightStickClick`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `LeftTrigger`, `RightTrigger`, `MoveForward`, `MoveBack`, `MoveLeft`, `MoveRight` | the layout above | the name of a command of the game (`g_KeyCmdDefs`), or empty for nothing |
+| `[Display]` | `windowed` | 2 | 0 full screen (exclusive), 1 a window with a frame, 2 a borderless window on all of the screen. The command line `/w` gives 1 |
+| `[Display]` | `screen_width`, `screen_height` | 0, 0 | the size of the back buffer; 0 0 is the size of the desktop. A size that is not a mode of the adapter becomes the desktop. Options > General > Resolution sets them |
+| `[Display]` | `antialias_mode` | 1 | the samples of the multisampling: 1 (off), 2, 4 or 8. Options > General > Full Screen Antialias sets it |
+| `[Display]` | `anisotropy` | 16 | the anisotropic filter: 1 (off), 2, 4, 8 or 16; the device can make it smaller (`D3DCAPS8.MaxAnisotropy`) |
+| `[Display]` | `fov` | 0 | the horizontal field of view of the normal view of the player, in degrees across a 4:3 screen (50..130); 0 is the field of view of the mission |
+| `[Display]` | `movies_4x3` | 1 | 1: the movies keep their aspect (black bars at the sides); 0: the movies fill the screen (retail) |
+| `[Display]` | `menus_4x3` | 1 | 1: the menus, the loading screen and the briefing are 4:3 in the centre (black bars at the sides); 0: they fill the screen (retail) |
+| `[Display]` | `hud_4x3` | 0 | 0: the HUD keeps its aspect, at the edges of the screen; 1: the HUD keeps its aspect, in a 4:3 part in the centre |
 
 The game has no menu item for these settings yet (an open item). Its
 options menus come from the data of the game; a new item needs a change
@@ -637,26 +645,20 @@ change.
 
 ### The settings
 
-The game writes its settings in `dfv.cfg`, in the directory of the game
-(the current directory: `linux-run.sh` and the game start there). The game
-does not use the registry or APPDATA. Its other files are also in that
-directory: `dfvplr.sav` (the players and their saves), `network.cfg`,
-`ghw.txt` (the log of GLib2). The modern build adds the section
-`// MODERN DISPLAY` to `dfv.cfg`. A retail `dfv.cfg` is correct for the
-modern build: the keys that are not in it get their defaults. Retail
-ignores the new keys (`ParseOptions2` does not know them).
+The settings of the display are in the section `[Display]` of
+`modern.ini` (the table in "The settings (modern.ini)", above).
+`display_LoadOptions` reads them after `LoadOptions` reads `dfv.cfg`, and
+`display_SaveOptions` writes them when `SaveOptions` writes `dfv.cfg`.
 
-| Key | Default | Values |
-|---|---|---|
-| `windowed` (a retail key) | 2 | 0 full screen (exclusive), 1 a window with a frame, 2 a borderless window on all of the screen. The command line `/w` gives 1. |
-| `screen_width`, `screen_height` | 0, 0 | the size of the back buffer. 0 0 is the size of the desktop. A size that is not a mode of the adapter becomes the desktop. Options > General > Resolution sets them. |
-| `antialias_mode` (a retail key) | 1 | the samples of the multisampling: 1 (off), 2, 4 or 8. Options > General > Full Screen Antialias sets it. |
-| `anisotropy` | 16 | the anisotropic filter: 1 (off), 2, 4, 8 or 16. The device can make it smaller (`D3DCAPS8.MaxAnisotropy`). |
-| `fov` | 0 | the horizontal field of view of the normal view of the player, in degrees across a 4:3 screen (50..130). 0 is the field of view of the mission. |
-| `movies_4x3` | 1 | 1: the movies keep their aspect (black bars at the sides). 0: the movies fill the screen (retail). |
-| `menus_4x3` | 1 | 1: the menus are 4:3 in the centre (black bars at the sides). 0: the menus fill the screen (retail: they become wider). |
-| `hud_4x3` | 0 | 0: the HUD keeps its aspect, at the edges of the screen. 1: the HUD keeps its aspect, in a 4:3 part in the centre. |
-| `bit_depth` (a retail key) | 3 | always 3 (32-bit colour) in the modern build. |
+`windowed` and `antialias_mode` are also keys of retail's `dfv.cfg`
+(`g_Options`). The game uses those fields, thus they stay in `dfv.cfg`
+as copies of the values of `modern.ini`; `modern.ini` sets them at each
+start. `dfv.cfg` has only the keys that retail writes. In the modern
+build `bit_depth` is always 3 (32-bit colour).
+
+The other files of the game are in its directory too: `dfv.cfg`,
+`dfvplr.sav` (the players and their saves), `network.cfg`, `ghw.txt`
+(the log of GLib2). The game does not use the registry or APPDATA.
 
 ### The screen modes
 

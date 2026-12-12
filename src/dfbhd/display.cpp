@@ -2,7 +2,7 @@
 // display"): the list of the screen modes, the window modes, the
 // anisotropic filter, the wide screen (Hor+ field of view, the 2D layers of
 // the menus and the HUD, the movies) and the settings of the display in
-// dfv.cfg. display.h has the interface.
+// modern.ini ([Display], modcfg.c). display.h has the interface.
 //
 // The scored build does not have this file's code: its whole text is in
 // #ifdef DFSRC_MODERN.
@@ -17,6 +17,7 @@
 #include <d3d8.h>
 #include "glib.h"
 #include "display.h"
+#include "modern.h"
 
 extern "C" {
 DISPLAYCFG g_Display;
@@ -37,51 +38,45 @@ void display_Reset(void)
     g_Display.hud43 = 0;
 }
 
-int display_ParseOption(const char *key, const char *value)
-{
-    int v;
+// The settings are in the section [Display] of modern.ini, beside the
+// exe (modcfg.c). windowed and antialias_mode are also fields of retail's
+// dfv.cfg: modern.ini sets them after dfv.cfg is read, and the game
+// writes them into both files.
+#define SECTION "Display"
 
-    if (!key || !value)
-        return 0;
-    v = atoi(value);
-    if (!_stricmp(key, "screen_width"))
-        g_Display.width = v;
-    else if (!_stricmp(key, "screen_height"))
-        g_Display.height = v;
-    else if (!_stricmp(key, "fov"))
-        g_Display.fov = v;
-    else if (!_stricmp(key, "anisotropy"))
-        g_Display.aniso = v;
-    else if (!_stricmp(key, "movies_4x3"))
-        g_Display.movies43 = v;
-    else if (!_stricmp(key, "menus_4x3"))
-        g_Display.menus43 = v;
-    else if (!_stricmp(key, "hud_4x3"))
-        g_Display.hud43 = v;
-    else
-        return 0;
-    if (g_Display.width < 0 || g_Display.height < 0)
-        g_Display.width = g_Display.height = 0;
-    if (g_Display.fov && (g_Display.fov < 50 || g_Display.fov > 130))
-        g_Display.fov = 0;
-    if (g_Display.aniso < 1)
-        g_Display.aniso = 1;
-    else if (g_Display.aniso > 16)
-        g_Display.aniso = 16;
-    return 1;
+static int Clamp(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
 }
 
-void display_SaveOptions(FILE *f)
+void display_LoadOptions(int *windowed, int *aa)
 {
-    fprintf(f, "// MODERN DISPLAY (windowed: 0 full screen, 1 window, 2 borderless window)\n");
-    fprintf(f, "screen_width     = %i\n", g_Display.width);
-    fprintf(f, "screen_height    = %i\n", g_Display.height);
-    fprintf(f, "fov              = %i\n", g_Display.fov);
-    fprintf(f, "anisotropy       = %i\n", g_Display.aniso);
-    fprintf(f, "movies_4x3       = %i\n", g_Display.movies43);
-    fprintf(f, "menus_4x3        = %i\n", g_Display.menus43);
-    fprintf(f, "hud_4x3          = %i\n", g_Display.hud43);
-    fprintf(f, "\n");
+    *windowed = Clamp(cfg_GetInt(SECTION, "windowed", DISPLAY_BORDERLESS), 0, 2);
+    *aa = Clamp(cfg_GetInt(SECTION, "antialias_mode", 1), 1, DISPLAY_MAX_AA);
+    g_Display.width = cfg_GetInt(SECTION, "screen_width", 0);
+    g_Display.height = cfg_GetInt(SECTION, "screen_height", 0);
+    if (g_Display.width < 0 || g_Display.height < 0)
+        g_Display.width = g_Display.height = 0;
+    g_Display.aniso = Clamp(cfg_GetInt(SECTION, "anisotropy", 16), 1, 16);
+    g_Display.fov = cfg_GetInt(SECTION, "fov", 0);
+    if (g_Display.fov && (g_Display.fov < 50 || g_Display.fov > 130))
+        g_Display.fov = 0;
+    g_Display.movies43 = cfg_GetInt(SECTION, "movies_4x3", 1) != 0;
+    g_Display.menus43 = cfg_GetInt(SECTION, "menus_4x3", 1) != 0;
+    g_Display.hud43 = cfg_GetInt(SECTION, "hud_4x3", 0) != 0;
+}
+
+void display_SaveOptions(int windowed, int aa)
+{
+    cfg_SetInt(SECTION, "windowed", windowed);
+    cfg_SetInt(SECTION, "screen_width", g_Display.width);
+    cfg_SetInt(SECTION, "screen_height", g_Display.height);
+    cfg_SetInt(SECTION, "antialias_mode", aa);
+    cfg_SetInt(SECTION, "anisotropy", g_Display.aniso);
+    cfg_SetInt(SECTION, "fov", g_Display.fov);
+    cfg_SetInt(SECTION, "movies_4x3", g_Display.movies43);
+    cfg_SetInt(SECTION, "menus_4x3", g_Display.menus43);
+    cfg_SetInt(SECTION, "hud_4x3", g_Display.hud43);
 }
 
 // ---------------------------------------------------------------------
