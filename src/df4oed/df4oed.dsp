@@ -121,6 +121,14 @@ SOURCE=.\oedmain.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oedpmesh.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedgame.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oed.h
 # End Source File
 # End Group
