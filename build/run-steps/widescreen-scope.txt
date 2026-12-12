@@ -1,0 +1,83 @@
+# scope.txt for RUN_SCREEN=1920x1080 (the modern build: the menus are 4:3
+# in the centre; a click (x, y) of 1024 x 768 is (240 + x * 1.40625,
+# y * 1.40625)). Also the view and the HUD (shot game1, map1).
+# The scope and the night vision on foot (docs/TOUR.md, the second tour):
+# "Bandit's Crossing" (the pilot of build/cmp/unlock.py), the CAR15 with
+# its scope: the scope (/), the zoom of the scope (]), the night vision (N)
+# and the map (M).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 486 253
+wait 5
+shot single
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 409 578
+wait 3
+shot mission
+click 1562 1038
+wait 5
+shot loadout
+click 959 928
+wait 10
+shot load1
+wait 20
+shot brief
+click 959 1042
+wait 15
+shot game1
+key slash
+wait 2
+shot scope1
+key bracketright
+wait 2
+shot scope2
+key n
+wait 2
+shot scopenvg
+key n
+wait 1
+key slash
+wait 2
+shot noscope
+key m
+wait 2
+shot map1
+key m
+wait 2
+shot map2
+key m
+wait 1

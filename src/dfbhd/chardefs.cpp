@@ -12,6 +12,7 @@
 #include "object.h"
 #include "client.h"
 #include "sky.h"
+#include "display.h"
 
 // A configuration file of the C library (0x6c bytes).
 struct CFGFILE {
@@ -180,6 +181,13 @@ void SetCamera(VIEW *v, VIEWSPEC *c)
 
     half = c->fov >> 1;
     a = half * (0.01745329 / 65536.0);
+#ifdef DFSRC_MODERN
+    /* Hor+: a view wider than 4:3 sees more at its sides (the planes of
+     * the view); the field of view stays the one of a 4:3 view
+     * (display.cpp, texcache.cpp's SetViewMatrix) */
+    a = atan(tan(a) * display_Aspect((float)(c->right - c->left + 1),
+                                     (float)(c->bottom - c->top + 1)));
+#endif
     focal = (int)((c->right - c->left + 1) * 0.5 / tan(a) + 0.5);
     ca = (int)(cos(a) * 4194304.0);
     sa = (int)(sin(a) * 4194304.0);

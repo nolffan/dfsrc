@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nlib.h"
+#include "display.h"
 
 GHWAPI g_MnuGhw;
 int g_MnuWidth;
@@ -51,12 +52,20 @@ int mnu_Init(int w, int h)
     Ghw_GetInterface(&g_MnuGhw, 3);
     g_MnuFrames = 0;
     g_MnuDraws = 0;
+#ifdef DFSRC_MODERN
+    /* the menus keep 4:3 in the centre of a wide screen (display.cpp):
+     * g_MnuWidth is the width of the 4:3 part, g_MnuOffsetX its left */
+    display_MenuScale(w, h, &g_MnuScaleX, &g_MnuScaleY, &g_MouseScaleX, &g_MouseScaleY);
+    g_MnuWidth = w - 2 * g_MnuOffsetX;
+    g_MnuHeight = h;
+#else
     g_MnuScaleX = (float)w * 0.00125f;
     g_MnuWidth = w;
     g_MnuHeight = h;
     g_MnuScaleY = (float)h * (1.0f / 600.0f);
     g_MouseScaleX = 800.0f / (float)w;
     g_MouseScaleY = 600.0f / (float)h;
+#endif
     g_MnuGhw.fn[4](g_MnuGhwState);
     mnu_ResetClip();
     mouse_Center();
@@ -180,9 +189,16 @@ void mnu_Update(void)
 void mnu_Draw(void)
 {
     g_MnuDraws++;
+#ifdef DFSRC_MODERN
+    /* the 2D of the menus moves to the 4:3 part in the centre */
+    display_Begin2D(g_MnuOffsetX);
+#endif
     wnd_DrawAll();
     screen_Render();
     cursor_Draw();
+#ifdef DFSRC_MODERN
+    display_End2D();
+#endif
 }
 
 /* 0x56f9c0: gives the callbacks of the game (by their names) to the

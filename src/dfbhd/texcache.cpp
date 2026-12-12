@@ -9,6 +9,7 @@
 #include <d3dx8math.h>
 #include "render1.h"
 #include "matcolor.h"
+#include "display.h"
 
 GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4
@@ -1139,7 +1140,14 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
     h = (float)g_Viewport3D.Height;
     // the brackets are needed: without them VC6 makes other code (the
     // permuter farm found this form)
+#ifdef DFSRC_MODERN
+    /* Hor+: a view wider than 4:3 keeps the vertical field of view of
+     * 4:3; fov is across a 4:3 view (display.cpp) */
+    fovy = (float)(atan(tan(0.5f * (3.1415920f * (0.0055555557f * fov))) * (h / w)
+                        * display_Aspect(w, h)) * 2);
+#else
     fovy = (float)(((((atan(tan(0.5f * (3.1415920f * (0.0055555557f * fov))) * (h / w)))) * 0x2)));
+#endif
     aspect = w / h;
     {
         D3DXMATRIX p;
@@ -1192,7 +1200,15 @@ void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
     dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
     w = g_Viewport3D.Width * sx;
     h = g_Viewport3D.Height * sy;
+#ifdef DFSRC_MODERN
+    /* Hor+, as SetViewMatrix: the aspect of the viewport, not of the
+     * scales sx and sy */
+    fovy = (float)(atan(tan(0.5f * (3.1415920f * (fov * 0.0055555557f))) * (h / w)
+                        * display_Aspect((float)g_Viewport3D.Width,
+                                         (float)g_Viewport3D.Height)) * 2);
+#else
     fovy = (float)(atan(tan(0.5f * (3.1415920f * (fov * 0.0055555557f))) * (h / w)) * 2);
+#endif
     aspect = w / h;
     {
         D3DXMATRIX p;

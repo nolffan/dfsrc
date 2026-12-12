@@ -8,6 +8,7 @@
 #include "render.h"
 #include "render1.h"
 #include <d3dx8core.h>
+#include "display.h"
 
 extern "C" {
 void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
@@ -100,6 +101,11 @@ DWORD g_VShadere0ca58;                                       // 0xe0ca58
 // 0x52ced0: a point from the units of the view (1024 x 768) to pixels.
 void ViewPoint(VIEWPORT *view, int *x, int *y)
 {
+#ifdef DFSRC_MODERN
+    /* a wide screen: the HUD keeps its aspect at the edges (display.cpp) */
+    display_HudPoint(VIEWW(view), VIEWH(view), x, y);
+    return;
+#endif
     *x = (VIEWW(view) * *x + 0x180) / 1024;
     *y = (VIEWH(view) * *y + 0x180) / 768;
 }
@@ -107,6 +113,10 @@ void ViewPoint(VIEWPORT *view, int *x, int *y)
 // 0x52cf20: a point from pixels to the units of the view.
 void ViewPointInv(VIEWPORT *view, int *x, int *y)
 {
+#ifdef DFSRC_MODERN
+    display_HudPointInv(VIEWW(view), VIEWH(view), x, y);
+    return;
+#endif
     *x = (*x << 10) / VIEWW(view);
     *y = *y * 768 / VIEWH(view);
 }
@@ -577,8 +587,12 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
 // 0x52dd90: a text at a point of the view; align is 0 (left), 1 or 2.
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align)
 {
+#ifdef DFSRC_MODERN
+    display_HudPoint(VIEWW(view), VIEWH(view), &x, &y);
+#else
     y = (VIEWH(view) * y + 0x180) / 768;
     x = (x * VIEWW(view) + 0x180) / 1024;
+#endif
     switch (align) {
     case 2:
         DrawFontText2(font, x, y, text, color, 1);
@@ -611,8 +625,12 @@ void DrawMenuText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fon
 // 0x52dec0: DrawViewText with more flags.
 void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align, int flags)
 {
+#ifdef DFSRC_MODERN
+    display_HudPoint(VIEWW(view), VIEWH(view), &x, &y);
+#else
     y = (VIEWH(view) * y + 0x180) / 768;
     x = (VIEWW(view) * x + 0x180) / 1024;
+#endif
     switch (align) {
     case 2:
         DrawFontText2(font, x, y, text, color, flags | 1);
@@ -645,8 +663,12 @@ void DrawMenuTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT
 // 0x52dff0: DrawViewText with the other text functions of the fonts.
 void DrawViewTextA(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align)
 {
+#ifdef DFSRC_MODERN
+    display_HudPoint(VIEWW(view), VIEWH(view), &x, &y);
+#else
     y = (VIEWH(view) * y + 0x180) / 768;
     x = (x * VIEWW(view) + 0x180) / 1024;
+#endif
     switch (align) {
     case 2:
         DrawFontText2A(font, x, y, text, color, 1);

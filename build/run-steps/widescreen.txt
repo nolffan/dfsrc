@@ -1,0 +1,22 @@
+# The modern build on a wide screen (docs/MODERN.md, "The display"):
+# RUN_SCREEN=1920x1080. The menus are 4:3 in the centre: a point (x, y) of
+# the 800 x 600 menus is (240 + 1.8 x, 1.8 y) on the screen. The steps of
+# screens.txt (the menu, Options), then the first mission of INSTANT
+# ACTION (a pilot of build/cmp/unlock.py) for the HUD and the view.
+wait 14
+shot dialog
+key Return
+wait 6
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+# Options (97, 291 in the menus)
+click 416 523
+wait 4
+shot opt-general

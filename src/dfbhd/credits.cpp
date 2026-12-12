@@ -11,6 +11,7 @@
 #include "menu.h"
 #include <d3d8.h>
 #include "bink.h"
+#include "display.h"
 
 // GLib2 (glib.h, P13; glib.h and nlib.h do not go in one file).
 class GTexture;
@@ -297,6 +298,10 @@ int VideoUpdate(void)
         g_VideoState.rect[2] = (float)vp2.right;
         g_VideoState.rect[3] = (float)vp2.bottom;
     }
+#ifdef DFSRC_MODERN
+    /* movies_4x3: the movie keeps its aspect in the centre (display.cpp) */
+    display_FitMovie(g_VideoState.rect, g_Bink->Width, g_Bink->Height);
+#endif
     fmts[0].format = D3DFMT_X8R8G8B8;
     fmts[0].type = 3;
     fmts[0].bpp = 4;
