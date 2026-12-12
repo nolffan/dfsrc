@@ -129,21 +129,6 @@ public:
         ReleaseMutex(m_mutex);
         return n;
     }
-    int Get(T *e)
-    {
-        int r = S_FALSE;
-        WaitForSingleObject(m_mutex, INFINITE);
-        if (m_head != m_tail)
-        {
-            *e = m_data[m_head];
-            m_head++;
-            if (m_head >= m_size)
-                m_head = 0;
-            r = S_OK;
-        }
-        ReleaseMutex(m_mutex);
-        return r;
-    }
 };
 
 /* 0x100017d0 */
@@ -802,7 +787,7 @@ typedef struct IBTHREAD
 char *ib_ResolveUrl(const char *base, const char *url);         /* 0x1001b830 */
 long ib_ReadFile(const char *name, char **data, unsigned *len); /* 0x100139d0 */
 long ibcmd_GetData(const char *cmd, char **data, unsigned *len); /* 0x10013a60 */
-unsigned long WINAPI ib_FetchProc(void *p);                     /* 0x10013c40 */
+unsigned __stdcall ib_FetchProc(void *p);                        /* 0x10013c40 */
 
 /* the HTTP client */
 class CIbHttp

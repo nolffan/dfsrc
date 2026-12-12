@@ -242,7 +242,7 @@ long ib_Fetch(const char *base, const char *url, const char *post, char **data, 
 }
 
 /* 0x10013c40: the thread of an asynchronous request */
-unsigned long WINAPI ib_FetchProc(void *p)
+unsigned __stdcall ib_FetchProc(void *p)
 {
     IBFETCH *f = (IBFETCH *)p;
     char *full = 0;

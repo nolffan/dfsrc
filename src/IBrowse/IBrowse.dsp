@@ -105,6 +105,10 @@ SOURCE=.\cookie.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\cache.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\timer.cpp
 # End Source File
 # Begin Source File
