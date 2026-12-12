@@ -136,6 +136,9 @@ Use these methods to find the errors:
    * `MERGED`: one retail address that two of our symbols reach. In
      retail it is one object, or our source gives a global the wrong
      address.
+   * `SPLIT`: one symbol of ours that reaches two retail objects (the
+     retail address minus our offset is not the same at each access). In
+     retail they are two globals; our source gives them one name.
    * `SPAN` (a sign only): a symbol with an index register (or whose
      address the code takes) that is smaller than the space to the next
      known global in retail. The `// 0xADDR` comments of the source give
@@ -143,18 +146,21 @@ Use these methods to find the errors:
    * `END` (a sign only): an address after the end that the code does not
      read, usually the end of a loop over a field of an array.
 
-   `make progress` fails on a `PAST`, `BEFORE` or `MERGED` line that
+   `make progress` fails on a `PAST`, `BEFORE`, `MERGED` or `SPLIT` line that
    `progress/dataextent-known.txt` does not list. The signs go to
    `out/progress/dataextent.txt`. Examine a `SPAN` line in this sequence:
    find the retail instructions that refer to the space after our end
    (no reference: the space is part of the object, or it is padding);
    then find the limit of the index (a `cmp` before the access, a
    `rep stos` count, a loop end).
-2. `ext/tools/structscan.py`: the clears, copies and loops of retail
+2. Two definitions with the same `// 0xADDR` comment: one of them is
+   not the retail object (`g_HitMat`). A near function does not go
+   through `build/dataextent.py`, thus only the source shows this.
+3. `ext/tools/structscan.py`: the clears, copies and loops of retail
    that hold the starts of more than one of our globals.
-3. `build/memdiff.py --static`: an initialiser that our table does not
+4. `build/memdiff.py --static`: an initialiser that our table does not
    have, for example the end entry of a table.
-4. `build/memdiff.py` with two dumps (`RUN_DUMP=1`, `build/run.sh`, at the
+5. `build/memdiff.py` with two dumps (`RUN_DUMP=1`, `build/run.sh`, at the
    main menu): a pointer or a value that is in a different global of
    ours. This finds a count that the static methods cannot see.
 
@@ -173,6 +179,10 @@ The objects that were fixed with these methods:
 | `g_ScoreVars` | 30 entries, the last has a NULL name | 29 entries, no end | `memdiff.py --static` |
 | `g_NwGate` (`nwgate.h`) | one object of 0x194 bytes | a stub and 4 separate globals (`g_StatusLobby` ...) | `structscan.py` |
 | `g_Pffs` | 7 entries; `g_95b804` is entry 4 (exp1.pff) | 4 entries, and `g_95b804` separate: the menus did not see Team Sabre | dumps |
+| `g_HitMat` (`hud.cpp`) | 0xbf6b84 is `g_DamageTex.mat` | a separate global that nothing set: no marks of the hits on the radar | the tour (docs/TOUR.md) |
+| `g_9f1f62` in `ScriptInit` | the file of the mission (0x9f1f62) | `g_MissionName`, the title (0xd0c650): the `.wac` script of the mission did not load | `SPLIT` |
+| `g_PlayerLines` in `CmapPlayers` | 24 lines | 32 lines | `SPLIT` |
+| `g_FadeLines1`, `g_FadeLines2` (`hudmisc.cpp`) | the logs 2 and 3 of `g_TextLogs`, one line before them (0x875f88, 0x87738c) | two arrays of their own that nothing wrote: no message of the game on the screen | the tour |
 
 `build/dataextent.py` uses the pairs of the scorer (`pairs.csv`). The
 scorer can pair two functions that have the same bytes the wrong way
