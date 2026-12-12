@@ -237,8 +237,9 @@ TARGETS = [
          kind="image",
          shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
          built="src/built/Release/IBGL/IBGL.dll", optional=True,
-         # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
-         app=[(0x10001000, 0x100117ce)],
+         # the WS2_32.dll import thunks that xn calls (0x100117b0), then
+         # libcmt.lib (7.10) from toupper.obj (0x100117ce)
+         app=[(0x10001000, 0x100117b0)],
          own_symbols=_addr_comments("src/IBGL"),
          own_names=_addr_comments("src/IBGL", cpp=True)),
     dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
@@ -250,9 +251,10 @@ TARGETS = [
     dict(label="UPDATE.EXE", what="the online updater", kind="image",
          shipped=REFERENCE + "/UPDATE.EXE", stem="UPDATE",
          built="src/built/Release/UPDATE/UPDATE.EXE", optional=True,
-         # provisional: libcmt.lib (7.10, standing in for 7.00) from
-         # free.obj (0x407f14)
-         app=[(0x00401000, 0x00407f14)]),
+         # libcmt.lib (7.10, standing in for 7.00) from free.obj
+         # (0x407f14); the WSOCK32 and LZ32 import thunks before it
+         # (0x407e90) are the link's
+         app=[(0x00401000, 0x00407e90)]),
     dict(label="REVUPDAT.EXE", what="the update helper", kind="image",
          shipped=REFERENCE + "/REVUPDAT.EXE", stem="REVUPDAT",
          built="src/built/Release/REVUPDAT/REVUPDAT.EXE", optional=True,

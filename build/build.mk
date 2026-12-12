@@ -63,6 +63,8 @@ WORKSPACES := \
     src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
     src/TextTool/TextTool.dsw:TextTool \
     src/pack/pack.dsw:pack \
+    src/UPDATE/UPDATE.dsw:UPDATE \
+    src/nlascexp/nlascexp.dsw:nlascexp \
     src/TrnGen/TrnGen.dsw:TrnGen \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
@@ -139,6 +141,20 @@ $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
 # pack.exe: Visual C++ .NET 2002 (cl 13.00.9466, link 7.00.9466)
 $(eval $(call toolchain,pack,7.00))
+# UPDATE.EXE: Visual C++ .NET 2002, and its three C files of the Rich
+# header's cl 12.00.8168 (VC6 RTM): their string literals are in .data
+$(eval $(call toolchain,UPDATE,7.00))
+UPDATE_VC6 := ini wizard xfer
+$(foreach f,$(UPDATE_VC6),$(eval CL_UPDATE__$(f) := $(VC8168)/BIN/cl.exe)$(eval ENV_UPDATE__$(f) := $(call ENV_VC6,$(VC8168))))
+# ... and its FTP client, the Rich header's object without a @comp.id:
+# Visual C++ 5.0 (cl 11.00.7303)
+VC50    := $(TC)/msvc-5.00-7303
+CL_UPDATE__novaftp  := $(VC50)/BIN/cl.exe
+ENV_UPDATE__novaftp := $(call ENV_VC6,$(VC50))
+# nlascexp.dle (the 3ds Max 5.1 exporter): cl 12.00.8168 (VC6 RTM), link
+# 6.00.8447 (VC6 SP3)
+$(eval $(call toolchain,nlascexp,8168))
+LINK_nlascexp := $(TC)/msvc-6.00-8447/BIN/link.exe
 # df4oed.exe, the object editor: Visual C++ .NET 2002 too
 $(eval $(call toolchain,df4oed,7.00))
 # IBGL.dll: Visual C++ .NET 2003; its xn library (src/IBGL/xn/xn.dsp) is

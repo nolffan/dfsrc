@@ -32,16 +32,16 @@ the part of the code of each binary, by size, that those functions make.
 | `dfbhdlc.exe` | the game, the LAN client (no browser, no host) | 4,077 / 4,885 | 809,954 / 1,578,222 bytes | `██████████░░░░░░░░░░` 51.3% | 0 | 6 |
 | `dfbhdmed.exe` | the mission editor | 541 / 665 | 211,318 / 388,082 bytes | `██████████░░░░░░░░░░` 54.4% | 0 | 5 |
 | `IBrowse.dll` | the in-game web browser | 254 / 642 | 53,596 / 156,692 bytes | `██████░░░░░░░░░░░░░░` 34.2% | 348 | 0 |
-| `IBGL.dll` | the in-game browser's network library | 68 / 246 | 8,145 / 66,015 bytes | `██░░░░░░░░░░░░░░░░░░` 12.3% | 154 | 0 |
+| `IBGL.dll` | the in-game browser's network library | 151 / 214 | 24,306 / 65,985 bytes | `███████░░░░░░░░░░░░░` 36.8% | 0 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
-| `UPDATE.EXE` | the online updater | 0 / 117 | 0 / 27,809 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 117 | 0 |
+| `UPDATE.EXE` | the online updater | 77 / 83 | 24,737 / 27,677 bytes | `█████████████████░░░` 89.3% | 0 | 0 |
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
 | `pack.exe` | the PFF archive packer | 65 / 71 | 9,253 / 11,480 bytes | `████████████████░░░░` 80.6% | 0 | 0 |
 | `df4oed.exe` | the object editor (mod tool) | 192 / 798 | 27,008 / 353,046 bytes | `█░░░░░░░░░░░░░░░░░░░` 7.6% | 512 | 0 |
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
-| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **9,579 / 12,869** | **1,985,277 / 4,298,198 bytes** | `█████████░░░░░░░░░░░` **46.1%** | **1,307** | **17** |
+| `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 149 / 168 | 44,495 / 53,237 bytes | `████████████████░░░░` 83.5% | 8 | 0 |
+| **All** | | **9,888 / 12,798** | **2,070,670 / 4,298,036 bytes** | `█████████░░░░░░░░░░░` **48.1%** | **871** | **17** |
 <!-- progress:end -->
 
 ## What is scored
