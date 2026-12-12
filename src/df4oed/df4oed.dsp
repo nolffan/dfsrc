@@ -91,6 +91,26 @@ SOURCE=.\mdtcache.cpp
 
 SOURCE=.\lights.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\lod.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\eyes.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\vshaders.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\tokfile.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rstream1.cpp
+# End Source File
 # End Group
 # Begin Group "GLib2"
 
