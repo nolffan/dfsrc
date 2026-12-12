@@ -596,7 +596,7 @@ struct IMAGEFILE {
     unsigned char *data;                        // +0x28
 };
 
-extern char g_TexturePath[];                    // 0x10fed2c
+extern char g_EdTexturePath[];                  // 0x10fed2c (oedmain.cpp)
 extern int g_RenderStyle;                       // 0x14d5800, 3: the alpha
 extern "C" void SetExtension(char *name, char *ext);       // 0x43fd50 (tokfile.cpp)
 extern "C" void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); // 0x486bb0
@@ -639,12 +639,12 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
     m = (sel->multitexture & MT_SECONDPASS) ? sel - 1 : sel;
     InitPicture(&pic);
     FreeImage(img);
-    sprintf(color, "%s\\%s", g_TexturePath, sel->texture);
+    sprintf(color, "%s\\%s", g_EdTexturePath, sel->texture);
     if (!strchr(color, '.'))
         SetExtension(color, "pcx");
     rgb = (((sel->color[0] << 8) + sel->color[1]) << 8) + sel->color[2];
     trans = sel->transparency;
-    sprintf(alpha, "%s%s", g_TexturePath, sel->alphatexture);
+    sprintf(alpha, "%s%s", g_EdTexturePath, sel->alphatexture);
     if (!strchr(alpha, '.'))
         SetExtension(alpha, "pcx");
     colortype = m->colortype;

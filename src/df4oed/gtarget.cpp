@@ -210,8 +210,30 @@ GEnvCube::~GEnvCube()
     }
 }
 
-// 0x47ed90
-// dfbhd.exe 0x5b5bb0
+// A cube that loads from a file: only in this version (glib.h is shared
+// with the game and does not declare it; gsys.cpp has the same class).
+class GEnvCubeFile : public GEnvCube {
+public:
+    int LoadFile(char *name);                                   // 0x47ed90
+};
+
+// 0x47ed90: the cube texture from a file (D3DX); 0, or -1 if it fails.
+// This version keeps the texture (m_34) when the device is lost.
+int GEnvCubeFile::LoadFile(char *name)
+{
+    HRESULT hr;
+
+    if (m_pCube) {
+        m_pCube->Release();
+        m_pCube = 0;
+    }
+    hr = D3DXCreateCubeTextureFromFileA(g_Ghw.m_pDevice, name, &m_pCube);
+    m_34 = 1;
+    return (hr >= 0) - 1;
+}
+
+// dfbhd.exe 0x5b5bb0 (the address in df4oed.exe is not known; 0x47ed90 is
+// GEnvCubeFile::LoadFile)
 void GEnvCube::LoseAll()
 {
     GEnvCube *c;

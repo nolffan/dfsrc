@@ -108,6 +108,7 @@ HWND g_hCenterInfo;                                     // 0x10fe2f8
 HWND g_hDeviceCombo;                                    // 0x10fe3b0
 void *g_DibBits;                                        // 0x10fe3b8
 BITMAPINFOHEADER g_DibInfo;                             // 0x10fe3bc
+RGBQUAD g_DibColors[256];                               // 0x10fe3e4, the colours after g_DibInfo
 char g_ModuleFile[MAX_PATH];                            // 0x10fee30
 char g_CurDir[MAX_PATH];                                // 0x10ff148
 int g_Simd;                                             // 0x1cc85bc

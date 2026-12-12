@@ -12,6 +12,45 @@
 
 #pragma auto_inline(off)
 
+// A picture in memory (render1.h).
+struct IMAGEFILE {
+    char name[0x10];                            // +0x00
+    int size;                                   // +0x10, pixels
+    unsigned int flags;                         // +0x14
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
+    short width;                                // +0x20
+    short height;                               // +0x22
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
+    unsigned char *data;                        // +0x28
+};
+
+// A picture of 8 bits (render1.h).
+struct PICTURE {
+    char name[0x10];                            // +0x00
+    int size;                                   // +0x10, pixels
+    unsigned int flags;                         // +0x14
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
+    short width;                                // +0x20
+    short height;                               // +0x22
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
+    unsigned char *data;                        // +0x28
+    unsigned char *pal;                         // +0x2c
+};
+
+extern "C" void InitPicture(PICTURE *pic);                     // 0x416700 (dxt.cpp)
+extern "C" void InitImage(IMAGEFILE *img);                     // 0x416710 (dxt.cpp)
+extern "C" void FreePicture(PICTURE *pic);                     // 0x414b80 (dxt.cpp)
+extern "C" int SaveImage(IMAGEFILE *img, char *name);          // 0x415040 (dxt.cpp)
+extern "C" int SavePcx8(PICTURE *pic, char *name, DWORD *pal); // 0x414c40 (dxt.cpp)
+extern "C" int LoadPcx8(PICTURE *pic, char *name);             // 0x415600 (dxt.cpp)
+extern BITMAPINFOHEADER g_DibInfo;              // 0x10fe3bc (oedstart.cpp)
+extern RGBQUAD g_DibColors[256];                // 0x10fe3e4 (oedstart.cpp)
+extern void *g_DibBits;                         // 0x10fe3b8 (oedstart.cpp)
+
 char g_Filter3da[] = "3DI ASCII file (*.3da)\0*.3da\0";                // 0x4b7724
 char g_FilterH3da[] = "3DI ASCII file (*.3da)\0*.3da\0";               // 0x4b7744
 char g_FilterAse[] = "Max 2 ASCII files (*.ase)\0*.ase\0"
@@ -22,6 +61,8 @@ char g_FilterSaveAll[] = "3DI ASCII file (*.3da)\0*.3da\0";            // 0x4b77
 char g_FilterPcx[] = "8 bit PCX file (*.pcx)\0*.pcx\0";                // 0x4b780c
 char g_FilterTxt[] = "ASCII text file (*.txt)\0*.txt\0";               // 0x4b782c
 char g_FilterOpen3di[] = "3DI Binary file (*.3di)\0*.3di\0";            // 0x4b784c
+char g_FilterSaveMask[] = "8 bit pcx file (*.pcx)\0*.pcx\0";           // 0x4b786c
+char g_FilterOpenMask[] = "8 bit pcx file (*.pcx)\0*.pcx\0";           // 0x4b788c
 
 char g_OfnDir[256];                             // 0x4de2b0
 OPENFILENAME g_Ofn;                             // 0x4de3b0
@@ -362,6 +403,35 @@ BOOL SaveAllDlg(HWND hwnd)
     return FALSE;
 }
 
+// 0x4111c0: saves the picture of the rendering as a .pcx file.
+BOOL ExportPcxDlg(HWND hwnd)
+{
+    IMAGEFILE img;
+    char file[100];
+    char title[100];
+    unsigned char pal[256 * 3];
+    int i;
+
+    OfnInit(hwnd);
+    file[0] = 0;
+    title[0] = 0;
+    g_Ofn.lpstrFilter = g_FilterPcx;
+    if (OfnSave(hwnd, file, title)) {
+        InitImage(&img);
+        img.width = (short)abs(g_DibInfo.biWidth);
+        img.height = (short)abs(g_DibInfo.biHeight);
+        img.data = (unsigned char *)g_DibBits;
+        for (i = 0; i < 256; i++) {
+            pal[i * 3] = g_DibColors[i].rgbRed;
+            pal[i * 3 + 1] = g_DibColors[i].rgbGreen;
+            pal[i * 3 + 2] = g_DibColors[i].rgbBlue;
+        }
+        SaveImage(&img, file);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 // 0x411290: writes the information of the model m to a text file.
 BOOL SaveModelInfo(HWND hwnd, MODEL *m)
 {
@@ -426,4 +496,61 @@ void Ask3diDlg(HWND hwnd, char *name)
         strcpy(name, file);
     else
         *name = 0;
+}
+
+// 0x411530: makes a mask from an 8-bit .pcx file: each pixel that is not 0
+// becomes 255, and the picture is saved with a palette of greys.
+void ImportPcxDlg(HWND hwnd)
+{
+    PICTURE pic;
+    char file[100];
+    char title[100];
+    char text[200];
+    DWORD pal[256];
+    int r;
+    int i;
+
+    OfnInit(hwnd);
+    InitPicture(&pic);
+    g_Ofn.lpstrFilter = g_FilterOpenMask;
+    file[0] = 0;
+    title[0] = 0;
+    if (!OfnOpen(hwnd, file, title))
+        return;
+    r = LoadPcx8(&pic, file);
+    if (r) {
+        if (r == 1) {
+            sprintf(text, "Error: unable to open %s!", file);
+            MessageBox(hwnd, text, NULL, MB_OK);
+        } else if (r == 2) {
+            MessageBox(hwnd, "Error: out of memory!", NULL, MB_OK);
+        } else if (r == 3) {
+            sprintf(text, "Error: %s is not 8bit!", file);
+            MessageBox(hwnd, text, NULL, MB_OK);
+        } else {
+            MessageBox(hwnd, "Error: unknown error!", NULL, MB_OK);
+        }
+        return;
+    }
+    for (i = 0; i < pic.size; i++)
+        if (pic.data[i])
+            pic.data[i] = 0xff;
+    g_Ofn.lpstrFilter = g_FilterSaveMask;
+    title[0] = 0;
+    if (OfnSave(hwnd, file, title)) {
+        for (i = 0; i < 256; i++)
+            pal[i] = i * 0x10101;
+        r = SavePcx8(&pic, file, pal);
+        if (r) {
+            if (r == 1) {
+                sprintf(text, "Error: unable to open %s!", file);
+                MessageBox(hwnd, text, NULL, MB_OK);
+            } else {
+                MessageBox(hwnd, "Error: unknown error!", NULL, MB_OK);
+            }
+            return;
+        }
+    }
+    FreePicture(&pic);
+    InvalidateRect(hwnd, NULL, TRUE);
 }
