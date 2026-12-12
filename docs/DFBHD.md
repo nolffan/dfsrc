@@ -4718,7 +4718,8 @@ retail address.
 
 ### How the mixer works
 
-These are the facts for the C replacement of the modern build.
+These are the facts for the C replacement of the modern build
+(`src/dfbhd/mixc.c`, docs/MODERN.md, "The sound mixer").
 
 * The mixer has 24 channels. It mixes at 22050 Hz: the byte at 0x60d9f8
   is a shift of 1, and `g_DsRate` is 44100 >> 1. `g_DsBlockAlign` is

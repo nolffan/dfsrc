@@ -882,6 +882,10 @@ SOURCE=.\que.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mixc.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\mixer.asm
 # Begin Custom Build
 IntDir=.\..\built\Release\dfbhd

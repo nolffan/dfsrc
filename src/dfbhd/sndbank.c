@@ -17,6 +17,7 @@
 #include <string.h>
 #include "nlib.h"
 #include "sound.h"
+#include "mixc.h"
 
 /* The natives of the scripts. */
 void GEcho(int *sp);
@@ -192,6 +193,9 @@ int StreamMusic(void)
             if (g_BankHdr.stereo != 1) {
                 /* the product loads its right operand first */
                 snd_SetVolume(((g_Fade >> 16) * (g_MusicVolume >> 16)) >> 8);
+#ifdef DFSRC_MODERN
+                mixc_Mono(right, g_BlockSamples > g_SamplesLeft ? g_SamplesLeft : g_BlockSamples);
+#else
                 __asm {
                     pushad
                     mov ecx, g_BlockSamples
@@ -203,11 +207,15 @@ int StreamMusic(void)
                     call mix_Mono
                     popad
                 }
+#endif
             } else {
                 right = ((char **)g_SongData)[1];
                 left = ((char **)g_SongData)[0];
                 data = g_SongData + 8;
                 snd_SetVolume(((g_MusicVolume >> 16) * (g_Fade >> 16)) >> 8);
+#ifdef DFSRC_MODERN
+                mixc_Stereo(data, (unsigned long)left, (unsigned long)right);
+#else
                 __asm {
                     pushad
                     mov esi, data
@@ -216,6 +224,7 @@ int StreamMusic(void)
                     call mix_Stereo
                     popad
                 }
+#endif
             }
             g_SongLeft -= g_SongBlock;
             g_SamplesLeft -= g_BlockSamples;
