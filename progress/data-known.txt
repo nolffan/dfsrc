@@ -85,5 +85,5 @@ dfbhd.exe	ours	hcmcP=C
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	Post Menu
 
-# a double of .rdata (0x4733426172c74d82, "aB3G") and the data address after it (0x616a68, "hja"): the bytes read as text; in retail other bytes follow the double (they change with the layout)
+# Not text: bytes of the RTTI data of libcpmt (wlocale.obj) in .rdata that look like text at some layouts of our link
 dfbhd.exe	ours	aB3Ghja
