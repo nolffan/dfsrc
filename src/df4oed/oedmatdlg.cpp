@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include <direct.h>
 #include "oed.h"
 
 #pragma auto_inline(off)
@@ -567,6 +568,258 @@ void MaterialDlgEnable(HWND hDlg, MATERIAL *sel)
     }
 }
 
+// A picture in memory (dxt.cpp; render1.h of the game). IMAGEFILE is the
+// same without the palette.
+struct PICTURE {
+    char name[0x10];                            // +0x00
+    int size;                                   // +0x10, pixels
+    unsigned int flags;                         // +0x14
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
+    short width;                                // +0x20
+    short height;                               // +0x22
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
+    unsigned char *data;                        // +0x28
+    unsigned char *pal;                         // +0x2c
+};
+struct IMAGEFILE {
+    char name[0x10];                            // +0x00
+    int size;                                   // +0x10, pixels
+    unsigned int flags;                         // +0x14
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
+    short width;                                // +0x20
+    short height;                               // +0x22
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
+    unsigned char *data;                        // +0x28
+};
+
+extern char g_TexturePath[];                    // 0x10fed2c
+extern int g_RenderStyle;                       // 0x14d5800, 3: the alpha
+extern "C" void SetExtension(char *name, char *ext);       // 0x43fd50 (tokfile.cpp)
+extern "C" void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); // 0x486bb0
+void FreePicture(PICTURE *pic);                 // 0x414b80 (dxt.cpp)
+void FreeImage(IMAGEFILE *img);                 // 0x414ba0 (dxt.cpp)
+void AllocPicture(PICTURE *pic, int width, int height); // 0x414bc0 (dxt.cpp)
+int LoadPcxAlpha(PICTURE *pic, char *name);     // 0x415600 (dxt.cpp)
+int LoadPicture(IMAGEFILE *img, char *name);    // 0x415820 (dxt.cpp)
+int LoadTGA(IMAGEFILE *img, char *name);        // 0x415f30 (dxt.cpp)
+void InitPicture(PICTURE *pic);                 // 0x416700 (dxt.cpp)
+
+#define IDC_MAT_PREVIEW         2001
+#define IDC_MAT_PREVIEWTEXT     2006
+
+#define KBYTES(w, h) (((w) * (h) >> 10) + 1)
+
+// 0x403750: the preview of the material (or of its alpha) in img, and its
+// text. The pixels of an alpha map blend the colour over grey (MMX). The
+// MMX blocks use the variables that are free at that point (trans,
+// colortype and rgb), as retail does: that gives the retail stack slots.
+// near: the slots of n and src are swapped (retail -0x10 and -0xc).
+// Tried: the two orders of their declarations, the two roles of each, the
+// orders of the four stores before the first block.
+// Retail bug: the path of the alpha texture has no backslash between the
+// folder and the name (see docs/RETAIL_BUGS.md).
+void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
+{
+    MATERIAL *m;
+    PICTURE pic;
+    char color[260];
+    char alpha[260];
+    char upper[256];
+    char text[2048];
+    int colortype, alphatype;
+    int i;
+    DWORD rgb, trans;
+    int n;
+    unsigned char *src;
+
+    m = (sel->multitexture & MT_SECONDPASS) ? sel - 1 : sel;
+    InitPicture(&pic);
+    FreeImage(img);
+    sprintf(color, "%s\\%s", g_TexturePath, sel->texture);
+    if (!strchr(color, '.'))
+        SetExtension(color, "pcx");
+    rgb = (((sel->color[0] << 8) + sel->color[1]) << 8) + sel->color[2];
+    trans = sel->transparency;
+    sprintf(alpha, "%s%s", g_TexturePath, sel->alphatexture);
+    if (!strchr(alpha, '.'))
+        SetExtension(alpha, "pcx");
+    colortype = m->colortype;
+    alphatype = m->alphatype;
+    if (!sel->alphapcx && alphatype == 2) {
+        sprintf(upper, color);
+        _strupr(upper);
+        if (!strstr(upper, ".TGA"))
+            alphatype = 0;
+    } else if (sel->alphapcx && !alphatype) {
+        alphatype = 2;
+    }
+    if (g_RenderStyle == 3) {
+        if (alphatype == 0) {
+            sprintf(text, "No Alpha");
+        } else if (alphatype == 1) {
+            AllocPicture((PICTURE *)img, 128, 128);
+            for (i = 0; i < img->size; i++)
+                ((DWORD *)img->data)[i] = trans * 0x10101;
+            sprintf(text, "Transparent ( %i )", trans);
+        } else if (alphatype == 2) {
+            _strupr(alpha);
+            if (strstr(alpha, ".TGA"))
+                LoadTGA(img, alpha);
+            else
+                LoadPicture(img, alpha);
+            if (!img->data)
+                sprintf(text, "Error: unable to load %s!", alpha);
+            else
+                sprintf(text, "%s, %ix%i (%iK)", alpha, img->width, img->height,
+                        KBYTES(img->width, img->height));
+        }
+    } else if (colortype == 0) {
+        sprintf(text, "No Color (Glass)");
+    } else if (colortype == 1 && alphatype == 0) {
+        AllocPicture((PICTURE *)img, 128, 128);
+        for (i = 0; i < img->size; i++)
+            ((DWORD *)img->data)[i] = rgb;
+        sprintf(text, "Solid ( %i, %i, %i )", (rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
+    } else if (colortype == 2 && alphatype == 0) {
+        _strupr(color);
+        if (strstr(color, ".TGA"))
+            LoadTGA(img, color);
+        else
+            LoadPicture(img, color);
+        if (!img->data)
+            sprintf(text, "Error: unable to load %s!", color);
+        else
+            sprintf(text, "%s, %ix%i (%iK)", color, img->width, img->height,
+                    KBYTES(img->width, img->height));
+    } else if (colortype == 1 && alphatype == 1) {
+        AllocPicture((PICTURE *)img, 128, 128);
+        for (i = 0; i < img->size; i++)
+            ((DWORD *)img->data)[i] = rgb;
+        sprintf(text, "Solid ( %i, %i, %i ), Transparent (%i)", (rgb >> 16) & 0xff, (rgb >> 8) & 0xff,
+                rgb & 0xff, trans);
+    } else if (colortype == 2 && alphatype == 1) {
+        _strupr(color);
+        if (strstr(color, ".TGA"))
+            LoadTGA(img, color);
+        else
+            LoadPicture(img, color);
+        if (!img->data)
+            sprintf(text, "Error: unable to load %s!", color);
+        else
+            sprintf(text, "%s, %ix%i (%iK), Transparent (%i)", color, img->width, img->height,
+                    KBYTES(img->width, img->height), trans);
+    } else if (colortype == 1 && alphatype == 2) {
+        _strupr(alpha);
+        if (strstr(alpha, ".TGA"))
+            LoadTGA(img, alpha);
+        else
+            LoadPicture(img, alpha);
+        if (!img->data) {
+            sprintf(text, "Error: unable to load %s!", alpha);
+        } else {
+            src = img->data;
+            trans = 0xc0c0c0;
+            colortype = rgb;
+            n = img->size;
+            __asm {
+                mov ecx, n
+                mov esi, src
+                movd mm6, trans
+                movd mm7, colortype
+                pxor mm5, mm5
+                punpcklbw mm6, mm5
+                punpcklbw mm7, mm5
+            blend1:
+                mov eax, [esi]
+                and eax, 0xff
+                movd mm2, eax
+                movq mm0, mm6
+                punpcklbw mm2, mm2
+                movq mm1, mm7
+                punpcklwd mm2, mm2
+                psubw mm1, mm0
+                punpcklbw mm2, mm5
+                psllw mm1, 4
+                psllw mm2, 4
+                pmulhw mm2, mm1
+                paddw mm0, mm2
+                packuswb mm0, mm0
+                movd [esi], mm0
+                add esi, 4
+                dec ecx
+                jnz blend1
+                emms
+            }
+            sprintf(text, "Solid ( %i, %i, %i ), %s, %ix%i (%iK)", (rgb >> 16) & 0xff, (rgb >> 8) & 0xff,
+                    rgb & 0xff, alpha, img->width, img->height, KBYTES(img->width, img->height));
+        }
+    } else if (colortype == 2 && alphatype == 2) {
+        _strupr(color);
+        if (strstr(color, ".TGA")) {
+            LoadTGA(img, color);
+            pic.size = img->width * img->height;
+            pic.width = img->width;
+            pic.height = img->height;
+            pic.data = (unsigned char *)fmem_AllocNamed(pic.size, 16, 0, "alpha");
+            for (i = 0; i < pic.size; i++)
+                pic.data[i] = img->data[i * 4 + 3];
+        } else {
+            LoadPcxAlpha(&pic, alpha);
+            LoadPicture(img, color);
+        }
+        if (!img->data) {
+            sprintf(text, "Error: unable to load %s!", color);
+        } else if (!pic.data) {
+            sprintf(text, "Error: unable to load %s!", alpha);
+        } else if (pic.width == img->width && pic.height == img->height) {
+            n = (int)img->data;
+            rgb = 0xc0c0c0;
+            src = pic.data;
+            colortype = pic.size;
+            __asm {
+                mov ecx, colortype
+                mov esi, src
+                mov edi, n
+                movd mm6, rgb
+                pxor mm5, mm5
+                punpcklbw mm6, mm5
+            blend2:
+                movzx eax, byte ptr [esi]
+                movd mm2, eax
+                movd mm1, [edi]
+                movq mm0, mm6
+                punpcklbw mm2, mm2
+                punpcklbw mm1, mm5
+                punpcklwd mm2, mm2
+                psubw mm1, mm0
+                punpcklbw mm2, mm5
+                psllw mm1, 4
+                psllw mm2, 4
+                pmulhw mm2, mm1
+                paddw mm0, mm2
+                packuswb mm0, mm0
+                movd [edi], mm0
+                add esi, 1
+                add edi, 4
+                dec ecx
+                jnz blend2
+                emms
+            }
+            sprintf(text, "%s, %s, %ix%i (%iK)", color, alpha, img->width, img->height,
+                    (img->width * img->height * 2 >> 10) + 1);
+        } else {
+            sprintf(text, "Error: maps are not the same size!");
+        }
+        FreePicture(&pic);
+    }
+    InvalidateRect(GetDlgItem(hDlg, IDC_MAT_PREVIEW), NULL, TRUE);
+    SetWindowText(GetDlgItem(hDlg, IDC_MAT_PREVIEWTEXT), text);
+}
+
 // 0x403ee0: enables the controls of the material (not of its physics).
 void MaterialDlgEnableMain(HWND hDlg, MATERIAL *m, BOOL on)
 {
@@ -712,6 +965,423 @@ BOOL CALLBACK LayerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             SetWindowText(GetDlgItem(hDlg, IDC_LAYER_FIRST + i), text);
             EnableWindow(GetDlgItem(hDlg, IDC_LAYER_FIRST + i), FALSE);
         }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// The render functions of the models (the combo boxes of GenInfo).
+char *g_RenderFuncNames[20] = {                 // 0x4b3ab8
+    "bldg", "cbot", "chel", "cmch", "cpln", "ctrn", "cveh", "door", "ewpn", "gnrc",
+    "org0", "ptl1", "ptl2", "ptl3", "ptlf", "pung", "tree", "tgrp", "trrw", "veh0",
+};
+
+// The controls of GenInfo, for each of the four models.
+#define IDC_GEN_NAME(k)         (1042 + 3 * (k))        // 0x412
+#define IDC_GEN_POLYS(k)        (1043 + 3 * (k))
+#define IDC_GEN_VERTS(k)        (1044 + 3 * (k))
+#define IDC_GEN_THRESHOLD(k)    (3800 + 2 * (k))        // 0xed8
+#define IDC_GEN_RENDERFUNC(k)   (3801 + 2 * (k))
+#define IDC_GEN_ATTR4(k)        (3810 + (k))            // 0xee2, the bit 4 of the attributes
+#define IDC_GEN_PMENABLE0       1054                    // 0x41e
+#define IDC_GEN_PMTHRESH0       1055
+#define IDC_GEN_PMENABLE1       1056
+#define IDC_GEN_PMTHRESH1       1057
+#define IDC_GEN_FAKESKINZ0      1179                    // 0x49b
+#define IDC_GEN_FAKESKINZ1      1180
+#define IDC_GEN_POLYCOLLISION   1181                    // a combo box: the model
+#define IDC_GEN_FAKESKINZ2      1182
+#define IDC_GEN_FAKESKINZ3      1183
+
+// The polygons and the vertices of the objects of a model.
+#define SUM_POLYS(m, n) \
+    for (n = 0, i = 0; i < (m)->nobjects; i++) \
+        n += (m)->objects[i].npolys
+#define SUM_VERTS(m, n) \
+    for (n = 0, i = 0; i < (m)->nobjects; i++) \
+        n += (m)->objects[i].nverts
+#define ENABLEITEM(id, on) EnableWindow(GetDlgItem(hDlg, id), on)
+
+// The counts, the threshold and (with show) the progressive mesh of a model.
+#define GEN_SHOW(k) \
+    SetDlgItemText(hDlg, IDC_GEN_NAME(k), g_Models[k].name); \
+    SUM_POLYS(&g_Models[k], n); \
+    sprintf(text, "%i", n); \
+    SetDlgItemText(hDlg, IDC_GEN_POLYS(k), text); \
+    SUM_VERTS(&g_Models[k], n); \
+    sprintf(text, "%i", n); \
+    SetDlgItemText(hDlg, IDC_GEN_VERTS(k), text); \
+    sprintf(text, "%.1f", g_Models[k].threshold); \
+    SetDlgItemText(hDlg, IDC_GEN_THRESHOLD(k), text)
+
+// 0x404760: the GenInfo dialog: the four models (the levels of detail).
+// near: in the OK branch, retail keeps IsDlgButtonChecked in ebx and ~4 in
+// ebp; ours the reverse. Tried: the attribute bit as ?:, != 0, 0xfffffffb.
+BOOL CALLBACK GenInfoDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char text[38];
+    int i, n;
+
+    switch (msg) {
+    case WM_INITDIALOG:
+        if (g_Models[0].name[0]) {
+            GEN_SHOW(0);
+            CheckDlgButton(hDlg, IDC_GEN_PMENABLE0, g_Models[0].pmenable != 0);
+            sprintf(text, "%i", g_Models[0].pmpolythresh);
+            SetDlgItemText(hDlg, IDC_GEN_PMTHRESH0, text);
+            if (!g_Models[0].pmenable)
+                ENABLEITEM(IDC_GEN_PMTHRESH0, FALSE);
+            CheckDlgButton(hDlg, IDC_GEN_FAKESKINZ0, g_Models[0].fakeskinz != 0);
+        }
+        if (g_Models[1].name[0]) {
+            GEN_SHOW(1);
+            CheckDlgButton(hDlg, IDC_GEN_PMENABLE1, g_Models[1].pmenable != 0);
+            sprintf(text, "%i", g_Models[1].pmpolythresh);
+            SetDlgItemText(hDlg, IDC_GEN_PMTHRESH1, text);
+            if (!g_Models[1].pmenable)
+                ENABLEITEM(IDC_GEN_PMTHRESH1, FALSE);
+            CheckDlgButton(hDlg, IDC_GEN_FAKESKINZ1, g_Models[1].fakeskinz != 0);
+        } else {
+            ENABLEITEM(IDC_GEN_THRESHOLD(1), FALSE);
+            ENABLEITEM(IDC_GEN_RENDERFUNC(1), FALSE);
+            ENABLEITEM(IDC_GEN_ATTR4(1), FALSE);
+            ENABLEITEM(IDC_GEN_PMENABLE1, FALSE);
+            ENABLEITEM(IDC_GEN_PMTHRESH1, FALSE);
+            ENABLEITEM(IDC_GEN_FAKESKINZ1, FALSE);
+        }
+        if (g_Models[2].name[0]) {
+            GEN_SHOW(2);
+            CheckDlgButton(hDlg, IDC_GEN_FAKESKINZ2, g_Models[2].fakeskinz != 0);
+        } else {
+            ENABLEITEM(IDC_GEN_THRESHOLD(2), FALSE);
+            ENABLEITEM(IDC_GEN_RENDERFUNC(2), FALSE);
+            ENABLEITEM(IDC_GEN_ATTR4(2), FALSE);
+            ENABLEITEM(IDC_GEN_FAKESKINZ2, FALSE);
+        }
+        if (g_Models[3].name[0]) {
+            GEN_SHOW(3);
+            CheckDlgButton(hDlg, IDC_GEN_FAKESKINZ3, g_Models[3].fakeskinz != 0);
+        } else {
+            ENABLEITEM(IDC_GEN_THRESHOLD(3), FALSE);
+            ENABLEITEM(IDC_GEN_RENDERFUNC(3), FALSE);
+            ENABLEITEM(IDC_GEN_ATTR4(3), FALSE);
+            ENABLEITEM(IDC_GEN_FAKESKINZ3, FALSE);
+        }
+        for (i = 0; i < 20; i++) {
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(0)), CB_ADDSTRING, 0, (LPARAM)g_RenderFuncNames[i]);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(1)), CB_ADDSTRING, 0, (LPARAM)g_RenderFuncNames[i]);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(2)), CB_ADDSTRING, 0, (LPARAM)g_RenderFuncNames[i]);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(3)), CB_ADDSTRING, 0, (LPARAM)g_RenderFuncNames[i]);
+        }
+        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(0)), CB_SELECTSTRING, -1, (LPARAM)g_Models[0].renderfunc);
+        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(1)), CB_SELECTSTRING, -1, (LPARAM)g_Models[1].renderfunc);
+        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(2)), CB_SELECTSTRING, -1, (LPARAM)g_Models[2].renderfunc);
+        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(3)), CB_SELECTSTRING, -1, (LPARAM)g_Models[3].renderfunc);
+        CheckDlgButton(hDlg, IDC_GEN_ATTR4(0), (g_Models[0].attributes >> 2) & 1);
+        CheckDlgButton(hDlg, IDC_GEN_ATTR4(1), (g_Models[1].attributes >> 2) & 1);
+        CheckDlgButton(hDlg, IDC_GEN_ATTR4(2), (g_Models[2].attributes >> 2) & 1);
+        CheckDlgButton(hDlg, IDC_GEN_ATTR4(3), (g_Models[3].attributes >> 2) & 1);
+        SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_RESETCONTENT, 0, 0);
+        SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_ADDSTRING, 0, (LPARAM)"High Res (h)");
+        SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_ADDSTRING, 0, (LPARAM)"Med Res (m)");
+        SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_ADDSTRING, 0, (LPARAM)"Low Res (l)");
+        SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_ADDSTRING, 0, (LPARAM)"Tiny Res (t)");
+        if (g_Models[0].polycollision)
+            SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_SETCURSEL, 0, 0);
+        else if (g_Models[1].polycollision)
+            SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_SETCURSEL, 1, 0);
+        else if (g_Models[2].polycollision)
+            SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_SETCURSEL, 2, 0);
+        else if (g_Models[3].polycollision)
+            SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_SETCURSEL, 3, 0);
+        else
+            SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_SETCURSEL, 0, 0);
+        return TRUE;
+
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            GetDlgItemText(hDlg, IDC_GEN_THRESHOLD(0), text, sizeof(text));
+            g_Models[0].threshold = (float)atof(text);
+            GetDlgItemText(hDlg, IDC_GEN_THRESHOLD(1), text, sizeof(text));
+            g_Models[1].threshold = (float)atof(text);
+            GetDlgItemText(hDlg, IDC_GEN_THRESHOLD(2), text, sizeof(text));
+            g_Models[2].threshold = (float)atof(text);
+            GetDlgItemText(hDlg, IDC_GEN_THRESHOLD(3), text, sizeof(text));
+            g_Models[3].threshold = (float)atof(text);
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_ATTR4(0)))
+                g_Models[0].attributes |= 4;
+            else
+                g_Models[0].attributes &= ~4;
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_ATTR4(1)))
+                g_Models[1].attributes |= 4;
+            else
+                g_Models[1].attributes &= ~4;
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_ATTR4(2)))
+                g_Models[2].attributes |= 4;
+            else
+                g_Models[2].attributes &= ~4;
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_ATTR4(3)))
+                g_Models[3].attributes |= 4;
+            else
+                g_Models[3].attributes &= ~4;
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(0)), CB_GETLBTEXT,
+                        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(0)), CB_GETCURSEL, 0, 0),
+                        (LPARAM)g_Models[0].renderfunc);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(1)), CB_GETLBTEXT,
+                        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(1)), CB_GETCURSEL, 0, 0),
+                        (LPARAM)g_Models[1].renderfunc);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(2)), CB_GETLBTEXT,
+                        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(2)), CB_GETCURSEL, 0, 0),
+                        (LPARAM)g_Models[2].renderfunc);
+            SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(3)), CB_GETLBTEXT,
+                        SendMessage(GetDlgItem(hDlg, IDC_GEN_RENDERFUNC(3)), CB_GETCURSEL, 0, 0),
+                        (LPARAM)g_Models[3].renderfunc);
+            g_Models[0].pmenable = IsDlgButtonChecked(hDlg, IDC_GEN_PMENABLE0) != 0;
+            g_Models[1].pmenable = IsDlgButtonChecked(hDlg, IDC_GEN_PMENABLE1) != 0;
+            GetDlgItemText(hDlg, IDC_GEN_PMTHRESH0, text, sizeof(text));
+            g_Models[0].pmpolythresh = atoi(text);
+            GetDlgItemText(hDlg, IDC_GEN_PMTHRESH1, text, sizeof(text));
+            g_Models[1].pmpolythresh = atoi(text);
+            g_Models[0].fakeskinz = IsDlgButtonChecked(hDlg, IDC_GEN_FAKESKINZ0) != 0;
+            g_Models[1].fakeskinz = IsDlgButtonChecked(hDlg, IDC_GEN_FAKESKINZ1) != 0;
+            g_Models[2].fakeskinz = IsDlgButtonChecked(hDlg, IDC_GEN_FAKESKINZ2) != 0;
+            g_Models[3].fakeskinz = IsDlgButtonChecked(hDlg, IDC_GEN_FAKESKINZ3) != 0;
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDC_GEN_PMENABLE0:
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_PMENABLE0) == BST_CHECKED)
+                ENABLEITEM(IDC_GEN_PMTHRESH0, TRUE);
+            else
+                ENABLEITEM(IDC_GEN_PMTHRESH0, FALSE);
+            break;
+        case IDC_GEN_PMENABLE1:
+            if (IsDlgButtonChecked(hDlg, IDC_GEN_PMENABLE1) == BST_CHECKED)
+                ENABLEITEM(IDC_GEN_PMTHRESH1, TRUE);
+            else
+                ENABLEITEM(IDC_GEN_PMTHRESH1, FALSE);
+            break;
+        case IDC_GEN_POLYCOLLISION:
+            if (HIWORD(wParam) == CBN_SELCHANGE) {
+                n = SendDlgItemMessage(hDlg, IDC_GEN_POLYCOLLISION, CB_GETCURSEL, 0, 0);
+                g_Models[0].polycollision = 0;
+                g_Models[1].polycollision = 0;
+                g_Models[2].polycollision = 0;
+                g_Models[3].polycollision = 0;
+                g_Models[n].polycollision = 1;
+            }
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+// The colours of the rendered view (oedmain.cpp).
+extern int g_BgColor[3];                        // 0x4bef10
+extern int g_SkyColor[3];                       // 0x4bef1c
+extern int g_GroundColor[3];                    // 0x4bef28
+extern int g_Dir1Enable;                        // 0x4bef34
+extern int g_Dir1Color[3];                      // 0x4bef38
+extern int g_Dir2Enable;                        // 0x4bef44
+extern int g_Dir2Color[3];                      // 0x4bef48
+extern int g_FogEnable;                         // 0x4bef54
+extern char g_CubeMap[256];                     // 0x4bef58
+
+char g_FilterDds[] = "Image File (*.dds)\0*.dds\0";     // 0x4b7708
+int g_RenderValuesRedo;                         // 0x4bf05c, the caller renders again if set (never)
+
+#define IDC_RV_BG               3900                    // 0xf3c..0xf3e, r g b
+#define IDC_RV_SKY              3903                    // 0xf3f..0xf41
+#define IDC_RV_DIR1             3906                    // 0xf42..0xf44
+#define IDC_RV_DIR2             3909                    // 0xf45..0xf47
+#define IDC_RV_GROUND           3912                    // 0xf48..0xf4a
+#define IDC_RV_DIR1ENABLE       1041
+#define IDC_RV_DIR2ENABLE       1042
+#define IDC_RV_SKYCOLOR         1092                    // the buttons that show the colours
+#define IDC_RV_DIR1COLOR        1093
+#define IDC_RV_DIR2COLOR        1094
+#define IDC_RV_GROUNDCOLOR      1095
+#define IDC_RV_BGCOLOR          1181
+#define IDC_RV_FOG              1172
+#define IDC_RV_CUBEMAP          1197
+#define IDC_RV_BROWSE           1198
+
+#define RV_GETINT(id, v) \
+    GetDlgItemText(hDlg, id, text, sizeof(text)); \
+    v = atoi(text)
+#define RV_SETINT(id, v) \
+    sprintf(text, "%i", v); \
+    SetDlgItemText(hDlg, id, text)
+#define RV_SETCOLOR(id, c) \
+    RV_SETINT(id, (c)[0]); \
+    RV_SETINT(id + 1, (c)[1]); \
+    RV_SETINT(id + 2, (c)[2])
+
+// A colour from the colour dialog into c; FALSE if it is cancelled.
+#define RV_CHOOSE(c) \
+    memset(&cc, 0, sizeof(cc)); \
+    cc.rgbResult = RGB((c)[0], (c)[1], (c)[2]); \
+    cc.lStructSize = sizeof(cc); \
+    cc.hwndOwner = NULL; \
+    cc.Flags = CC_RGBINIT | CC_FULLOPEN | CC_ENABLETEMPLATE | CC_ANYCOLOR; \
+    cc.lpCustColors = cust; \
+    cc.hInstance = (HWND)g_hInstance; \
+    cc.lpTemplateName = "MYCHOOSECOLOR"; \
+    if (!ChooseColor(&cc)) \
+        return TRUE; \
+    (c)[0] = GetRValue(cc.rgbResult); \
+    (c)[1] = GetGValue(cc.rgbResult); \
+    (c)[2] = GetBValue(cc.rgbResult)
+
+// 0x4051f0: the RenderValues dialog: the colours, the lights, the fog and
+// the cube map of the rendered view.
+// Retail bug: the button of the ground colour redraws the sky colour.
+BOOL CALLBACK RenderValuesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    static CHOOSECOLOR cc;                      // 0x4d1188
+    char text[18];
+    LOGBRUSH lb;
+    HGDIOBJ oldpen, oldbrush;
+    DRAWITEMSTRUCT *dis;
+    OPENFILENAME ofn;
+    COLORREF cust[16];
+    char file[100];
+    char title[100];
+    char dir[256];
+
+    switch (msg) {
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDCANCEL:
+            g_RenderValuesRedo = 0;
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case IDOK:
+            g_RenderValuesRedo = 0;
+            RV_GETINT(IDC_RV_BG, g_BgColor[0]);
+            RV_GETINT(IDC_RV_BG + 1, g_BgColor[1]);
+            RV_GETINT(IDC_RV_BG + 2, g_BgColor[2]);
+            RV_GETINT(IDC_RV_SKY, g_SkyColor[0]);
+            RV_GETINT(IDC_RV_SKY + 1, g_SkyColor[1]);
+            RV_GETINT(IDC_RV_SKY + 2, g_SkyColor[2]);
+            RV_GETINT(IDC_RV_GROUND, g_GroundColor[0]);
+            RV_GETINT(IDC_RV_GROUND + 1, g_GroundColor[1]);
+            RV_GETINT(IDC_RV_GROUND + 2, g_GroundColor[2]);
+            g_Dir1Enable = IsDlgButtonChecked(hDlg, IDC_RV_DIR1ENABLE) == BST_CHECKED;
+            RV_GETINT(IDC_RV_DIR1, g_Dir1Color[0]);
+            RV_GETINT(IDC_RV_DIR1 + 1, g_Dir1Color[1]);
+            RV_GETINT(IDC_RV_DIR1 + 2, g_Dir1Color[2]);
+            g_Dir2Enable = IsDlgButtonChecked(hDlg, IDC_RV_DIR2ENABLE) == BST_CHECKED;
+            RV_GETINT(IDC_RV_DIR2, g_Dir2Color[0]);
+            RV_GETINT(IDC_RV_DIR2 + 1, g_Dir2Color[1]);
+            RV_GETINT(IDC_RV_DIR2 + 2, g_Dir2Color[2]);
+            g_FogEnable = IsDlgButtonChecked(hDlg, IDC_RV_FOG) == BST_CHECKED;
+            GetDlgItemText(hDlg, IDC_RV_CUBEMAP, g_CubeMap, 260);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDC_RV_SKYCOLOR:
+            RV_CHOOSE(g_SkyColor);
+            RV_SETCOLOR(IDC_RV_SKY, g_SkyColor);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RV_SKYCOLOR), NULL, TRUE);
+            return TRUE;
+        case IDC_RV_DIR1COLOR:
+            RV_CHOOSE(g_Dir1Color);
+            RV_SETCOLOR(IDC_RV_DIR1, g_Dir1Color);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RV_DIR1COLOR), NULL, TRUE);
+            return TRUE;
+        case IDC_RV_DIR2COLOR:
+            RV_CHOOSE(g_Dir2Color);
+            RV_SETCOLOR(IDC_RV_DIR2, g_Dir2Color);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RV_DIR2COLOR), NULL, TRUE);
+            return TRUE;
+        case IDC_RV_BROWSE:
+            file[0] = 0;
+            memset(file + 1, 0, sizeof(file) - 1);
+            title[0] = 0;
+            memset(title + 1, 0, sizeof(title) - 1);
+            _getcwd(dir, 256);
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = hDlg;
+            ofn.hInstance = NULL;
+            ofn.lpstrFilter = g_FilterDds;
+            ofn.lpstrCustomFilter = NULL;
+            ofn.nMaxCustFilter = 0;
+            ofn.nFilterIndex = 0;
+            ofn.nMaxFile = 260;
+            ofn.nMaxFileTitle = 512;
+            ofn.lpstrInitialDir = dir;
+            ofn.lpstrTitle = NULL;
+            ofn.nFileOffset = 0;
+            ofn.nFileExtension = 0;
+            ofn.lpstrDefExt = "dds";
+            ofn.lCustData = 0;
+            ofn.lpfnHook = NULL;
+            ofn.lpTemplateName = NULL;
+            ofn.lpstrFile = file;
+            ofn.lpstrFileTitle = title;
+            ofn.Flags = OFN_HIDEREADONLY | OFN_CREATEPROMPT;
+            if (!GetOpenFileName(&ofn))
+                return TRUE;
+            SetDlgItemText(hDlg, IDC_RV_CUBEMAP, file);
+            return TRUE;
+        case IDC_RV_BGCOLOR:
+            RV_CHOOSE(g_BgColor);
+            RV_SETCOLOR(IDC_RV_BG, g_BgColor);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RV_BGCOLOR), NULL, TRUE);
+            return TRUE;
+        case IDC_RV_GROUNDCOLOR:
+            RV_CHOOSE(g_GroundColor);
+            RV_SETCOLOR(IDC_RV_GROUND, g_GroundColor);
+            InvalidateRect(GetDlgItem(hDlg, IDC_RV_SKYCOLOR), NULL, TRUE);
+            return TRUE;
+        }
+        break;
+
+    case WM_INITDIALOG:
+        RV_SETCOLOR(IDC_RV_BG, g_BgColor);
+        RV_SETCOLOR(IDC_RV_SKY, g_SkyColor);
+        RV_SETCOLOR(IDC_RV_GROUND, g_GroundColor);
+        if (g_Dir1Enable)
+            CheckDlgButton(hDlg, IDC_RV_DIR1ENABLE, BST_CHECKED);
+        else
+            CheckDlgButton(hDlg, IDC_RV_DIR1ENABLE, BST_UNCHECKED);
+        RV_SETCOLOR(IDC_RV_DIR1, g_Dir1Color);
+        if (g_Dir2Enable)
+            CheckDlgButton(hDlg, IDC_RV_DIR2ENABLE, BST_CHECKED);
+        else
+            CheckDlgButton(hDlg, IDC_RV_DIR2ENABLE, BST_UNCHECKED);
+        RV_SETCOLOR(IDC_RV_DIR2, g_Dir2Color);
+        if (g_FogEnable)
+            CheckDlgButton(hDlg, IDC_RV_FOG, BST_CHECKED);
+        else
+            CheckDlgButton(hDlg, IDC_RV_FOG, BST_UNCHECKED);
+        SetDlgItemText(hDlg, IDC_RV_CUBEMAP, g_CubeMap);
+        return TRUE;
+
+    case WM_DRAWITEM:
+        lb.lbStyle = BS_SOLID;
+        lb.lbColor = RGB(255, 0, 0);
+        lb.lbHatch = 0;
+        if (wParam == IDC_RV_BGCOLOR)
+            lb.lbColor = RGB(g_BgColor[0], g_BgColor[1], g_BgColor[2]);
+        else if (wParam == IDC_RV_SKYCOLOR)
+            lb.lbColor = RGB(g_SkyColor[0], g_SkyColor[1], g_SkyColor[2]);
+        else if (wParam == IDC_RV_GROUNDCOLOR)
+            lb.lbColor = RGB(g_GroundColor[0], g_GroundColor[1], g_GroundColor[2]);
+        else if (wParam == IDC_RV_DIR1COLOR)
+            lb.lbColor = RGB(g_Dir1Color[0], g_Dir1Color[1], g_Dir1Color[2]);
+        else if (wParam == IDC_RV_DIR2COLOR)
+            lb.lbColor = RGB(g_Dir2Color[0], g_Dir2Color[1], g_Dir2Color[2]);
+        dis = (DRAWITEMSTRUCT *)lParam;
+        oldpen = SelectObject(dis->hDC, CreatePen(PS_SOLID, 1, RGB(0, 0, 0)));
+        oldbrush = SelectObject(dis->hDC, CreateBrushIndirect(&lb));
+        Rectangle(dis->hDC, dis->rcItem.left, dis->rcItem.top, dis->rcItem.right, dis->rcItem.bottom);
+        DeleteObject(SelectObject(dis->hDC, oldpen));
+        DeleteObject(SelectObject(dis->hDC, oldbrush));
         return TRUE;
     }
     return FALSE;

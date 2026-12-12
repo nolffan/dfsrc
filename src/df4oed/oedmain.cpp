@@ -18,7 +18,7 @@ extern char g_TexturePath[];                    // 0x10fed2c
 extern char g_IniFile[];                        // 0x10fef38
 extern int g_HardwareDevice;                    // 0x10fe7e8
 extern char g_FuncsName[];                      // 0x10fe090
-void SaveFuncs(char *file);                     // 0x437130
+void SavePresets(char *file);                   // 0x437370
 void LoadFuncs(char *file);                     // 0x437bd0
 void FuncsSetMode(int mode);                    // 0x439da0
 void FuncsSetName(char *name);                  // 0x439db0
@@ -122,7 +122,7 @@ void SaveFuncsFile(void)
 
     strcpy(path, g_ExeDir);
     PathAppend(path, "funcs.pre");
-    SaveFuncs(path);
+    SavePresets(path);
 }
 
 // 0x433360: reads funcs.pre.
