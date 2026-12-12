@@ -119,7 +119,7 @@ void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
     }
 }
 
-D3DMATERIAL8 g_Material;                                     // 0xb80830
+// g_Material (0xb80830): the colours 7..10 of g_MatColorBlock (matcolor.h).
 DWORD g_Emissive = 0xffffff;                                 // 0x64b500
 
 // 0x4fcd10: the emissive colour of the material: each component under
