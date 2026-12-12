@@ -1882,6 +1882,16 @@ file.
     strings at the address 0x640000 are different (`FindTarget`,
     `FindPlaneTarget`, `FindVehicleTarget`, `RankTarget`,
     `ScSSNRadio`).
+  * (wave nw) The nearcheck TWIN findings of `RandomB`/`RandomC`/
+    `RandomD`, `StopEffect`/`StopEffect2` and `DrawViewLine`/
+    `DrawViewLineC` are not wrong calls. The scorer pairs these
+    functions by their shape, not by their place (pairs.csv). Our
+    functions are in retail's order. Each caller calls the function at
+    the correct place, and the permutation is the same in all callers.
+  * (wave nw) The nearcheck FIELD finding of `PlyrFn4` (0x4836d0) is
+    the order of the products of `CARRIER_WORLD`. Each product and
+    each sum is the same as in retail. `y1` before `z1` in the macro
+    makes the function worse (116 blocks, not 114).
   * A word that VC6 extends with `xor %eax,%eax; mov 0x282(%edi),%ax`
     and then tests as a short (`test %ax,%ax`, `cmp $0x10,%ax; jge`) is
     an `unsigned int` local that gets the word, with the test
