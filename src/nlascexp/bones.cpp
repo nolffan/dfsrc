@@ -14,7 +14,7 @@
 
 #include "nlascexp.h"
 
-// The biped controller class IDs (bipexp.h is not in the SDK).
+// The class IDs of the biped controllers (bipexp.h is not in the SDK).
 #define BIPSLAVE_CONTROL_CLASS_ID	Class_ID(0x9154, 0)
 #define BIPBODY_CONTROL_CLASS_ID	Class_ID(0x9156, 0)
 
@@ -25,7 +25,7 @@ int SetBoneDepth(INode* node, int depth);
 int BipedBoneIndex(INode* node);
 int NumberBonesAtDepth(INode* node, int depth, int index);
 const char* BipName();
-bool IsDummy(INode* node);
+bool IsBipedObject(INode* node);
 
 // Find tag in name (no case) and read the signed number after it.
 // 0x10003d80
@@ -181,7 +181,7 @@ const char* BipName()
 }
 
 // 0x100045e0
-bool IsDummy(INode* node)
+bool IsBipedObject(INode* node)
 {
 	char dum[256];
 	char name[256];
@@ -190,9 +190,9 @@ bool IsDummy(INode* node)
 	strcpy(name, node->GetName());
 	name[strlen(dum)] = '\0';
 	if (stricmp(name, dum)) {
-		if (node->GetObjectRef()) {
-			if (node->GetObjectRef()->ClassID() == BIPBODY_CONTROL_CLASS_ID ||
-				node->GetObjectRef()->ClassID() == BIPSLAVE_CONTROL_CLASS_ID)
+		if (node->GetTMController()) {
+			if (node->GetTMController()->ClassID() == BIPBODY_CONTROL_CLASS_ID ||
+				node->GetTMController()->ClassID() == BIPSLAVE_CONTROL_CLASS_ID)
 				return true;
 		}
 	}
@@ -256,7 +256,7 @@ int IsBipedNode(INode* node)
 		ParseBoneNumber(node->GetName(), "BN", &found);
 		if (found)
 			return 1;
-		if (IsDummy(node))
+		if (IsBipedObject(node))
 			return 1;
 		return !stricmp(BipName(), node->GetName());
 	}

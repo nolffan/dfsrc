@@ -940,6 +940,24 @@ Source: `src/TrnGen/`.
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
 
+### `nlascexp.dle`
+
+Source: `src/nlascexp/`. See also `docs/NLASCEXP.md`.
+
+* `ParseBoneNumber` (0x10003d80) copies the node name into a buffer of
+  128 bytes with `strcpy`. A node name of 128 characters or more writes
+  past the end of the buffer, on the stack. 3ds Max does not limit the
+  length of node names.
+* `IsBipedObject` (0x100045e0) copies the node name into a buffer of 256
+  bytes with `strcpy`. A longer name writes past the end of the buffer.
+* The scale (`fScale`) changes the vertex positions and the translation
+  of the node transform. It does not change the position keys and the
+  sampled positions of the animation (`animout.cpp`, the code of the
+  sample). With a scale that is not 1.0, the animation and the mesh thus
+  do not agree.
+* `ExportNodeHeader` (0x10006f10) calls `GetNodeLong` on the parent bone
+  and does not use the result.
+
 ## The mission editor (`dfbhdmed.exe`)
 
 Source: `src/dfbhdmed/`.
