@@ -354,6 +354,46 @@ static __forceinline char *ibs_Cat(char *a, const char *b)
     return p;
 }
 
+/* the page plug-ins (ibdll.cpp) */
+typedef int (*IBDLLMSGFN)(void *msg);
+
+struct IBDLLMGR;
+
+typedef struct IBDLL
+{
+    struct IBDLLMGR *mgr;
+    struct IBDLL *prev;
+    struct IBDLL *next;
+    char *name;
+    HMODULE module;
+    IBDLLMSGFN fn;
+    char namebuf[1];
+} IBDLL;
+
+typedef struct IBDLLMGR
+{
+    HANDLE mutex;
+    IBDLL *head;
+    IBDLL *tail;
+    int count;
+    IBDLL *current;
+} IBDLLMGR;
+
+/* the first message: the version of the plug-in (0x10000 = 1.0) */
+typedef struct IBDLLMSG
+{
+    int type;
+    int *version;
+    int unknown[14];
+} IBDLLMSG;
+
+IBDLLMGR *ibdll_Create(void);                                   /* 0x100158e0 */
+void ibdll_Unload(IBDLLMGR *m);                                 /* 0x100159a0 */
+void ibdll_Free(IBDLLMGR *m);                                   /* 0x10015a70 */
+IBDLL *ibdll_Get(IBDLLMGR *m, const char *name, int setcurrent); /* 0x10015c50 */
+int ibdll_Send(IBDLL *d, void *msg);                            /* 0x10015a20 */
+void ib_WriteProfileInt(const char *section, const char *key, int value, const char *file); /* 0x100158a0 */
+
 /* the functions of other source files */
 unsigned ib_strlen(const char *s);                              /* 0x1001b2e0 */
 void ibdl_StopAll(void);                                        /* 0x10014d10 */

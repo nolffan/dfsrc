@@ -11,7 +11,7 @@
 #define IBCFG_FILE ".\\ibrowse.cfg"
 
 HANDLE g_hEvent2;                       /* 0x10048630 */
-void *g_IbDll;                          /* 0x10048634 */
+IBDLLMGR *g_IbDll;                        /* 0x10048634 */
 int g_Utf8;                             /* 0x10048648 */
 
 /* the font manager (0x10048670) */
@@ -52,10 +52,6 @@ typedef struct IBBLOCK
 } IBBLOCK;
 extern IBBLOCK g_Blocks[];              /* 0x10042758 */
 
-void *ibdll_Create(void);                                       /* 0x100158e0 */
-void ibdll_Unload(void *dll);                                   /* 0x100159a0 */
-void ibdll_Free(void *dll);                                     /* 0x10015a70 */
-void ib_WriteProfileInt(const char *section, const char *key, int value, const char *file); /* 0x100158a0 */
 
 /* 0x1001b300 */
 int ibcfg_Load(void)

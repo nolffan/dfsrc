@@ -121,6 +121,10 @@ SOURCE=.\url.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\ibdll.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\IBrowse.def
 # End Source File
 # End Group

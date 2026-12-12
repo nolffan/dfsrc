@@ -188,5 +188,6 @@ written are in these files:
 | `ibutil.cpp` | Small helpers: UTF-8, the HTTP date, the string compares. |
 | `ibcfg.cpp` | `.\ibrowse.cfg`. |
 | `url.cpp` | The URL parser. |
+| `ibdll.cpp` | The list of the page plug-ins (`ibdll_MsgHandler`). |
 
 The retail bugs are in docs/RETAIL_BUGS.md.
