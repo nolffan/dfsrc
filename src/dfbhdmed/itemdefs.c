@@ -15,9 +15,9 @@ typedef int (*PARSEFN)(TOKENS *tokens, int line);
 
 int ParseFile(char *file, PARSEFN fn, int magic);            /* 0x444ff0 */
 void Error(char *message);                                   /* 0x444ed0 */
-void med_422720(void);                                       /* 0x422720 (e05): frees the definitions */
-int med_422760(TOKENS *t, int line);                         /* 0x422760 (e05): the first pass of items.def */
-int med_422790(TOKENS *t, int line);                         /* 0x422790 (e05): the second pass of items.def */
+void FreeObjDefs(void);                                       /* 0x422720 (e05): frees the definitions */
+int CountObjDef(TOKENS *t, int line);                         /* 0x422760 (e05): the first pass of items.def */
+int ParseObjDef(TOKENS *t, int line);                         /* 0x422790 (e05): the second pass of items.def */
 
 /* An object definition of the editor (0x358 bytes). */
 typedef struct MEDOBJDEF {
@@ -42,10 +42,10 @@ extern int g_8c082c4;                                        /* 0x8c082c4 (e05) 
 /* 0x423900: reads items.def in two passes. */
 int LoadItemDefs(char *file, int magic)
 {
-    med_422720();
+    FreeObjDefs();
     g_8c082a8 = 0;
-    ParseFile(file, med_422760, magic);
-    g_8c082a8 = g_8c082c4 = g_8c082b4 = 1000;
+    ParseFile(file, CountObjDef, magic);
+    g_8c082b4 = g_8c082c4 = g_8c082a8 = 1000;
     g_8c082c0 = (MEDOBJDEF *)fmem_AllocNamed(1000 * sizeof(MEDOBJDEF), 0x10, 0, "Item Defs");
     g_8c082b0 = (MEDOBJNAME *)fmem_AllocNamed(g_8c082b4 * sizeof(MEDOBJNAME), 0x10, 0, "Item Defs 2");
     if (g_8c082c0) {
@@ -54,7 +54,7 @@ int LoadItemDefs(char *file, int magic)
         g_8c082a8 = 0;
         g_8c082ac = g_8c082c0;
         g_8c082a4 = g_8c082b0;
-        ParseFile(file, med_422790, magic);
+        ParseFile(file, ParseObjDef, magic);
         return 1;
     }
     Error("Item Defs - Out of Memory!");

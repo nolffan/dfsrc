@@ -10,12 +10,12 @@
 #include <stdio.h>
 #include <string.h>
 
-char *med_444c60(char *section, char *key); // 0x444c60 (e11): a text of the text file
-char *med_425ae0(void); // 0x425ae0 (e06): the application data
-void med_43b210(char *mission, char *file); // 0x43b210 (e07)
-void med_444570(int a, char *name); // 0x444570 (e11)
+char *textbin_Find(char *section, char *key); // 0x444c60 (e11): a text of the text file
+char *GetMed(void); // 0x425ae0 (e06): the application data
+void MedLoadMissionText(char *mission, char *file); // 0x43b210 (e07)
+void prefs_AddRecent(int a, char *name); // 0x444570 (e11)
 void med_430a80(char *doc); // 0x430a80 (e07)
-void med_444f70(char *path, const char *ext); // 0x444f70: SetExtension
+void SetExtension(char *path, const char *ext); // 0x444f70: SetExtension
 
 extern int g_849833c; // 0x849833c: the current mission
 extern char g_4bdf60[]; // 0x4bdf60: the filter of the open dialog
@@ -45,7 +45,7 @@ void InitOfn(HWND hwnd)
     g_Ofn.Flags = 0;
     g_Ofn.nFileOffset = 0;
     g_Ofn.nFileExtension = 0;
-    g_Ofn.lpstrDefExt = med_444c60("File I/O", "DEF_EXT");
+    g_Ofn.lpstrDefExt = textbin_Find("File I/O", "DEF_EXT");
     g_Ofn.lCustData = 0;
     g_Ofn.lpfnHook = 0;
     g_Ofn.lpTemplateName = 0;
@@ -74,19 +74,19 @@ BOOL SaveFileDlg(HWND hwnd, char *file, char *title)
 /* 0x41bee0 */
 void OpenMission(HWND hwnd, char *mission)
 {
-    sprintf(g_4bdf60, "%s%c%s%c%c", med_444c60("File I/O", "DF_IN_FILTER_DES"), 0,
-            med_444c60("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
+    sprintf(g_4bdf60, "%s%c%s%c%c", textbin_Find("File I/O", "DF_IN_FILTER_DES"), 0,
+            textbin_Find("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
     InitOfn(hwnd);
     g_Ofn.lpstrFilter = g_4bdf60;
     g_FileName[0] = 0;
     g_FileTitle[0] = 0;
     if (OpenFileDlg(hwnd, g_FileName, g_FileTitle)) {
-        *(int *)(med_425ae0() + 0x758670 + g_849833c * 4) = 0;
-        med_43b210(mission, g_FileName);
+        *(int *)(GetMed() + 0x758670 + g_849833c * 4) = 0;
+        MedLoadMissionText(mission, g_FileName);
         strcpy(mission + 0xa0, g_FileName);
-        strcpy(med_425ae0() + 0x76cbac + g_849833c * 64, mission + 0xa0);
-        med_444570(*(int *)(med_425ae0() + 0x76d0e0), mission + 0xa0);
-        med_430a80(med_425ae0());
+        strcpy(GetMed() + 0x76cbac + g_849833c * 64, mission + 0xa0);
+        prefs_AddRecent(*(int *)(GetMed() + 0x76d0e0), mission + 0xa0);
+        med_430a80(GetMed());
         InvalidateRect(hwnd, NULL, TRUE);
     }
 }
@@ -117,11 +117,11 @@ typedef struct MEDMISSION {
 	MEDEVENT events[1];     /* 0x18ecd88 */
 } MEDMISSION;
 
-int med_43bb10(MEDMISSION *mission, char *path);        // 0x43bb10
+int MedSaveMissionText(MEDMISSION *mission, char *path);        // 0x43bb10
 void med_436aa0(MEDMISSION *mission, char *path, int a); // 0x436aa0
-void med_43e6d0(void *a, char *path);                   // 0x43e6d0
-void med_43e7a0(void *a, char *path);                   // 0x43e7a0
-void med_43e880(void *a, char *path);                   // 0x43e880
+void ReportGroups(void *a, char *path);                   // 0x43e6d0
+void ReportAreaTriggers(void *a, char *path);                   // 0x43e7a0
+void ReportWaypoints(void *a, char *path);                   // 0x43e880
 char *med_4331e0(MEDTRIGREF *trigger, int last);        // 0x4331e0
 char *med_4343b0(MEDTRIGREF *action);                   // 0x4343b0
 
@@ -134,7 +134,7 @@ static char s_textFilter3[256];         // 0x4bde60
 static char s_eventFilter[256];         // 0x4bdc60
 static char s_eventListFilter[256];     // 0x4bd960
 
-#define DOC ((char *)med_425ae0())
+#define DOC ((char *)GetMed())
 
 
 // 0x41c0d0
@@ -145,8 +145,8 @@ int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 	int done;
 
 	sprintf(s_saveFilter, "%s%c%s%c%c",
-		med_444c60("File I/O", "DF_IN_FILTER_DES"), 0,
-		med_444c60("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "DF_IN_FILTER_DES"), 0,
+		textbin_Find("File I/O", "DF_IN_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	name = mission->name;
 	g_Ofn.lpstrFilter = s_saveFilter;
@@ -160,16 +160,16 @@ int SaveMissionAs(HWND hwnd, MEDMISSION *mission)
 		if (!strchr(g_FileTitle, '.'))
 			ext = 4;
 		if (strlen(g_FileTitle) + ext >= 32)
-			MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
-				med_444c60("Dialog Message", "ERROR"), MB_OK);
+			MessageBox(hwnd, textbin_Find("Dialog Message", "ERROR_NAMETOOLONG"),
+				textbin_Find("Dialog Message", "ERROR"), MB_OK);
 		else
 			done = 1;
 	}
 	*(int *)(DOC + 0x758670 + g_849833c * 4) = 0;
-	if (med_43bb10(mission, g_FileName)) {
+	if (MedSaveMissionText(mission, g_FileName)) {
 		strcpy(name, g_FileName);
 		strcpy(DOC + 0x76cbac + g_849833c * 64, name);
-		med_444570(*(int *)(DOC + 0x76d0e0), name);
+		prefs_AddRecent(*(int *)(DOC + 0x76d0e0), name);
 		return 1;
 	}
 	return 0;
@@ -182,13 +182,13 @@ int ExportMission(HWND hwnd, MEDMISSION *mission)
 	int done;
 
 	sprintf(s_exportFilter, "%s%c%s%c%c",
-		med_444c60("File I/O", "DF_OUT_FILTER_DES"), 0,
-		med_444c60("File I/O", "DF_OUT_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "DF_OUT_FILTER_DES"), 0,
+		textbin_Find("File I/O", "DF_OUT_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_exportFilter;
 	g_FileTitle[0] = 0;
 	strcpy(g_FileName, mission->name);
-	med_444f70(g_FileName, "bms");
+	SetExtension(g_FileName, "bms");
 	done = 0;
 	while (!done) {
 		if (!SaveFileDlg(hwnd, g_FileName, g_FileTitle))
@@ -197,8 +197,8 @@ int ExportMission(HWND hwnd, MEDMISSION *mission)
 		if (!strchr(g_FileTitle, '.'))
 			ext = 4;
 		if (strlen(g_FileTitle) + ext >= 32)
-			MessageBox(hwnd, med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
-				med_444c60("Dialog Message", "ERROR"), MB_OK);
+			MessageBox(hwnd, textbin_Find("Dialog Message", "ERROR_NAMETOOLONG"),
+				textbin_Find("Dialog Message", "ERROR"), MB_OK);
 		else
 			done = 1;
 	}
@@ -214,8 +214,8 @@ int ExportMission(HWND hwnd, MEDMISSION *mission)
 int SaveTextFile1(HWND hwnd, void *data)
 {
 	sprintf(s_textFilter1, "%s%c%s%c%c",
-		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
-		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_DES"), 0,
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_textFilter1;
 	g_FileName[0] = 0;
@@ -225,7 +225,7 @@ int SaveTextFile1(HWND hwnd, void *data)
 	g_Ofn.lpstrFileTitle = g_FileTitle;
 	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
 	if (GetSaveFileName(&g_Ofn)) {
-		med_43e6d0(data, g_FileName);
+		ReportGroups(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -235,8 +235,8 @@ int SaveTextFile1(HWND hwnd, void *data)
 int SaveTextFile2(HWND hwnd, void *data)
 {
 	sprintf(s_textFilter2, "%s%c%s%c%c",
-		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
-		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_DES"), 0,
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_textFilter2;
 	g_FileName[0] = 0;
@@ -246,7 +246,7 @@ int SaveTextFile2(HWND hwnd, void *data)
 	g_Ofn.lpstrFileTitle = g_FileTitle;
 	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
 	if (GetSaveFileName(&g_Ofn)) {
-		med_43e7a0(data, g_FileName);
+		ReportAreaTriggers(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -256,8 +256,8 @@ int SaveTextFile2(HWND hwnd, void *data)
 int SaveTextFile3(HWND hwnd, void *data)
 {
 	sprintf(s_textFilter3, "%s%c%s%c%c",
-		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
-		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_DES"), 0,
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_textFilter3;
 	g_FileName[0] = 0;
@@ -267,7 +267,7 @@ int SaveTextFile3(HWND hwnd, void *data)
 	g_Ofn.lpstrFileTitle = g_FileTitle;
 	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
 	if (GetSaveFileName(&g_Ofn)) {
-		med_43e880(data, g_FileName);
+		ReportWaypoints(data, g_FileName);
 		return 1;
 	}
 	return 0;
@@ -288,20 +288,20 @@ void WriteEvent(MEDMISSION *mission, char *path, int index)
 	if (!fp)
 		return;
 	GetLocalTime(&st);
-	fprintf(fp, med_444c60("Write Event", "EVENT_HEADER"), index, mission->name,
+	fprintf(fp, textbin_Find("Write Event", "EVENT_HEADER"), index, mission->name,
 		st.wMonth, st.wDay, st.wYear, st.wHour, st.wMinute);
 	ev = &mission->events[index];
-	fprintf(fp, med_444c60("Write Event", "EVENT_NUMBER"), index, ev->name);
+	fprintf(fp, textbin_Find("Write Event", "EVENT_NUMBER"), index, ev->name);
 	if (ev->flags & 1)
-		fprintf(fp, med_444c60("Write Event", "RESET_AFTER"), ev->resetAfter);
+		fprintf(fp, textbin_Find("Write Event", "RESET_AFTER"), ev->resetAfter);
 	if (ev->delay)
-		fprintf(fp, med_444c60("Write Event", "DELAY_EVENT"), ev->delay);
+		fprintf(fp, textbin_Find("Write Event", "DELAY_EVENT"), ev->delay);
 	if (ev->flags & 2)
-		fprintf(fp, med_444c60("Write Event", "PRE_MISSION_EVENT"));
+		fprintf(fp, textbin_Find("Write Event", "PRE_MISSION_EVENT"));
 	if (ev->flags & 4)
-		fprintf(fp, med_444c60("Write Event", "POST_MISSION_EVENT"));
+		fprintf(fp, textbin_Find("Write Event", "POST_MISSION_EVENT"));
 	if (ev->numTriggers) {
-		fprintf(fp, med_444c60("Write Event", "TRIGGERS"));
+		fprintf(fp, textbin_Find("Write Event", "TRIGGERS"));
 		for (i = 0; i < ev->numTriggers; i++)
 {
 			last = 0;
@@ -311,7 +311,7 @@ void WriteEvent(MEDMISSION *mission, char *path, int index)
 		}
 	}
 	if (ev->numActions) {
-		fprintf(fp, med_444c60("Write Event", "ACTIONS"));
+		fprintf(fp, textbin_Find("Write Event", "ACTIONS"));
 		for (i = 0; i < ev->numActions; i++)
 			fprintf(fp, "    %s\n", med_4343b0(&ev->actions[i]));
 	}
@@ -331,21 +331,21 @@ void WriteEventList(MEDMISSION *mission, char *path)
 	if (!fp)
 		return;
 	GetLocalTime(&st);
-	fprintf(fp, med_444c60("Write Event", "EVENT_LIST_HEADER"), mission->name,
+	fprintf(fp, textbin_Find("Write Event", "EVENT_LIST_HEADER"), mission->name,
 		st.wMonth, st.wDay, st.wYear, st.wHour, st.wMinute);
 	for (i = 0; i < mission->numEvents; i++) {
 		ev = &mission->events[i];
-		fprintf(fp, med_444c60("Write Event", "EVENT_NUMBER"), i, ev->name);
+		fprintf(fp, textbin_Find("Write Event", "EVENT_NUMBER"), i, ev->name);
 		if (ev->flags & 1)
-			fprintf(fp, med_444c60("Write Event", "RESET_AFTER"), ev->resetAfter);
+			fprintf(fp, textbin_Find("Write Event", "RESET_AFTER"), ev->resetAfter);
 		if (ev->delay)
-			fprintf(fp, med_444c60("Write Event", "DELAY_EVENT"), ev->delay);
+			fprintf(fp, textbin_Find("Write Event", "DELAY_EVENT"), ev->delay);
 		if (ev->flags & 2)
-			fprintf(fp, med_444c60("Write Event", "PRE_MISSION_EVENT"));
+			fprintf(fp, textbin_Find("Write Event", "PRE_MISSION_EVENT"));
 		if (ev->flags & 4)
-			fprintf(fp, med_444c60("Write Event", "POST_MISSION_EVENT"));
+			fprintf(fp, textbin_Find("Write Event", "POST_MISSION_EVENT"));
 		if (ev->numTriggers) {
-			fprintf(fp, med_444c60("Write Event", "TRIGGERS"));
+			fprintf(fp, textbin_Find("Write Event", "TRIGGERS"));
 			for (j = 0; j < ev->numTriggers; j++)
 	{
 			last = 0;
@@ -355,7 +355,7 @@ void WriteEventList(MEDMISSION *mission, char *path)
 		}
 		}
 		if (ev->numActions) {
-			fprintf(fp, med_444c60("Write Event", "ACTIONS"));
+			fprintf(fp, textbin_Find("Write Event", "ACTIONS"));
 			for (j = 0; j < ev->numActions; j++)
 				fprintf(fp, "    %s\n", med_4343b0(&ev->actions[j]));
 		}
@@ -368,8 +368,8 @@ void WriteEventList(MEDMISSION *mission, char *path)
 int SaveEventFile(HWND hwnd, MEDMISSION *mission, int index)
 {
 	sprintf(s_eventFilter, "%s%c%s%c%c",
-		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
-		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_DES"), 0,
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_eventFilter;
 	g_FileName[0] = 0;
@@ -379,7 +379,7 @@ int SaveEventFile(HWND hwnd, MEDMISSION *mission, int index)
 	g_Ofn.lpstrFileTitle = g_FileTitle;
 	g_Ofn.Flags = OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
 	if (GetSaveFileName(&g_Ofn)) {
-		med_43e880(mission, g_FileName);
+		ReportWaypoints(mission, g_FileName);
 		WriteEvent(mission, g_FileName, index);
 		return 1;
 	}
@@ -390,8 +390,8 @@ int SaveEventFile(HWND hwnd, MEDMISSION *mission, int index)
 int SaveEventListFile(HWND hwnd, MEDMISSION *mission)
 {
 	sprintf(s_eventListFilter, "%s%c%s%c%c",
-		med_444c60("File I/O", "TEXT_FILE_FILTER_DES"), 0,
-		med_444c60("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_DES"), 0,
+		textbin_Find("File I/O", "TEXT_FILE_FILTER_EXT"), 0, 0);
 	InitOfn(hwnd);
 	g_Ofn.lpstrFilter = s_eventListFilter;
 	g_FileName[0] = 0;

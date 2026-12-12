@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 // The text of a key of a section of the texts (textbin.c, another range).
-extern "C" char *med_444c60(char *section, char *key);  // 0x444c60
+extern "C" char *textbin_Find(char *section, char *key);  // 0x444c60
 
 // The documents (missions) of the editor (other ranges).
 extern "C" char g_38a25a0[][0x1951ec8];                 // 0x38a25a0
@@ -145,15 +145,15 @@ extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
             for (; w; w = w->next) {
                 n = (int)(w->dir * (1.0 / 0.711111) + 0.5);
                 sprintf(line, "%s: %s  %s: %lu  %s: %lu  %s: %d  %s: %d",
-                    med_444c60("Wind", "DLG_MSG_4"), w->name,
-                    med_444c60("Wind", "DLG_MSG_5"), w->start,
-                    med_444c60("Wind", "DLG_MSG_6"), w->end,
-                    med_444c60("Wind", "DLG_MSG_7"), n,
-                    med_444c60("Wind", "DLG_MSG_8"), w->speed);
+                    textbin_Find("Wind", "DLG_MSG_4"), w->name,
+                    textbin_Find("Wind", "DLG_MSG_5"), w->start,
+                    textbin_Find("Wind", "DLG_MSG_6"), w->end,
+                    textbin_Find("Wind", "DLG_MSG_7"), n,
+                    textbin_Find("Wind", "DLG_MSG_8"), w->speed);
                 SendDlgItemMessageA(hDlg, IDC_WIND_LIST, LB_ADDSTRING, 0, (LPARAM)line);
             }
         }
-        SetDlgItemTextA(hDlg, IDC_WIND_NAME, med_444c60("Wind", "DLG_MSG_9"));
+        SetDlgItemTextA(hDlg, IDC_WIND_NAME, textbin_Find("Wind", "DLG_MSG_9"));
         SetDlgItemInt(hDlg, IDC_WIND_START, 0, FALSE);
         SetDlgItemInt(hDlg, IDC_WIND_DIR, 0, FALSE);
         SetDlgItemInt(hDlg, IDC_WIND_END, 0, FALSE);
@@ -168,15 +168,15 @@ extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
         case IDC_WIND_ADD:
             if (DOC_NWINDS(g_38a25a0[g_849833c]) >= 0x18) {
                 MessageBeep(0);
-                MessageBoxA(NULL, med_444c60("Wind", "DLG_MSG_10"),
-                    med_444c60("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
+                MessageBoxA(NULL, textbin_Find("Wind", "DLG_MSG_10"),
+                    textbin_Find("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
                 return TRUE;
             }
             w = (WIND *)malloc(sizeof(WIND));
             if (!w) {
                 MessageBeep(0);
-                MessageBoxA(NULL, med_444c60("Wind", "DLG_MSG_11"),
-                    med_444c60("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
+                MessageBoxA(NULL, textbin_Find("Wind", "DLG_MSG_11"),
+                    textbin_Find("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
                 return TRUE;
             }
             GetDlgItemTextA(hDlg, IDC_WIND_NAME, w->name, 0x16);
@@ -187,8 +187,8 @@ extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
             if (w->start > w->end) {
                 free(w);
                 MessageBeep(0);
-                MessageBoxA(NULL, med_444c60("Wind", "DLG_MSG_12"),
-                    med_444c60("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
+                MessageBoxA(NULL, textbin_Find("Wind", "DLG_MSG_12"),
+                    textbin_Find("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
                 return TRUE;
             }
             w->dir = GetDlgItemInt(hDlg, IDC_WIND_DIR, NULL, TRUE);
@@ -196,18 +196,18 @@ extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
             if (w->speed > 0x80) {
                 free(w);
                 MessageBeep(0);
-                MessageBoxA(NULL, med_444c60("Wind", "DLG_MSG_13"),
-                    med_444c60("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
+                MessageBoxA(NULL, textbin_Find("Wind", "DLG_MSG_13"),
+                    textbin_Find("Wind", "ERROR_MSG"), MB_TASKMODAL | MB_ICONEXCLAMATION);
                 return TRUE;
             }
             if (w->start > -1 && w->end > -1 && w->dir > -1 && w->speed > -1) {
                 w->next = NULL;
                 sprintf(line, "%s: %s  %s: %lu  %s: %lu  %s: %d  %s: %d",
-                    med_444c60("Wind", "DLG_MSG_4"), w->name,
-                    med_444c60("Wind", "DLG_MSG_5"), w->start,
-                    med_444c60("Wind", "DLG_MSG_6"), w->end,
-                    med_444c60("Wind", "DLG_MSG_7"), w->dir,
-                    med_444c60("Wind", "DLG_MSG_8"), w->speed);
+                    textbin_Find("Wind", "DLG_MSG_4"), w->name,
+                    textbin_Find("Wind", "DLG_MSG_5"), w->start,
+                    textbin_Find("Wind", "DLG_MSG_6"), w->end,
+                    textbin_Find("Wind", "DLG_MSG_7"), w->dir,
+                    textbin_Find("Wind", "DLG_MSG_8"), w->speed);
                 SendDlgItemMessageA(hDlg, IDC_WIND_LIST, LB_SETCURSEL,
                     SendDlgItemMessageA(hDlg, IDC_WIND_LIST, LB_ADDSTRING, 0, (LPARAM)line), 0);
                 w->dir = (short)(int)(w->dir * 0.711111 + 0.5);
@@ -224,14 +224,14 @@ extern "C" BOOL CALLBACK WindDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
                 sprintf(buf, "%lu", w->end);
                 SetDlgItemTextA(hDlg, IDC_WIND_START, buf);
                 SetDlgItemInt(hDlg, IDC_WIND_END, 0, TRUE);
-                SetDlgItemTextA(hDlg, IDC_WIND_NAME, med_444c60("Wind", "DLG_MSG_9"));
+                SetDlgItemTextA(hDlg, IDC_WIND_NAME, textbin_Find("Wind", "DLG_MSG_9"));
                 EnableWindow(GetDlgItem(hDlg, IDC_WIND_DELETE), TRUE);
                 return TRUE;
             }
             free(w);
             MessageBeep(0);
-            MessageBoxA(NULL, med_444c60("Wind", "DLG_MSG_14"),
-                med_444c60("Wind", "DLG_MSG_14"), MB_TASKMODAL | MB_ICONEXCLAMATION);
+            MessageBoxA(NULL, textbin_Find("Wind", "DLG_MSG_14"),
+                textbin_Find("Wind", "DLG_MSG_14"), MB_TASKMODAL | MB_ICONEXCLAMATION);
             return TRUE;
 
         case IDOK:

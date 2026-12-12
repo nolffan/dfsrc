@@ -24,14 +24,14 @@ typedef struct MedBitmap {
 #define MED_BMP(doc) ((MedBitmap *)((char *)(doc) + 0x75417c))
 
 /* Calls to other ranges */
-char *med_425ae0(void); // 0x425ae0 (e06): returns the document (0x8498380)
-void med_424f80(char *doc); // 0x424f80 (e05)
-void *med_425730(void *list, int i); // 0x425730 (e05): the tile manager, item i of a list
-void med_41e460(void); // 0x41e460 (e05)
-char *med_444c60(char *section, char *key); // 0x444c60 (e11): a text of the text file
-void med_424fb0(int *a, int *b); // 0x424fb0 (e05)
-void med_446550(float *v, float x, float y, float z); // 0x446550 (e12): sets a vector
-void med_4465a0(float *a, float *b, float *out); // 0x4465a0 (e12): out = a - b
+char *GetMed(void); // 0x425ae0 (e06): returns the document (0x8498380)
+void MapPicture(char *doc); // 0x424f80 (e05)
+void *GetMapTile(void *list, int i); // 0x425730 (e05): the tile manager, item i of a list
+void DrawCurrentSelection(void); // 0x41e460 (e05)
+char *textbin_Find(char *section, char *key); // 0x444c60 (e11): a text of the text file
+void MapCursor(int *a, int *b); // 0x424fb0 (e05)
+void Vec3Set(float *v, float x, float y, float z); // 0x446550 (e12): sets a vector
+void Vec3Sub(float *a, float *b, float *out); // 0x4465a0 (e12): out = a - b
 
 /* Globals of other ranges */
 extern int g_8498300; // 0x8498300: the display flags
@@ -76,12 +76,12 @@ void DrawLine3(float *a, float *b, int color);
 void DrawSolidLine(int x0, int y0, int x1, int y1, int color);
 void SetupView(void);
 void DrawBounds(void);
-void med_419ba0(char *doc);
-void med_419e40(char *doc);
-void med_419f70(char *doc);
+void DrawPaths(char *doc);
+void DrawZones(char *doc);
+void DrawLinks(char *doc);
 int IsItemVisible(char *doc, int i);
 void DrawItem(char *doc, int i, int sel);
-void med_4196f0(char *doc, int a, int b, int c, int d, int e);
+void DrawSelection(char *doc, int a, int b, int c, int d, int e);
 void BlitMap(void);
 void DrawTile(void *list, int i);
 
@@ -96,7 +96,7 @@ void DrawMapLine(int x0, int y0, int x1, int y1, int color, int color2)
     int code0, code1, diff;
     int dx, dy, col, n, step, f, i;
 
-    bmp = MED_BMP(med_425ae0());
+    bmp = MED_BMP(GetMed());
     xmin = ymin = 0;
     xmax = bmp->w - 1;
     ymax = bmp->h - 1;
@@ -214,17 +214,17 @@ void DrawMap(char *doc)
     if (g_8498344)
         return;
     SetupView();
-    med_424f80(doc);
+    MapPicture(doc);
     if (g_8498300 & 0x1000) {
         g_4bd958 = (int)g_ViewPos[0];
         g_4bd95c = (int)g_ViewPos[1];
-        list = *(int **)(med_425ae0() + 0x76cb78 + g_849833c * 4);
+        list = *(int **)(GetMed() + 0x76cb78 + g_849833c * 4);
         if (list) {
             for (layer = 0; layer < 32; layer++) {
                 if (layer == g_38a2a64[g_849833c].current
                     || ((1 << layer) & ~g_38a2a64[g_849833c].hidden)) {
                     for (i = 0; i < list[1]; i++) {
-                        if (*(unsigned short *)((char *)med_425730(list, i) + 0xa) == layer)
+                        if (*(unsigned short *)((char *)GetMapTile(list, i) + 0xa) == layer)
                             DrawTile(list, i);
                     }
                 }
@@ -234,9 +234,9 @@ void DrawMap(char *doc)
     DrawGrid();
     DrawBounds();
     if (g_8498300 & 0x10)
-        med_419ba0(doc);
-    med_419e40(doc);
-    med_419f70(doc);
+        DrawPaths(doc);
+    DrawZones(doc);
+    DrawLinks(doc);
     for (i = 0; i < *(int *)(doc + 0x15c137c); i++) {
         item = doc + 0x15c1380 + i * 0x17c;
         if (*(int *)(item + 8) != 0x65 || *(int *)item < 3) {
@@ -244,8 +244,8 @@ void DrawMap(char *doc)
                 DrawItem(doc, i, 0);
         }
     }
-    med_4196f0(doc, 1, 0, 0, 0, 1);
-    med_41e460();
+    DrawSelection(doc, 1, 0, 0, 0, 1);
+    DrawCurrentSelection();
     BlitMap();
 }
 
@@ -274,10 +274,10 @@ void DrawGrid(void)
             a[1] += size;
             b[1] += size;
         }
-        med_446550(a, g_ViewPos[0] + (float)(g_8498338 << 5), g_ViewPos[1], g_ViewPos[2]);
-        med_446550(b, g_ViewPos[0] - (float)(g_8498338 << 5), g_ViewPos[1], g_ViewPos[2]);
-        med_446550(a, g_ViewPos[0], g_ViewPos[1] + (float)(g_8498338 << 5), g_ViewPos[2]);
-        med_446550(b, g_ViewPos[0], g_ViewPos[1] - (float)(g_8498338 << 5), g_ViewPos[2]);
+        Vec3Set(a, g_ViewPos[0] + (float)(g_8498338 << 5), g_ViewPos[1], g_ViewPos[2]);
+        Vec3Set(b, g_ViewPos[0] - (float)(g_8498338 << 5), g_ViewPos[1], g_ViewPos[2]);
+        Vec3Set(a, g_ViewPos[0], g_ViewPos[1] + (float)(g_8498338 << 5), g_ViewPos[2]);
+        Vec3Set(b, g_ViewPos[0], g_ViewPos[1] - (float)(g_8498338 << 5), g_ViewPos[2]);
     }
 }
 
@@ -286,8 +286,8 @@ void DrawLine3(float *a, float *b, int color)
 {
     float vb[3], va[3];
 
-    med_4465a0(a, g_ViewPos, va);
-    med_4465a0(b, g_ViewPos, vb);
+    Vec3Sub(a, g_ViewPos, va);
+    Vec3Sub(b, g_ViewPos, vb);
     DrawSolidLine((int)((g_CenterX + (int)(g_ViewZoom * va[0])) * g_ViewScale),
                   (int)((g_CenterY - (int)(g_ViewZoom * va[1])) * g_ViewScale),
                   (int)((g_CenterX + (int)(g_ViewZoom * vb[0])) * g_ViewScale),
@@ -300,8 +300,8 @@ void DrawDashedLine3(float *a, float *b, int color, int color2)
 {
     float vb[3], va[3];
 
-    med_4465a0(a, g_ViewPos, va);
-    med_4465a0(b, g_ViewPos, vb);
+    Vec3Sub(a, g_ViewPos, va);
+    Vec3Sub(b, g_ViewPos, vb);
     DrawMapLine((int)((g_CenterX + (int)(g_ViewZoom * va[0])) * g_ViewScale),
                 (int)((g_CenterY - (int)(g_ViewZoom * va[1])) * g_ViewScale),
                 (int)((g_CenterX + (int)(g_ViewZoom * vb[0])) * g_ViewScale),
@@ -312,13 +312,13 @@ void DrawDashedLine3(float *a, float *b, int color, int color2)
 /* 0x417670 */
 void SetupView(void)
 {
-    int w = MED_BMP(med_425ae0())->w;
-    int h = MED_BMP(med_425ae0())->h;
+    int w = MED_BMP(GetMed())->w;
+    int h = MED_BMP(GetMed())->h;
 
     g_ClipX0 = 0;
     g_ClipY0 = 0;
-    g_ClipX1 = MED_BMP(med_425ae0())->w - 1;
-    g_ClipY1 = MED_BMP(med_425ae0())->h - 1;
+    g_ClipX1 = MED_BMP(GetMed())->w - 1;
+    g_ClipY1 = MED_BMP(GetMed())->h - 1;
     g_ViewPos[0] = (float)g_8498310;
     g_ViewPos[1] = (float)g_8498314;
     g_ViewPos[2] = (float)g_8498318;
@@ -337,8 +337,8 @@ void DrawSolidLine(int x0, int y0, int x1, int y1, int color)
     int code0, code1, diff;
     int dx, dy, step, f, i;
 
-    xmax = MED_BMP(med_425ae0())->w - 1;
-    ymax = MED_BMP(med_425ae0())->h - 1;
+    xmax = MED_BMP(GetMed())->w - 1;
+    ymax = MED_BMP(GetMed())->h - 1;
 
     code1 = 0;
     code0 = 0;
@@ -404,7 +404,7 @@ void DrawSolidLine(int x0, int y0, int x1, int y1, int color)
     dx = x1 - x0;
     dy = y1 - y0;
     if (dx == 0 && dy == 0) {
-        MED_BMP(med_425ae0())->rows[y0][x0] = color;
+        MED_BMP(GetMed())->rows[y0][x0] = color;
         return;
     }
     if (abs(dx) > abs(dy)) {
@@ -415,7 +415,7 @@ void DrawSolidLine(int x0, int y0, int x1, int y1, int color)
         step = (dy << 16) / dx;
         f = (y0 << 16) + 0x8000;
         for (i = x0; i <= x1; i++) {
-            MED_BMP(med_425ae0())->rows[f >> 16][i] = color;
+            MED_BMP(GetMed())->rows[f >> 16][i] = color;
             f += step;
         }
     } else {
@@ -426,7 +426,7 @@ void DrawSolidLine(int x0, int y0, int x1, int y1, int color)
         step = (dx << 16) / dy;
         f = (x0 << 16) + 0x8000;
         for (i = y0; i <= y1; i++) {
-            MED_BMP(med_425ae0())->rows[i][f >> 16] = color;
+            MED_BMP(GetMed())->rows[i][f >> 16] = color;
             f += step;
         }
     }
@@ -504,7 +504,7 @@ void DrawXorEllipse(HDC hdc, int x0, int y0, int x1, int y1, int color)
     SetROP2(hdc, R2_XORPEN);
     MoveToEx(hdc, (int)(rx + cx), (int)(ry + cy), NULL);
     for (a = 0; a <= 360; a += 10) {
-        r = a * (3.14159 / 180.0);
+        r = a * 3.14159 / 180.0;
         c = (float)cos(r);
         LineTo(hdc, (int)(c * rx - sin(r) * rx + cx), (int)((sin(r) + c) * ry + cy));
     }
@@ -524,7 +524,7 @@ void DrawIconCross(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     v = (float)(size * 256.0);
@@ -557,7 +557,7 @@ void DrawIconSquare(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     v = (float)(size * 256.0);
@@ -587,7 +587,7 @@ void DrawIconSquareDir(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     v = (float)(size * 256.0);
@@ -622,7 +622,7 @@ void DrawIconArrow(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     v = (float)(size * 256.0);
@@ -665,7 +665,7 @@ void DrawIconTriangle(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     t = (float)sin(3.14159 / 3.0);
     c = (float)cos(r);
     s = (float)sin(r);
@@ -698,7 +698,7 @@ void DrawIconDashed(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     v = (float)(size * 256.0);
@@ -735,7 +735,7 @@ void DrawIconCircleDir(int x, int y, int angle, float size, int color)
     double r;
     int i;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     size = (float)(size * 256.0);
@@ -751,14 +751,14 @@ void DrawIconCircleDir(int x, int y, int angle, float size, int color)
 
     size *= 0.8f;
     pts[0].y = pts[0].x = size;
-    r = 0 * (3.14159 / 180.0);
+    r = 0 * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     out[0].x = c * pts[0].x - s * pts[0].y + x;
     out[0].y = s * pts[0].x + c * pts[0].y + y;
     for (i = 1, a = 10; i < 36; i++) {
         pts[i].x = size;
-        r = a * (3.14159 / 180.0);
+        r = a * 3.14159 / 180.0;
         c = (float)cos(r);
         s = (float)sin(r);
         pts[i].y = size;
@@ -785,13 +785,13 @@ void DrawIconCircle(int x, int y, int angle, float size, int color)
 
     size = (float)(size * 256.0);
     pts[0].y = pts[0].x = size;
-    r = 0 * (3.14159 / 180.0);
+    r = 0 * 3.14159 / 180.0;
     c = (float)cos(r);
     s = (float)sin(r);
     out[0].x = c * pts[0].x - s * pts[0].y + x;
     out[0].y = s * pts[0].x + c * pts[0].y + y;
     for (i = 1, a = 10; i < 36; i++) {
-        r = a * (3.14159 / 180.0);
+        r = a * 3.14159 / 180.0;
         pts[i].x = size;
         c = (float)cos(r);
         s = (float)sin(r);
@@ -813,7 +813,7 @@ void DrawIconSquareCone(int x, int y, int angle, float size, int fov, int color)
     double r;
     int i, n, a, a1, a2, half;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     size = (float)(size * 256.0);
     pts[0].x = 0.0f;
     pts[0].y = 0.0f;
@@ -846,7 +846,7 @@ void DrawIconSquareCone(int x, int y, int angle, float size, int fov, int color)
         a2 = half - angle + 90;
         n = 1;
         for (a = a1; a < a2; a += 10) {
-            r = a * (3.14159 / 180.0);
+            r = a * 3.14159 / 180.0;
             c = (float)cos(r);
             s = (float)sin(r);
             pts[n].x = size * 8.0f;
@@ -855,7 +855,7 @@ void DrawIconSquareCone(int x, int y, int angle, float size, int fov, int color)
             out[n].y = s * pts[n].x + fy;
             n++;
         }
-        r = a2 * (3.14159 / 180.0);
+        r = a2 * 3.14159 / 180.0;
         c = (float)cos(r);
         s = (float)sin(r);
         pts[n].x = size * 8.0f;
@@ -877,7 +877,7 @@ void DrawIconCone(int x, int y, int angle, float size, int fov, int color)
     double r;
     int i, n, a, a1, a2, half;
 
-    r = (90 - angle) * (3.14159 / 180.0);
+    r = (90 - angle) * 3.14159 / 180.0;
     pts[0].x = 0.0f;
     pts[0].y = 0.0f;
     pts[1].x = 332.8f;
@@ -909,7 +909,7 @@ void DrawIconCone(int x, int y, int angle, float size, int fov, int color)
         a2 = half - angle + 90;
         n = 1;
         for (a = a1; a < a2; a += 10) {
-            r = a * (3.14159 / 180.0);
+            r = a * 3.14159 / 180.0;
             c = (float)cos(r);
             s = (float)sin(r);
             pts[n].x = size * 256.0f;
@@ -918,7 +918,7 @@ void DrawIconCone(int x, int y, int angle, float size, int fov, int color)
             out[n].y = s * pts[n].x + fy;
             n++;
         }
-        r = a2 * (3.14159 / 180.0);
+        r = a2 * 3.14159 / 180.0;
         c = (float)cos(r);
         s = (float)sin(r);
         pts[n].x = size * 256.0f;
@@ -1017,8 +1017,8 @@ MedColor g_Colors[23] = {
 };
 #define COLOR(i) ((i) >= 0 && (i) < 23 ? g_Colors[i].rgb : 0xffffff)
 
-void med_43d690(char *doc); // 0x43d690 (e07)
-void med_43d870(char *doc); // 0x43d870 (e07)
+void MedBuildWaypointLists(char *doc); // 0x43d690 (e07)
+void MedBuildAreas(char *doc); // 0x43d870 (e07)
 
 /* The vertices of the three kinds of models */
 typedef struct MedVert2C {
@@ -1107,7 +1107,7 @@ typedef struct MedDef {
 
 extern MedDef *g_8c082c0;   // 0x8c082c0: the item definitions
 extern int g_849832c;       // 0x849832c: the color mode (0 by type, 1 by team, 2 by layer)
-int med_423a70(int id);     // 0x423a70 (e05): the index of the definition of an id
+int FindObjDef(int id);     // 0x423a70 (e05): the index of the definition of an id
 
 #define DOC_LAYERCOLOR(doc, l) (*(int *)((doc) + 0x1944f8c + (l) * 0x104))
 
@@ -1225,7 +1225,7 @@ void DrawItem(char *doc, int i, int sel)
             return;
         if (!(g_8498300 & 0x1000))
             return;
-        DrawTile(*(void **)(med_425ae0() + 0x76cb78 + g_849833c * 4), DOC_ITEMS(doc)[i].tile);
+        DrawTile(*(void **)(GetMed() + 0x76cb78 + g_849833c * 4), DOC_ITEMS(doc)[i].tile);
         if (color == 0xffff00)
             DrawIconSquare(x, y, 0, 7.6f, 0xffff00);
         else
@@ -1233,7 +1233,7 @@ void DrawItem(char *doc, int i, int sel)
     } else if (!model) {
         DrawIconCross(x, y, DOC_ITEMS(doc)[i].angle, 1.0f, sel ? 0xffff00 : 0xff0000);
     } else {
-    k = med_423a70(DOC_ITEMS(doc)[i].level);
+    k = FindObjDef(DOC_ITEMS(doc)[i].level);
     if (rr > 150.0) {
         lod = model->lod[0];
     } else if (rr > 80.0f) {
@@ -1249,7 +1249,7 @@ void DrawItem(char *doc, int i, int sel)
         else
             lod = model->lod[0];
     }
-    if (*(int *)(med_425ae0() + 0x75867c)) {
+    if (*(int *)(GetMed() + 0x75867c)) {
         DrawModelParts(x, y, DOC_ITEMS(doc)[i].angle, DOC_ITEMS(doc)[i].pitch, model, model->parts,
                        color, g_8c082c0[k].unk144);
         return;
@@ -1318,33 +1318,33 @@ void BlitMap(void)
     POINT pt;
     char buf[256];
 
-    dc = GetDC(DOC_HWND(med_425ae0()));
-    if (!SetDIBitsToDevice(dc, 0, 0, MED_BMP(med_425ae0())->w, MED_BMP(med_425ae0())->h,
-                           0, 0, 0, MED_BMP(med_425ae0())->h,
-                           *(void **)(med_425ae0() + 0x10c),
-                           (BITMAPINFO *)(med_425ae0() + 0x110), 0))
+    dc = GetDC(DOC_HWND(GetMed()));
+    if (!SetDIBitsToDevice(dc, 0, 0, MED_BMP(GetMed())->w, MED_BMP(GetMed())->h,
+                           0, 0, 0, MED_BMP(GetMed())->h,
+                           *(void **)(GetMed() + 0x10c),
+                           (BITMAPINFO *)(GetMed() + 0x110), 0))
         GetLastError();
     if (g_8498320) {
-        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        GetClientRect(DOC_HWND(GetMed()), &rc);
         rc.top += 10;
         rc.right -= 10;
-        DrawTextA(dc, med_444c60("Tool Modes", "INSERT_MODE"), -1, &rc, 0x122);
+        DrawTextA(dc, textbin_Find("Tool Modes", "INSERT_MODE"), -1, &rc, 0x122);
     }
     if (g_8498324) {
-        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        GetClientRect(DOC_HWND(GetMed()), &rc);
         rc.top += 10;
         rc.right -= 10;
-        DrawTextA(dc, med_444c60("Tool Modes", "PAINT_MODE"), -1, &rc, 0x122);
+        DrawTextA(dc, textbin_Find("Tool Modes", "PAINT_MODE"), -1, &rc, 0x122);
     }
     if (g_8498328) {
-        med_424fb0(&pt.x, &pt.y);
-        GetClientRect(DOC_HWND(med_425ae0()), &rc);
+        MapCursor(&pt.x, &pt.y);
+        GetClientRect(DOC_HWND(GetMed()), &rc);
         rc.top += 30;
         rc.right -= 10;
-        sprintf(buf, med_444c60("Tool Modes", "DEPTHPIXEL_MODE"), pt.x, pt.y);
+        sprintf(buf, textbin_Find("Tool Modes", "DEPTHPIXEL_MODE"), pt.x, pt.y);
         DrawTextA(dc, buf, -1, &rc, 0x122);
     }
-    ReleaseDC(DOC_HWND(med_425ae0()), dc);
+    ReleaseDC(DOC_HWND(GetMed()), dc);
 }
 
 /* 0x419a90 */
@@ -1387,25 +1387,25 @@ void DrawPaths(char *doc)
     float va[3], vb[3];
     int k, i;
 
-    med_43d690(doc);
+    MedBuildWaypointLists(doc);
     for (k = 0; k < 128; k++) {
         p = &DOC_PATHS(doc)[k];
         if (p->count > 1 && IsItemVisible(doc, p->nodes[0])) {
             for (i = 0; i < p->count - 1; i++) {
                 bx = (float)(DOC_ITEMS(doc)[p->nodes[i + 1]].x >> 8);
                 by = (float)(DOC_ITEMS(doc)[p->nodes[i + 1]].y >> 8);
-                med_446550(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
+                Vec3Set(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
                            (float)(DOC_ITEMS(doc)[p->nodes[i]].y >> 8), 0.0f);
-                med_446550(vb, bx, by, 0.0f);
+                Vec3Set(vb, bx, by, 0.0f);
                 DrawLine3(va, vb, COLOR(p->color));
                 DrawPathArrow(va, vb, COLOR(p->color), DOC_ITEMS(doc)[p->nodes[i + 1]].unk50);
             }
             if (!(p->flags & 1)) {
                 bx = (float)(DOC_ITEMS(doc)[p->nodes[0]].x >> 8);
                 by = (float)(DOC_ITEMS(doc)[p->nodes[0]].y >> 8);
-                med_446550(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
+                Vec3Set(va, (float)(DOC_ITEMS(doc)[p->nodes[i]].x >> 8),
                            (float)(DOC_ITEMS(doc)[p->nodes[i]].y >> 8), 0.0f);
-                med_446550(vb, bx, by, 0.0f);
+                Vec3Set(vb, bx, by, 0.0f);
                 DrawLine3(va, vb, COLOR(p->color));
                 DrawPathArrow(va, vb, COLOR(p->color), DOC_ITEMS(doc)[p->nodes[0]].unk50);
             }
@@ -1421,7 +1421,7 @@ void DrawZones(char *doc)
     int k, color;
 
     if (g_8498300 & 0x200000) {
-        med_43d870(doc);
+        MedBuildAreas(doc);
         for (k = 0; k < 100; k++) {
             z = &DOC_ZONES(doc)[k];
             if (z->used && IsItemVisible(doc, z->item)) {
@@ -1468,8 +1468,8 @@ void DrawLinks(char *doc)
                         dst = &DOC_ITEMS(doc)[j];
                 }
                 if (dst) {
-                    med_446550(va, (float)(src->x >> 8), (float)(src->y >> 8), 0.0f);
-                    med_446550(vb, (float)(dst->x >> 8), (float)(dst->y >> 8), 0.0f);
+                    Vec3Set(va, (float)(src->x >> 8), (float)(src->y >> 8), 0.0f);
+                    Vec3Set(vb, (float)(dst->x >> 8), (float)(dst->y >> 8), 0.0f);
                     DrawLine3(va, vb, color);
                     DrawPathArrow(va, vb, color, 8);
                     src = NULL;
@@ -1730,11 +1730,11 @@ void Map2DDrawModel(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod
 
     if (!scale)
         scale = 0x10000;
-    r = -angle * (3.14159 / 180.0);
+    r = -angle * 3.14159 / 180.0;
     c1 = (float)cos(r);
     s1 = (float)sin(r);
     pitch = 90 - pitch;
-    r = pitch * (3.14159 / 180.0);
+    r = pitch * 3.14159 / 180.0;
     c2 = (float)cos(r);
     s2 = (float)sin(r);
     if (!lod->parts[0].lists || !lod->parts[0].lists->n0)
@@ -1810,10 +1810,10 @@ void DrawModelLists(int x, int y, int angle, int pitch, MedModel *m, MedLod *lod
     if (!scale)
         scale = 0x10000;
     angle += 180;
-    r = -angle * (3.14159 / 180.0);
+    r = -angle * 3.14159 / 180.0;
     c1 = (float)cos(r);
     s1 = (float)sin(r);
-    r = (90 - pitch) * (3.14159 / 180.0);
+    r = (90 - pitch) * 3.14159 / 180.0;
     c2 = (float)cos(r);
     s2 = (float)sin(r);
     if (!lod->parts[0].lists || !lod->parts[0].lists->n0)
@@ -1878,7 +1878,7 @@ typedef struct MedTile {
     unsigned short layer;   /* 0xa */
 } MedTile;
 
-void *med_425760(void *list, int image); // 0x425760 (e05): the image of a tile
+void *GetTileImage(void *list, int image); // 0x425760 (e05): the image of a tile
 
 /* 0x41b7a0 */
 /* near: retail keeps x and the pixel pointer in stack slots and negates step in the loops */
@@ -1892,29 +1892,29 @@ void DrawTile(void *list, int i)
     unsigned char fl;
     char *doc;
 
-    doc = med_425ae0();
+    doc = GetMed();
     if (!list)
         return;
-    t = (MedTile *)med_425730(list, i);
+    t = (MedTile *)GetMapTile(list, i);
     if (!t)
         return;
-    pix = med_425760(list, t->image);
+    pix = GetTileImage(list, t->image);
     if (!pix)
         return;
     step = (int)(0.015625f / g_ViewZoom * 8192.0f);
     pix = *(int (**)[64])pix;
     sx = (int)((int)(((t->x >> 8) - g_4bd958 - 0x800) * g_ViewZoom) * g_ViewScale + g_CenterX);
     sy = (int)(g_CenterY - (int)(((t->y >> 8) - g_4bd95c + 0x800) * g_ViewZoom) * g_ViewScale);
-    row = (int *)MED_BMP(med_425ae0())->unk0 + MED_BMP(med_425ae0())->w * sy + sx;
+    row = (int *)MED_BMP(GetMed())->unk0 + MED_BMP(GetMed())->w * sy + sx;
     v = 0;
     v2 = 0x80000;
     for (y = sy; v2 > 0; y++) {
         p = row;
-        if (y >= 0 && y < MED_BMP(med_425ae0())->h) {
+        if (y >= 0 && y < MED_BMP(GetMed())->h) {
             u = 0;
             u2 = 0x80000;
             for (x = sx; u2 > 0; x++) {
-                if (x >= 0 && x < MED_BMP(med_425ae0())->w) {
+                if (x >= 0 && x < MED_BMP(GetMed())->w) {
                     fl = t->flags;
                     a = v;
                     if (fl & 2)
@@ -1938,7 +1938,7 @@ void DrawTile(void *list, int i)
         }
         v += step;
         v2 -= step;
-        row += MED_BMP(med_425ae0())->w;
+        row += MED_BMP(GetMed())->w;
     }
 }
 
@@ -1990,10 +1990,10 @@ void DrawModelParts(int x, int y, int angle, int pitch, MedModel *m, MedShape *s
     }
     if (!scale)
         scale = 0x10000;
-    r = -angle * (3.14159 / 180.0);
+    r = -angle * 3.14159 / 180.0;
     c1 = (float)cos(r);
     s1 = (float)sin(r);
-    r = (90 - pitch) * (3.14159 / 180.0);
+    r = (90 - pitch) * 3.14159 / 180.0;
     c2 = (float)cos(r);
     s2 = (float)sin(r);
     for (e = sh->parts; e < sh->parts + sh->nparts; e++) {

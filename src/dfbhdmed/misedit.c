@@ -126,7 +126,7 @@ typedef struct OBJNAME {
     int advancetimer;                           /* +0x90 */
 } OBJNAME;
 extern OBJNAME *g_8c082b0;                                  /* 0x8c082b0 */
-int med_423a70(int type);                                   /* 0x423a70: the definition of a type id */
+int FindObjDef(int type);                                   /* 0x423a70: the definition of a type id */
 
 /* A user point of a model. */
 typedef struct USERPOINT {
@@ -134,16 +134,16 @@ typedef struct USERPOINT {
     int y;                                      /* +0x08 */
 } USERPOINT;
 USERPOINT *FindUserPoint(void *model, char *name);          /* 0x443b70 (gpm.cpp) */
-int med_401d00(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
+int ScreenToWorld(int x, int z, int *px, int *pz, int *py);    /* 0x401d00: the place on the map */
 
-int med_424f90(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
-int med_4255f0(int tm, int tile, int x, int y, unsigned char rot, unsigned short layer); /* 0x4255f0 (maptile.c) */
+int GroundHeight(MISTERRAIN *t, int x, int z);                /* 0x424f90: the height of the ground */
+int AddMapTile(int tm, int tile, int x, int y, unsigned char rot, unsigned short layer); /* 0x4255f0 (maptile.c) */
 
-char *med_425ae0(void);                                     /* 0x425ae0: the state of the editor */
+char *GetMed(void);                                     /* 0x425ae0: the state of the editor */
 extern int g_849833c;                                       /* 0x849833c: the index of the current mission */
 
 /* The current mission is changed. */
-#define SET_MODIFIED() (((int *)(med_425ae0() + 0x758670))[g_849833c] = 1)
+#define SET_MODIFIED() (((int *)(GetMed() + 0x758670))[g_849833c] = 1)
 
 #define E m->e[idx]
 
@@ -225,7 +225,7 @@ void PasteItems(MENTRIES *m, MENTRIES *src, int dx, int dz, int dy, int unused, 
         it.y += dy;
         it.fdc = 0;
         if (ground)
-            it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+            it.y -= GroundHeight(&g_38a25a0[g_849833c], it.x, it.z);
         n = AddItem(m, &it, 1);
         if (n >= 0) {
             for (j = 0; j < m->numsel; j++) {
@@ -260,7 +260,7 @@ int AddItem(MENTRIES *m, MITEM *it, int place)
     if (place && m->items[m->numitems].type == 0x65 && m->items[m->numitems].f00 >= 3) {
         m->items[m->numitems].z &= 0xffff0000;
         m->items[m->numitems].x &= 0xffff0000;
-        m->items[m->numitems].extra_val[1] = med_4255f0(((int *)(med_425ae0() + 0x76cb78))[g_849833c],
+        m->items[m->numitems].extra_val[1] = AddMapTile(((int *)(GetMed() + 0x76cb78))[g_849833c],
                                                 m->items[m->numitems].f00 - 3,
                                                 m->items[m->numitems].x,
                                                 m->items[m->numitems].z,
@@ -284,7 +284,7 @@ void GroundSelected(MENTRIES *m)
 
     SET_MODIFIED();
     for (i = 0; i < m->numsel; i++) {
-        if (med_401d00(SEL.x, SEL.z, &x, &z, &y)) {
+        if (ScreenToWorld(SEL.x, SEL.z, &x, &z, &y)) {
             model = g_8c082c0[SEL.fd8].model;
             if (model && (p = FindUserPoint(model, "Ground")) != 0)
                 SEL.y = y - p->y;
@@ -310,7 +310,7 @@ int NextItemId(MENTRIES *m)
 }
 
 void SetExtension(char *name, char *ext);                   /* 0x444f70 */
-int file_Exists(char *name);                                /* 0x48fd40 */
+int file_ExistsEx(char *name);                                /* 0x48fd40 */
 
 /* 0x43e510: sets the defaults of a new item from its definition. */
 void InitItem(MITEM *it)
@@ -318,7 +318,7 @@ void InitItem(MITEM *it)
     char name[256];
     int d;
 
-    d = med_423a70(it->f00);
+    d = FindObjDef(it->f00);
     it->fd8 = d;
     it->type = g_8c082c0[d].itemclass;
     it->waccuracy1 = 100;
@@ -339,7 +339,7 @@ void InitItem(MITEM *it)
     if (g_8c082b0[d].aitext[0]) {
         strcpy(name, g_8c082b0[d].aitext);
         SetExtension(name, "aip");
-        if (file_Exists(name))
+        if (file_ExistsEx(name))
             strcpy(it->aitext, g_8c082b0[d].aitext);
     }
     strcpy(it->gen_string, "null");
@@ -352,7 +352,7 @@ void InitItem(MITEM *it)
     it->wp_adv_trigger = -1;
 }
 
-char *med_444c60(char *section, char *key);                 /* 0x444c60: a text of the text file */
+char *textbin_Find(char *section, char *key);                 /* 0x444c60: a text of the text file */
 
 #define MNAME(m) ((char *)(m) + 0xa0)
 
@@ -368,7 +368,7 @@ void ReportGroups(MENTRIES *m, char *name)
     if (!f)
         return;
     GetLocalTime(&st);
-    fprintf(f, med_444c60("File I/O", "GROUP_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+    fprintf(f, textbin_Find("File I/O", "GROUP_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
             st.wHour, st.wMinute);
     for (i = 1; i < 0x40; i++) {
         g = (char *)m + 0x18e8984 + i * 0x110;
@@ -391,7 +391,7 @@ void ReportAreaTriggers(MENTRIES *m, char *name)
     if (!f)
         return;
     GetLocalTime(&st);
-    fprintf(f, med_444c60("File I/O", "AREATRIGGER_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+    fprintf(f, textbin_Find("File I/O", "AREATRIGGER_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
             st.wHour, st.wMinute);
     for (i = 1; i < 100; i++) {
         a = (char *)m + 0x1946f0c + i * 0x138;
@@ -414,7 +414,7 @@ void ReportWaypoints(MENTRIES *m, char *name)
     if (!f)
         return;
     GetLocalTime(&st);
-    fprintf(f, med_444c60("File I/O", "WAYPOINT_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
+    fprintf(f, textbin_Find("File I/O", "WAYPOINT_LIST_HEADER"), MNAME(m), st.wMonth, st.wDay, st.wYear,
             st.wHour, st.wMinute);
     for (i = 1; i < 0x80; i++) {
         w = (char *)m + 0x18b8384 + i * 0x60c;
@@ -424,7 +424,7 @@ void ReportWaypoints(MENTRIES *m, char *name)
     fclose(f);
 }
 
-int med_41a0d0(char *name);                                 /* 0x41a0d0: the colour of the name */
+int FindColor(char *name);                                 /* 0x41a0d0: the colour of the name */
 
 /* The colours of the mission (0x104 bytes each). */
 #define MCOLOR(m, i) MI(m, 0x1944f8c + (i) * 0x104)
@@ -432,29 +432,29 @@ int med_41a0d0(char *name);                                 /* 0x41a0d0: the col
 /* 0x43e960: sets the 23 colours of the mission from their names. */
 void SetMissionColors(MENTRIES *m)
 {
-    MCOLOR(m, 0) = med_41a0d0("WHITE");
-    MCOLOR(m, 1) = med_41a0d0("TEAL");
-    MCOLOR(m, 2) = med_41a0d0("RED");
-    MCOLOR(m, 3) = med_41a0d0("ORANGE");
-    MCOLOR(m, 4) = med_41a0d0("TAN");
-    MCOLOR(m, 5) = med_41a0d0("CYAN");
-    MCOLOR(m, 6) = med_41a0d0("VIOLET");
-    MCOLOR(m, 7) = med_41a0d0("PINK");
-    MCOLOR(m, 8) = med_41a0d0("MAGENTA");
-    MCOLOR(m, 9) = med_41a0d0("BLUE");
-    MCOLOR(m, 10) = med_41a0d0("GRAY");
-    MCOLOR(m, 11) = med_41a0d0("DARKRED");
-    MCOLOR(m, 12) = med_41a0d0("PURPLE");
-    MCOLOR(m, 13) = med_41a0d0("DARKBLUE");
-    MCOLOR(m, 14) = med_41a0d0("DARKGREEN");
-    MCOLOR(m, 15) = med_41a0d0("YELLOW");
-    MCOLOR(m, 16) = med_41a0d0("GREEN");
-    MCOLOR(m, 17) = med_41a0d0("LTGRAY");
-    MCOLOR(m, 18) = med_41a0d0("BROWN");
-    MCOLOR(m, 19) = med_41a0d0("AQUA");
-    MCOLOR(m, 20) = med_41a0d0("INDIGO");
-    MCOLOR(m, 21) = med_41a0d0("DARKYELLOW");
-    MCOLOR(m, 22) = med_41a0d0("BLACK");
+    MCOLOR(m, 0) = FindColor("WHITE");
+    MCOLOR(m, 1) = FindColor("TEAL");
+    MCOLOR(m, 2) = FindColor("RED");
+    MCOLOR(m, 3) = FindColor("ORANGE");
+    MCOLOR(m, 4) = FindColor("TAN");
+    MCOLOR(m, 5) = FindColor("CYAN");
+    MCOLOR(m, 6) = FindColor("VIOLET");
+    MCOLOR(m, 7) = FindColor("PINK");
+    MCOLOR(m, 8) = FindColor("MAGENTA");
+    MCOLOR(m, 9) = FindColor("BLUE");
+    MCOLOR(m, 10) = FindColor("GRAY");
+    MCOLOR(m, 11) = FindColor("DARKRED");
+    MCOLOR(m, 12) = FindColor("PURPLE");
+    MCOLOR(m, 13) = FindColor("DARKBLUE");
+    MCOLOR(m, 14) = FindColor("DARKGREEN");
+    MCOLOR(m, 15) = FindColor("YELLOW");
+    MCOLOR(m, 16) = FindColor("GREEN");
+    MCOLOR(m, 17) = FindColor("LTGRAY");
+    MCOLOR(m, 18) = FindColor("BROWN");
+    MCOLOR(m, 19) = FindColor("AQUA");
+    MCOLOR(m, 20) = FindColor("INDIGO");
+    MCOLOR(m, 21) = FindColor("DARKYELLOW");
+    MCOLOR(m, 22) = FindColor("BLACK");
 }
 
 /* 0x43eae0: selects the string of the combo box whose data is data (the
@@ -507,8 +507,8 @@ int MapHeight(MAPDATA *map, int x, int z)
            + (h00 >> 16) * w00 + (h10 >> 16) * w10 + (h01 >> 16) * w01 + (h11 >> 16) * fxz;
 }
 
-int med_421b90(char *text);                                 /* 0x421b90: adds a line to the message box */
-void med_421c30(void);                                      /* 0x421c30: shows the message box */
+int AddLogMessage(char *text);                                 /* 0x421b90: adds a line to the message box */
+void ShowMessageLog(void);                                      /* 0x421c30: shows the message box */
 
 /* 0x43ec80: shows how many items each blink group has. */
 void ReportBlinkGroups(MENTRIES *m)
@@ -527,12 +527,12 @@ void ReportBlinkGroups(MENTRIES *m)
     for (i = 0; i < 127; i++) {
         if (counts[i]) {
             sprintf(text, "Blink Group %d:  %d", i, counts[i]);
-            med_421b90(text);
+            AddLogMessage(text);
         }
     }
     if (!text[0])
         sprintf(text, "No Items assigned to Blink Groups");
-    med_421c30();
+    ShowMessageLog();
 }
 
 /* 0x43ed70: makes the heights of the items that follow the ground
@@ -543,8 +543,8 @@ void ItemsToAbsolute(MENTRIES *m)
 
     for (i = 0; i < m->numitems; i++) {
         if (m->items[i].onground) {
-            m->items[i].y += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
-            m->items[i].f128 += med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].y += GroundHeight((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 += GroundHeight((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
         }
     }
 }
@@ -557,8 +557,8 @@ void ItemsToRelative(MENTRIES *m)
 
     for (i = 0; i < m->numitems; i++) {
         if (m->items[i].onground) {
-            m->items[i].y -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
-            m->items[i].f128 -= med_424f90((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].y -= GroundHeight((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
+            m->items[i].f128 -= GroundHeight((MISTERRAIN *)m, m->items[i].x, m->items[i].z);
         }
     }
 }
@@ -593,7 +593,7 @@ int LoadEnvName(MENTRIES *m)
     strcpy(name, (char *)m + 0x194fa38);
     SetExtension(name, "env");
     strcpy(ENVNAME(m), "");
-    if (!file_Exists(name))
+    if (!file_ExistsEx(name))
         return 1;
     return !ParseFile(name, env_Parse, 0x2a5a8ead);
 }
@@ -623,7 +623,7 @@ int SelectionAboveZero(MENTRIES *m)
         it = &m->items[m->sel[i]];
         sb = (float)sin(it->f1c * 0.01745328f);
         y = it->y;
-        y += med_424f90((MISTERRAIN *)m, it->x, it->z);
+        y += GroundHeight((MISTERRAIN *)m, it->x, it->z);
         model = g_8c082c0[m->items[m->sel[i]].fd8].model;
         if (model) {
             b = *(BOUNDS **)(model + 0x84);
@@ -650,7 +650,7 @@ void AddItemMoved(MENTRIES *m, MITEM *src, int dx, int dz, int dy, int ground)
     it.y += dy;
     it.fdc = 0;
     if (ground)
-        it.y -= med_424f90(&g_38a25a0[g_849833c], it.x, it.z);
+        it.y -= GroundHeight(&g_38a25a0[g_849833c], it.x, it.z);
     n = AddItem(m, &it, 0);
     if (n < 0)
         return;
@@ -922,9 +922,9 @@ void RelinkItem(MENTRIES *m, MITEM *it)
 #undef R1
 #undef R2
 
-int med_43ce10(MENTRIES *m, int type, int x, int z, int y);  /* 0x43ce10 (mission.c): adds an item */
-void med_42ee60(char *app);                                 /* 0x42ee60 */
-void med_42b0c0(void);                                      /* 0x42b0c0 */
+int MedAddItem(MENTRIES *m, int type, int x, int z, int y);  /* 0x43ce10 (mission.c): adds an item */
+void med_DeleteSelected(char *app);                                 /* 0x42ee60 */
+void med_LoadModels(void);                                      /* 0x42b0c0 */
 
 /* Copies of MedSelectItem (0x43d280) and MedDeselectItem (0x43d2e0)
  * of mission.c: retail inlines them in the same file. */
@@ -976,7 +976,7 @@ BOOL CALLBACK ObjectSwitcherDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         s_switchmis = (MENTRIES *)lp;
         for (i = 0; i < s_switchmis->numitems - 1; i++) {
             if (s_switchmis->sel[i]) {
-                sprintf(text, "%s", g_8c082c0[med_423a70(s_switchmis->items[i].f00)].name);
+                sprintf(text, "%s", g_8c082c0[FindObjDef(s_switchmis->items[i].f00)].name);
                 idx = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_ADDSTRING, 0, (LPARAM)text);
                 SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_SETITEMDATA, idx, s_switchmis->items[i].f00);
             }
@@ -1002,19 +1002,19 @@ BOOL CALLBACK ObjectSwitcherDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     DeselectItem(s_switchmis, i);
                     for (k = 0; k < n; k++) {
                         idx = SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_GETITEMDATA, types[k], 0);
-                        idx = med_43ce10(s_switchmis, idx, s_switchmis->items[i].x, s_switchmis->items[i].z,
+                        idx = MedAddItem(s_switchmis, idx, s_switchmis->items[i].x, s_switchmis->items[i].z,
                                          s_switchmis->items[i].y);
                         SelectItem(s_switchmis, idx);
                     }
                 }
             }
-            med_42ee60(med_425ae0());
+            med_DeleteSelected(GetMed());
             free(types);
-            med_42b0c0();
+            med_LoadModels();
             SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_RESETCONTENT, 0, 0);
             SendMessageA(GetDlgItem(hwnd, IDC_REPLACEMENTS), LB_RESETCONTENT, 0, 0);
             for (i = 0; i < s_switchmis->numitems - 1; i++) {
-                sprintf(text, "%s", g_8c082c0[med_423a70(s_switchmis->items[i].f00)].name);
+                sprintf(text, "%s", g_8c082c0[FindObjDef(s_switchmis->items[i].f00)].name);
                 idx = SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_ADDSTRING, 0, (LPARAM)text);
                 SendMessageA(GetDlgItem(hwnd, IDC_OBJECTS), LB_SETITEMDATA, idx, s_switchmis->items[i].f00);
             }
@@ -1038,6 +1038,6 @@ BOOL CALLBACK ObjectSwitcherDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 /* 0x4400a0: opens the dialog 0x65 (its procedure is med_43fae0). */
 int OpenDialog65(LPARAM param)
 {
-    return DialogBoxParamA(*(HINSTANCE *)(med_425ae0() + 0x18), MAKEINTRESOURCE(0x65),
-                           *(HWND *)(med_425ae0() + 0x20), ObjectSwitcherDlgProc, param);
+    return DialogBoxParamA(*(HINSTANCE *)(GetMed() + 0x18), MAKEINTRESOURCE(0x65),
+                           *(HWND *)(GetMed() + 0x20), ObjectSwitcherDlgProc, param);
 }

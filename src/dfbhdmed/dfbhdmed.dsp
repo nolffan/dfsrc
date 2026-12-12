@@ -20,13 +20,13 @@ CFG=dfbhdmed - Win32 Release
 !MESSAGE "dfbhdmed - Win32 Release" (based on "Win32 (x86) Static Library")
 !MESSAGE 
 
-# dfsrc: dfbhdmed.exe, the mission editor. Written for this project. While
-# the editor is only partly written it builds a static library of the
-# objects that exist; progress/targets.py scores them as partial_objs. It
-# compiles the files that the editor shares with the game from ..\dfbhd
-# (GLib2, the C library, the fixed-point math), with the flags of the game
-# (the same toolchain, VC6 SP5), and the files of the editor from this
-# directory (docs/DFBHDMED.md).
+# dfsrc: dfbhdmed.exe, the mission editor. Written for this project. It
+# builds a static library of the objects; build/medlink.sh links the
+# editor from them (with stubs for the globals that no file defines yet),
+# and progress/targets.py scores that link. It compiles the files that
+# the editor shares with the game from ..\dfbhd (GLib2), with the flags of
+# the game (the same toolchain, VC6 SP5), and the files of the editor from
+# this directory (docs/DFBHDMED.md).
 
 # Begin Project
 # PROP AllowPerConfigDependencies 0
@@ -49,8 +49,8 @@ RSC=rc.exe
 # PROP Intermediate_Dir "..\built\Release\dfbhdmed"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
-# ADD BASE CPP /nologo /MT /W3 /GX /O2 /Oy- /Ob2 /G6 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_MBCS" /YX /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /Oy- /Ob2 /G6 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_MBCS" /FD /c
+# ADD BASE CPP /nologo /ML /W3 /GX /O2 /Oy- /Ob2 /G6 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_MBCS" /YX /FD /c
+# ADD CPP /nologo /ML /W3 /GX /O2 /Oy- /Ob2 /G6 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_MBCS" /FD /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG"
@@ -72,34 +72,6 @@ LIB32=link.exe -lib
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat"
 # Begin Source File
 
-SOURCE=..\dfbhd\animmap.c
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\fixmath.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\sndbank.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\snddebug.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\snddone.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\sndtrig.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
 SOURCE=.\memmgr.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
@@ -115,133 +87,8 @@ SOURCE=.\textmgr.c
 # End Source File
 # Begin Source File
 
-SOURCE=..\dfbhd\config.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\input.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\sysmgr.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\keyboard.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\joystick.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\audiowav.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\reverb.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
 SOURCE=.\pff.c
 # SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\pcx.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\dsound.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\memmap.c
-# SUBTRACT CPP /Oy- /Ob2
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\extcall.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\string.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\menures.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\screen.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\wnd.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\button.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\font.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\text.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\scrollbar.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\image.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\cursor.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\elements.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\sprite.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\rgb.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\token.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
 # Begin Source File
 
@@ -297,11 +144,6 @@ SOURCE=.\gtexture.cpp
 
 SOURCE=..\dfbhd\gobject.cpp
 # SUBTRACT CPP /Oy- /G6
-# End Source File
-# Begin Source File
-
-SOURCE=..\dfbhd\gateapi.c
-# SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
 # Begin Group "e01"
 
@@ -588,6 +430,11 @@ SOURCE=.\pathpart.c
 
 SOURCE=.\textload.c
 # SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\folded.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
 # End Group
 # End Group

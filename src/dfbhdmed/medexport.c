@@ -8,8 +8,8 @@
 #include <string.h>
 #include "../dfbhd/nlib.h"
 
-char *med_425ae0(void);                                      /* 0x425ae0: the state of the editor */
-void med_43d870(char *m);                                    /* 0x43d870 (e08) */
+char *GetMed(void);                                      /* 0x425ae0: the state of the editor */
+void MedBuildAreas(char *m);                                    /* 0x43d870 (e08) */
 int SaveTileFile(void *mgr, char *name);                     /* 0x4258a0 (maptile.c) */
 extern int g_849833c;                                        /* 0x849833c: the page of the map */
 
@@ -72,7 +72,7 @@ void ExportMarks(char *m)
     char name[12];
 
     MED_NUMMARKS(m) = 0;
-    med_43d870(m);
+    MedBuildAreas(m);
     for (i = 0; i < 100; i++) {
         if (!MED_REFS(m)[i].used)
             continue;
@@ -202,23 +202,23 @@ void ExportMarks(char *m)
 /* 0x424f50: writes the tiles to the tile file of the page. */
 int SavePageTiles(void *mgr)
 {
-    return SaveTileFile(mgr, MED_TILEFILE(med_425ae0(), g_849833c));
+    return SaveTileFile(mgr, MED_TILEFILE(GetMed(), g_849833c));
 }
 
 /*
  * The wrappers of the map functions of mapview.c (e05). They follow
  * SavePageTiles and come before maptile.c (0x424fd0), so they are written
- * here. Other files call them: med_424f80, med_424f90 (the height of the
- * ground), med_424fb0.
+ * here. Other files call them: MapPicture, GroundHeight (the height of the
+ * ground), MapCursor.
  */
-void med_420d00(void *map);                     // 0x420d00 (mapview.c, not written)
+void DrawMapPicture(void *map);                     // 0x420d00 (mapview.c, not written)
 int GetTerrainHeight(void *map, int x, int y);  // 0x421130 (mapview.c)
 int GetMapCursor(void *a, void *b);             // 0x421300 (mapview.c)
 
 /* 0x424f80 */
 void MapPicture(void *map)
 {
-    med_420d00(map);
+    DrawMapPicture(map);
 }
 
 /* 0x424f90 */

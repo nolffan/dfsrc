@@ -10,7 +10,7 @@
 #include <ctype.h>
 #include "e05med.h"
 
-#define DOC ((char *)med_425ae0())
+#define DOC ((char *)GetMed())
 
 #define IDC_LOGTEXT 0x48a
 

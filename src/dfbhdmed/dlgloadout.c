@@ -24,16 +24,16 @@ typedef struct MedMission {
     char data[0x1951ec8];
 } MedMission;
 
-char *med_444c60(char *section, char *key); // 0x444c60 (e11): a text of the text file
-void med_424010(HWND combo, int kind, char *name); // 0x424010 (e05): fills a weapon combo box
-void med_424510(int row, int status, HWND name, HWND combo); // 0x424510 (e05): shows a row of the weapon list
+char *textbin_Find(char *section, char *key); // 0x444c60 (e11): a text of the text file
+void FillLoadoutCombo(HWND combo, int kind, char *name); // 0x424010 (e05): fills a weapon combo box
+void ShowSelectable(int row, int status, HWND name, HWND combo); // 0x424510 (e05): shows a row of the weapon list
 
 extern int g_849833c; // 0x849833c: the current mission
 extern MedMission g_38a25a0[]; // 0x38a25a0: the missions
 extern int *g_4bd928; // 0x4bd928: the status of each weapon while the dialog is open
-extern int g_8c082a0; // 0x8c082a0: the number of weapons in the list
-extern int g_8c05880; // 0x8c05880: the number of weapon definitions
-extern MedWeapon g_8c058a0[]; // 0x8c058a0: the weapon definitions
+extern int g_NumSelectable; // 0x8c082a0: the number of weapons in the list
+extern int g_NumLoadouts; // 0x8c05880: the number of weapon definitions
+extern MedWeapon g_Loadouts[]; // 0x8c058a0: the weapon definitions
 
 /* 0x416170 */
 /* near: retail puts the default return of the WM_COMMAND switch before
@@ -70,26 +70,26 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         if (pos < 0)
             pos = 0;
-        if (pos > g_8c082a0 - 9)
-            pos = g_8c082a0 - 9;
+        if (pos > g_NumSelectable - 9)
+            pos = g_NumSelectable - 9;
         SetScrollPos(GetDlgItem(hDlg, IDC_LO_SCROLL), SB_CTL, pos, TRUE);
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3e9), GetDlgItem(hDlg, 0x44b));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3e9), GetDlgItem(hDlg, 0x44b));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ea), GetDlgItem(hDlg, 0x44e));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ea), GetDlgItem(hDlg, 0x44e));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3eb), GetDlgItem(hDlg, 0x44f));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3eb), GetDlgItem(hDlg, 0x44f));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ec), GetDlgItem(hDlg, 0x450));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ec), GetDlgItem(hDlg, 0x450));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ed), GetDlgItem(hDlg, 0x451));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ed), GetDlgItem(hDlg, 0x451));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ee), GetDlgItem(hDlg, 0x452));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ee), GetDlgItem(hDlg, 0x452));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ef), GetDlgItem(hDlg, 0x453));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3ef), GetDlgItem(hDlg, 0x453));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3f0), GetDlgItem(hDlg, 0x454));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3f0), GetDlgItem(hDlg, 0x454));
         pos++;
-        med_424510(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3f1), GetDlgItem(hDlg, 0x455));
+        ShowSelectable(pos, g_4bd928[pos], GetDlgItem(hDlg, 0x3f1), GetDlgItem(hDlg, 0x455));
         return FALSE;
 
     case WM_COMMAND:
@@ -98,18 +98,18 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         h = GetDlgItem(hDlg, 0x45a);
         sel = SendMessageA(h, CB_GETCURSEL, 0, 0);
         if (sel != -1)
-            strcpy(m + 0x1f4, g_8c058a0[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
+            strcpy(m + 0x1f4, g_Loadouts[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
         h = GetDlgItem(hDlg, 0x45b);
         sel = SendMessageA(h, CB_GETCURSEL, 0, 0);
         if (sel != -1)
-            strcpy(m + 0x234, g_8c058a0[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
+            strcpy(m + 0x234, g_Loadouts[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
         h = GetDlgItem(hDlg, 0x45c);
         sel = SendMessageA(h, CB_GETCURSEL, 0, 0);
         if (sel != -1)
-            strcpy(m + 0x274, g_8c058a0[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
+            strcpy(m + 0x274, g_Loadouts[SendMessageA(h, CB_GETITEMDATA, sel, 0)].name);
             j = 0;
-            for (i = 0; i < g_8c05880; i++) {
-                if (g_8c058a0[i].armory) {
+            for (i = 0; i < g_NumLoadouts; i++) {
+                if (g_Loadouts[i].armory) {
                     ((int *)(m + 0x2b4))[i] = g_4bd928[j];
                     j++;
                 }
@@ -144,7 +144,7 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         SendMessageA(GetDlgItem(hDlg, 0x453), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x454), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x455), CB_SETCURSEL, idx, 0);
-        for (i = 0; i < g_8c082a0; i++)
+        for (i = 0; i < g_NumSelectable; i++)
             g_4bd928[i] = 1;
         break;
         case 0x3f6:
@@ -168,7 +168,7 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         SendMessageA(GetDlgItem(hDlg, 0x453), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x454), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x455), CB_SETCURSEL, idx, 0);
-        for (i = 0; i < g_8c082a0; i++)
+        for (i = 0; i < g_NumSelectable; i++)
             g_4bd928[i] = 0;
         break;
         case 0x3f7:
@@ -192,7 +192,7 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         SendMessageA(GetDlgItem(hDlg, 0x453), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x454), CB_SETCURSEL, idx, 0);
         SendMessageA(GetDlgItem(hDlg, 0x455), CB_SETCURSEL, idx, 0);
-        for (i = 0; i < g_8c082a0; i++)
+        for (i = 0; i < g_NumSelectable; i++)
             g_4bd928[i] = 2;
         break;
         case 0x44b: row = 0; goto change;
@@ -216,43 +216,43 @@ BOOL CALLBACK LoadoutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_INITDIALOG:
-        SetDlgItemTextA(hDlg, 1118, med_444c60("Dialog Message", "LOADOUT_SP"));
-        SetDlgItemTextA(hDlg, 1111, med_444c60("Dialog Message", "PRIMARY"));
-        SetDlgItemTextA(hDlg, 1112, med_444c60("Dialog Message", "SIDEARM"));
-        SetDlgItemTextA(hDlg, 1113, med_444c60("Dialog Message", "EXPLOSIVES"));
-        SetDlgItemTextA(hDlg, 1117, med_444c60("Dialog Message", "LOADOUT_RESTRICT"));
-        SetDlgItemTextA(hDlg, 1100, med_444c60("Dialog Message", "WEAPON"));
-        SetDlgItemTextA(hDlg, 1101, med_444c60("Dialog Message", "STATUS"));
-        SetDlgItemTextA(hDlg, 1013, med_444c60("Dialog Message", "WEAPONS_ON"));
-        SetDlgItemTextA(hDlg, 1014, med_444c60("Dialog Message", "WEAPONS_OFF"));
-        SetDlgItemTextA(hDlg, 1015, med_444c60("Dialog Message", "WEAPONS_ARMORY"));
-        SetDlgItemTextA(hDlg, 1, med_444c60("Dialog Message", "OK"));
-        SetDlgItemTextA(hDlg, 2, med_444c60("Dialog Message", "CANCEL"));
-        med_424010(GetDlgItem(hDlg, 0x45a), 1, m + 0x1f4);
-        med_424010(GetDlgItem(hDlg, 0x45b), 2, m + 0x234);
-        med_424010(GetDlgItem(hDlg, 0x45c), 0, m + 0x274);
-        g_4bd928 = (int *)malloc(g_8c082a0 * 4);
-        memset(g_4bd928, 0, g_8c082a0 * 4);
+        SetDlgItemTextA(hDlg, 1118, textbin_Find("Dialog Message", "LOADOUT_SP"));
+        SetDlgItemTextA(hDlg, 1111, textbin_Find("Dialog Message", "PRIMARY"));
+        SetDlgItemTextA(hDlg, 1112, textbin_Find("Dialog Message", "SIDEARM"));
+        SetDlgItemTextA(hDlg, 1113, textbin_Find("Dialog Message", "EXPLOSIVES"));
+        SetDlgItemTextA(hDlg, 1117, textbin_Find("Dialog Message", "LOADOUT_RESTRICT"));
+        SetDlgItemTextA(hDlg, 1100, textbin_Find("Dialog Message", "WEAPON"));
+        SetDlgItemTextA(hDlg, 1101, textbin_Find("Dialog Message", "STATUS"));
+        SetDlgItemTextA(hDlg, 1013, textbin_Find("Dialog Message", "WEAPONS_ON"));
+        SetDlgItemTextA(hDlg, 1014, textbin_Find("Dialog Message", "WEAPONS_OFF"));
+        SetDlgItemTextA(hDlg, 1015, textbin_Find("Dialog Message", "WEAPONS_ARMORY"));
+        SetDlgItemTextA(hDlg, 1, textbin_Find("Dialog Message", "OK"));
+        SetDlgItemTextA(hDlg, 2, textbin_Find("Dialog Message", "CANCEL"));
+        FillLoadoutCombo(GetDlgItem(hDlg, 0x45a), 1, m + 0x1f4);
+        FillLoadoutCombo(GetDlgItem(hDlg, 0x45b), 2, m + 0x234);
+        FillLoadoutCombo(GetDlgItem(hDlg, 0x45c), 0, m + 0x274);
+        g_4bd928 = (int *)malloc(g_NumSelectable * 4);
+        memset(g_4bd928, 0, g_NumSelectable * 4);
         j = 0;
-        for (i = 0; i < g_8c05880; i++) {
-            if (g_8c058a0[i].armory) {
+        for (i = 0; i < g_NumLoadouts; i++) {
+            if (g_Loadouts[i].armory) {
                 g_4bd928[j] = ((int *)(m + 0x2b4))[i];
                 j++;
             }
         }
-        cnt = g_8c082a0 - 9;
+        cnt = g_NumSelectable - 9;
         if (cnt < 0)
             cnt = 0;
         SetScrollRange(GetDlgItem(hDlg, IDC_LO_SCROLL), SB_CTL, 0, cnt, FALSE);
-        med_424510(0, g_4bd928[0], GetDlgItem(hDlg, 0x3e9), GetDlgItem(hDlg, 0x44b));
-        med_424510(1, g_4bd928[1], GetDlgItem(hDlg, 0x3ea), GetDlgItem(hDlg, 0x44e));
-        med_424510(2, g_4bd928[2], GetDlgItem(hDlg, 0x3eb), GetDlgItem(hDlg, 0x44f));
-        med_424510(3, g_4bd928[3], GetDlgItem(hDlg, 0x3ec), GetDlgItem(hDlg, 0x450));
-        med_424510(4, g_4bd928[4], GetDlgItem(hDlg, 0x3ed), GetDlgItem(hDlg, 0x451));
-        med_424510(5, g_4bd928[5], GetDlgItem(hDlg, 0x3ee), GetDlgItem(hDlg, 0x452));
-        med_424510(6, g_4bd928[6], GetDlgItem(hDlg, 0x3ef), GetDlgItem(hDlg, 0x453));
-        med_424510(7, g_4bd928[7], GetDlgItem(hDlg, 0x3f0), GetDlgItem(hDlg, 0x454));
-        med_424510(8, g_4bd928[8], GetDlgItem(hDlg, 0x3f1), GetDlgItem(hDlg, 0x455));
+        ShowSelectable(0, g_4bd928[0], GetDlgItem(hDlg, 0x3e9), GetDlgItem(hDlg, 0x44b));
+        ShowSelectable(1, g_4bd928[1], GetDlgItem(hDlg, 0x3ea), GetDlgItem(hDlg, 0x44e));
+        ShowSelectable(2, g_4bd928[2], GetDlgItem(hDlg, 0x3eb), GetDlgItem(hDlg, 0x44f));
+        ShowSelectable(3, g_4bd928[3], GetDlgItem(hDlg, 0x3ec), GetDlgItem(hDlg, 0x450));
+        ShowSelectable(4, g_4bd928[4], GetDlgItem(hDlg, 0x3ed), GetDlgItem(hDlg, 0x451));
+        ShowSelectable(5, g_4bd928[5], GetDlgItem(hDlg, 0x3ee), GetDlgItem(hDlg, 0x452));
+        ShowSelectable(6, g_4bd928[6], GetDlgItem(hDlg, 0x3ef), GetDlgItem(hDlg, 0x453));
+        ShowSelectable(7, g_4bd928[7], GetDlgItem(hDlg, 0x3f0), GetDlgItem(hDlg, 0x454));
+        ShowSelectable(8, g_4bd928[8], GetDlgItem(hDlg, 0x3f1), GetDlgItem(hDlg, 0x455));
         break;
     }
     return FALSE;

@@ -15,9 +15,9 @@
 #include <math.h>
 
 /* the texts (textbin.c) */
-char *med_444c60(const char *section, const char *key); /* 0x444c60 */
+char *textbin_Find(const char *section, const char *key); /* 0x444c60 */
 
-/* the main window of the editor (the value of med_425ae0) */
+/* the main window of the editor (the value of GetMed) */
 typedef struct MedApp {
     char pad0[0x18];
     HINSTANCE hInstance;                /* +0x18 */
@@ -156,11 +156,11 @@ extern int g_849833c;                   /* 0x849833c: the current document */
 
 #define DOC (g_38a25a0[g_849833c])
 
-MedApp *med_425ae0(void);               /* 0x425ae0 */
-void med_41c6d0(HWND hDlg, MedDoc *doc); /* 0x41c6d0: print the area triggers */
-void med_43d280(MedDoc *doc, int item); /* 0x43d280: select an item */
-void med_41c570(HWND hDlg, MedDoc *doc); /* 0x41c570: print the groups */
-int med_419820(MedDoc *doc, int item);  /* 0x419820: an item that can be selected */
+MedApp *GetMed(void);               /* 0x425ae0 */
+void SaveTextFile2(HWND hDlg, MedDoc *doc); /* 0x41c6d0: print the area triggers */
+void MedSelectItem(MedDoc *doc, int item); /* 0x43d280: select an item */
+void SaveTextFile1(HWND hDlg, MedDoc *doc); /* 0x41c570: print the groups */
+int IsItemVisible(MedDoc *doc, int item);  /* 0x419820: an item that can be selected */
 
 /* ------------------------------------------------------------------ */
 /* The area triggers (dialog EDITAREATRIGGERS) */
@@ -209,14 +209,14 @@ BOOL CALLBACK AreaTriggersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case IDC_AREA_PRINT:
-            med_41c6d0(hDlg, &DOC);
+            SaveTextFile2(hDlg, &DOC);
             return TRUE;
         case IDCANCEL:
             SaveArea(hDlg);
             EndDialog(hDlg, 1);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             SaveArea(hDlg);
             EndDialog(hDlg, 1);
             return TRUE;
@@ -224,10 +224,10 @@ BOOL CALLBACK AreaTriggersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
             SaveArea(hDlg);
             for (i = 0; i < DOC.numItems; i++) {
                 if (DOC.items[i].type == 0x177d && DOC.items[i].area == g_4bd940)
-                    med_43d280(&DOC, i);
+                    MedSelectItem(&DOC, i);
             }
-            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-            UpdateWindow(med_425ae0()->hwndMap);
+            InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+            UpdateWindow(GetMed()->hwndMap);
             return TRUE;
         case IDC_AREA_LIST:
             if (!g_4bd8cc)
@@ -252,42 +252,42 @@ BOOL CALLBACK AreaTriggersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         case IDC_AREA_COLOR:
             if (HIWORD(wParam) == CBN_SELCHANGE && !g_4bd8cc) {
                 SaveArea(hDlg);
-                InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-                UpdateWindow(med_425ae0()->hwndMap);
+                InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+                UpdateWindow(GetMed()->hwndMap);
             }
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "AREA_TRIGGERS"));
-        SetDlgItemTextA(hDlg, IDC_AREA_DESCLABEL, med_444c60("Dialog Message", "DESCRIPTION"));
-        SetDlgItemTextA(hDlg, 0x3e8, med_444c60("Dialog Message", "COLOR"));
-        SetDlgItemTextA(hDlg, IDC_AREA_MISSION, med_444c60("Dialog Message", "MISSION_AREA"));
-        SetDlgItemTextA(hDlg, IDC_AREA_SELECTMARKERS, med_444c60("Dialog Message", "SELECT_MARKERS"));
-        SetDlgItemTextA(hDlg, IDC_AREA_PRINT, med_444c60("Dialog Message", "PRINT_LIST"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "AREA_TRIGGERS"));
+        SetDlgItemTextA(hDlg, IDC_AREA_DESCLABEL, textbin_Find("Dialog Message", "DESCRIPTION"));
+        SetDlgItemTextA(hDlg, 0x3e8, textbin_Find("Dialog Message", "COLOR"));
+        SetDlgItemTextA(hDlg, IDC_AREA_MISSION, textbin_Find("Dialog Message", "MISSION_AREA"));
+        SetDlgItemTextA(hDlg, IDC_AREA_SELECTMARKERS, textbin_Find("Dialog Message", "SELECT_MARKERS"));
+        SetDlgItemTextA(hDlg, IDC_AREA_PRINT, textbin_Find("Dialog Message", "PRINT_LIST"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         for (i = 1; i < 100; i++) {
             sprintf(line, "%2i - %s", i, DOC.areas[i].name);
             SendMessageA(GetDlgItem(hDlg, IDC_AREA_LIST), LB_ADDSTRING, 0, (LPARAM)line);
         }
         SendMessageA(GetDlgItem(hDlg, IDC_AREA_LIST), LB_SETCURSEL, 0, 0);
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "ORANGE"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "BLACK"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "YELLOW"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "RED"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "GREEN"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "BLUE"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "GRAY"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "LTGRAY"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "PURPLE"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "CYAN"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "BROWN"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "AQUA"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "INDIGO"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "TAN"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "TEAL"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "DARKRED"));
-        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", "WHITE"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "ORANGE"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "BLACK"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "YELLOW"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "RED"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "GREEN"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "BLUE"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "GRAY"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "LTGRAY"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "PURPLE"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "CYAN"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "BROWN"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "AQUA"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "INDIGO"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "TAN"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "TEAL"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "DARKRED"));
+        SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", "WHITE"));
         SendDlgItemMessageA(hDlg, IDC_AREA_COLOR, CB_SETCURSEL, 0, 0);
         g_4bd940 = 1;
         g_4bd8cc = 1;
@@ -345,7 +345,7 @@ BOOL CALLBACK GroupsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             else
                 g_4bd904 = 0;
             g_4bd91c = SendMessageA(GetDlgItem(hDlg, IDC_GROUP_LIST), LB_GETCURSEL, 0, 0) + 1;
-            sprintf(line, med_444c60("Dialog Message", "SIZE"), DOC.groups[g_4bd91c].size);
+            sprintf(line, textbin_Find("Dialog Message", "SIZE"), DOC.groups[g_4bd91c].size);
             SetWindowTextA(GetDlgItem(hDlg, IDC_GROUP_SIZE), line);
             SendMessageA(GetDlgItem(hDlg, IDC_GROUP_RESOURCE), CB_SETCURSEL, DOC.groups[g_4bd91c].resource, 0);
             CheckDlgButton(hDlg, IDC_GROUP_FLAG1, DOC.groups[g_4bd91c].flags & 1);
@@ -353,7 +353,7 @@ BOOL CALLBACK GroupsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             SetWindowTextA(GetDlgItem(hDlg, IDC_GROUP_NAME), DOC.groups[g_4bd91c].name);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             SaveGroup(hDlg);
             EndDialog(hDlg, 1);
             return TRUE;
@@ -371,30 +371,30 @@ BOOL CALLBACK GroupsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             return TRUE;
         case IDC_GROUP_PRINT:
-            med_41c570(hDlg, &DOC);
+            SaveTextFile1(hDlg, &DOC);
             return TRUE;
         case IDC_GROUP_SELECT:
             for (i = 0; i < DOC.numItems; i++) {
-                if (DOC.items[i].group == g_4bd91c && med_419820(&DOC, i))
-                    med_43d280(&DOC, i);
+                if (DOC.items[i].group == g_4bd91c && IsItemVisible(&DOC, i))
+                    MedSelectItem(&DOC, i);
             }
-            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-            UpdateWindow(med_425ae0()->hwndMap);
+            InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+            UpdateWindow(GetMed()->hwndMap);
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "GROUPS"));
-        SetDlgItemTextA(hDlg, IDC_GROUP_DESCLABEL, med_444c60("Dialog Message", "DESCRIPTION"));
-        SetDlgItemTextA(hDlg, IDC_GROUP_SELECT, med_444c60("Dialog Message", "SELECT_MEMBERS"));
-        SetDlgItemTextA(hDlg, IDC_GROUP_PRINT, med_444c60("Dialog Message", "PRINT_LIST"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "GROUPS"));
+        SetDlgItemTextA(hDlg, IDC_GROUP_DESCLABEL, textbin_Find("Dialog Message", "DESCRIPTION"));
+        SetDlgItemTextA(hDlg, IDC_GROUP_SELECT, textbin_Find("Dialog Message", "SELECT_MEMBERS"));
+        SetDlgItemTextA(hDlg, IDC_GROUP_PRINT, textbin_Find("Dialog Message", "PRINT_LIST"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         for (i = 1; i < 64; i++) {
             sprintf(line, "%2i - %s", i, DOC.groups[i].name);
             SendMessageA(GetDlgItem(hDlg, IDC_GROUP_LIST), LB_ADDSTRING, 0, (LPARAM)line);
         }
         SendMessageA(GetDlgItem(hDlg, IDC_GROUP_LIST), LB_SETCURSEL, 0, 1);
-        SendMessageA(GetDlgItem(hDlg, IDC_GROUP_RESOURCE), CB_ADDSTRING, 0, (LPARAM)med_444c60("Med Resources", "NONE"));
+        SendMessageA(GetDlgItem(hDlg, IDC_GROUP_RESOURCE), CB_ADDSTRING, 0, (LPARAM)textbin_Find("Med Resources", "NONE"));
         for (i = 1; i < 64; i++) {
             sprintf(line, "%2i - %s", i, DOC.groups[i].name);
             SendMessageA(GetDlgItem(hDlg, IDC_GROUP_RESOURCE), CB_ADDSTRING, 0, (LPARAM)line);
@@ -424,7 +424,7 @@ void med_4312a0(char **labels, int *values, int type, int cond, int *enable); /*
 void med_434fd0(HWND hDlg, MedCond *trigger, int *values); /* 0x434fd0 */
 char *med_4323e0(int type);             /* 0x4323e0: the name of a trigger type */
 char *med_432d40(int type, int cond);   /* 0x432d40: the name of a trigger condition */
-void med_43eae0(HWND hCombo, int data); /* 0x43eae0: select the entry with this data */
+void SelectComboData(HWND hCombo, int data); /* 0x43eae0: select the entry with this data */
 
 #define IDC_TRIG_TYPE           0x10cc
 #define IDC_TRIG_COND           0x10cd
@@ -471,7 +471,7 @@ BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
             EndDialog(hDlg, 0);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             g_8c0a208->type = GetComboData(hDlg, IDC_TRIG_TYPE);
             g_8c0a208->sub = GetComboData(hDlg, IDC_TRIG_COND);
             if (IsDlgButtonChecked(hDlg, IDC_TRIG_TRUE) == 1)
@@ -518,7 +518,7 @@ BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
                 sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432d40(g_4bd918, *subs));
                 SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
             }
-            med_43eae0(hCombo, g_4bd8c8);
+            SelectComboData(hCombo, g_4bd8c8);
             break;
         case IDC_TRIG_COND:
             sel = GetComboData(hDlg, IDC_TRIG_COND);
@@ -536,19 +536,19 @@ BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENT_TRIGGER"));
-        SetDlgItemTextA(hDlg, 0x4ac, med_444c60("Dialog Message", "TRIGGER_TYPE"));
-        SetDlgItemTextA(hDlg, 0x4ad, med_444c60("Dialog Message", "TRIGGER_CONDITION"));
-        SetDlgItemTextA(hDlg, 0x4ab, med_444c60("Dialog Message", "TRIGGER_IF"));
-        SetDlgItemTextA(hDlg, IDC_TRIG_TRUE, med_444c60("Dialog Message", "TRUE"));
-        SetDlgItemTextA(hDlg, IDC_TRIG_FALSE, med_444c60("Dialog Message", "FALSE"));
-        SetDlgItemTextA(hDlg, 0x4ae, med_444c60("Dialog Message", "TRIGGER_VARIABLES"));
-        SetDlgItemTextA(hDlg, 0x4af, med_444c60("Dialog Message", "LOGIC"));
-        SetDlgItemTextA(hDlg, IDC_TRIG_AND, med_444c60("Dialog Message", "AND"));
-        SetDlgItemTextA(hDlg, IDC_TRIG_XOR, med_444c60("Dialog Message", "XOR"));
-        SetDlgItemTextA(hDlg, IDC_TRIG_OR, med_444c60("Dialog Message", "OR"));
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "EVENT_TRIGGER"));
+        SetDlgItemTextA(hDlg, 0x4ac, textbin_Find("Dialog Message", "TRIGGER_TYPE"));
+        SetDlgItemTextA(hDlg, 0x4ad, textbin_Find("Dialog Message", "TRIGGER_CONDITION"));
+        SetDlgItemTextA(hDlg, 0x4ab, textbin_Find("Dialog Message", "TRIGGER_IF"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_TRUE, textbin_Find("Dialog Message", "TRUE"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_FALSE, textbin_Find("Dialog Message", "FALSE"));
+        SetDlgItemTextA(hDlg, 0x4ae, textbin_Find("Dialog Message", "TRIGGER_VARIABLES"));
+        SetDlgItemTextA(hDlg, 0x4af, textbin_Find("Dialog Message", "LOGIC"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_AND, textbin_Find("Dialog Message", "AND"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_XOR, textbin_Find("Dialog Message", "XOR"));
+        SetDlgItemTextA(hDlg, IDC_TRIG_OR, textbin_Find("Dialog Message", "OR"));
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         SetWindowLongA(GetDlgItem(hDlg, IDC_TRIG_XOR), GWL_STYLE,
             GetWindowLongA(GetDlgItem(hDlg, IDC_TRIG_XOR), GWL_STYLE) & ~WS_VISIBLE);
         g_4bd918 = g_8c0a208->type;
@@ -562,14 +562,14 @@ BOOL CALLBACK EventTriggerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPa
             if (g_4ab718[i].type == g_4bd918)
                 subs = g_4ab718[i].subs;
         }
-        med_43eae0(hCombo, g_4bd918);
+        SelectComboData(hCombo, g_4bd918);
         hCombo = GetDlgItem(hDlg, IDC_TRIG_COND);
         SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
         for (; *subs != -1; subs++) {
             sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432d40(g_4bd918, *subs));
             SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
         }
-        med_43eae0(hCombo, g_4bd8c8);
+        SelectComboData(hCombo, g_4bd8c8);
         if (g_8c0a208->flags & 1)
             CheckRadioButton(hDlg, IDC_TRIG_TRUE, IDC_TRIG_FALSE, IDC_TRIG_FALSE);
         else
@@ -641,7 +641,7 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             EndDialog(hDlg, 0);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             g_8c09c58->type = GetComboData(hDlg, IDC_ACT_TYPE);
             g_8c09c58->sub = GetComboData(hDlg, IDC_ACT_SUB);
             g_8c09c58->values[0] = GetComboData(hDlg, IDC_ACT_VALUE1);
@@ -675,7 +675,7 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                 sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432940(g_8c09c58->type, *subs));
                 SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
             }
-            med_43eae0(hCombo, g_8c09c58->sub);
+            SelectComboData(hCombo, g_8c09c58->sub);
             EnableWindow(hCombo, enable);
             break;
         case IDC_ACT_SUB:
@@ -705,18 +705,18 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
                     med_435620(hCombo);
                 else
                     med_4361b0(hCombo);
-                med_43eae0(hCombo, g_8c09c58->values[2]);
+                SelectComboData(hCombo, g_8c09c58->values[2]);
             }
             break;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENT_ACTION"));
-        SetDlgItemTextA(hDlg, 0x113a, med_444c60("Dialog Message", "ACTION_TYPE"));
-        SetDlgItemTextA(hDlg, 0x113b, med_444c60("Dialog Message", "ACTION_SUBTYPE"));
-        SetDlgItemTextA(hDlg, 0x113c, med_444c60("Dialog Message", "ACTION_VARIABLES"));
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "EVENT_ACTION"));
+        SetDlgItemTextA(hDlg, 0x113a, textbin_Find("Dialog Message", "ACTION_TYPE"));
+        SetDlgItemTextA(hDlg, 0x113b, textbin_Find("Dialog Message", "ACTION_SUBTYPE"));
+        SetDlgItemTextA(hDlg, 0x113c, textbin_Find("Dialog Message", "ACTION_VARIABLES"));
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         g_4bd8e0 = *g_8c09c58;
         hCombo = GetDlgItem(hDlg, IDC_ACT_TYPE);
         SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
@@ -727,14 +727,14 @@ BOOL CALLBACK EventActionDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             if (g_4ab808[i].type == g_8c09c58->type)
                 subs = g_4ab808[i].subs;
         }
-        med_43eae0(hCombo, g_8c09c58->type);
+        SelectComboData(hCombo, g_8c09c58->type);
         hCombo = GetDlgItem(hDlg, IDC_ACT_SUB);
         SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
         for (; *subs != -1; subs++) {
             sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_432940(g_8c09c58->type, *subs));
             SendMessageA(hCombo, CB_SETITEMDATA, sel, *subs);
         }
-        med_43eae0(hCombo, g_8c09c58->sub);
+        SelectComboData(hCombo, g_8c09c58->sub);
         med_431a70(labels, values, g_8c09c58, &enable);
         EnableWindow(hCombo, enable);
         med_434e90(hDlg, g_8c09c58, values);
@@ -800,14 +800,14 @@ void ShowEvent(HWND hDlg, int ev)
         SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_ADDSTRING, 0, (LPARAM)text);
     }
     if (event->numTriggers < 20)
-        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_TRIGGER"));
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_ADDSTRING, 0, (LPARAM)textbin_Find("Triggers", "NEW_TRIGGER"));
     SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_RESETCONTENT, 0, 0);
     for (i = 0; i < event->numActions; i++) {
         sprintf(text, "(%i) %s", i, med_4343b0(&event->actions[i]));
         SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_ADDSTRING, 0, (LPARAM)text);
     }
     if (event->numActions < 20)
-        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_ACTION"));
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_ADDSTRING, 0, (LPARAM)textbin_Find("Triggers", "NEW_ACTION"));
     SetDlgItemTextA(hDlg, IDC_EVENT_NAME, event->name);
 }
 
@@ -930,14 +930,14 @@ extern MedCond g_8c0a1c4;               /* 0x8c0a1c4: the copied trigger */
 extern int g_8c0a1e4;                   /* 0x8c0a1e4: 1 when g_8c0a1e8 holds an action */
 extern MedCond g_8c0a1e8;               /* 0x8c0a1e8: the copied action */
 
-void med_43da70(MedDoc *doc, int ev);   /* 0x43da70: delete an event */
-void med_43dc70(MedDoc *doc, MedEvent *event, int ev); /* 0x43dc70: paste an event */
-void med_43ddb0(MedDoc *doc, int ev, int trigger); /* 0x43ddb0: delete a trigger */
-void med_43de90(MedDoc *doc, int ev, int trigger, MedCond *copy); /* 0x43de90: paste a trigger */
-void med_43df50(MedDoc *doc, int ev, int action); /* 0x43df50: delete an action */
-void med_43e030(MedDoc *doc, int ev, int action, MedCond *copy); /* 0x43e030: paste an action */
-void med_41cdf0(HWND hDlg, MedDoc *doc, int ev); /* 0x41cdf0: print an event */
-void med_41cf60(HWND hDlg, MedDoc *doc); /* 0x41cf60: print all events */
+void MedDeleteEvent(MedDoc *doc, int ev);   /* 0x43da70: delete an event */
+void MedInsertEvent(MedDoc *doc, MedEvent *event, int ev); /* 0x43dc70: paste an event */
+void MedDeleteTrigger(MedDoc *doc, int ev, int trigger); /* 0x43ddb0: delete a trigger */
+void InsertRec1(MedDoc *doc, int ev, int trigger, MedCond *copy); /* 0x43de90: paste a trigger */
+void RemoveRec2(MedDoc *doc, int ev, int action); /* 0x43df50: delete an action */
+void InsertRec2(MedDoc *doc, int ev, int action, MedCond *copy); /* 0x43e030: paste an action */
+void SaveEventFile(HWND hDlg, MedDoc *doc, int ev); /* 0x41cdf0: print an event */
+void SaveEventListFile(HWND hDlg, MedDoc *doc); /* 0x41cf60: print all events */
 
 int g_4bd8d4;                           /* 0x4bd8d4: the event of the dialog, -1 none */
 
@@ -952,7 +952,7 @@ static __inline void FillEventList(HWND hDlg)
         SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_ADDSTRING, 0, (LPARAM)text);
     }
     if (DOC.numEvents < 256)
-        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_ADDSTRING, 0, (LPARAM)med_444c60("Triggers", "NEW_EVENT"));
+        SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_ADDSTRING, 0, (LPARAM)textbin_Find("Triggers", "NEW_EVENT"));
 }
 
 /* 0x411a60 */
@@ -972,7 +972,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             EndDialog(hDlg, 0);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             if (g_4bd8d4 != -1)
                 SaveEvent(hDlg, g_4bd8d4);
             EndDialog(hDlg, 1);
@@ -1005,7 +1005,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 n = DOC.numEvents;
                 DOC.numEvents = n + 1;
                 memset(&DOC.events[n], 0, sizeof(MedEvent));
-                sprintf(DOC.events[n].name, med_444c60("Triggers", "EVENT_NUM"), n);
+                sprintf(DOC.events[n].name, textbin_Find("Triggers", "EVENT_NUM"), n);
                 FillEventList(hDlg);
                 SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
             }
@@ -1029,7 +1029,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 SaveEvent(hDlg, g_4bd8d4);
             sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_TRIGGERS), LB_GETCURSEL, 0, 0);
             g_8c0a208 = &DOC.events[g_4bd8d4].triggers[sel];
-            DialogBoxParamA(med_425ae0()->hInstance, "EVENTTRIGGERS", med_425ae0()->hwndMap, EventTriggerDlgProc, 0);
+            DialogBoxParamA(GetMed()->hInstance, "EVENTTRIGGERS", GetMed()->hwndMap, EventTriggerDlgProc, 0);
             if (!g_8c0a20c && sel == DOC.events[g_4bd8d4].numTriggers)
                 DOC.events[g_4bd8d4].numTriggers++;
             ShowEvent(hDlg, g_4bd8d4);
@@ -1041,21 +1041,21 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 SaveEvent(hDlg, g_4bd8d4);
             sel = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_ACTIONS), LB_GETCURSEL, 0, 0);
             g_8c09c58 = &DOC.events[g_4bd8d4].actions[sel];
-            DialogBoxParamA(med_425ae0()->hInstance, "EVENTACTIONS", med_425ae0()->hwndMap, EventActionDlgProc, 0);
+            DialogBoxParamA(GetMed()->hInstance, "EVENTACTIONS", GetMed()->hwndMap, EventActionDlgProc, 0);
             if (!g_8c09c5c && sel == DOC.events[g_4bd8d4].numActions)
                 DOC.events[g_4bd8d4].numActions++;
             ShowEvent(hDlg, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_DELETE:
-            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_EVENT_?"),
-                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+            if (MessageBoxA(hDlg, textbin_Find("Dialog Message", "DELETE_EVENT_?"),
+                    textbin_Find("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
                 return TRUE;
             g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
-            med_43da70(&DOC, g_4bd8d4);
+            MedDeleteEvent(&DOC, g_4bd8d4);
             if (DOC.numEvents == 0) {
                 DOC.numEvents = 1;
                 memset(&DOC.events[0], 0, sizeof(MedEvent));
-                sprintf(DOC.events[0].name, med_444c60("Triggers", "EVENT_NUM"), 0);
+                sprintf(DOC.events[0].name, textbin_Find("Triggers", "EVENT_NUM"), 0);
                 g_4bd8d4 = 0;
             }
             FillEventList(hDlg);
@@ -1066,7 +1066,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
             if (g_4bd8d4 != -1)
                 SaveEvent(hDlg, g_4bd8d4);
-            med_41cdf0(hDlg, &DOC, g_4bd8d4);
+            SaveEventFile(hDlg, &DOC, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_TRIGDELETE:
             if (g_4bd8d4 != -1)
@@ -1076,10 +1076,10 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 return TRUE;
             if (sel >= DOC.events[g_4bd8d4].numTriggers)
                 return TRUE;
-            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_TRIGGER_?"),
-                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+            if (MessageBoxA(hDlg, textbin_Find("Dialog Message", "DELETE_TRIGGER_?"),
+                    textbin_Find("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
                 return TRUE;
-            med_43ddb0(&DOC, g_4bd8d4, sel);
+            MedDeleteTrigger(&DOC, g_4bd8d4, sel);
             ShowEvent(hDlg, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_TRIGCOPY:
@@ -1104,7 +1104,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 return TRUE;
             if (sel > DOC.events[g_4bd8d4].numTriggers)
                 return TRUE;
-            med_43de90(&DOC, g_4bd8d4, sel, &g_8c0a1c4);
+            InsertRec1(&DOC, g_4bd8d4, sel, &g_8c0a1c4);
             ShowEvent(hDlg, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_ACTDELETE:
@@ -1115,10 +1115,10 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 return TRUE;
             if (sel >= DOC.events[g_4bd8d4].numActions)
                 return TRUE;
-            if (MessageBoxA(hDlg, med_444c60("Dialog Message", "DELETE_ACTION_?"),
-                    med_444c60("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
+            if (MessageBoxA(hDlg, textbin_Find("Dialog Message", "DELETE_ACTION_?"),
+                    textbin_Find("Dialog Message", "EVENTS"), MB_YESNO | MB_ICONQUESTION) == IDNO)
                 return TRUE;
-            med_43df50(&DOC, g_4bd8d4, sel);
+            RemoveRec2(&DOC, g_4bd8d4, sel);
             ShowEvent(hDlg, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_ACTCOPY:
@@ -1143,7 +1143,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
                 return TRUE;
             if (sel > DOC.events[g_4bd8d4].numActions)
                 return TRUE;
-            med_43e030(&DOC, g_4bd8d4, sel, &g_8c0a1e8);
+            InsertRec2(&DOC, g_4bd8d4, sel, &g_8c0a1e8);
             ShowEvent(hDlg, g_4bd8d4);
             return TRUE;
         case IDC_EVENT_COPY:
@@ -1158,7 +1158,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             if (!g_8c09c60)
                 return TRUE;
             g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
-            med_43dc70(&DOC, &g_8c09c64, g_4bd8d4);
+            MedInsertEvent(&DOC, &g_8c09c64, g_4bd8d4);
             FillEventList(hDlg);
             SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_SETCURSEL, g_4bd8d4, 0);
             ShowEvent(hDlg, g_4bd8d4);
@@ -1167,33 +1167,33 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             g_4bd8d4 = SendMessageA(GetDlgItem(hDlg, IDC_EVENT_LIST), LB_GETCURSEL, 0, 0);
             if (g_4bd8d4 != -1)
                 SaveEvent(hDlg, g_4bd8d4);
-            med_41cf60(hDlg, &DOC);
+            SaveEventListFile(hDlg, &DOC);
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "EVENTS"));
-        SetDlgItemTextA(hDlg, 0x4a6, med_444c60("Dialog Message", "NAME"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_PRE, med_444c60("Dialog Message", "PRE_MISSION_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_POST, med_444c60("Dialog Message", "POST_MISSION_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_RESET, med_444c60("Dialog Message", "RESET_AFTER"));
-        SetDlgItemTextA(hDlg, 0x4a7, med_444c60("Dialog Message", "DELAY_SEC"));
-        SetDlgItemTextA(hDlg, 0x3e8, med_444c60("Dialog Message", "IF_TRIGGERS"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGDELETE, med_444c60("Dialog Message", "DELETE"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGCOPY, med_444c60("Dialog Message", "COPY"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGPASTE, med_444c60("Dialog Message", "PASTE"));
-        SetDlgItemTextA(hDlg, 0x4a8, med_444c60("Dialog Message", "THEN_ACTIONS"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_ACTDELETE, med_444c60("Dialog Message", "DELETE"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_ACTCOPY, med_444c60("Dialog Message", "COPY"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_ACTPASTE, med_444c60("Dialog Message", "PASTE"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_DELETE, med_444c60("Dialog Message", "DELETE_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_COPY, med_444c60("Dialog Message", "COPY_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_PASTE, med_444c60("Dialog Message", "PASTE_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_PRINT, med_444c60("Dialog Message", "PRINT_EVENT"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_PRINTALL, med_444c60("Dialog Message", "PRINT_ALL"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_UP, med_444c60("Dialog Message", "EVENT_UP"));
-        SetDlgItemTextA(hDlg, IDC_EVENT_DOWN, med_444c60("Dialog Message", "EVENT_DOWN"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "EVENTS"));
+        SetDlgItemTextA(hDlg, 0x4a6, textbin_Find("Dialog Message", "NAME"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRE, textbin_Find("Dialog Message", "PRE_MISSION_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_POST, textbin_Find("Dialog Message", "POST_MISSION_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_RESET, textbin_Find("Dialog Message", "RESET_AFTER"));
+        SetDlgItemTextA(hDlg, 0x4a7, textbin_Find("Dialog Message", "DELAY_SEC"));
+        SetDlgItemTextA(hDlg, 0x3e8, textbin_Find("Dialog Message", "IF_TRIGGERS"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGDELETE, textbin_Find("Dialog Message", "DELETE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGCOPY, textbin_Find("Dialog Message", "COPY"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_TRIGPASTE, textbin_Find("Dialog Message", "PASTE"));
+        SetDlgItemTextA(hDlg, 0x4a8, textbin_Find("Dialog Message", "THEN_ACTIONS"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTDELETE, textbin_Find("Dialog Message", "DELETE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTCOPY, textbin_Find("Dialog Message", "COPY"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_ACTPASTE, textbin_Find("Dialog Message", "PASTE"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_DELETE, textbin_Find("Dialog Message", "DELETE_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_COPY, textbin_Find("Dialog Message", "COPY_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PASTE, textbin_Find("Dialog Message", "PASTE_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRINT, textbin_Find("Dialog Message", "PRINT_EVENT"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_PRINTALL, textbin_Find("Dialog Message", "PRINT_ALL"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_UP, textbin_Find("Dialog Message", "EVENT_UP"));
+        SetDlgItemTextA(hDlg, IDC_EVENT_DOWN, textbin_Find("Dialog Message", "EVENT_DOWN"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         SetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_PRE), GWL_STYLE,
             GetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_PRE), GWL_STYLE) & ~WS_VISIBLE);
         SetWindowLongA(GetDlgItem(hDlg, IDC_EVENT_POST), GWL_STYLE,
@@ -1201,7 +1201,7 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         if (DOC.numEvents == 0) {
             DOC.numEvents = 1;
             memset(&DOC.events[0], 0, sizeof(MedEvent));
-            sprintf(DOC.events[0].name, med_444c60("Triggers", "EVENT_NUM"), 0);
+            sprintf(DOC.events[0].name, textbin_Find("Triggers", "EVENT_NUM"), 0);
         }
         if (g_8c09c60)
             EnableWindow(GetDlgItem(hDlg, IDC_EVENT_PASTE), TRUE);
@@ -1227,8 +1227,8 @@ BOOL CALLBACK EventsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 /* ------------------------------------------------------------------ */
 /* The unknown items (dialog INTEGRITYCHECK) */
 
-void med_43d240(MedDoc *doc);           /* 0x43d240: clear the selection */
-int med_423a70(int type);               /* 0x423a70: the definition of an item type */
+void MedClearSelection(MedDoc *doc);           /* 0x43d240: clear the selection */
+int FindObjDef(int type);               /* 0x423a70: the definition of an item type */
 
 /* 0x412f90 */
 BOOL CALLBACK IntegrityDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -1241,10 +1241,10 @@ BOOL CALLBACK IntegrityDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case 0x1196:
-            med_43d240(&DOC);
+            MedClearSelection(&DOC);
             for (i = 0; i < DOC.numItems; i++) {
-                if (!med_423a70(DOC.items[i].type))
-                    med_43d280(&DOC, i);
+                if (!FindObjDef(DOC.items[i].type))
+                    MedSelectItem(&DOC, i);
             }
             EndDialog(hDlg, 1);
             return TRUE;
@@ -1259,13 +1259,13 @@ BOOL CALLBACK IntegrityDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
     case WM_INITDIALOG:
         n = 0;
         for (i = 0; i < DOC.numItems; i++) {
-            if (!med_423a70(DOC.items[i].type)) {
+            if (!FindObjDef(DOC.items[i].type)) {
                 sprintf(text, "%i", i);
                 SendMessageA(GetDlgItem(hDlg, 0x1195), LB_ADDSTRING, 0, (LPARAM)text);
                 n++;
             }
         }
-        sprintf(text, med_444c60("Dialog Message", "UNKNOWN_ITEMS"), n);
+        sprintf(text, textbin_Find("Dialog Message", "UNKNOWN_ITEMS"), n);
         SetDlgItemTextA(hDlg, 0x1194, text);
         return TRUE;
     }
@@ -1302,7 +1302,7 @@ BOOL CALLBACK WavListsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             SetWindowTextA(GetDlgItem(hDlg, IDC_WAV_FILE), DOC.wavLists[g_4bd910].file);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             GetDlgItemTextA(hDlg, IDC_WAV_DESC, DOC.wavLists[g_4bd910].desc, 0x50);
             GetDlgItemTextA(hDlg, IDC_WAV_FILE, DOC.wavLists[g_4bd910].file, 0x10);
             EndDialog(hDlg, 1);
@@ -1327,7 +1327,7 @@ BOOL CALLBACK WavListsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 /* ------------------------------------------------------------------ */
 /* The visible layers (dialog VISIBLELAYERS) */
 
-void med_417100(MedDoc *doc);           /* 0x417100: apply the visible layers */
+void DrawMap(MedDoc *doc);           /* 0x417100: apply the visible layers */
 
 #define IDC_LAYER_CHECK         0x12c0  /* 32 check boxes */
 #define IDC_LAYER_SHOWALL       0x12f3
@@ -1375,13 +1375,13 @@ BOOL CALLBACK VisibleLayersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
                 DOC.hiddenLayers |= 1 << (id - IDC_LAYER_CHECK);
             DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
             CheckLayers(hDlg);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case IDC_LAYER_SHOWALL:
             DOC.hiddenLayers = 0;
             DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
             CheckLayers(hDlg);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case IDC_LAYER_DEFAULT:
             if (g_4bd914) {
@@ -1391,28 +1391,28 @@ BOOL CALLBACK VisibleLayersDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
             DOC.defaultLayer = SendMessageA(GetDlgItem(hDlg, IDC_LAYER_DEFAULT), CB_GETCURSEL, 0, 0);
             DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
             CheckLayers(hDlg);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case IDC_LAYER_HIDEALL:
             DOC.hiddenLayers = 0xffffffff;
             DOC.hiddenLayers &= ~(1 << DOC.defaultLayer);
             CheckLayers(hDlg);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "VISIBLE_LAYERS"));
-        SetDlgItemTextA(hDlg, 0x4b5, med_444c60("Dialog Message", "LAYER_VISIBILITY"));
-        SetDlgItemTextA(hDlg, 0x4b6, med_444c60("Dialog Message", "DEFAULT_LAYER"));
-        SetDlgItemTextA(hDlg, IDC_LAYER_SHOWALL, med_444c60("Dialog Message", "SHOW_ALL"));
-        SetDlgItemTextA(hDlg, IDC_LAYER_HIDEALL, med_444c60("Dialog Message", "HIDE_ALL"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "VISIBLE_LAYERS"));
+        SetDlgItemTextA(hDlg, 0x4b5, textbin_Find("Dialog Message", "LAYER_VISIBILITY"));
+        SetDlgItemTextA(hDlg, 0x4b6, textbin_Find("Dialog Message", "DEFAULT_LAYER"));
+        SetDlgItemTextA(hDlg, IDC_LAYER_SHOWALL, textbin_Find("Dialog Message", "SHOW_ALL"));
+        SetDlgItemTextA(hDlg, IDC_LAYER_HIDEALL, textbin_Find("Dialog Message", "HIDE_ALL"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         for (i = 0; i < 32; i++) {
             if (strlen(DOC.layers[i].name))
                 sprintf(line, "%2i - %s", i + 1, DOC.layers[i].name);
             else
-                sprintf(line, med_444c60("Dialog Message", "LAYERNAME"), i + 1);
+                sprintf(line, textbin_Find("Dialog Message", "LAYERNAME"), i + 1);
             SetDlgItemTextA(hDlg, IDC_LAYER_CHECK + i, line);
             SendMessageA(GetDlgItem(hDlg, IDC_LAYER_DEFAULT), CB_ADDSTRING, 0, (LPARAM)line);
         }
@@ -1434,7 +1434,7 @@ typedef struct MedColor {
     char name[32];
 } MedColor;
 
-extern MedColor g_4a8640[23];           /* 0x4a8640: the colors (ORANGE, BLACK, ...) */
+extern MedColor g_Colors[23];           /* 0x4a8640 (map2d.c): the colors (ORANGE, BLACK, ...) */
 
 #define IDC_LNAME_COLOR         0x4d6
 #define IDC_LNAME_LIST          0x1324
@@ -1458,12 +1458,12 @@ BOOL CALLBACK LayerNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
             if (HIWORD(wParam) == CBN_SELCHANGE && !g_4bd908) {
                 sel = SendDlgItemMessageA(hDlg, IDC_LNAME_COLOR, CB_GETCURSEL, 0, 0);
                 DOC.layers[g_4bd900].color = SendDlgItemMessageA(hDlg, IDC_LNAME_COLOR, CB_GETITEMDATA, sel, 0);
-                InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-                UpdateWindow(med_425ae0()->hwndMap);
+                InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+                UpdateWindow(GetMed()->hwndMap);
             }
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             GetDlgItemTextA(hDlg, IDC_LNAME_NAME, DOC.layers[g_4bd900].name, 0x50);
             EndDialog(hDlg, 1);
             return TRUE;
@@ -1474,7 +1474,7 @@ BOOL CALLBACK LayerNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
                 g_4bd908 = 0;
             g_4bd900 = SendMessageA(GetDlgItem(hDlg, IDC_LNAME_LIST), LB_GETCURSEL, 0, 0);
             SetWindowTextA(GetDlgItem(hDlg, IDC_LNAME_NAME), DOC.layers[g_4bd900].name);
-            med_43eae0(GetDlgItem(hDlg, IDC_LNAME_COLOR), DOC.layers[g_4bd900].color);
+            SelectComboData(GetDlgItem(hDlg, IDC_LNAME_COLOR), DOC.layers[g_4bd900].color);
             return TRUE;
         case IDC_LNAME_NAME:
             if (HIWORD(wParam) == EN_CHANGE && !g_4bd908) {
@@ -1488,10 +1488,10 @@ BOOL CALLBACK LayerNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "LAYER_NAMES"));
-        SetDlgItemTextA(hDlg, 0x1325, med_444c60("Dialog Message", "NAME"));
-        SetDlgItemTextA(hDlg, 0x1327, med_444c60("Dialog Message", "Color"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "LAYER_NAMES"));
+        SetDlgItemTextA(hDlg, 0x1325, textbin_Find("Dialog Message", "NAME"));
+        SetDlgItemTextA(hDlg, 0x1327, textbin_Find("Dialog Message", "Color"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         for (i = 0; i < 32; i++) {
             sprintf(line, "%2i - %s", i + 1, DOC.layers[i].name);
             SendMessageA(GetDlgItem(hDlg, IDC_LNAME_LIST), LB_ADDSTRING, 0, (LPARAM)line);
@@ -1501,10 +1501,10 @@ BOOL CALLBACK LayerNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPara
         g_4bd908 = 1;
         hCombo = GetDlgItem(hDlg, IDC_LNAME_COLOR);
         for (i = 0; i < 23; i++) {
-            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Colors", g_4a8640[i].name));
+            sel = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Colors", g_Colors[i].name));
             SendMessageA(hCombo, CB_SETITEMDATA, sel, i);
         }
-        med_43eae0(hCombo, DOC.layers[g_4bd900].color);
+        SelectComboData(hCombo, DOC.layers[g_4bd900].color);
         return TRUE;
     }
     return FALSE;
@@ -1527,7 +1527,7 @@ BOOL CALLBACK WaypointNamesDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lP
         switch (LOWORD(wParam)) {
         case IDOK:
             for (i = 0; i < 8; i++) {
-                med_425ae0()->modified[g_849833c] = 1;
+                GetMed()->modified[g_849833c] = 1;
                 GetDlgItemTextA(hDlg, IDC_WPN_RED + i + 10, text, 32);
                 DOC.blueWaypoints[i] = atoi(text);
                 GetDlgItemTextA(hDlg, IDC_WPN_RED + i, text, 32);
@@ -1564,13 +1564,13 @@ BOOL CALLBACK AboutDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "ABOUT"));
-        SetDlgItemTextA(hDlg, 0x434, med_444c60("Dialog Message", "ABOUT_MED"));
-        SetDlgItemTextA(hDlg, 0x433, med_444c60("Dialog Message", "ABOUT_VERSION"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "ABOUT"));
+        SetDlgItemTextA(hDlg, 0x434, textbin_Find("Dialog Message", "ABOUT_MED"));
+        SetDlgItemTextA(hDlg, 0x433, textbin_Find("Dialog Message", "ABOUT_VERSION"));
         SetDlgItemTextA(hDlg, 0x4e5, "2.06b");
-        SetDlgItemTextA(hDlg, 0x431, med_444c60("Dialog Message", "ABOUT_CODER"));
-        SetDlgItemTextA(hDlg, 0x432, med_444c60("Dialog Message", "ABOUT_COPYRIGHT"));
-        SetDlgItemTextA(hDlg, 0x435, med_444c60("Dialog Message", "ABOUT_HELP"));
+        SetDlgItemTextA(hDlg, 0x431, textbin_Find("Dialog Message", "ABOUT_CODER"));
+        SetDlgItemTextA(hDlg, 0x432, textbin_Find("Dialog Message", "ABOUT_COPYRIGHT"));
+        SetDlgItemTextA(hDlg, 0x435, textbin_Find("Dialog Message", "ABOUT_HELP"));
         return TRUE;
     }
     return FALSE;
@@ -1589,17 +1589,17 @@ BOOL CALLBACK BriefingDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
             EndDialog(hDlg, 1);
             return TRUE;
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             GetDlgItemTextA(hDlg, 0x3e9, DOC.briefing, 0x100);
             EndDialog(hDlg, 1);
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "BRIEFING"));
-        SetDlgItemTextA(hDlg, 0x4cd, med_444c60("Dialog Message", "BRIEFING"));
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "BRIEFING"));
+        SetDlgItemTextA(hDlg, 0x4cd, textbin_Find("Dialog Message", "BRIEFING"));
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         SetDlgItemTextA(hDlg, 0x3e9, DOC.briefing);
         SendDlgItemMessageA(hDlg, 0x3e9, EM_LIMITTEXT, 0xff, 0);
         return TRUE;
@@ -1610,7 +1610,7 @@ BOOL CALLBACK BriefingDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 /* ------------------------------------------------------------------ */
 /* The rotation of the selected items (dialog GROUPROTATE) */
 
-void med_42d6f0(MedApp *app, int angle, int flag); /* 0x42d6f0: rotate the selection */
+void med_SaveUndoRotate(MedApp *app, int angle, int flag); /* 0x42d6f0: rotate the selection */
 extern unsigned int g_8498300;          /* 0x8498300: the options of the editor */
 
 /* 0x414210 */
@@ -1654,7 +1654,7 @@ BOOL CALLBACK GroupRotateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         case 3:
             g_4bd930 = (unsigned int)GetDlgItemInt(hDlg, 0x3e9, NULL, TRUE) % 360;
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case IDCANCEL:
             EndDialog(hDlg, 1);
@@ -1667,7 +1667,7 @@ BOOL CALLBACK GroupRotateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         case IDOK:
             flag = g_8498300 & 0x800000;
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, 0);
-            med_42d6f0(med_425ae0(), g_4bd930, flag);
+            med_SaveUndoRotate(GetMed(), g_4bd930, flag);
             EndDialog(hDlg, 1);
             if (g_4bd948) {
                 free(g_4bd948);
@@ -1678,38 +1678,38 @@ BOOL CALLBACK GroupRotateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             g_4bd930 = (g_4bd930 - 1) % 360;
             SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case 0x4d3:
             g_4bd930 = (g_4bd930 - 30) % 360;
             SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case 0x407:
             g_4bd930 = (g_4bd930 + 30) % 360;
             SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         case 0x404:
             g_4bd930 = (g_4bd930 + 1) % 360;
             SetDlgItemInt(hDlg, 0x3e9, g_4bd930, TRUE);
             RotateSelection(g_4bd948, g_4bd93c, g_4bd8d0, g_4bd92c, g_4bd930);
-            med_417100(&DOC);
+            DrawMap(&DOC);
             return TRUE;
         }
         break;
     case WM_INITDIALOG:
-        SetWindowTextA(hDlg, med_444c60("Menu Text", "GROUP_ROTATE"));
-        SetDlgItemTextA(hDlg, 0x4d4, med_444c60("Dialog Message", "ROTATION_AMOUNT"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
-        SetDlgItemTextA(hDlg, IDCANCEL, med_444c60("Dialog Message", "CANCEL"));
-        SetDlgItemTextA(hDlg, 3, med_444c60("Dialog Message", "APPLY"));
+        SetWindowTextA(hDlg, textbin_Find("Menu Text", "GROUP_ROTATE"));
+        SetDlgItemTextA(hDlg, 0x4d4, textbin_Find("Dialog Message", "ROTATION_AMOUNT"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
+        SetDlgItemTextA(hDlg, IDCANCEL, textbin_Find("Dialog Message", "CANCEL"));
+        SetDlgItemTextA(hDlg, 3, textbin_Find("Dialog Message", "APPLY"));
         g_4bd93c = &DOC;
         g_4bd948 = malloc(g_4bd93c->numSelected * 12);
         if (!g_4bd948) {
-            MessageBoxA(med_425ae0()->hwndMap, med_444c60("Dialog Message", "NOT_ENOUGH_MEMORY"), NULL, 0);
+            MessageBoxA(GetMed()->hwndMap, textbin_Find("Dialog Message", "NOT_ENOUGH_MEMORY"), NULL, 0);
             return FALSE;
         }
         g_4bd92c = 0;
@@ -1747,13 +1747,13 @@ BOOL CALLBACK SelectBlinkGroupDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case IDOK:
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             group = GetDlgItemInt(hDlg, 0x4df, NULL, FALSE);
             if (group) {
                 for (i = 0; i < g_4bd8d8->numItems; i++) {
-                    if (med_419820(g_4bd8d8, i) &&
+                    if (IsItemVisible(g_4bd8d8, i) &&
                         (g_4bd8d8->items[i].blink[0] == group || g_4bd8d8->items[i].blink[1] == group))
-                        med_43d280(g_4bd8d8, i);
+                        MedSelectItem(g_4bd8d8, i);
                 }
             }
             EndDialog(hDlg, 1);
@@ -1794,8 +1794,8 @@ typedef struct MedTile {
 #define IDC_TILE_LAYER          0x409
 
 void med_4309d0(struct MedBitmap *frame, HDC hdc, int x, int y, int w, int h); /* 0x4309d0 */
-void med_4257a0(HDC hdc, MedTileSet *set, int tile, int x, int y); /* 0x4257a0 */
-MedTile *med_425730(MedTileSet *set, int tile); /* 0x425730 */
+void DrawTileImage(HDC hdc, MedTileSet *set, int tile, int x, int y); /* 0x4257a0 */
+MedTile *GetMapTile(MedTileSet *set, int tile); /* 0x425730 */
 int med_430880(MedApp *app);            /* 0x430880 */
 
 /* 0x414830 */
@@ -1831,14 +1831,14 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         offset = (rcDlg.right - rcList.right - rcDlg.left + rcList.left) / 2;
         MoveWindow(GetDlgItem(hDlg, IDC_TILE_LIST), rcList.left + offset - 3, rcList.top + offset + 35,
                    rcList.right - rcList.left + 4, rcList.bottom - rcList.top + 3, FALSE);
-        for (i = 0; i < med_425ae0()->tileSets[g_849833c]->count; i++)
+        for (i = 0; i < GetMed()->tileSets[g_849833c]->count; i++)
             SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_ADDSTRING, 0, i);
         SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETCURSEL,
                      doc->items[doc->selected[doc->numSelected - 1]].tileIndex, 0);
         if (doc->items[doc->selected[doc->numSelected - 1]].tileIndex > 7) {
             offset = doc->items[doc->selected[doc->numSelected - 1]].tileIndex;
-            if (offset >= med_425ae0()->tileSets[g_849833c]->count - 7)
-                SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, med_425ae0()->tileSets[g_849833c]->count - 7, 0);
+            if (offset >= GetMed()->tileSets[g_849833c]->count - 7)
+                SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, GetMed()->tileSets[g_849833c]->count - 7, 0);
             else
                 SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, offset, 0);
         }
@@ -1848,7 +1848,7 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             if (strlen(doc->layers[i].name))
                 sprintf(line, "%2i - %s", i + 1, doc->layers[i].name);
             else
-                sprintf(line, med_444c60("Dialog Message", "LAYERNAME"), i + 1);
+                sprintf(line, textbin_Find("Dialog Message", "LAYERNAME"), i + 1);
             SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_ADDSTRING, 0, (LPARAM)line);
         }
         SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_SETCURSEL,
@@ -1864,7 +1864,7 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             item = dis->itemData;
             hdc = GetDC(GetDlgItem(hDlg, IDC_TILE_LIST));
             SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETITEMRECT, item, (LPARAM)&rcList);
-            frame = &med_425ae0()->tileFrames[sel];
+            frame = &GetMed()->tileFrames[sel];
             if (frame)
                 med_4309d0(frame, dis->hDC, rcList.left - 2, rcList.top,
                            rcList.right - rcList.left + 2, rcList.bottom - rcList.top);
@@ -1874,8 +1874,8 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             DrawTextA(hdc, text, -1, &rcList, DT_SINGLELINE | DT_NOCLIP);
             rcList.left--;
             rcList.top -= 2;
-            med_4257a0(hdc, med_425ae0()->tileSets[g_849833c], item,
-                       rcList.left + med_425ae0()->tileSize * 27 / 2, rcList.top + 2);
+            DrawTileImage(hdc, GetMed()->tileSets[g_849833c], item,
+                       rcList.left + GetMed()->tileSize * 27 / 2, rcList.top + 2);
             ReleaseDC(GetDlgItem(hDlg, IDC_TILE_LIST), hdc);
         }
         /* fall through */
@@ -1884,11 +1884,11 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         case IDOK:
             sel = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETCURSEL, 0, 0);
             doc = &DOC;
-            med_425ae0()->modified[g_849833c] = 1;
+            GetMed()->modified[g_849833c] = 1;
             if (sel != -1 && sel != doc->items[doc->selected[doc->numSelected - 1]].type - 3) {
                 for (i = 0; i < doc->numSelected; i++) {
                     if (doc->items[doc->selected[i]].kind == 0x65 && doc->items[doc->selected[i]].type >= 3) {
-                        med_425730(med_425ae0()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->index = sel;
+                        GetMapTile(GetMed()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->index = sel;
                         doc->items[doc->selected[i]].tileIndex = (unsigned char)sel;
                         doc->items[doc->selected[i]].type = sel + 3;
                     }
@@ -1897,7 +1897,7 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
             sel = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LAYER), CB_GETCURSEL, 0, 0);
             if (sel != doc->items[doc->selected[doc->numSelected - 1]].fe0) {
                 for (i = 0; i < doc->numSelected; i++) {
-                    med_425730(med_425ae0()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->layer = sel;
+                    GetMapTile(GetMed()->tileSets[g_849833c], doc->items[doc->selected[i]].tile)->layer = sel;
                     doc->items[doc->selected[i]].fe0 = (unsigned short)sel;
                 }
             }
@@ -1910,7 +1910,7 @@ BOOL CALLBACK TerrainTileDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lPar
         break;
     case WM_MOUSEWHEEL:
         i = (short)HIWORD(wParam) / 120;
-        if (i && med_430880(med_425ae0())) {
+        if (i && med_430880(GetMed())) {
             top = SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_GETTOPINDEX, 0, 0);
             SendMessageA(GetDlgItem(hDlg, IDC_TILE_LIST), LB_SETTOPINDEX, top - i, 0);
         }
@@ -1938,7 +1938,7 @@ extern int g_4a7170;                    /* 0x4a7170: the value of the first fiel
 extern int g_4a7174;                    /* 0x4a7174: the second field filter, -1 for none */
 extern int g_4a7178;                    /* 0x4a7178: the value of the second field filter */
 
-int med_43f560(MedDoc *doc, MedItem *item); /* 0x43f560 */
+int ItemIsUsed(MedDoc *doc, MedItem *item); /* 0x43f560 */
 
 static __inline int *ItemField(MedItem *item, int field)
 {
@@ -1993,10 +1993,10 @@ void FillItemList(HWND hDlg)
         }
         mark[0] = 0;
         if (g_4a7164) {
-            if (!med_43f560(&DOC, item))
+            if (!ItemIsUsed(&DOC, item))
                 continue;
             strcpy(mark, "*");
-        } else if (med_43f560(&DOC, item)) {
+        } else if (ItemIsUsed(&DOC, item)) {
             strcpy(mark, "*");
         }
         if (g_4a7168 == 1) {
@@ -2021,7 +2021,7 @@ typedef struct MedFieldName {
 
 extern MedFieldName g_4a7408[];         /* 0x4a7408: the fields of the conditions */
 
-void med_42c120(char *model, HDC hdc, int x, int y); /* 0x42c120: draw the picture of a model */
+void med_LoadButtonImage(char *model, HDC hdc, int x, int y); /* 0x42c120: draw the picture of a model */
 
 #define IDC_FIND_SELECT         0x42e
 #define IDC_FIND_PRINT          0x42f
@@ -2087,18 +2087,18 @@ BOOL CALLBACK FindItemsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
             n = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELCOUNT, 0, 0);
             SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELITEMS, 256, (LPARAM)sel);
             for (i = 0; i < n; i++)
-                med_43d280(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
-            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-            UpdateWindow(med_425ae0()->hwndMap);
+                MedSelectItem(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
+            InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+            UpdateWindow(GetMed()->hwndMap);
             EndDialog(hDlg, 1);
             return TRUE;
         case IDC_FIND_SELECT:
             n = SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELCOUNT, 0, 0);
             SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETSELITEMS, 256, (LPARAM)sel);
             for (i = 0; i < n; i++)
-                med_43d280(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
-            InvalidateRect(med_425ae0()->hwndMap, NULL, FALSE);
-            UpdateWindow(med_425ae0()->hwndMap);
+                MedSelectItem(&DOC, SendMessageA(GetDlgItem(hDlg, IDC_FIND_LIST), LB_GETITEMDATA, sel[i], 0));
+            InvalidateRect(GetMed()->hwndMap, NULL, FALSE);
+            UpdateWindow(GetMed()->hwndMap);
             return TRUE;
         case IDC_FIND_PRINT:
             GetDlgItem(hDlg, IDC_FIND_LIST);
@@ -2187,41 +2187,41 @@ BOOL CALLBACK FindItemsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
         }
         break;
     case WM_INITDIALOG:
-        SetDlgItemTextA(hDlg, 0x4b4, med_444c60("Dialog Message", "TYPE"));
-        SetDlgItemTextA(hDlg, 0xaf0, med_444c60("Dialog Message", "FOLIAGE"));
-        SetDlgItemTextA(hDlg, 0xaf1, med_444c60("Dialog Message", "DECORATIONS"));
-        SetDlgItemTextA(hDlg, 0xaf2, med_444c60("Dialog Message", "PEOPLE"));
-        SetDlgItemTextA(hDlg, 0xaf3, med_444c60("Dialog Message", "BUILDINGS"));
-        SetDlgItemTextA(hDlg, 0xaf4, med_444c60("Dialog Message", "VEHICLES"));
-        SetDlgItemTextA(hDlg, 0xaf5, med_444c60("Dialog Message", "OBJECTS"));
-        SetDlgItemTextA(hDlg, 0xaf6, med_444c60("Dialog Message", "POWERUP"));
-        SetDlgItemTextA(hDlg, 0xaf7, med_444c60("Dialog Message", "MARKERS"));
-        SetDlgItemTextA(hDlg, 0xaf8, med_444c60("Dialog Message", "ALLSSN"));
-        SetDlgItemTextA(hDlg, IDC_FIND_EVENTS, med_444c60("Dialog Message", "HIDE_NOEVENT_SSN"));
-        SetDlgItemTextA(hDlg, IDC_FIND_FIND, med_444c60("Dialog Message", "FIND"));
-        SetDlgItemTextA(hDlg, 0x509, med_444c60("Dialog Message", "CONDITION"));
-        SetDlgItemTextA(hDlg, 0x50c, med_444c60("Dialog Message", "CONDITION"));
-        SetDlgItemTextA(hDlg, 0x50b, med_444c60("Dialog Message", "EQUAL"));
-        SetDlgItemTextA(hDlg, 0x50e, med_444c60("Dialog Message", "EQUAL"));
-        SetWindowTextA(hDlg, med_444c60("Dialog Message", "SELECTSSN"));
-        SetDlgItemTextA(hDlg, IDC_FIND_SELECT, med_444c60("Dialog Message", "SELECT_MARKERS"));
-        SetDlgItemTextA(hDlg, IDC_FIND_PRINT, med_444c60("Dialog Message", "PRINT_LIST"));
-        SetDlgItemTextA(hDlg, IDOK, med_444c60("Dialog Message", "OK"));
+        SetDlgItemTextA(hDlg, 0x4b4, textbin_Find("Dialog Message", "TYPE"));
+        SetDlgItemTextA(hDlg, 0xaf0, textbin_Find("Dialog Message", "FOLIAGE"));
+        SetDlgItemTextA(hDlg, 0xaf1, textbin_Find("Dialog Message", "DECORATIONS"));
+        SetDlgItemTextA(hDlg, 0xaf2, textbin_Find("Dialog Message", "PEOPLE"));
+        SetDlgItemTextA(hDlg, 0xaf3, textbin_Find("Dialog Message", "BUILDINGS"));
+        SetDlgItemTextA(hDlg, 0xaf4, textbin_Find("Dialog Message", "VEHICLES"));
+        SetDlgItemTextA(hDlg, 0xaf5, textbin_Find("Dialog Message", "OBJECTS"));
+        SetDlgItemTextA(hDlg, 0xaf6, textbin_Find("Dialog Message", "POWERUP"));
+        SetDlgItemTextA(hDlg, 0xaf7, textbin_Find("Dialog Message", "MARKERS"));
+        SetDlgItemTextA(hDlg, 0xaf8, textbin_Find("Dialog Message", "ALLSSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_EVENTS, textbin_Find("Dialog Message", "HIDE_NOEVENT_SSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_FIND, textbin_Find("Dialog Message", "FIND"));
+        SetDlgItemTextA(hDlg, 0x509, textbin_Find("Dialog Message", "CONDITION"));
+        SetDlgItemTextA(hDlg, 0x50c, textbin_Find("Dialog Message", "CONDITION"));
+        SetDlgItemTextA(hDlg, 0x50b, textbin_Find("Dialog Message", "EQUAL"));
+        SetDlgItemTextA(hDlg, 0x50e, textbin_Find("Dialog Message", "EQUAL"));
+        SetWindowTextA(hDlg, textbin_Find("Dialog Message", "SELECTSSN"));
+        SetDlgItemTextA(hDlg, IDC_FIND_SELECT, textbin_Find("Dialog Message", "SELECT_MARKERS"));
+        SetDlgItemTextA(hDlg, IDC_FIND_PRINT, textbin_Find("Dialog Message", "PRINT_LIST"));
+        SetDlgItemTextA(hDlg, IDOK, textbin_Find("Dialog Message", "OK"));
         hCombo = GetDlgItem(hDlg, IDC_FIND_COND1);
         SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
         for (i = 0; g_4a7408[i].name; i++) {
-            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", g_4a7408[i].name));
+            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Dialog Message", g_4a7408[i].name));
             SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7408[i].field);
         }
-        med_43eae0(hCombo, g_4a716c);
+        SelectComboData(hCombo, g_4a716c);
         SetDlgItemInt(hDlg, 0x3e8, g_4a7170, TRUE);
         hCombo = GetDlgItem(hDlg, IDC_FIND_COND2);
         SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
         for (i = 0; g_4a7408[i].name; i++) {
-            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", g_4a7408[i].name));
+            n = SendMessageA(hCombo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Dialog Message", g_4a7408[i].name));
             SendMessageA(hCombo, CB_SETITEMDATA, n, g_4a7408[i].field);
         }
-        med_43eae0(hCombo, g_4a7174);
+        SelectComboData(hCombo, g_4a7174);
         SetDlgItemInt(hDlg, 0x3e9, g_4a7178, TRUE);
         switch (g_4a7168) {
         case 1:
@@ -2276,7 +2276,7 @@ BOOL CALLBACK FindItemsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam
             if (i != -1) {
                 strcpy(model, g_8c082c0[DOC.items[i].def].model);
                 if (model[0])
-                    med_42c120(model, hdc, rc.right - 210, rc.top + 10);
+                    med_LoadButtonImage(model, hdc, rc.right - 210, rc.top + 10);
             }
         }
         EndPaint(hDlg, &ps);

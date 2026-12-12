@@ -27,10 +27,10 @@ typedef struct MISBLOCK {
 extern int g_849833c;                                       /* 0x849833c: the index of the current mission */
 extern MISBLOCK g_4e62dc4[];                                /* 0x4e62dc4: the block of the first mission */
 
-/* 0x444be0: sets the default values of the block of the current
- * mission. */
 #define M g_4e62dc4[g_849833c].s
 
+/* 0x444be0: sets the default values of the block of the current
+ * mission. */
 void SetMissionDefaults(void)
 {
     M.a = 0x28;

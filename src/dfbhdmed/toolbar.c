@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include "e05med.h"
 
-#define DOC ((char *)med_425ae0())
+#define DOC ((char *)GetMed())
 
 #define IDD_TOOLBAR     105
 #define IDC_TILELIST    1035
@@ -22,11 +22,11 @@ typedef struct TOOLBAR {
 extern int g_849833c;                   // 0x849833c: the current mission
 extern char g_38a25a0[];                // 0x38a25a0: the missions
 
-void med_425820(HDC hdc, void *tiles, int tile, int x, int y, int w, int h); // 0x425820: draws a tile
-void med_417100(void *mission);         // 0x417100
-void DrawSelection(void);               // 0x41e460 (infownd.c)
+void DrawTileImageEx(HDC hdc, void *tiles, int tile, int x, int y, int w, int h); // 0x425820: draws a tile
+void DrawMap(void *mission);         // 0x417100
+void DrawCurrentSelection(void);               // 0x41e460 (infownd.c)
 void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x41e510 (infownd.c)
-void med_42fbc0(void *doc, int tile);   // 0x42fbc0: selects a tile
+void med_AddTile(void *doc, int tile);   // 0x42fbc0: selects a tile
 
 BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -102,7 +102,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				for (row = 0; n < 65; row++) {
 					SendMessage(GetDlgItem(hDlg, IDC_TILELIST), LB_GETITEMRECT, row, (LPARAM)&rc);
 					for (x = 0; x < 0x108; x += 0x21) {
-						med_425820(hdc, *(void **)(DOC + 0x76cb78 + g_849833c * 4), n - 1,
+						DrawTileImageEx(hdc, *(void **)(DOC + 0x76cb78 + g_849833c * 4), n - 1,
 							rc.left + x + 1, rc.top + 1, 32, 32);
 						sprintf(text, "%d", n++);
 						rc.left += x + 8;
@@ -116,7 +116,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				for (row = 0; row < 8; row++) {
 					SendMessage(GetDlgItem(hDlg, IDC_TILELIST), LB_GETITEMRECT, row, (LPARAM)&rc);
 					for (x = 0, n = row * 8; x < 0x108; x += 0x21, n++)
-						med_425820(hdc, *(void **)(DOC + 0x76cb78 + g_849833c * 4), n,
+						DrawTileImageEx(hdc, *(void **)(DOC + 0x76cb78 + g_849833c * 4), n,
 							rc.left + x, rc.top, 32, 32);
 				}
 			}
@@ -126,8 +126,8 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 	}
 	case WM_PAINT:
 		BeginPaint(hDlg, &ps);
-		med_417100(g_38a25a0 + g_849833c * MISSION_SIZE);
-		DrawSelection();
+		DrawMap(g_38a25a0 + g_849833c * MISSION_SIZE);
+		DrawCurrentSelection();
 		EndPaint(hDlg, &ps);
 		return 0;
 	case WM_ACTIVATE:
@@ -171,7 +171,7 @@ BOOL CALLBACK ToolbarProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 				break;
 			GetCursorPos(&pt);
 			GetWindowRect(GetDlgItem(hDlg, IDC_TILELIST), &rc);
-			med_42fbc0(DOC, sel * 8 + (pt.x - rc.left - 1) / 33);
+			med_AddTile(DOC, sel * 8 + (pt.x - rc.left - 1) / 33);
 			SetFocus(*(HWND *)(DOC + 0x20));
 			return 0;
 		}

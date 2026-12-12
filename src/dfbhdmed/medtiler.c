@@ -24,23 +24,23 @@ typedef struct MedImage {
 } MedImage;
 
 /* the calls of other ranges and of the shared files */
-void med_444f70(char *name, char *ext);                 /* 0x444f70: set the extension */
-void med_41bda0(HWND hwnd);                             /* 0x41bda0 (e02): set up the file dialog */
-int med_41bea0(HWND hwnd, char *path, char *title);     /* 0x41bea0 (e02): the open file dialog */
-void med_4258a0(int tiles, char *name);                 /* 0x4258a0 (e07): load the tiles */
-void med_43d350(MedMap *m, int obj);                    /* 0x43d350: remove an object */
-void *med_48f680(int size);                             /* 0x48f680 (fastmem.c copy) */
-void fmem_SysFree(void *p);                             /* 0x48f6c0 */
-void med_42ab70(void);                                  /* 0x42ab70 */
-int med_42c9d0(MedWnd *w, HINSTANCE inst, HINSTANCE prev,
+void SetExtension(char *name, char *ext);                 /* 0x444f70: set the extension */
+void InitOfn(HWND hwnd);                             /* 0x41bda0 (e02): set up the file dialog */
+int SaveFileDlg(HWND hwnd, char *path, char *title);     /* 0x41bea0 (e02): the open file dialog */
+void SaveTileFile(int tiles, char *name);                 /* 0x4258a0 (e07): load the tiles */
+void MedToggleSelect(MedMap *m, int obj);                    /* 0x43d350: remove an object */
+void *mem_TempAlloc(int size);                             /* 0x48f680 (fastmem.c copy) */
+void mem_TempFree(void *p);                             /* 0x48f6c0 */
+void med_ShowGridSize(void);                                  /* 0x42ab70 */
+int med_Init(MedWnd *w, HINSTANCE inst, HINSTANCE prev,
                LPSTR cmd, int show, char *buf);         /* 0x42c9d0: the start of the editor */
-void med_42d110(MedWnd *w);                             /* 0x42d110: the end of the editor */
+void med_Shutdown(MedWnd *w);                             /* 0x42d110: the end of the editor */
 int file_Exists(char *name);                            /* 0x48fa60 */
 
 extern char g_567f60[];                 /* 0x567f60: the filter of the file dialog */
-extern OPENFILENAMEA g_8c09aa0;         /* 0x8c09aa0 */
-extern char g_8c098a0[256];             /* 0x8c098a0: a path */
-extern char g_8c099a0[];                /* 0x8c099a0: a file title */
+extern OPENFILENAMEA g_Ofn;         /* 0x8c09aa0 */
+extern char g_FileName[256];             /* 0x8c098a0: a path */
+extern char g_FileTitle[];                /* 0x8c099a0: a file title */
 extern HWND g_8bf0520;                  /* 0x8bf0520: the tab control */
 extern unsigned int g_8498300;          /* 0x8498300: the flags of the view */
 extern int g_8498330;                   /* 0x8498330 */
@@ -55,27 +55,27 @@ void med_430700(MedWnd *w)
     int n;
 
     sprintf(g_567f60, "%s%c%s%c%c",
-            med_444c60("File I/O", "TILER_FILTER_DES"), 0,
-            med_444c60("File I/O", "TILER_FILTER_EXT"), 0, 0);
-    med_41bda0(w->hwnd);
-    g_8c09aa0.lpstrFilter = g_567f60;
-    strcpy(g_8c098a0, w->x76cbac[g_849833c]);
-    med_444f70(g_8c098a0, "til");
-    g_8c099a0[0] = 0;
+            textbin_Find("File I/O", "TILER_FILTER_DES"), 0,
+            textbin_Find("File I/O", "TILER_FILTER_EXT"), 0, 0);
+    InitOfn(w->hwnd);
+    g_Ofn.lpstrFilter = g_567f60;
+    strcpy(g_FileName, w->x76cbac[g_849833c]);
+    SetExtension(g_FileName, "til");
+    g_FileTitle[0] = 0;
     while (1) {
-        if (!med_41bea0(w->hwnd, g_8c098a0, g_8c099a0))
+        if (!SaveFileDlg(w->hwnd, g_FileName, g_FileTitle))
             break;
         n = 0;
-        if (!strchr(g_8c099a0, '.'))
+        if (!strchr(g_FileTitle, '.'))
             n = 4;
-        if (strlen(g_8c099a0) + n >= 32) {
+        if (strlen(g_FileTitle) + n >= 32) {
             MessageBoxA(w->hwnd,
-                        med_444c60("Dialog Message", "ERROR_NAMETOOLONG"),
-                        med_444c60("Dialog Message", "ERROR"), 0);
+                        textbin_Find("Dialog Message", "ERROR_NAMETOOLONG"),
+                        textbin_Find("Dialog Message", "ERROR"), 0);
             continue;
         }
-        strcpy(w->x76cbac[g_849833c], g_8c098a0);
-        med_4258a0(w->x76cb78[g_849833c], w->x76cbac[g_849833c]);
+        strcpy(w->x76cbac[g_849833c], g_FileName);
+        SaveTileFile(w->x76cb78[g_849833c], w->x76cbac[g_849833c]);
         break;
     }
 }
@@ -111,7 +111,7 @@ void med_4308b0(MedWnd *w)
                 if (o->kind != 0x65 || o->x0 < 3)
                     continue;
             }
-            med_43d350(m, m->sel[i--]);
+            MedToggleSelect(m, m->sel[i--]);
         }
         return;
     }
@@ -128,7 +128,7 @@ void med_4309d0(MedImage *img, HDC dc, int x, int y, int w, int h)
 
     if (!img->bits)
         return;
-    bmi = (BITMAPINFO *)med_48f680(sizeof(BITMAPINFOHEADER) + 256 * sizeof(RGBQUAD));
+    bmi = (BITMAPINFO *)mem_TempAlloc(sizeof(BITMAPINFOHEADER) + 256 * sizeof(RGBQUAD));
     memset(bmi, 0, sizeof(BITMAPINFOHEADER) + 256 * sizeof(RGBQUAD));
     bmi->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi->bmiHeader.biWidth = img->w;
@@ -143,7 +143,7 @@ void med_4309d0(MedImage *img, HDC dc, int x, int y, int w, int h)
     bmi->bmiHeader.biClrImportant = 0;
     StretchDIBits(dc, x, y, w, h, 0, 0, img->w, img->h, img->bits, bmi,
                   DIB_RGB_COLORS, SRCCOPY);
-    fmem_SysFree(bmi);
+    mem_TempFree(bmi);
 }
 
 void med_430f10(MedWnd *w);
@@ -187,7 +187,7 @@ void med_430a80(MedWnd *w)
         case 4:
             if (v > 0) {
                 g_8498338 = v;
-                med_42ab70();
+                med_ShowGridSize();
             }
             break;
         case 5:
@@ -352,7 +352,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     int ret;
 
     buf[0] = 0;
-    med_42c9d0(&g_8498380, inst, prev, cmd, show, buf);
+    med_Init(&g_8498380, inst, prev, cmd, show, buf);
     buf[0] = 0;
     while (1) {
         if (PeekMessageA(&msg, 0, 0, 0, PM_NOREMOVE)) {
@@ -366,17 +366,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         ret = 1;
     else
         ret = g_8bf09f8 ? 2 : 0;
-    med_42d110(&g_8498380);
+    med_Shutdown(&g_8498380);
     if (ret == 2) {
         Sleep(1000);
         if (file_Exists("df4nl.exe"))
-            _spawnl(_P_NOWAIT, "df4nl.exe", "df4nl.exe", "", "/mission", "__med.bms", 0);
+            _spawnl(_P_NOWAIT, "df4nl.exe", "df4nl.exe", "/d", "/mission", "__med.bms", 0);
         else if (file_Exists("necronl.exe"))
-            _spawnl(_P_NOWAIT, "necronl.exe", "necronl.exe", "", "/mission", "__med.bms", 0);
+            _spawnl(_P_NOWAIT, "necronl.exe", "necronl.exe", "/d", "/mission", "__med.bms", 0);
         else if (file_Exists("df4.exe"))
-            _spawnl(_P_NOWAIT, "df4.exe", "df4.exe", "", "/mission", "__med.bms", 0);
+            _spawnl(_P_NOWAIT, "df4.exe", "df4.exe", "/d", "/mission", "__med.bms", 0);
         else if (file_Exists("necro.exe"))
-            _spawnl(_P_NOWAIT, "necro.exe", "necro.exe", "", "/mission", "__med.bms", 0);
+            _spawnl(_P_NOWAIT, "necro.exe", "necro.exe", "/d", "/mission", "__med.bms", 0);
     }
     return ret;
 }

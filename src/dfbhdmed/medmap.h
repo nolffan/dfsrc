@@ -112,7 +112,7 @@ extern MedMap g_38a25a0[];              /* 0x38a25a0: the maps */
 extern MedWnd g_8498380;                /* 0x8498380: the editor */
 extern MedDef *g_8c082c0;               /* 0x8c082c0: the definitions of the objects */
 
-char *med_444c60(char *section, char *key);     /* 0x444c60 (textbin.c): a text */
-MedWnd *med_425ae0(void);                       /* 0x425ae0 (e07): the editor */
+char *textbin_Find(char *section, char *key);     /* 0x444c60 (textbin.c): a text */
+MedWnd *GetMed(void);                       /* 0x425ae0 (e07): the editor */
 
 #endif

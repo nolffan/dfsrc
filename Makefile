@@ -53,7 +53,7 @@ help:
 	@echo "make progress-update  record the score in progress/ and its README.md"
 	@echo "make progress-ci  the check without the retail game: the build against"
 	@echo "                progress/hashes/ (finds no new matches)"
-	@echo "make link       link our dfbhd.exe (stubs for what is not written)"
+	@echo "make link       link our dfbhd.exe and dfbhdmed.exe (stubs for what is not written)"
 	@echo "make run        run it under Wine on a virtual display (EXE=retail: retail's)"
 	@echo "make modern     the modern build (/D DFSRC_MODERN) and its game directory"
 	@echo "                out/dfbhd-modern/ (./linux-run.sh plays it); also debug,"
@@ -108,9 +108,10 @@ reference: check-tools retail
 # functions.
 # the game as an executable: the objects of dfbhd, stubs for what is not
 # written, import libraries for the third-party DLLs (build/link.sh);
-# output in src/built/Release/dfbhd-link/
+# output in src/built/Release/dfbhd-link/. The mission editor the same
+# way (build/medlink.sh), into src/built/Release/dfbhdmed-link/
 link: game
-	$(DOCKER_RUN) bash build/link.sh
+	$(DOCKER_RUN) bash -c 'bash build/link.sh && bash build/medlink.sh'
 
 # a variant and its game directory out/dfbhd-<variant>/ (build/variant.sh):
 # modern (/D DFSRC_MODERN), debug, modern-debug; game-dir: the release build

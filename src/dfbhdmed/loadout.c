@@ -17,8 +17,8 @@ typedef struct TOKENS {
 typedef int (*PARSEFN)(TOKENS *tokens, int line);
 
 int ParseFile(char *file, PARSEFN fn, int magic);            /* 0x444ff0 */
-char *med_444c60(char *label, char *name);                   /* 0x444c60: a text of the text resource */
-char *med_425ae0(void);                                      /* 0x425ae0: the state of the editor */
+char *textbin_Find(char *label, char *name);                   /* 0x444c60: a text of the text resource */
+char *GetMed(void);                                      /* 0x425ae0: the state of the editor */
 extern char g_4bd950[];                                      /* 0x4bd950: an empty string */
 
 /* The text resource in the state of the editor. */
@@ -96,11 +96,11 @@ int ParseLoadout(TOKENS *t, int line)
                 else if (!_stricmp(t->token[1], "gunner"))
                     g_Loadouts[g_NumLoadouts].classes |= 0x100;
             } else if (!_stricmp(key, "loadout_menu_textid")) {
-                e = text_Find(MED_TEXTS(med_425ae0()), "WepDes", t->token[1]);
+                e = text_Find(MED_TEXTS(GetMed()), "WepDes", t->token[1]);
                 if (e && e->text)
                     g_Loadouts[g_NumLoadouts].text = e->text;
                 else
-                    g_Loadouts[g_NumLoadouts].text = med_444c60("Weapons", t->token[1]);
+                    g_Loadouts[g_NumLoadouts].text = textbin_Find("Weapons", t->token[1]);
             } else if (!_stricmp(key, "loadout_selectable")) {
                 g_Loadouts[g_NumLoadouts].selectable = 1;
                 g_NumSelectable++;
@@ -282,11 +282,11 @@ void ShowSelectable(int sel, int state, HWND text, HWND combo)
         SendMessageA(text, WM_SETTEXT, 0, (LPARAM)g_Loadouts[i].text);
         EnableWindow(combo, 1);
         SendMessageA(combo, CB_RESETCONTENT, 0, 0);
-        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", "ALWAYS_OFF"));
+        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Dialog Message", "ALWAYS_OFF"));
         SendMessageA(combo, CB_SETITEMDATA, n, 0);
-        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", "ALWAYS_ON"));
+        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Dialog Message", "ALWAYS_ON"));
         SendMessageA(combo, CB_SETITEMDATA, n, 1);
-        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)med_444c60("Dialog Message", "ARMORY_ONLY"));
+        n = SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)textbin_Find("Dialog Message", "ARMORY_ONLY"));
         SendMessageA(combo, CB_SETITEMDATA, n, 2);
         count = SendMessageA(combo, CB_GETCOUNT, 0, 0);
         for (i = 0; i < count; i++) {

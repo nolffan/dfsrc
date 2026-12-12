@@ -143,17 +143,23 @@ TARGETS = [
          third_party=["d3dx8.lib"]),
     dict(label="dfbhdmed.exe", what="the mission editor", kind="image",
          shipped=REFERENCE + "/dfbhdmed.exe", stem="dfbhdmed",
-         built="src/built/Release/dfbhdmed/dfbhdmed.exe", optional=True,
-         # Until the editor links, it is scored from the objects of its
-         # project (src/dfbhdmed/dfbhdmed.dsp): the files that it shares
-         # with the game (GLib2, the C library, the fixed-point math) and
-         # its own files. The unplaced count is then also the functions of
-         # the shared files that the editor does not link.
+         built="src/built/Release/dfbhdmed-link/dfbhdmed.exe", optional=True,
+         # build/medlink.sh links the editor from the objects of its
+         # project (src/dfbhdmed/dfbhdmed.dsp), /OPT:REF as retail, with
+         # stubs for the globals that no file defines yet. Without that
+         # link, it is scored from the objects.
          partial_objs=["src/built/Release/dfbhdmed/*.obj"],
-         # provisional: libcmt.lib from ftol.obj (0x490a30)
-         app=[(0x00401000, 0x00490a30)],
-         middleware=[(0x004523dc, 0x00481ce3 + D3DX_SIZE_INFLATE_FAST)],
-         third_party=["d3dx8.lib"]),
+         # provisional: libcmt.lib from ftol.obj (0x490a30). The two import
+         # thunks of comdlg32.lib (0x4523d0, 0x4523d6: fileio.c calls
+         # GetOpenFileNameA and GetSaveFileNameA without __declspec(dllimport))
+         # are not the editor's code.
+         app=[(0x00401000, 0x004523d0), (0x004523dc, 0x00490a30)],
+         # D3DX: from 0x4523dc to the end of inflate_fast (0x481a2e, 693
+         # bytes, `ret` at 0x481ce2); GLib2 follows at 0x481cf0 (the
+         # bodies `ret` that its link folded, then the guards of its
+         # globals and Ghw_Init)
+         middleware=[(0x004523dc, 0x00481ce3)],
+         third_party=["d3dx8.lib", "stubs.obj", "aliases.obj"]),
     # ---- the game's DLLs -----------------------------------------------
     dict(label="IBrowse.dll", what="the in-game web browser", kind="image",
          shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",

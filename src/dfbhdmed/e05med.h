@@ -5,8 +5,8 @@
 #ifndef E05MED_H
 #define E05MED_H
 
-void *med_425ae0(void);                         // 0x425ae0: the address of the editor state (0x8498380)
-char *med_444c60(const char *section, const char *key); // 0x444c60 (textbin.c): the text of a key
-void med_444f70(char *path, const char *ext);   // 0x444f70: SetExtension
+void *GetMed(void);                         // 0x425ae0: the address of the editor state (0x8498380)
+char *textbin_Find(const char *section, const char *key); // 0x444c60 (textbin.c): the text of a key
+void SetExtension(char *path, const char *ext);   // 0x444f70: SetExtension
 
 #endif
