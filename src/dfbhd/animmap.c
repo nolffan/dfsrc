@@ -1249,9 +1249,43 @@ typedef struct ANIMSOLDIER {
     int anim;                                   /* +0x164, the animation */
 } ANIMSOLDIER;
 
-/* near: retail inlines AnimMotion for the first channel (both branches)
- * and calls it for the blended channel; our compiler calls it in the
- * three places (the inline budget: a smaller AnimMotion is inlined). */
+/* The motion of the channel c at its time: the body of AnimMotion, written
+ * in place. AnimStep uses it for its first channel: retail has the code of
+ * AnimMotion there, but a call of AnimMotion for the blended channel. An
+ * __inline AnimMotion does not give this: the inline budget of AnimStep then
+ * refuses one StepChannel (in the inlined StepAnim) or the wrong call of
+ * AnimMotion. The pointers c_ and o_ give retail's order of the products. */
+#define ANIMMOTION(c, out) { \
+    ANIMCHAN *c_ = (c); \
+    ANIMMOVE *o_ = (out); \
+    ANIMDEF *anim_ = c_->anim; \
+    float t_ = anim_->frames * c_->time / anim_->nummoves; \
+    unsigned int i_ = (unsigned int)t_; \
+    ANIMMOVE *k_; \
+    float s_; \
+ \
+    t_ -= i_; \
+    k_ = &anim_->moves[i_]; \
+    s_ = 1.0f - t_; \
+    if (c_->flags & 0x10000) { \
+        o_->x = 0; \
+        o_->y = 0; \
+        o_->z = 0; \
+        o_->unknown10 = s_ * k_[0].unknown10 + t_ * k_[1].unknown10; \
+        o_->unknown0c = s_ * k_[0].unknown0c + t_ * k_[1].unknown0c; \
+        o_->unknown14 = 0; \
+    } else { \
+        o_->x = s_ * k_[0].x + t_ * k_[1].x; \
+        o_->y = s_ * k_[0].y + t_ * k_[1].y; \
+        o_->z = s_ * k_[0].z + t_ * k_[1].z; \
+        o_->unknown10 = s_ * k_[0].unknown10 + t_ * k_[1].unknown10; \
+        o_->unknown0c = s_ * k_[0].unknown0c + t_ * k_[1].unknown0c; \
+        o_->unknown14 = k_[0].unknown14; \
+    } \
+}
+
+/* The second read of obj->anim into anim (after the store to +0x4c) and
+ * the terms of m.z in this order give retail's registers and products. */
 /* 0x413f30: one frame of the animation of the soldier obj and its anim
  * object ao: a new animation is blended in (over 13 steps for the walks
  * and idles, else 9); then the motion of the frame in out (the position
@@ -1274,7 +1308,8 @@ void AnimStep(int *out, ANIMOBJ *ao, ANIMSOLDIER *obj)
     if (anim == 0x1f || anim == 0x20 || anim == 0x21 || anim == 0x1e || anim == 0xf1
         || anim == 0xef || anim == 0xee || anim == 0xf0)
         ANIMOBJ_4C(ao) = 0;
-    if (obj->anim != ao->cur) {
+    anim = obj->anim;
+    if (anim != ao->cur) {
         steps = 9;
         if (!(obj->flags & 1)) {
             if (anim == 1 || anim == 0xf || anim == 0x10 || anim == 2 || anim == 3
@@ -1313,16 +1348,16 @@ void AnimStep(int *out, ANIMOBJ *ao, ANIMSOLDIER *obj)
     if (s->b.anim) {
         w = s->blend;
         iw = 1.0f - w;
-        AnimMotion(&s->a, &ma);
+        ANIMMOTION(&s->a, &ma);
         AnimMotion(&s->b, &mb);
         m.x = ma.x * iw + mb.x * w;
         m.y = ma.y * iw + mb.y * w;
-        m.z = ma.z * iw + mb.z * w;
+        m.z = mb.z * w + ma.z * iw;
         m.unknown10 = ma.unknown10 * iw + mb.unknown10 * w;
         m.unknown0c = ma.unknown0c * iw + mb.unknown0c * w;
         m.unknown14 = mb.unknown14;
     } else
-        AnimMotion(&s->a, &m);
+        ANIMMOTION(&s->a, &m);
     turn = (int)(m.unknown0c * 65536.0f);
     out[3] = turn;
     out[4] = 0x2000 - (int)(m.unknown10 * -65536.0f);
