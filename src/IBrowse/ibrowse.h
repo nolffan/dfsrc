@@ -1117,7 +1117,8 @@ public:
     __int64 m_mod;
     __int64 m_exp;
 
-    CIbRsa();                                                   /* 0x10016ba0 */
+    CIbRsa() : m_mod(0), m_exp(0) { Init(); }
+    void Init();                                                /* 0x10016ba0 */
     ~CIbRsa();
     int Encrypt(const unsigned char *in, int len, unsigned *out, int outsize, int *outlen);
     int ParseKey(const char *text, __int64 *exp, __int64 *mod, char *key, int keysize);

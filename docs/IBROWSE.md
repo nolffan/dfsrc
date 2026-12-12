@@ -205,12 +205,17 @@ These functions are written but they are not byte-identical:
 
 * `CHtmlView::OnMouse` (0x10006940): the compiler of this build makes a
   copy of the `return 1` exit for each path. The retail code has one
-  exit. Thus its catch block (6 bytes) is not placed.
+  exit. A catch block of a function that is not identical has no place
+  in the retail image, thus the source has no `try` block until the
+  function agrees (retail: `try { } catch (...) { return 0; }`).
 * `CHtmlView::Command` (0x10006f90): the registers and the stack slots
   are different.
 * `CHtmlView::OnKey`, `Reset`, `GetMetaValue`, `OnLoad`, `Open`, `Post`:
   small differences of the registers or of the order of the instructions.
-* `CIbLayout::WrapText`: its catch block (11 bytes) uses a different
-  stack slot for the temporary text, thus it is not placed.
+* `CIbLayout::WrapText` (0x1000a350): the stack slots are different. The
+  unwind block of `new CIbText` is at -0x30(%ebp) in retail and at -0x40
+  in our build, thus it has no place in the retail image. Until the
+  slots agree, the source calls `operator new` and the constructor
+  separately (no unwind block).
 
 The retail bugs are in docs/RETAIL_BUGS.md.

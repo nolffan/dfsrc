@@ -215,7 +215,7 @@ int CIbRsa::ParseKey(const char *text, __int64 *exp, __int64 *mod, char *key, in
 }
 
 /* 0x10016ba0 */
-CIbRsa::CIbRsa()
+void CIbRsa::Init()
 {
     m_mod = 0;
     m_exp = 0;

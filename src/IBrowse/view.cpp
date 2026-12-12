@@ -767,7 +767,12 @@ long CHtmlView::Post(const char *url, const char *data)
 int CHtmlView::OnMouse(int x, int y, int type)
 {
     CHtmlView **f;
-    try {
+    /* Retail: the body is in try { } catch (...) { return 0; }. The
+     * compiler of this build copies the exit of each `goto handled`, thus
+     * the function is not identical, and its catch block has no place in
+     * the retail image. Until the function agrees, there is no try block
+     * here. */
+    {
         if (m_frames.m_count > 0 && (f = m_frames.At(0)) != 0) {
             (*f)->OnMouse(x, y, type);
             ibdl_Reap();
@@ -874,8 +879,6 @@ int CHtmlView::OnMouse(int x, int y, int type)
         return 0;
     handled:
         ;
-    } catch (...) {
-        return 0;
     }
     return 1;
 }

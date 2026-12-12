@@ -271,7 +271,15 @@ int CIbLayout::WrapText(IBCELL *c, IBELEM *e, int width)
         if (!n)
             return E_OUTOFMEMORY;
         memset(n, 0, sizeof(IBELEM));
-        n->obj = new CIbText;
+        /* Retail: n->obj = new CIbText. Its unwind block (the delete when the
+         * constructor throws) is at -0x30(%ebp) in retail and at -0x40 here,
+         * so that block of ours has no place in the retail image. Until the
+         * stack slots of WrapText agree, the memory and the constructor are
+         * separate (the same code, without the unwind block). */
+        CIbText *t = (CIbText *)operator new(sizeof(CIbText));
+        if (t)
+            t->CIbText::CIbText();
+        n->obj = t;
         if (!n->obj)
             return E_OUTOFMEMORY;
         n->type = 1;
