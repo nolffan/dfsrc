@@ -69,7 +69,8 @@ WORKSPACES := \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
     src/dfbhdlc/dfbhdlc.dsw:dfbhdlc \
-    src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
+    src/dfbhdmed/dfbhdmed.dsw:dfbhdmed \
+    src/df4oed/df4oed.dsw:df4oed
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains
@@ -154,6 +155,8 @@ ENV_UPDATE__novaftp := $(call ENV_VC6,$(VC50))
 # 6.00.8447 (VC6 SP3)
 $(eval $(call toolchain,nlascexp,8168))
 LINK_nlascexp := $(TC)/msvc-6.00-8447/BIN/link.exe
+# df4oed.exe, the object editor: Visual C++ .NET 2002 too
+$(eval $(call toolchain,df4oed,7.00))
 # IBGL.dll: Visual C++ .NET 2003; its xn library (src/IBGL/xn/xn.dsp) is
 # the Rich header's 13 C objects of cl 12.00.8799 (VC6 SP4)
 $(eval $(call toolchain,IBGL,7.10))
