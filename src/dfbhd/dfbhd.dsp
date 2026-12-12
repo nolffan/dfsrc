@@ -889,6 +889,10 @@ InputName=mixer
 
 # End Custom Build
 # End Source File
+# Begin Source File
+
+SOURCE=.\dfbhd.rc
+# End Source File
 # End Group
 # End Target
 # End Project
