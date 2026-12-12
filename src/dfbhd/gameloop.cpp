@@ -718,6 +718,8 @@ void Unknown4b4960(void)
 }
 
 #ifdef DFSRC_MODERN
+extern int g_MouseSpeed;                                     // 0x9f20e4 (links.cpp; not defined yet)
+
 // The modern build: DFSRC_STATE_LOG=<file> (environment) writes the state
 // of the world at each 625th frame of the game (10 s of the simulation):
 // the objects alive and dead of each side, a sum of the places of the
@@ -761,6 +763,7 @@ static void StateProbe(void)
         fprintf(f, " player %d %d %d yaw %d hp %d", g_PlayerState.player->pos.x,
                 g_PlayerState.player->pos.y, g_PlayerState.player->pos.z,
                 g_PlayerState.player->yaw, g_PlayerState.player->health);
+    fprintf(f, " mousespeed %d padlook %d", g_MouseSpeed, g_PadLookTicks);
     fprintf(f, "\n");
     fflush(f);
 }
@@ -786,7 +789,7 @@ int GameLoop(void)
 #ifdef DFSRC_MODERN
             // the right stick of the controller (xinput.c), for the n
             // frames of 16 ms of this draw
-            pad_Look(&g_Mouse.dx, &g_Mouse.dy, g_Unknowna02248);
+            pad_Look(&g_Mouse.dx, &g_Mouse.dy, g_Unknowna02248, g_MouseSpeed);
 #endif
             x = g_Mouse.dx * 4;
             y = g_Mouse.dy * 4;

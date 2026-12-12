@@ -42,7 +42,8 @@ extern int g_MouseSum[4];               /* the sums of the cursor dx, dy and of 
 /* xinput.c */
 void pad_Init(void);
 void pad_Poll(int ingame, int steps);   /* once per frame, before the commands */
-void pad_Look(int *dx, int *dy, int ticks); /* the right stick as mouse movement */
+void pad_Look(int *dx, int *dy, int ticks, int speed); /* the right stick as mouse movement */
+extern int g_PadLookTicks;              /* frames of the game with the right stick pushed */
 
 #ifdef __cplusplus
 }

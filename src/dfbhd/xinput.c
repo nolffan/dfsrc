@@ -401,33 +401,37 @@ void pad_Poll(int ingame, int steps)
     if (!ingame) {
         POINT c;
         RECT r;
+        int mx = g_Mouse.x, my = g_Mouse.y;
 
+        /* the cursor of the game is g_Mouse.x, y (the client area): a
+         * WM_MOUSEMOVE gives it the new place (Wine does not send one for
+         * SetCursorPos), and the cursor of Windows follows */
         Stick(p.sThumbLX, p.sThumbLY, s_MoveDead, &x, &y);
         if (x != 0.0f || y != 0.0f) {
             s_CurX += x * s_CursorSpeed * dt;
             s_CurY -= y * s_CursorSpeed * dt;
             if ((int)s_CurX || (int)s_CurY) {
-                GetCursorPos(&c);
-                c.x += (int)s_CurX;
-                c.y += (int)s_CurY;
+                GetClientRect(g_Sys.hWnd, &r);
+                mx += (int)s_CurX;
+                my += (int)s_CurY;
                 s_CurX -= (int)s_CurX;
                 s_CurY -= (int)s_CurY;
-                GetWindowRect(g_Sys.hWnd, &r);
-                if (c.x < r.left) c.x = r.left;
-                if (c.x >= r.right) c.x = r.right - 1;
-                if (c.y < r.top) c.y = r.top;
-                if (c.y >= r.bottom) c.y = r.bottom - 1;
+                if (mx < 0) mx = 0;
+                if (mx >= r.right) mx = r.right - 1;
+                if (my < 0) my = 0;
+                if (my >= r.bottom) my = r.bottom - 1;
+                c.x = mx;
+                c.y = my;
+                ClientToScreen(g_Sys.hWnd, &c);
                 SetCursorPos(c.x, c.y);
+                PostMessage(g_Sys.hWnd, WM_MOUSEMOVE, s_MenuDown[0] ? MK_LBUTTON : 0,
+                            MAKELPARAM(mx, my));
             }
         }
         i = (p.wButtons & PAD_A) != 0;
         if (i != s_MenuDown[0]) {
-            POINT q;
-
-            GetCursorPos(&q);
-            ScreenToClient(g_Sys.hWnd, &q);
             PostMessage(g_Sys.hWnd, i ? WM_LBUTTONDOWN : WM_LBUTTONUP, i ? MK_LBUTTON : 0,
-                        MAKELPARAM(q.x, q.y));
+                        MAKELPARAM(mx, my));
             s_MenuDown[0] = i;
         }
         MenuKey(&s_MenuDown[1], (p.wButtons & PAD_B) != 0, VK_ESCAPE);
@@ -455,11 +459,19 @@ void pad_Poll(int ingame, int steps)
     }
 }
 
+int g_PadLookTicks;
+
 /* The right stick as a movement of the mouse, for ticks frames of 16 ms
- * of the simulation. A full push is 1200 counts each second at
- * LookSpeed 100 (the response is the square of the push past the dead
- * zone, for small aims). */
-void pad_Look(int *dx, int *dy, int ticks)
+ * of the simulation. A full push turns 180 degrees each second across and
+ * 120 up and down at LookSpeed 100 (the response is the square of the
+ * push past the dead zone, for small aims). speed is the speed of the
+ * mouse of the pilot (g_MouseSpeed): the game turns speed * 16384 units
+ * (of 2^32 for a turn) for each count of the mouse (GameLoop multiplies
+ * the movement by 4 and gives each part to two frames of the game,
+ * MouseCommands multiplies by speed / 32, the command 166 by 0x10000;
+ * measured: 300 counts at speed 128 turn 52.7 degrees). Thus the speed of
+ * the pad does not change with the speed of the mouse. */
+void pad_Look(int *dx, int *dy, int ticks, int speed)
 {
     float x, y, r, len, rate;
 
@@ -469,10 +481,14 @@ void pad_Look(int *dx, int *dy, int ticks)
     len = (float)sqrt(x * x + y * y);
     if (len == 0.0f)
         return;
+    g_PadLookTicks += ticks;
+    if (speed < 1)
+        speed = 1;
     r = len;                            /* the square of the length */
-    rate = 1200.0f * s_LookSpeed / 100.0f * ticks * 0.016f;
-    s_LookX += x * r * rate;
-    s_LookY += (s_Invert ? y : -y) * r * rate;
+    /* counts for one degree, times the time */
+    rate = 11930464.7f / (speed * 16384.0f) * s_LookSpeed / 100.0f * ticks * 0.016f;
+    s_LookX += x * r * 180.0f * rate;
+    s_LookY += (s_Invert ? y : -y) * r * 120.0f * rate;
     *dx += (int)s_LookX;
     *dy += (int)s_LookY;
     s_LookX -= (int)s_LookX;

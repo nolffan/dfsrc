@@ -502,3 +502,95 @@ The default layout:
 | D-pad left, right | `LeanRoll_left`, `LeanRoll_right` | lean |
 | Left stick | `move_forward`, `move_back`, `strafe_left`, `strafe_right` | move |
 | Right stick | (the mouse) | look |
+
+### The settings (modern.ini)
+
+The modern build keeps its settings in `modern.ini`, in the directory of
+`dfbhd.exe` (`modcfg.c`, `GetPrivateProfileString` with the full path).
+It does not use the registry or APPDATA. When a key is not in the file,
+the game uses the default and writes the key with the default into the
+file. Thus the file shows all the settings after the first run. Each
+area has its section; other modern work can add sections.
+
+| Section | Key | Default | Values |
+|---|---|---|---|
+| `[Timing]` | `FrameLimit` | 0 | the frames each second: 60, 120, 144, 240, or 0 (no limit). Other values from 20 are accepted |
+| `[Timing]` | `VSync` | 0 | 1: the present waits for the vertical blank |
+| `[Timing]` | `MenuLimit` | 240 | the limit in the menus is the lower of `FrameLimit` and `MenuLimit` (0: no limit) |
+| `[Mouse]` | `RawInput` | 1 | 1: raw input (no acceleration); 0: the cursor, as retail |
+| `[Controller]` | `Enabled` | 1 | 0: the XInput pad is not read |
+| `[Controller]` | `LookSpeed` | 100 | percent: 100 is 180 degrees each second across, 120 up and down, at a full push |
+| `[Controller]` | `InvertLook` | 0 | 1: the right stick up looks down (the inversion of the mouse of Options also applies) |
+| `[Controller]` | `LookDeadZone` | 20 | percent of the travel of the right stick |
+| `[Controller]` | `MoveDeadZone` | 25 | percent of the travel of the left stick |
+| `[Controller]` | `MenuCursorSpeed` | 800 | pixels each second of the cursor in the menus at a full push |
+| `[Controller]` | `A`, `B`, `X`, `Y`, `LeftBumper`, `RightBumper`, `Back`, `Start`, `LeftStickClick`, `RightStickClick`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `LeftTrigger`, `RightTrigger`, `MoveForward`, `MoveBack`, `MoveLeft`, `MoveRight` | the layout above | the name of a command of the game (`g_KeyCmdDefs`), or empty for nothing |
+
+The game has no menu item for these settings yet (an open item). Its
+options menus come from the data of the game; a new item needs a change
+of the data and of the code of the menus.
+
+The environment variables for the tests: `DFSRC_TIMING_LOG`,
+`DFSRC_STATE_LOG`, `DFSRC_TEST_DRAWS` and `DFSRC_PADTEST` (above).
+`build/run.sh` sets the first two (`timing.log` and `state.log` in the
+run directory).
+
+### The tests
+
+All tests ran under Wine on Xvfb in the build container (software
+rendering, on a machine with other work: 8 to 40 frames each second in
+a mission, approximately 180 in the menus). `timing.log` gives each
+second the drawn frames, the steps of 4 ms and the frames of the game.
+`state.log` gives the state of the world at each 625th frame of the
+game (10 s of the game). The mission is Bandit's Crossing from the list
+INSTANT ACTION (the pilot of `build/cmp/unlock.py`); the player rides the
+boat and does not move. The AI fights on its own.
+
+* **The speed of the game.** In each run the frames of the game are
+  62.5 each second of the counter, at each frame rate (for example
+  `total` at the end of a run: 15793 frames of the game in 252.7 s of
+  the mission). The menus run the steps at the same rate.
+* **The same game at each frame rate.** The lines of `state.log` (the
+  count of soldiers alive and dead of each side, a sum of the places of
+  all objects, the place and the direction of the player) are identical,
+  frame for frame, in these runs:
+
+  | Run | Setting | Frames each second in the mission | Lines identical to run c |
+  |---|---|--:|---|
+  | a | `FrameLimit=0` | 8 to 41 | frames 625 to 12500 (200 s) |
+  | b | `FrameLimit=0` | 11 to 42 | frames 625 to 13750 (220 s, all) |
+  | c | `FrameLimit=10` | 10 | (the reference) |
+  | d | `FrameLimit=0`, `DFSRC_TEST_DRAWS=6` | 12 draws, 5 of 6 with no frame of the game between them | frames 625 to 10000 (all) |
+  | e | `FrameLimit=30` | 11 | frames 625 to 13125 (all) |
+
+  At frame 12500 (200 s) each run has 25, 12 and 61 soldiers alive and
+  5, 0 and 6 dead on the three sides, and the same sum of the places.
+  After 200 s, run a is different from b and c (the sum of the places
+  only). b and c have different frame rates and are identical: thus the
+  cause is not the frame rate. The game reads the real time in some
+  places (`GetTickCount` in `grm.cpp` for a face of a soldier, the
+  sounds that end in the audio thread); a slow machine can change these.
+  Run d makes draws between the frames of the game, as at a frame rate
+  above 62.5: they do not change the game.
+* **Multiplayer.** A modern host with `FrameLimit=0` (retail: 62.5 at
+  most on a host) and a modern client with `FrameLimit=30`, Crude City
+  Conflict, Deathmatch (`build/run-mp.sh`, `mp-face-host.txt`,
+  `mp-face-join.txt`): the client finds and joins the game, the two
+  players see each other, the shots of the client kill the host
+  ("Mongoose killed Vendela with a shot to the head."), and the scores
+  agree (1 and 0). Each side runs 62.5 frames of the game each second.
+* **The frame limit.** In the main menu (approximately 180 frames each
+  second without a limit) `FrameLimit=60` (with `VSync=1`) gives 60 or
+  61 drawn frames each second, and `FrameLimit=120` gives 119 to 121.
+  VSync has no effect on Xvfb (no vertical blank); it was not tested on
+  a display.
+* **The raw mouse.** `xdotool mousemove_relative` of 200, then -150 (and
+  100 down) gives raw counts of 50 and 100: the counts of the move, one
+  count for one pixel. A move of 300 counts at the default speed of the
+  mouse (128) turns the player 52.7 degrees (629145600 units of 2^32),
+  as the cursor of retail does with a move of 300 pixels.
+* **The controller** (the test pad, `DFSRC_PADTEST`): the right stick
+  turns the view (54 frames of the game at a full push turn 155.4
+  degrees; 180 degrees each second gives 155.5); the right trigger fires
+  (30 rounds to 27, a burst); X reloads; Start opens "End Mission?
+  (Y/N/R)", as Escape does; the left stick moves the player.
