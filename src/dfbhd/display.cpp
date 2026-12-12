@@ -290,8 +290,27 @@ void display_PlaceWindow(void *hwnd, int w, int h, int windowed)
     // its top left corner)
     SetRect(&r, 0, 0, w, h);
     AdjustWindowRect(&r, GetWindowLong(wnd, GWL_STYLE), FALSE);
-    w = r.right - r.left;
-    h = r.bottom - r.top;
+    {
+        // a client that does not fit in the work area becomes smaller, with
+        // the same aspect (Present scales the back buffer to it, and
+        // display_MapMouse scales the mouse)
+        int fw = (r.right - r.left) - w;
+        int fh = (r.bottom - r.top) - h;
+        int aw = (work.right - work.left) - fw;
+        int ah = (work.bottom - work.top) - fh;
+
+        if (aw > 0 && ah > 0 && (w > aw || h > ah)) {
+            if (w * ah > h * aw) {
+                h = h * aw / w;
+                w = aw;
+            } else {
+                w = w * ah / h;
+                h = ah;
+            }
+        }
+        w += fw;
+        h += fh;
+    }
     r.left = work.left + ((work.right - work.left) - w) / 2;
     r.top = work.top + ((work.bottom - work.top) - h) / 2;
     if (r.left < work.left)

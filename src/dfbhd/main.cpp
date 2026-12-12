@@ -1673,6 +1673,8 @@ int SetVideoMode(int mode)
                      g_Options.antialias_mode);
     if (r)
         return 0;
+    if (windowed)       /* again: Ghw_Init sizes the window to the back buffer */
+        display_PlaceWindow(g_hWnd, w, h, windowed);
     Ghw_SetClearZ(0.99997f);
     Ghw_SetAlphaRef(0x80);
     sys_SetWndHook(Nop44dbe0);

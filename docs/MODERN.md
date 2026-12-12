@@ -381,8 +381,12 @@ makes the device:
 
 * Full screen: a window without a frame and an exclusive Direct3D device.
 * A window: a frame and a title, and a client area of the size of the
-  mode, in the centre of the work area. (Retail kept a client area of
+  mode, in the centre of the work area. If the window is larger than
+  the work area, the client area becomes smaller, with the same aspect:
+  Present scales the back buffer to it. (Retail kept a client area of
   640 x 480, and its clamp of the place was wrong: docs/RETAIL_BUGS.md.)
+  `Ghw_Init` sets the size of the window to the back buffer, thus
+  `SetVideoMode` places the window again after `Ghw_Init`.
 * A borderless window: a window without a frame on all of the primary
   screen, and a Direct3D device in a window. Present scales the back
   buffer to the window. Thus a mode that is smaller than the desktop is
