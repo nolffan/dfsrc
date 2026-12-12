@@ -111,7 +111,7 @@ class File:
 
 class List:
     def __init__(self, path=LIST):
-        self.discs, self.files = {}, []
+        self.discs, self.files, self.sources = {}, [], []
         for line in open(path, encoding="utf-8"):
             line = line.rstrip("\n")
             if not line or line.startswith("#"):
@@ -121,6 +121,8 @@ class List:
                 self.discs[f[1]] = Disc(f[1], f[2], int(f[3]), int(f[4]), f[5], f[6])
             elif f[0] == "F":
                 self.files.append(File(f[1], int(f[2]), f[3]))
+            elif f[0] == "S":
+                self.sources.append((f[1], f[2], int(f[3]), int(f[4])))
             elif f[0] == "W":
                 self.files[-1].kind = f[1]
                 for r in f[2].split():
@@ -647,6 +649,11 @@ HEAD = """\
 ##   disc image's 2048-byte-sector form), joined, are the file (copy), or
 ##   the InstallShield cabinet data that it is stored as (is: a run of
 ##   chunks, each a 16-bit length and a raw deflate stream).
+## S <id> <path on the disc> <offset> <size>
+##   One file of a disc's file system that holds the bytes of the "W"
+##   ranges: where it starts in the disc image, and the size the disc's
+##   directory gives it (the movies' are false). The install scripts of a
+##   public archive (build/mkinstall.py) read a mounted disc with them.
 ## The fields are separated by one TAB.
 """
 
@@ -681,6 +688,11 @@ def scan(args):
             size += len(b)
         lines.append(f"D\t{i}\t{label}\t{blocks}\t{size}\t{h.hexdigest()}\t{name}\n")
     files = {}                              # lower-case path -> (path, kind, ranges)
+    sources = {}                            # (id, lower-case path) -> S line
+
+    def source(i, real, ext, size):
+        sources[(i, real.lower())] = f"S\t{i}\t{real}\t{ext * SECTOR}\t{size}\n"
+
     for i, _name, folder, stype in SETUPS:
         img = found[i][0]
         iso = Iso(img)
@@ -693,20 +705,23 @@ def scan(args):
             path = "game/" + name.replace("\\", "/")
             if flags & 4:                   # compressed, in data<vol>.cab
                 if vol not in cabs:
-                    cabs[vol] = iso.find(f"{folder}/data{vol}.cab")[1]
+                    real, cabs[vol] = iso.find(f"{folder}/data{vol}.cab")
+                    source(i, real, *cabs[vol])
                 cext, clen = cabs[vol]
                 if off + csize > clen:
                     raise ValueError(f"{name}: beyond the end of data{vol}.cab")
                 files[path.lower()] = (path, "is", [(i, cext * SECTOR + off, csize)])
             else:                           # on the disc, beside setup
-                _, (ext, sz) = iso.find(f"{folder}/{name}")
+                real, (ext, sz) = iso.find(f"{folder}/{name}")
+                source(i, real, ext, sz)
                 if sz != size:
                     raise ValueError(f"{name}: {sz} bytes on the disc, {size} in the header")
                 files[path.lower()] = (path, "copy", [(i, ext * SECTOR, size)])
     img = found[MOVIE_DISC][0]
     iso = Iso(img)
     for m in MOVIES:
-        real, (ext, _false_size) = iso.find(m)
+        real, (ext, false_size) = iso.find(m)
+        source(MOVIE_DISC, real, ext, false_size)
         head = img.read(ext * SECTOR, 8)
         if head[:3] != b"BIK":
             raise ValueError(f"{m}: not a Bink file")
@@ -719,7 +734,9 @@ def scan(args):
     for real, (ext, size) in sorted(Iso(img).files.items()):
         if real.lower().startswith(MODTOOLS.lower() + "/"):
             path = "modtools/" + real[len(MODTOOLS) + 1:]
+            source(MODTOOLS_DISC, real, ext, size)
             files[path.lower()] = (path, "copy", [(MODTOOLS_DISC, ext * SECTOR, size)])
+    lines += [sources[k] for k in sorted(sources)]
     images = {i: found[i][0] for i in found}
     for _k, (path, kind, ranges) in sorted(files.items()):
         h, size = hashlib.sha256(), 0

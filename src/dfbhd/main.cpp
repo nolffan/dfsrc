@@ -10,6 +10,7 @@
 #include "netlib.h"
 #include "sky.h"
 #include "trace.h"
+#include "display.h"
 
 // The records of the menus that the game runs (mnumain.cpp, mnupost.cpp).
 extern MENUREC g_MainMenuRec;                                // 0x647cf0
@@ -287,7 +288,11 @@ void DefaultVideo2(int *cfg)
         if (HWCAPS(0x48)) {
             fog = HWCAPS(0x50) && HWCAPS(0x4c);
             cfg[7] = 1;
+#ifdef DFSRC_MODERN
+            cfg[6] = DISPLAY_MAX_AA;    /* the highest antialiasing: 8 samples */
+#else
             cfg[6] = 4;
+#endif
             cfg[1] = 2;
             cfg[2] = 0;
             cfg[0] = (big != 0) + 2;
@@ -296,7 +301,11 @@ void DefaultVideo2(int *cfg)
             cfg[9] = 0;
             cfg[3] = (fog != 0) + 2;
         } else {
+#ifdef DFSRC_MODERN
+            cfg[6] = DISPLAY_MAX_AA;
+#else
             cfg[6] = 4;
+#endif
             cfg[0] = 1;
             cfg[1] = 1;
             cfg[2] = 1;
@@ -1550,6 +1559,11 @@ int GameStart(char *cmdline)
     LoadNwConfig();
     LoadLoadouts();
     LoadOptions();
+#ifdef DFSRC_MODERN
+    /* the window mode of dfv.cfg (/w gives a window) */
+    if (!g_Windowed)
+        g_Windowed = g_Options.windowed;
+#endif
     GetSysInfo(&info);
     if ((info.pagefree & 0xfff00000) < 0x8c00000)
         MessageBox(0, g_SwapWarning, g_SwapCaption, 0);
@@ -1650,6 +1664,61 @@ void SystemInfoBox(void)
 }
 
 #pragma auto_inline(off)
+#ifdef DFSRC_MODERN
+// The modern build: mode is an index of the list of the screen modes of the
+// adapter (display.cpp); g_Windowed is the window mode (0 full screen, 1
+// a window, 2 a borderless window: docs/MODERN.md, "The display").
+int SetVideoMode(int mode)
+{
+    int r;
+    int w, h;
+    int bits;
+    int windowed;
+
+    windowed = g_Windowed;
+    Ghw_Shutdown();
+    sys_SetWndHook(0);
+    display_ModeSize(mode, &w, &h);
+    if (g_Bits)
+        bits = g_Bits;
+    else
+        bits = g_DefBits;
+    display_SetWindowStyle(g_hWnd, windowed);
+    if (windowed)
+        display_PlaceWindow(g_hWnd, w, h, windowed);
+    if (g_Device)
+        r = Ghw_Init(g_f65500, g_hWnd, g_VideoCard, w, h, 1, windowed != 0, bits, g_Device);
+    else
+        r = Ghw_Init(g_f65500, g_hWnd, g_VideoCard, w, h, 1, windowed != 0, bits,
+                     g_Options.antialias_mode);
+    if (r)
+        return 0;
+    if (windowed)       /* again: Ghw_Init sizes the window to the back buffer */
+        display_PlaceWindow(g_hWnd, w, h, windowed);
+    Ghw_SetClearZ(0.99997f);
+    Ghw_SetAlphaRef(0x80);
+    sys_SetWndHook(Nop44dbe0);
+    Ghw_SetGammaRamp(g_GameGamma);
+    g_VideoMode = mode;
+    g_ScreenW = w;
+    g_ScreenH = h;
+    ((int *)&g_Viewport)[0] = w;
+    ((int *)&g_Viewport)[1] = h;
+    g_SysWidth = w;
+    g_SysHeight = h;
+    g_SysWindowed = windowed != 0;
+    ResetViewClip(&g_Viewport);
+    g_9f36e0 = h;
+    g_9f36e4 = h;
+    g_9f36dc = 0;
+    g_ViewTop = 0;
+    g_9f36f4 = 0;
+    g_ViewBottom = 0x300;
+    g_9f36f0 = 0x300;
+    g_9f36f8 = 0x300;
+    return 1;
+}
+#else
 // 0x46aa10: the video mode (3..10: 512x384 .. 2048x1536); 0 if the
 // hardware does not take it.
 // Retail bug: the centred window is clamped at left and right, not at
@@ -1754,6 +1823,7 @@ int SetVideoMode(int mode)
     g_9f36f8 = 0x300;
     return 1;
 }
+#endif
 #pragma auto_inline(on)
 
 // 0x46aca0 (its global is in terrain.cpp's .bss: this function can be

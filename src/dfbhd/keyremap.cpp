@@ -12,6 +12,7 @@
 #include "menu.h"
 #include "pilot.h"
 #include "startup.h"
+#include "display.h"
 
 extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
 #define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
@@ -1921,6 +1922,16 @@ void menus_SetVideo(void)
 
     menus_Free();
     g_a34710 = 0;
+#ifdef DFSRC_MODERN
+    /* the modern build: any mode can have antialiasing; when a mode
+     * fails, the next smaller one of the list */
+    ok = SetVideoMode(g_Options.game_res);
+    while (!ok && g_Options.game_res > 1) {
+        g_Options.game_res--;
+        display_SelectMode(g_Options.game_res);
+        ok = SetVideoMode(g_Options.game_res);
+    }
+#else
     if (g_Options.game_res >= 7)
         g_Options.antialias_mode = 1;
     ok = SetVideoMode(g_Options.game_res);
@@ -1953,6 +1964,7 @@ void menus_SetVideo(void)
         if (g_Options.game_res > 4)
             g_Options.game_res--;
     }
+#endif
     g_a34708 = 0;
     g_a34714 = 1;
     g_a34718 = g_Menus.top;
@@ -1969,6 +1981,19 @@ int CB_Resolution(BUTTONPRIM *b, int state)
     int res = g_Options.game_res;
     int i;
 
+#ifdef DFSRC_MODERN
+    /* the modern build: the modes of the adapter (display.cpp); the
+     * button shows the size */
+    if (state) {
+        res = display_NextMode(old, atoi(b->param1));
+        g_Options.game_res = res;
+        display_SelectMode(res);
+    }
+    b->unknown2ec = res;
+    if (b->string[0])
+        display_SetResButton((void *)CB_Resolution, res);
+    return res;
+#endif
     b->unknown2ec = old;
     if (state) {
         for (i = 0; i < 11; i++) {
@@ -2003,8 +2028,13 @@ void CB_FSAntiAlias(BUTTONPRIM *b, int state)
     int i;
 
     if (state == 0) {
+#ifdef DFSRC_MODERN
+        /* the modern build: antialiasing at each resolution */
+        if (g_Options.aaModes) {
+#else
         if ((g_Options.unknown100 || g_Options.unknown104) && g_Options.aaModes
             && g_Options.game_res < 7) {
+#endif
             txt_SetState(b->param2, 0);
             b->unknown2ec = old;
             b->state = 0;

@@ -34,7 +34,10 @@ retail_install() {
     local d list
     d="$(retail_root)"
     list="$(retail_repo)/build/retail-files.txt"
-    if [ -f "$d/.retail-files" ] && cmp -s "$d/.retail-files" "$list"; then
+    # the D, F and W lines: what is installed (the comments and the S lines,
+    # where the files are on a mounted disc, do not change the install)
+    if [ -f "$d/.retail-files" ] &&
+       cmp -s <(grep '^[DFW]' "$d/.retail-files") <(grep '^[DFW]' "$list"); then
         return 0
     fi
     echo "== installing $RETAIL_RELEASE from your disc images (build/discs.py, once)"
@@ -48,7 +51,7 @@ retail_verify() {
     # a stamp skips re-hashing 1.3 GB on every build while the files are unchanged
     local stamp key
     stamp="$(retail_repo)/out/.retail-verified"
-    key="$( { cat "$(retail_repo)/build/retail-files.txt";
+    key="$( { grep '^[DFW]' "$(retail_repo)/build/retail-files.txt";
               cd "$d" && find . -type f -printf '%p %s %T@\n' | sort; } | sha256sum | cut -d' ' -f1)"
     if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
         return 0

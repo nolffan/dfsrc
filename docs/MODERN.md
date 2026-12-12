@@ -60,16 +60,13 @@ remove the behaviour; record the decision here.
   over the table of the HUD hits, and `UpdateHudHits` failed in the first
   frame of a mission. The modern build gives `g_bf0058` the 0x22c bytes,
   and each name of the block is a field at its retail offset.
-* The other blocks of globals (`dfsrc_blocks.h`, `src/dfbhd/blocks.c`,
-  `build/blocks.py`): `InitClient`, `ClearItems`, `StartMission`,
-  `InitGSys` and `ApplyGameOptions`. The modern build clears (or copies
-  into) each member of the block, at our address, in place of one
-  memset (or copy) from the first member. After the link,
-  `build/blocks.py` writes the table of the members into the exe; it finds
-  them from the retail address in the comment of each definition.
-  `build/blocks.py <exe> --list` shows the table. Before, the memset of
-  `InitClient` cleared 0xa7d94 bytes after our `g_ClientDone`, over the
-  globals of other modules.
+* The other blocks of globals: `InitClient`, `ClearItems`,
+  `StartMission`, `InitGSys` and `ApplyGameOptions` clear (or copy into)
+  their blocks of the table above. An earlier modern build cleared each
+  member at our address (`dfsrc_blocks.h`, `src/dfbhd/blocks.c`,
+  `build/blocks.py`). Those files are removed: each block is now one
+  object in all builds (the table above), thus the one memset (or copy)
+  of retail is correct.
 
 ## The sound mixer
 
@@ -325,3 +322,454 @@ show.
   (`ServerReport` 0x4ad230) and answers its echo request (the NAT help).
   `tools/dfmaster.py` is the master server. `network.cfg` replaces the
   gate of `_devnova.txt`.
+
+## Timing and input
+
+This section tells how the game sets its time, and what the modern build
+changes for the frame rate, the mouse and the controller. The code of
+the modern build is in new files (`timing.c`, `rawmouse.c`, `xinput.c`,
+`modcfg.c`, `modern.h` in `src/dfbhd/`) and in small hooks under
+`#ifdef DFSRC_MODERN` in the game files. The scored build does not
+change: `make link` and `make progress` pass.
+
+### How retail sets its time
+
+* `WinMain` (`sysmgr.c`, 0x569e60) starts a multimedia timer of 33 ms
+  (`sys_TimerProc`, 0x568f60). The timer adds 1 to `g_Timer.ticks`
+  (30 Hz) and fills the DirectSound buffer. Only the menus (cursor
+  animation, `screen.c`) and some statistics read `g_Timer.ticks`.
+* `RunMenus` (`dbf.cpp`, 0x4beca0) is the main loop of the game, for
+  the menus and for the missions. Each record of a menu has a start, a
+  frame function, a step function, a draw function and an end. For a
+  mission the record is `g_GameLoopRec`: `GameLoop` (0x4b4970) is the
+  frame function, `UpdateObjectsLate` (0x480340, through 0x4b4960) the
+  step function, `GameLoopRestart` (0x4b5c30) the draw.
+* `RunMenus` measures the time with `GetTickCount`, in units of 1/16 ms.
+  It adds the time of each loop to an accumulator, and smooths the
+  accumulator with a mean of 1/8 (`t = (7 * t_old + 4 + t) >> 3`). Then
+  it removes steps of 4 ms (0x40 units) from the accumulator. At each
+  step it calls the step function. At each fourth step it calls the
+  frame function. Thus the game runs at a fixed rate: one frame of the
+  game each 16 ms (62.5 Hz), one step each 4 ms (250 Hz). Then it draws
+  one time, and it starts again. The accumulator keeps at most 500 ms.
+* The simulation of a mission (the AI, the physics, the weapons, the
+  animations, the network messages, the script) is in `GameLoop` and in
+  the step function. It counts in frames of the game (`g_Frame`), not in
+  drawn frames. The mouse is read one time for each draw, and its
+  movement is divided between the frames of the game of that draw.
+* Retail does not set a limit of the frame rate in a mission. In full
+  screen the present does not wait for the vertical blank
+  (`D3DPRESENT_INTERVAL_IMMEDIATE`, `gdevice.cpp`). In the menus, and on
+  a host of a multiplayer game, each loop waits until 16 ms have gone
+  (`Sleep(1)`): at most 62.5 frames each second.
+
+Thus the simulation of the game is not frame-based. A frame rate above
+62.5 draws the same state of the game again until the next frame of the
+game. The modern build keeps this design. It does not interpolate the
+draw between two frames of the game (an open item, below).
+
+### The faults of the retail clock
+
+* `GetTickCount` has a resolution of 10 ms to 16 ms on Windows. At a
+  frame rate above approximately 60, most loops see no time, and some
+  loops see 15 ms or 16 ms. The mean of 1/8 makes this smoother, but the
+  count of frames of the game in each draw is not regular.
+* The mean of 1/8 rounds at each loop. A model of the loop (a Python copy
+  of the retail arithmetic, with a clock of 1 ms and of 15.625 ms, at 30
+  to 4000 frames each second) gives a speed of the game of 0.9987 to
+  0.9999 of the real time. Thus the speed error of retail is small.
+* `CEditFade` of the cinematics (`cinema.cpp`) multiplies the smoothed
+  time by 1.66 at its start and divides it at its end. This adds time to
+  the game at the start of a fade and removes it at the end.
+* The draw changes some states at each draw, not at each frame of the
+  game: the shake of the camera and the move of the chase camera
+  (`UpdateCamera`, `rotor.cpp`, 0x43b5e0, means of 1/8). Thus they
+  change with the frame rate.
+
+### The modern clock and the frame limit
+
+* `RunMenus` of the modern build (`dbf.cpp`, under `#ifdef`) is the same
+  loop, with these changes:
+  * The time comes from `QueryPerformanceCounter` (`timing_Elapsed16`),
+    in the same units (1/16 ms). The rest of each division goes into the
+    next loop: no time is lost or added. There is no mean. Thus the
+    steps of 4 ms are the real time at each frame rate.
+    `ScaleUnknowna033a0` (the fades) has no effect.
+  * Before each loop, `timing_Limit` waits for the start of the next
+    frame of the frame limit: `Sleep(1)` while more than 2 ms stay, then
+    `Sleep(0)`. The timer of the game sets a period of 1 ms
+    (`timeBeginPeriod`). After a late frame the cadence starts again
+    from that time.
+  * The limit replaces the wait of 16 ms of retail in the menus and on a
+    host that plays. A dedicated server (no local player) keeps the wait
+    of 16 ms of retail.
+  * In the menus, when the limit is 0 (no limit), the limit is
+    `MenuLimit` (240): the menus need no more.
+  * The step function, the frame function, the count of frames of the
+    game for the mouse, and the statistics of the frame rate are the
+    same as in retail.
+* `UpdateCamera` does the means of the shake and of the chase camera one
+  time for each frame of the game since the last draw (`g_DrawTicks`),
+  not one time for each draw. Thus the camera moves as retail at 62.5
+  frames each second, at each frame rate.
+* VSync (`gdevice.cpp`, before `CreateDevice`): in full screen
+  `D3DPRESENT_INTERVAL_ONE`; in a window the swap effect
+  `D3DSWAPEFFECT_COPY_VSYNC`. A window with antialiasing has the swap
+  effect `DISCARD`; Direct3D 8 cannot wait for the vertical blank with
+  it. The display code of the gfx work (resolutions, borderless window)
+  must keep these lines.
+
+### The raw mouse
+
+* Retail (`mouse_Read`, `input.c`, 0x5678f0) reads the position of the
+  cursor of Windows and puts the cursor back at (320, 240) of the window
+  for each draw. Thus the movement has the acceleration of Windows
+  ("Enhance pointer precision") and the speed of the pointer, and it
+  stops at the edge of the screen in a window. The game does not use
+  DirectInput for the mouse (only for the joystick, `joystick.c`).
+* The modern build registers the mouse for raw input
+  (`RegisterRawInputDevices`, `rawmouse.c`, after the window is made in
+  `WinMain`). `sys_WndProc` gives each `WM_INPUT` to `rawmouse_Message`,
+  which adds the counts of the mouse (a device with absolute positions,
+  as a remote desktop, gives the change of its position). Then the
+  message goes to `DefWindowProc`.
+* `mouse_Read` still reads the cursor and puts it back at the centre (the
+  cursor stays in the window, and the buttons stay correct), but it uses
+  the raw counts for the movement. The buttons and the wheel still come
+  from the messages of the window.
+* The speed does not change by default: with the default speed of the
+  pointer of Windows (6 of 11) and without acceleration, one count is one
+  pixel of the cursor. The speed of the mouse of Options (`g_MouseSpeed`)
+  and the zoom of the scope apply as before.
+* A movement older than 500 ms (in the menus, or during a load) is not
+  given to the game: the view does not jump at the start of a mission.
+* If Windows gives no `WM_INPUT` (raw input not available), the game uses
+  the cursor, as retail. `RawInput=0` in `modern.ini` also gives the
+  cursor of retail.
+
+### The controller (XInput)
+
+* Retail reads one DirectInput joystick (`joystick.c`). Options > Remap
+  binds its axes and its buttons to the commands. Some commands have a
+  default button (`g_KeyCmdDefs`: fire on button 1). An Xbox pad through
+  DirectInput has its two triggers on one axis, and no dead zone that is
+  correct for a pad. The modern build keeps this path without change.
+* `xinput.c` reads an XInput pad. It loads `xinput1_4.dll`,
+  `xinput1_3.dll` or `xinput9_1_0.dll` at run time (the first that
+  loads). Without XInput or without a pad, nothing changes. The pad is
+  the first of the 4 slots that answers; the empty slots are examined
+  again one time each second.
+* The game sees the pad as its keyboard and its mouse. Thus the game
+  code, the commands, the help screens and the network do not change:
+  * Each button and each trigger has the name of a command of the game
+    (the field `name` of `g_KeyCmdDefs`, for example `attack_1`). A
+    press of the button is a press of the key that the pilot has for
+    that command: `xinput.c` posts `WM_KEYDOWN` and `WM_KEYUP` to the
+    window, thus the game sees a real key (the hook of the menus,
+    `key_Down`, `key_Up`). A call of `key_Down` only is not sufficient:
+    the pages of the menus did not see it. Thus a change of the keys in
+    Remap also changes the pad. A command that has no key, but has a
+    mouse button, gets that mouse button (a posted message too).
+  * The left stick is the four keys of the movement (forward, back,
+    strafe left, strafe right), when it is pushed more than 40 % past
+    its dead zone. The game has no analog movement for a soldier.
+  * The right stick is a movement of the mouse (`pad_Look`, in
+    `GameLoop` after `mouse_Read`). It is added for each frame of the
+    game of the draw (16 ms each), thus the speed of the turn is the same
+    at each frame rate. A full push is 1200 counts each second at
+    `LookSpeed=100`. The response is the square of the push past the
+    dead zone (small aims are easier). The speed of the mouse of
+    Options, the inversion of the mouse and the zoom of the scope apply.
+  * In the menus (and when a menu is open in a mission) the left stick
+    moves the cursor, A is the left button of the mouse, B is Escape and
+    the D-pad is the arrow keys.
+* When the game goes from a mission to the menus (or back), the pad
+  releases all the keys that it holds.
+* The pad is read one time for each draw (`pad_Poll`, in `RunMenus`
+  before the frames of the game), and only when the window is active.
+* A test pad: `DFSRC_PADTEST=<file>` (environment) replaces XInput with
+  the line of the file: `<buttons> <lx> <ly> <rx> <ry> <lt> <rt>`
+  (`wButtons` of XInput, the sticks -32768..32767, the triggers 0..255).
+  The step `pad` of `build/run.sh` writes the file.
+
+The default layout:
+
+| Input | Command (name) | What it does |
+|---|---|---|
+| Right trigger | `attack_1` | fire |
+| Left trigger | `scope` | the scope (zoom) |
+| A | `move_jump` | jump |
+| B | `Crouch` | crouch |
+| X | `magazine` | reload |
+| Y | `useitem` | use (vehicles, doors) |
+| Left bumper | `cycleweaponP` | the previous weapon |
+| Right bumper | `cycleweaponN` | the next weapon |
+| Back | `map_toggle` | the map |
+| Start | `escape` | the menu |
+| Left stick click | `Prone` | prone |
+| Right stick click | `NVG` | the night vision |
+| D-pad up | `Stand` | stand |
+| D-pad down | `binoculars` | the binoculars |
+| D-pad left, right | `LeanRoll_left`, `LeanRoll_right` | lean |
+| Left stick | `move_forward`, `move_back`, `strafe_left`, `strafe_right` | move |
+| Right stick | (the mouse) | look |
+
+### The settings (modern.ini)
+
+The modern build keeps its settings in `modern.ini`, in the directory of
+`dfbhd.exe` (`modcfg.c`, `GetPrivateProfileString` with the full path).
+It does not use the registry or APPDATA. When a key is not in the file,
+the game uses the default and writes the key with the default into the
+file. Thus the file shows all the settings after the first run. Each
+area has its section; other modern work can add sections.
+
+| Section | Key | Default | Values |
+|---|---|---|---|
+| `[Timing]` | `FrameLimit` | 0 | the frames each second: 60, 120, 144, 240, or 0 (no limit). Other values from 20 are accepted |
+| `[Timing]` | `VSync` | 0 | 1: the present waits for the vertical blank |
+| `[Timing]` | `MenuLimit` | 240 | the limit in the menus is the lower of `FrameLimit` and `MenuLimit` (0: no limit) |
+| `[Mouse]` | `RawInput` | 1 | 1: raw input (no acceleration); 0: the cursor, as retail |
+| `[Controller]` | `Enabled` | 1 | 0: the XInput pad is not read |
+| `[Controller]` | `LookSpeed` | 100 | percent: 100 is 180 degrees each second across, 120 up and down, at a full push |
+| `[Controller]` | `InvertLook` | 0 | 1: the right stick up looks down (the inversion of the mouse of Options also applies) |
+| `[Controller]` | `LookDeadZone` | 20 | percent of the travel of the right stick |
+| `[Controller]` | `MoveDeadZone` | 25 | percent of the travel of the left stick |
+| `[Controller]` | `MenuCursorSpeed` | 800 | pixels each second of the cursor in the menus at a full push |
+| `[Controller]` | `A`, `B`, `X`, `Y`, `LeftBumper`, `RightBumper`, `Back`, `Start`, `LeftStickClick`, `RightStickClick`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, `LeftTrigger`, `RightTrigger`, `MoveForward`, `MoveBack`, `MoveLeft`, `MoveRight` | the layout above | the name of a command of the game (`g_KeyCmdDefs`), or empty for nothing |
+
+The game has no menu item for these settings yet (an open item). Its
+options menus come from the data of the game; a new item needs a change
+of the data and of the code of the menus.
+
+The environment variables for the tests: `DFSRC_TIMING_LOG`,
+`DFSRC_STATE_LOG`, `DFSRC_TEST_DRAWS` and `DFSRC_PADTEST` (above).
+`build/run.sh` sets the first two (`timing.log` and `state.log` in the
+run directory).
+
+### The tests
+
+All tests ran under Wine on Xvfb in the build container (software
+rendering, on a machine with other work: 8 to 40 frames each second in
+a mission, approximately 180 in the menus). `timing.log` gives each
+second the drawn frames, the steps of 4 ms and the frames of the game.
+`state.log` gives the state of the world at each 625th frame of the
+game (10 s of the game). The mission is Bandit's Crossing from the list
+INSTANT ACTION (the pilot of `build/cmp/unlock.py`); the player rides the
+boat and does not move. The AI fights on its own.
+
+* **The speed of the game.** In each run the frames of the game are
+  62.5 each second of the counter, at each frame rate (for example
+  `total` at the end of a run: 15793 frames of the game in 252.7 s of
+  the mission). The menus run the steps at the same rate.
+* **The same game at each frame rate.** The lines of `state.log` (the
+  count of soldiers alive and dead of each side, a sum of the places of
+  all objects, the place and the direction of the player) are identical,
+  frame for frame, in these runs:
+
+  | Run | Setting | Frames each second in the mission | Lines identical to run c |
+  |---|---|--:|---|
+  | a | `FrameLimit=0` | 8 to 41 | frames 625 to 12500 (200 s) |
+  | b | `FrameLimit=0` | 11 to 42 | frames 625 to 13750 (220 s, all) |
+  | c | `FrameLimit=10` | 10 | (the reference) |
+  | d | `FrameLimit=0`, `DFSRC_TEST_DRAWS=6` | 12 draws, 5 of 6 with no frame of the game between them | frames 625 to 10000 (all) |
+  | e | `FrameLimit=30` | 11 | frames 625 to 13125 (all) |
+
+  At frame 12500 (200 s) each run has 25, 12 and 61 soldiers alive and
+  5, 0 and 6 dead on the three sides, and the same sum of the places.
+  After 200 s, run a is different from b and c (the sum of the places
+  only). b and c have different frame rates and are identical: thus the
+  cause is not the frame rate. The game reads the real time in some
+  places (`GetTickCount` in `grm.cpp` for a face of a soldier, the
+  sounds that end in the audio thread); a slow machine can change these.
+  Run d makes draws between the frames of the game, as at a frame rate
+  above 62.5: they do not change the game.
+* **Multiplayer.** A modern host with `FrameLimit=0` (retail: 62.5 at
+  most on a host) and a modern client with `FrameLimit=30`, Crude City
+  Conflict, Deathmatch (`build/run-mp.sh`, `mp-face-host.txt`,
+  `mp-face-join.txt`): the client finds and joins the game, the two
+  players see each other, the shots of the client kill the host
+  ("Mongoose killed Vendela with a shot to the head."), and the scores
+  agree (1 and 0). Each side runs 62.5 frames of the game each second.
+* **The frame limit.** In the main menu (approximately 180 frames each
+  second without a limit) `FrameLimit=60` (with `VSync=1`) gives 60 or
+  61 drawn frames each second, and `FrameLimit=120` gives 119 to 121.
+  VSync has no effect on Xvfb (no vertical blank); it was not tested on
+  a display.
+* **The raw mouse.** `xdotool mousemove_relative` of 200, then -150 (and
+  100 down) gives raw counts of 50 and 100: the counts of the move, one
+  count for one pixel. A move of 300 counts at the default speed of the
+  mouse (128) turns the player 52.7 degrees (629145600 units of 2^32),
+  as the cursor of retail does with a move of 300 pixels.
+* **The controller** (the test pad, `DFSRC_PADTEST`): the right stick
+  turns the view (54 frames of the game at a full push turn 155.4
+  degrees; 180 degrees each second gives 155.5); the right trigger fires
+  (30 rounds to 27, a burst); X reloads; Start opens "End Mission?
+  (Y/N/R)", as Escape does. In Radio Aidid (on foot) the left stick
+  pushed forward for 3 s moves the player 14.3 m.
+* **The pad in the menus** (`MenuCursorSpeed=200`, `FrameLimit=144`: 143
+  to 145 drawn frames each second): the left stick takes the cursor to
+  OPTIONS of the main menu (the text becomes orange), and A opens the
+  page Options; in a second run the stick stopped on PLAYER INFO, A
+  opened Player Info, and B (Escape) went back to the main menu.
+* **The pad in a mission, after the change to posted keys:** the right
+  trigger fires (30/270 to 27/270), X reloads (30/267), Start shows "End
+  Mission? (Y/N/R)", B crouches (the figure of the stance changes).
+
+### Open items
+
+* No interpolation of the draw. Above 62.5 frames each second the
+  picture shows a new state of the game 62.5 times each second (the
+  camera and the objects); the other draws show the same state again.
+  An interpolation of the camera and of the places of the objects
+  between the last two frames of the game would make the motion
+  smoother, with a delay of one frame of the game (16 ms). It needs a
+  test on a display with a real frame rate above 62.5.
+* No menu item for the settings of `modern.ini`.
+* VSync was not tested on a display. In a window with antialiasing it
+  has no effect (Direct3D 8).
+* The raw mouse and the XInput pad were tested only under Wine (the
+  test pad, and `xdotool` for the mouse), not on Windows or with a real
+  pad.
+* The DirectInput joystick of retail stays. Under Wine an XInput pad can
+  also be a DirectInput joystick: if the pilot sets the joystick on
+  (Options), the pad gives the commands two times.
+* The pad has no rumble (the game has force feedback only for a
+  DirectInput joystick, `reverb.c`), no analog movement, and the texts
+  of the game name keys, not the buttons of the pad.
+* After 200 s run a differs from runs b and c (above). The cause is not
+  the frame rate; it was not found.
+## The display
+
+The modern build changes the display of the game: the screen modes, the
+window modes, the wide screen, the antialiasing and the anisotropic
+filter. The code is in `src/dfbhd/display.cpp` (with `display.h`). The
+game files call it only in `#ifdef DFSRC_MODERN`. The scored build does not
+change.
+
+### The settings
+
+The game writes its settings in `dfv.cfg`, in the directory of the game
+(the current directory: `linux-run.sh` and the game start there). The game
+does not use the registry or APPDATA. Its other files are also in that
+directory: `dfvplr.sav` (the players and their saves), `network.cfg`,
+`ghw.txt` (the log of GLib2). The modern build adds the section
+`// MODERN DISPLAY` to `dfv.cfg`. A retail `dfv.cfg` is correct for the
+modern build: the keys that are not in it get their defaults. Retail
+ignores the new keys (`ParseOptions2` does not know them).
+
+| Key | Default | Values |
+|---|---|---|
+| `windowed` (a retail key) | 2 | 0 full screen (exclusive), 1 a window with a frame, 2 a borderless window on all of the screen. The command line `/w` gives 1. |
+| `screen_width`, `screen_height` | 0, 0 | the size of the back buffer. 0 0 is the size of the desktop. A size that is not a mode of the adapter becomes the desktop. Options > General > Resolution sets them. |
+| `antialias_mode` (a retail key) | 1 | the samples of the multisampling: 1 (off), 2, 4 or 8. Options > General > Full Screen Antialias sets it. |
+| `anisotropy` | 16 | the anisotropic filter: 1 (off), 2, 4, 8 or 16. The device can make it smaller (`D3DCAPS8.MaxAnisotropy`). |
+| `fov` | 0 | the horizontal field of view of the normal view of the player, in degrees across a 4:3 screen (50..130). 0 is the field of view of the mission. |
+| `movies_4x3` | 1 | 1: the movies keep their aspect (black bars at the sides). 0: the movies fill the screen (retail). |
+| `menus_4x3` | 1 | 1: the menus are 4:3 in the centre (black bars at the sides). 0: the menus fill the screen (retail: they become wider). |
+| `hud_4x3` | 0 | 0: the HUD keeps its aspect, at the edges of the screen. 1: the HUD keeps its aspect, in a 4:3 part in the centre. |
+| `bit_depth` (a retail key) | 3 | always 3 (32-bit colour) in the modern build. |
+
+### The screen modes
+
+Retail gives the menu a fixed list of resolutions: 512 x 384 to
+2048 x 1536 (`game_res` 3..10, `SetVideoMode` 0x46aa10). The video test
+(`VideoResTest` 0x4c8210) starts a full-screen device of 640 x 480,
+800 x 600, 1024 x 768 and 1280 x 1024 (and 1600 x 1200 for some cards),
+and only the sizes that pass are in the menu. Thus the menu had at most
+1280 x 1024 (or 1600 x 1200), only 4:3 and 5:4 sizes. Also 1280 x 1024 and
+larger set the antialiasing to off (`menus_SetVideo` 0x4e6b10), and the
+button of the antialiasing was grey for them (`CB_FSAntiAlias` 0x4e6ca0).
+
+The modern build:
+
+* `game_res` is an index of the list of the screen modes of the adapter:
+  each size of the 32-bit modes (`IDirect3D8::EnumAdapterModes`,
+  `D3DFMT_X8R8G8B8`) one time, 640 x 480 or larger, smallest first, and
+  the desktop. `SetResolutions` makes the list from `screen_width` and
+  `screen_height`. The button of the resolution shows the size (for
+  example "1920x1080"): `display_ResString` gives `button_DrawAll` the
+  text in place of the strings `RES_*` of the menu file.
+* The video test does not test the sizes with a full-screen device. (A
+  system that cannot change the mode, as Wine on a virtual display, made
+  each test fail, and then the game stopped.) It makes its device in a
+  window. It sets the bit depth to 32 bits; the button of the bit depth is
+  grey (`hw3d_matchz` 1).
+* If a mode fails, `menus_SetVideo` tries the next smaller mode of the
+  list.
+* The antialiasing can be on at each size; the menu gives up to 8 samples
+  (`DefaultVideo2`: retail gives up to 4). `GHW::CheckAAModes` gives the
+  sample counts that the device can use.
+
+### The window modes
+
+`SetVideoMode` (modern) sets the style of the window for the mode, then
+makes the device:
+
+* Full screen: a window without a frame and an exclusive Direct3D device.
+* A window: a frame and a title, and a client area of the size of the
+  mode, in the centre of the work area. If the window is larger than
+  the work area, the client area becomes smaller, with the same aspect:
+  Present scales the back buffer to it. (Retail kept a client area of
+  640 x 480, and its clamp of the place was wrong: docs/RETAIL_BUGS.md.)
+  `Ghw_Init` sets the size of the window to the back buffer, thus
+  `SetVideoMode` places the window again after `Ghw_Init`.
+* A borderless window: a window without a frame on all of the primary
+  screen, and a Direct3D device in a window. Present scales the back
+  buffer to the window. Thus a mode that is smaller than the desktop is
+  scaled up. The positions of the mouse are given in pixels of the back
+  buffer (`display_MapMouse` in the window procedure).
+
+The multisampling works in each mode: in a window with multisampling
+`GHW::Init` uses `D3DSWAPEFFECT_DISCARD` (retail does this already), not
+`D3DSWAPEFFECT_COPY`.
+
+### The anisotropic filter
+
+Retail sets `D3DTSS_MAXANISOTROPY` 2, but it uses only the filters
+`D3DTEXF_POINT` and `D3DTEXF_LINEAR` (`GHW::Flush`), with mipmaps
+`D3DTEXF_POINT`. In the modern build `GHW::Flush` calls
+`display_SetFilter`: a stage with the linear filter gets
+`D3DTEXF_ANISOTROPIC` for the minification, `D3DTSS_MAXANISOTROPY` from
+`anisotropy` (not more than the caps of the device), and linear mipmaps.
+
+### The wide screen
+
+* The 3D view is Hor+: the vertical field of view is the one of a 4:3
+  view, and the horizontal field of view is wider. The field of view of
+  the game is horizontal. `SetViewMatrix` and `SetViewMatrixAt`
+  (`texcache.cpp`) calculate the vertical field of view with the factor
+  `display_Aspect` ((w / h) / (4 / 3), 1 for a view that is not wider than
+  4:3). `SetCamera` (`chardefs.cpp`) makes the planes of the view, which
+  remove the objects that are not in the view, with the same factor.
+  The scopes and the other views in render targets are square: they do
+  not change.
+* The menus (800 x 600 units) are 4:3 in the centre of the screen
+  (`menus_4x3`). `mnu_Init` gives them the scale of the height for x and
+  y. `mnu_Draw` moves the 2D vertices of GLib2 by the left bar
+  (`display_Begin2D`: `GVertexBuffer::Lock` and `Unlock` add it to the x
+  of each vertex of `g_VB`). The mouse of the menus (`button.c`,
+  `scrollbar.c`, `cursor.c`, `mnucursor.cpp`) subtracts it. The 3D models
+  of the menus (`menuctrl.cpp`) get the same offset.
+* The HUD (1024 x 768 units, `ViewPoint` and `DrawViewText` in
+  `vshaders.cpp`) uses the scale of the height for x and y. A point in the
+  left third of the units stays at the same distance from the left edge,
+  a point in the right third from the right edge, and the centre stays in
+  the centre (`display_HudPoint`). The x 0 and 1024 are the edges of the
+  screen: a picture of all of the screen (a fade, a flash) stays on all
+  of the screen. The fonts of the game (`LoadGameFonts`), the boxes of the
+  texts and the scope ring use the width of a 4:3 screen of the same
+  height (`display_Width43`).
+* `LoadGameFonts` had fonts only for a width of 640, 800 or 1024 and
+  more. A 4:3 width of 641..1023 (for example 960 for 1280 x 720) gets
+  the fonts of 800.
+* The movies (`VideoUpdate`, `credits.cpp`) keep their aspect in the
+  centre of the screen (`movies_4x3`).
+
+### Tests
+
+`build/run.sh` takes `RUN_SCREEN=<w>x<h>`, the size of the virtual
+display (default 1024x768). In the modern build it is the desktop.
+`build/run-steps/widescreen.txt` (the menus) and
+`build/run-steps/widescreen-scope.txt` (the steps of `scope.txt` for
+1920 x 1080: the view, the HUD, the scope, the night vision and the map)
+take the pictures at 1920 x 1080.

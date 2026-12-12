@@ -12,6 +12,9 @@
 #include "vehicle.h"
 #include "player.h"
 #include "camera.h"
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 // An object with an empty constructor (the initialisers 0x43b560,
 // 0x43b570, 0x43b580 and 0x43b590).
@@ -170,9 +173,18 @@ void UpdateCamera(void)
 
             if (a > 0x40)
                 a = 0x40;
+#ifdef DFSRC_MODERN
+            // The modern build: one step of the mean for each frame of
+            // the game since the last draw (retail: one for each draw;
+            // thus the shake changed with the frame rate)
+            for (int j = 0; j < g_DrawTicks; j++) {
+#endif
             g_CamShakeRoll = (((g_b635d4 * 2) >> 5) + g_CamShakeRoll * 7) >> 3;
             g_CamShakePitch = (((g_b635d4 << 17) >> 5) + g_CamShakePitch * 7) >> 3;
             g_CamShakeYaw = (((g_b635d4 << 9) >> 5) + g_CamShakeYaw * 7) >> 3;
+#ifdef DFSRC_MODERN
+            }
+#endif
             CAM->place.angle.z += (g_CamShakeRoll * a) >> 6;
             CAM->place.angle.y += (g_CamShakePitch * a) >> 6;
             CAM->place.angle.x += (g_CamShakeYaw * a) >> 6;
@@ -191,6 +203,11 @@ void UpdateCamera(void)
         VEC4 pt;
         VEC4 sum;
 
+#ifdef DFSRC_MODERN
+        // the modern build: the move of the chase camera for each frame
+        // of the game since the last draw (retail: for each draw)
+        for (int j = 0; j < g_DrawTicks; j++)
+#endif
         if (g_PlayerState.player->flags & 4) {
             if (CAM->height > 0x70000)
                 CAM->height -= 0x10000;

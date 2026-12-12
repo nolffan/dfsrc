@@ -14,6 +14,7 @@
 #include "game.h"
 #include "render.h"
 #include "session.h"
+#include "display.h"
 #include <d3dx8math.h>
 #include "player.h"
 #include "playertail.h"
@@ -1851,7 +1852,11 @@ void DrawFadeLines(void)
     int y, x;
     int step, i, a;
 
+#ifdef DFSRC_MODERN
+    step = display_Width43(g_Viewport.width, g_Viewport.height) * 12 / 640;
+#else
     step = g_Viewport.width * 12 / 640;
+#endif
     if (!g_FadeLines1[1].time && !g_FadeLines2[1].time)
         return;
     x = g_FadeLines1X;

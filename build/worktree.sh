@@ -13,11 +13,18 @@
 # tree's), so builds and scores in different worktrees do not
 # disturb each other.
 #
-# To remove it: git worktree remove ../dfsrc-wt/<name> (and the branch,
-# when it is merged).
+# Remove it as soon as its work is merged (build/mergeq.sh with REMOVE=1,
+# or git worktree remove ../dfsrc-wt/<name>): finished worktrees and their
+# builds filled the disk once. build/worktree.sh --list shows their sizes.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-name=${1:?usage: build/worktree.sh <name> [<base>]}
+if [ "${1:-}" = --list ]; then   # each worktree, its size and the free space
+  git -C "$REPO" worktree list | while read -r d _; do du -sh "$d" 2>/dev/null; done
+  df -h "$REPO" | tail -1; exit 0
+fi
+name=${1:?usage: build/worktree.sh <name> [<base>] | --list}
+free=$(df -BG --output=avail "$REPO" | tail -1 | tr -dc 0-9)
+[ "$free" -ge 50 ] || { echo "worktree.sh: only ${free} GB free: remove finished worktrees first" >&2; exit 1; }
 base=${2:-master}
 wt="$(dirname "$REPO")/dfsrc-wt/$name"
 cd "$REPO"

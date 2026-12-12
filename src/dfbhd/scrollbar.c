@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nlib.h"
+#include "display.h"
 
 static SCROLLSTYLE *s_Styles = 0;
 
@@ -373,6 +374,9 @@ void scroll_UpdateAll(WNDPRIM *w)
             pt.x += c->hotX;
             pt.y += c->hotY;
         }
+#ifdef DFSRC_MODERN
+        pt.x -= g_MnuOffsetX;       /* the menus in the centre (display.cpp) */
+#endif
         pt.x = (int)(pt.x * g_MouseScaleX) - w->x;
         pt.y = (int)(pt.y * g_MouseScaleY) - w->y;
         r = *(RECT *)&s->x0;

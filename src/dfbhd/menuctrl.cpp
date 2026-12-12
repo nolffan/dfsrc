@@ -12,6 +12,7 @@
 #include <string.h>
 #include <d3dx8math.h>
 #include "menu.h"
+#include "display.h"
 
 // A control register that a menu model moves (0x24 bytes): from start
 // to end by step, each delay milliseconds.
@@ -287,7 +288,12 @@ void render_3di(int cursor, int b, int c, char *name, RECT *r)
 found:
     model = m->model;
     if (!cursor)
+#ifdef DFSRC_MODERN
+        /* the menus in the centre of a wide screen (display.cpp) */
+        SetViewport3D(r->left + g_MnuOffsetX, r->top, r->right - r->left, r->bottom - r->top);
+#else
         SetViewport3D(r->left, r->top, r->right - r->left, r->bottom - r->top);
+#endif
     else
         SetViewport3D(0, 0, g_ScreenW, g_ScreenH);
     GColor red(0xff0000);

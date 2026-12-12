@@ -11,7 +11,11 @@
 #include <ctype.h>
 #include <locale.h>
 #include "nlib.h"
+#include "display.h"
 #include "dfsrc_crash.h"    /* the debug build only */
+#ifdef DFSRC_MODERN
+#include "modern.h"
+#endif
 
 /* A function of the map file: its name, its address and its object. */
 typedef struct MAPENTRY {
@@ -562,6 +566,10 @@ LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
     if (g_Sys.wndHook && (r = g_Sys.wndHook(hwnd, msg, wParam, lParam)) != 0)
         return r;
+#ifdef DFSRC_MODERN
+    if (msg == 0x00ff)                  /* WM_INPUT (rawmouse.c), then DefWindowProc */
+        rawmouse_Message(hwnd, msg, wParam, lParam);
+#endif
     switch (msg) {
     case WM_DESTROY:
         snd_Shutdown();
@@ -687,6 +695,11 @@ LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_RBUTTONUP:
     case WM_MBUTTONDOWN:
     case WM_MBUTTONUP:
+#ifdef DFSRC_MODERN
+        /* the pixels of the back buffer (a borderless window can be
+         * larger than it: display.cpp) */
+        lParam = display_MapMouse(lParam);
+#endif
         mouse_Event(wParam, lParam, msg, 1);
         return 0;
     case 0x20a:                         /* WM_MOUSEWHEEL */
@@ -1214,6 +1227,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     g_Sys.active = 1;
     g_Timer.step = 1;
     mouse_Init();
+#ifdef DFSRC_MODERN
+    rawmouse_Init(g_Sys.hWnd);
+#endif
     g_Timer.start = timeGetTime();
     setlocale(LC_ALL, ".ACP");
     setlocale(LC_NUMERIC, "C");

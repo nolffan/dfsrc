@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nlib.h"
+#include "display.h"
 
 int g_ButtonFocus = 0;
 int g_ButtonLock = 0;
@@ -622,6 +623,9 @@ void button_UpdateAll(WNDPRIM *w)
         pt.x = g_Mouse.x;
         pt.y = g_Mouse.y;
         c = cursor_Get();
+#ifdef DFSRC_MODERN
+        pt.x -= g_MnuOffsetX;       /* the menus in the centre (display.cpp) */
+#endif
         pt.x = (int)(pt.x * g_MouseScaleX);
         pt.y = (int)(pt.y * g_MouseScaleY);
         r = *(RECT *)&b->x0;
@@ -920,6 +924,10 @@ void button_DrawAll(WNDPRIM *w)
                 if (b->callbackFn)
                     b->callbackFn(b, 0);
                 b->str = (STRINGPRIM *)elem_String(b->string, b->unknown2ec);
+#ifdef DFSRC_MODERN
+                /* the size of the screen mode (CB_Resolution, display.cpp) */
+                b->str = (STRINGPRIM *)display_ResString((void *)b->callbackFn, b->str);
+#endif
             } else if (!b->str) {
                 b->str = (STRINGPRIM *)string_Find(b->string);
             }

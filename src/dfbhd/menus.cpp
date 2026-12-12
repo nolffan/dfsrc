@@ -13,6 +13,7 @@
 #include <windows.h>
 #include "tokfile.h"
 #include "menu.h"
+#include "display.h"
 
 extern "C" int ParseTextFile(char *file, PARSEFN fn);       // 0x4c63f0
 extern "C" int FindLoadout(char *name);                    // 0x45eac0
@@ -672,6 +673,9 @@ void SaveOptions(void)
     fprintf(f, "AltLock     = %i\n", g_Options.AltLock);
     fprintf(f, "AltLockType = %i\n", g_Options.AltLockType);
     fprintf(f, "\n");
+#ifdef DFSRC_MODERN
+    display_SaveOptions(f);
+#endif
     fclose(f);
 }
 
@@ -775,6 +779,12 @@ void ResetOptions(void)
     g_Options.mpattrib = 0x3a06;
     for (i = 0; i < 60; i++)
         g_Options.avail[i] = 1;
+#ifdef DFSRC_MODERN
+    /* the display of the modern build: a borderless window of the size
+     * of the desktop (docs/MODERN.md, "The display") */
+    g_Options.windowed = DISPLAY_BORDERLESS;
+    display_Reset();
+#endif
 }
 
 // 0x4d87d0: reads dfv.cfg; the defaults if it is not of version 8.
@@ -822,10 +832,15 @@ void CheckOptions(void)
         g_Options.antialias_mode = 1;
     else if (g_Options.antialias_mode > 16)
         g_Options.antialias_mode = 16;
+#ifdef DFSRC_MODERN
+    /* the modern build: 32-bit colour only (docs/MODERN.md, "The display") */
+    g_Options.bit_depth = 3;
+#else
     if (g_Options.bit_depth < 1)
         g_Options.bit_depth = 1;
     else if (g_Options.bit_depth > 3)
         g_Options.bit_depth = 3;
+#endif
     if (g_Options.gamma < 0.5)
         g_Options.gamma = 0.5f;
     else if (g_Options.gamma > 2.0)
@@ -881,6 +896,10 @@ int ParseOptions2(TOKENS *t, int line)
         g_Options.mp_NoRespawnWithPrimary = atoi(t->token[2]);
         found = 1;
     }
+#ifdef DFSRC_MODERN
+    else
+        found = display_ParseOption(t->token[0], t->token[2]);
+#endif
     return found;
 }
 
