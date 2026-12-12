@@ -14,8 +14,8 @@ compilers for the image's own code, and each file has its compiler:
 | `novaftp.c` | 0x401600-0x403aa9 | VC5 (cl 11.00.7303) | the FTP client |
 | `wizard.c` | 0x403ab0-0x4048df | VC6 RTM | the dialogs of the wizard |
 | `process.c` | 0x4048e0-0x404ae2 | VC7 (cl 13.00.9466), C | `CreateProcess` and the wait |
-| `xfer.c` | 0x404af0-0x405148 | VC6 RTM | one transfer, and the shared state |
-| `items.cpp` | 0x405150-0x405faa | VC7, C++ | the file list, the install, `PACK.EXE` |
+| `xfer.c` | 0x404af0-0x4051f2 | VC6 RTM | one transfer, the shared state, and the file helpers (`OpenRead` to `FileTime`) |
+| `items.cpp` | 0x405200-0x405faa | VC7, C++ | the file list, the install, `PACK.EXE` |
 | `update.cpp` | 0x405fb0-0x407e80 | VC7, C++ | the texts, the main window, the steps |
 | `update.h` | | | the shared declarations |
 | `UPDATE.rc`, `res/` | | | the dialogs 101 (welcome), 102 (progress), 110 (contact) and `LICENSE`, the bitmap 106 and the animations 107 to 109 (written by `ext/tools/rsrc2rc.py`; all 8 resources byte-identical) |
@@ -39,6 +39,10 @@ How we know the compilers:
 * The two C++ objects of the Rich header are `items.cpp` and `update.cpp`.
   Where the image divides them is not proven: no static function or
   inline call shows it.
+* The five file helpers at 0x405150 to 0x4051f2 are VC6 code: VC7 puts
+  the `push 0` of `ReadBytes` before the `lea`, VC6 after it, as
+  retail. Thus they are the end of `xfer.c`, the C file before
+  `items.cpp`.
 
 The texts of the dialogs are arrays in `.data` (`szTitle` and the
 others). The C++ code uses them, and the C files too, thus they have C
@@ -51,7 +55,6 @@ linkage (`update.h`).
   register allocation).
 * `wizard.c`: `LicenseDlgProc` (the inline `strcpy` uses `eax`, not
   `edx`, for its count).
-* `items.cpp`: `ReadBytes` (the order of two instructions).
 * `update.cpp`: `ReplaceTerr` (the registers of the two `toupper` calls).
 
 The retail bugs are in `docs/RETAIL_BUGS.md`.
