@@ -90,8 +90,7 @@ int g_NumPffs = sizeof(g_PffNames) / sizeof(g_PffNames[0]);  // 0x63b698
 float g_Score2Avg;                                           // 0x95b7e8
 float g_Score3Avg;                                           // 0x95b7ec
 int g_ScrollLock;                                            // 0x95b7f0
-PFF *g_Pffs[4];                                              // 0x95b7f4
-int g_95b804;                                                // 0x95b804 (the next global is at 0x95b810)
+PFF *g_Pffs[7];                                              // 0x95b7f4, one for each name of g_PffNames
 int g_NumLock;                                               // 0x95b810
 char g_CpuVendor[0x10];                                      // 0x95b818
 int g_CpuFamily;                                             // 0x95b828
@@ -1276,9 +1275,9 @@ void CheckCD(void)
     FILE *f;
     int size;
 
-#ifdef DFSRC_MODERN
+#if defined(DFSRC_MODERN) || defined(DFSRC_LC)
     /* No CD check: the files of the disc are in dfbhd\ beside the game
-     * (docs/MODERN.md). */
+     * (docs/MODERN.md). dfbhdlc.exe has no CD check either. */
     g_HaveCD = 1;
     return;
 #endif

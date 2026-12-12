@@ -10,8 +10,8 @@
 #include <string.h>
 #include "../dfbhd/nlib.h"
 
-char *med_444c60(char *label, char *name);                   /* 0x444c60: a text of the text resource */
-char *med_425ae0(void);                                      /* 0x425ae0: the state of the editor */
+char *textbin_Find(char *label, char *name);                   /* 0x444c60: a text of the text resource */
+char *GetMed(void);                                      /* 0x425ae0: the state of the editor */
 
 /* The main window in the state of the editor. */
 #define MED_HWND(m) (*(HWND *)((m) + 0x20))
@@ -25,10 +25,10 @@ typedef struct IMAGE {
     int *bits;                          /* +0x28 */
 } IMAGE;
 
-void med_41fe50(IMAGE *img);                                 /* 0x41fe50 (e05): frees an image */
-int med_420390(IMAGE *img, char *name);                      /* 0x420390 (e05): loads an image, 0 if it is loaded */
-void med_420bc0(IMAGE *img);                                 /* 0x420bc0 (e05): clears an image */
-void med_41fe70(IMAGE *img, void *dst, int x, int y);        /* 0x41fe70 (e05): draws an image */
+void FreeImage(IMAGE *img);                                 /* 0x41fe50 (e05): frees an image */
+int LoadTGA(IMAGE *img, char *name);                      /* 0x420390 (e05): loads an image, 0 if it is loaded */
+void InitImage(IMAGE *img);                                 /* 0x420bc0 (e05): clears an image */
+void DrawPicture(IMAGE *img, void *dst, int x, int y);        /* 0x41fe70 (e05): draws an image */
 void med_4309d0(IMAGE *img, void *dst, int x, int y, int a4, int a5); /* 0x4309d0 (e07): draws an image turned */
 void SetExtension(char *name, char *ext);                    /* 0x444f70 */
 
@@ -170,9 +170,9 @@ TILEMGR *LoadTileImages(char *name)
     int j;
     int n;
 
-    med_420bc0(&img);
-    if (med_420390(&img, name)) {
-        MessageBoxA(MED_HWND(med_425ae0()), med_444c60("Dialog Message", "CANTFINDFILE"), name, 0);
+    InitImage(&img);
+    if (LoadTGA(&img, name)) {
+        MessageBoxA(MED_HWND(GetMed()), textbin_Find("Dialog Message", "CANTFINDFILE"), name, 0);
         return 0;
     }
     mgr = (TILEMGR *)fmem_AllocNamed(sizeof(TILEMGR), 0x10, 0, "tile manager");
@@ -199,7 +199,7 @@ TILEMGR *LoadTileImages(char *name)
             }
         }
     }
-    med_41fe50(&img);
+    FreeImage(&img);
     return mgr;
 }
 
@@ -214,9 +214,9 @@ int ReloadTileImages(TILEMGR *mgr, char *name)
     int j;
     int n;
 
-    med_420bc0(&img);
-    if (med_420390(&img, name)) {
-        MessageBoxA(MED_HWND(med_425ae0()), med_444c60("Dialog Message", "CANTFINDFILE"), name, 0);
+    InitImage(&img);
+    if (LoadTGA(&img, name)) {
+        MessageBoxA(MED_HWND(GetMed()), textbin_Find("Dialog Message", "CANTFINDFILE"), name, 0);
         return 0;
     }
     if (mgr) {
@@ -247,7 +247,7 @@ int ReloadTileImages(TILEMGR *mgr, char *name)
             }
         }
     }
-    med_41fe50(&img);
+    FreeImage(&img);
     return 1;
 }
 
@@ -403,7 +403,7 @@ int med_425790(void *p, int i)
     return 0;
 }
 
-/* 0x4257a0: draws the tile image number i (med_41fe70 of e05). */
+/* 0x4257a0: draws the tile image number i (DrawPicture of e05). */
 void DrawTileImage(void *dst, TILEMGR *mgr, int i, int x, int y)
 {
     IMAGE img;
@@ -411,11 +411,11 @@ void DrawTileImage(void *dst, TILEMGR *mgr, int i, int x, int y)
 
     t = GetTileImage(mgr, i);
     if (t) {
-        med_420bc0(&img);
+        InitImage(&img);
         img.bits = t->bits;
         img.width = (short)t->width;
         img.height = (short)t->height;
-        med_41fe70(&img, dst, x, y);
+        DrawPicture(&img, dst, x, y);
     }
 }
 
@@ -428,7 +428,7 @@ void DrawTileImageEx(void *dst, TILEMGR *mgr, int i, int x, int y, int rotation,
 
     t = GetTileImage(mgr, i);
     if (t) {
-        med_420bc0(&img);
+        InitImage(&img);
         img.bits = t->bits;
         img.width = (short)t->width;
         img.height = (short)t->height;

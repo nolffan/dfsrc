@@ -143,8 +143,7 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player
 struct MARK { char bytes[0x2c]; };
 extern "C++" MARK g_Marks[0x200];                            // (its file)
 #define g_MapMarks ((struct MAPMARK *)((char *)&g_Marks + 0x2c)) // 0xd06924
-extern int g_ChatColor;                                      // 0x9f3668
-extern int g_TeamColor;                                      // 0x9f366c
+#include "blk_colors.h"
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
 #define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
@@ -166,9 +165,6 @@ struct DAMAGEFX {
 
 extern int g_Replay;                                         // 0x9f2190
 extern int g_a021e0;                                         // 0xa021e0, a sound set (dbf.cpp; not defined yet)
-extern int g_ReportColor;                                    // 0x9f3660 (pilot.h)
-extern int g_ShadowColor;                                    // 0x9f3664
-extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
 extern int g_TextColor;                                      // 0x9f3690 (pilot.h)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc

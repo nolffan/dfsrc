@@ -13,12 +13,16 @@
  * line, in .data) plus a constant. Thus the runs of blank lines keep the
  * lines of the original source: jpg_GetDimensions starts at line 619 and
  * jpg_JPGToRGB at line 697, and the checks in them keep their distances.
+ * The #line after the headers gives __FILE__ the path of the original
+ * (the text of the failed checks), and the numbers of the lines that
+ * follow it are those of the original.
  */
 
 #include <windows.h>
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
+#line 22 "c:\\work\\jpg\\jpeglib\\jpeglib.c"
 
 /* Shows the error and stops in a debug build. */
 #define JPG_CHECK(c, msg) if (!(c)) { MessageBox(NULL, msg, NULL, MB_ICONHAND); assert(NULL); }

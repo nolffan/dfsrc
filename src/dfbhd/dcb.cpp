@@ -199,11 +199,8 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern OBJECT *g_Objects;                                    // 0x715900
 extern "C" MAPHDR g_MapHeader;                                   // 0x715698
-extern int g_ReportColor;                                    // 0x9f3660
-extern int g_ChatColor;                                      // 0x9f3668
-extern int g_TeamColor;                                      // 0x9f366c
-extern int g_Color9f3670;                                    // 0x9f3670
-extern int g_Color9f367c;                                    // 0x9f367c
+#include "blk_client.h"
+#include "blk_colors.h"
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
@@ -402,9 +399,7 @@ extern CNetTimer g_NetTimer;                                 // 0x71f288
 #define g_71f294 (*(int *)((char *)&g_NetTimer + 0x0c))          // 0x71f294
 #define g_71f298 (*(int *)((char *)&g_NetTimer + 0x10))          // 0x71f298
 #define g_71f2a4 (*(unsigned long *)((char *)&g_NetTimer + 0x1c)) // 0x71f2a4
-extern char g_7c7236;                                        // 0x7c7236
 union NEXTLINK;
-extern NEXTLINK g_NextLink;                                  // 0x7c7238 (client.cpp)
 #define g_7c7238 (*(short *)&g_NextLink)                     // 0x7c7238
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
@@ -436,11 +431,7 @@ OBJECT g_SoundObj;                                           // 0x71e500, the pl
 char g_ExpandBuf[0x100];                                     // 0x71f2a8 (the size: up to g_ClientFiles)
 GAMEOVER g_GameOver;                                         // 0x71f1a8
 POSREC g_LastPos;                                            // 0x71f4a8
-int g_ClientDone;                                            // 0x71f4b8
-int g_ClientUnknown71f4bc;                                   // 0x71f4bc
-int g_ClientConnected;                                       // 0x71f4c0
-int g_ClientUnknown71f4c4;                                   // 0x71f4c4
-int g_ClientLevel;                                           // 0x71f4c8
+struct CLIENTBLOCK g_ClientBlock;                           // 0x71f4b8, the state of the client (gblocks.h)
 
 // Sends the position of the player to the server, in a game of several
 // players.

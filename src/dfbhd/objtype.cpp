@@ -28,7 +28,7 @@ struct AMMODEF;
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 #define g_HitDefs (*(HITDEF **)&g_AmmoDefs)
 extern PATH g_Paths[];                                       // 0x70fff0
-extern GROUPSTATE g_Groups[];                                // 0x714430
+#include "blk_items.h"
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJTYPE g_ObjTypes2[];                                // 0x63b1f0 (itemdefs.cpp)
 extern int g_NumObjTypes2;                                   // 0x63b4e8

@@ -21,9 +21,9 @@ library's.
 | `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | **Proven**: 4 / 5 functions |
 | `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077` | Provisional |
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8; C 8799 ×13 | link 7.10.3077 | `msvc-7.10-3077`; `msvc-6.00-8799` for the xn library | **Proven** for both compilers (identical functions of each) |
-| `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
-| `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
-| `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | **not held**: Visual C++ .NET 2002, plus D3DX from `dxsdk-8.1` | Needed |
+| `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | `msvc-7.00-9466` | Provisional |
+| `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | `msvc-7.00-9466` (`/O2 /Ob1`, `libc.lib`) | **Proven**: see the scoreboard |
+| `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | `msvc-7.00-9466`, plus D3DX from `dxsdk-8.1` | Provisional |
 | `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | **Proven** for its first files: 68 / 210 functions |
 | `TextTool.exe` | cl 12.00.**8966** C ×7 | (no row) | `msvc-6.00-8966` | **Proven**: 69 / 90 functions |
 | `nlascexp.dle` | cl 12.00.**8168** C++ ×6, C ×4 | link 6.00.8447 | `msvc-6.00-8168`, and the **3ds Max 5.1 SDK (not held)** | Needed |
@@ -109,6 +109,9 @@ The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
   (docs/IBGL.md).
 * `UPDATE.EXE` and `pack.exe`: Visual C++ .NET 2002 (cl 13.00.9466). The
   rows of tools 0x27, 0x3d, 0x3f, 0x40 and 0x45 are tools of Visual C++
-  .NET 2002 that `ext/tools/richhdr.py` does not name yet. We do not have
-  this toolchain. It must be added to `ext/toolchains/` before these two
-  binaries can be built.
+  .NET 2002 that `ext/tools/richhdr.py` does not name yet. The toolchain
+  is `ext/toolchains/msvc-7.00-9466` (Visual Studio .NET 2002
+  Professional, RTM). `pack.exe` is compiled with `/O2 /Ob1` (with `/O2`
+  alone, the compiler puts small functions inline that the retail code
+  calls) and links the single-threaded static CRT, `libc.lib`
+  (`ext/tools/libscan.py` finds 179 of its functions from 0x403f58).

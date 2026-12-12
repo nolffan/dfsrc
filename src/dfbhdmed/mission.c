@@ -8,31 +8,30 @@
 #include <string.h>
 #include "mission.h"
 
-char *med_444c60(const char *section, const char *key); /* 0x444c60 (e12): the text of a key */
+char *textbin_Find(const char *section, const char *key); /* 0x444c60 (e12): the text of a key */
 extern char g_8c05480[];                /* 0x8c05480: a message buffer */
-int med_423a70(int type);               /* 0x423a70 (e04): the definition of a type id */
+int FindObjDef(int type);               /* 0x423a70 (e04): the definition of a type id */
 int file_ExistsEx(char *name);          /* 0x48fd40 (game file.c) */
 int file_OpenEx(char *name);            /* 0x48fe10 (game file.c) */
 int file_ReadEx(void *buf, int size);   /* 0x48ff20 (game file.c) */
 int file_CloseEx(void);                 /* 0x48fd20 (game file.c) */
 int file_FileSizeEx(char *name);        /* 0x48ffe0 (game file.c) */
-void med_444f70(char *name, char *ext); /* 0x444f70 (e12): set the extension of a file name */
-int med_48c400(void *buf, int size, int *w, int *h);    /* 0x48c400 (jpeglib): the size of a JPEG image */
-int med_48c7d0(void *buf, int size, int *w, int *h, int **dst, int flags); /* 0x48c7d0 (jpeglib): decode a JPEG image */
-extern char g_5fda84[];                 /* 0x5fda84: the name of the map image */
+void SetExtension(char *name, char *ext); /* 0x444f70 (e12): set the extension of a file name */
+int jpg_GetDimensions(void *buf, int size, int *w, int *h);    /* 0x48c400 (jpeglib): the size of a JPEG image */
+int jpg_JPGToRGB(void *buf, int size, int *w, int *h, int **dst, int flags); /* 0x48c7d0 (jpeglib): decode a JPEG image */
+extern MEDTERR g_MedTerrain;            /* 0x5fd880: the terrain definition of the map */
 
 void MedClearSelection(MEDMAP *m);
 int MedSelectItem(MEDMAP *m, int item);
 void MedDeleteSelected(MEDMAP *m);
 
 void med_436680(MEDMAP *m);             /* 0x436680 (e08): clear a map */
-int med_4451b0(char *name, int (*fn)(MEDTOK *tok, int line)); /* 0x4451b0 (e12): read a text file in words */
+int ParseTextFile(char *name, int (*fn)(MEDTOK *tok, int line)); /* 0x4451b0 (e12): read a text file in words */
 void med_431250(char *name, char *dir); /* 0x431250 (e08) */
-extern char g_4a95a0[];                 /* 0x4a95a0 */
-void *med_48f1f0(char *name);           /* 0x48f1f0: load a file */
-void med_42fd90(MEDAPP *app, char *terrain); /* 0x42fd90 (e08) */
-int med_4255f0(int tm, int tile, int x, int y, unsigned char rot, unsigned short layer); /* 0x4255f0 (maptile.c) */
-int med_424f90(MEDMAP *m, int x, int y);    /* 0x424f90: the height of the ground */
+void *text_LoadFile(char *name);           /* 0x48f1f0: load a file */
+void med_LoadTrn(MEDAPP *app, char *terrain); /* 0x42fd90 (e08) */
+int AddMapTile(int tm, int tile, int x, int y, unsigned char rot, unsigned short layer); /* 0x4255f0 (maptile.c) */
+int GroundHeight(MEDMAP *m, int x, int y);    /* 0x424f90: the height of the ground */
 
 
 MEDMAP *g_ParseMap;                     /* 0x5fe6c8: the map that the parser fills */
@@ -44,14 +43,14 @@ int MedParseLine(MEDTOK *tok, int line);
 int MedLoadTerrain(MEDMAP *m);
 int MedLoadMapJpg(MEDMAP *m);
 
-void med_43e510(MEDITEM *it);           /* 0x43e510 (e10): the defaults of a new item */
+void InitItem(MEDITEM *it);           /* 0x43e510 (e10): the defaults of a new item */
 extern int g_8498310[3];                /* 0x8498310: the position of the view */
 extern float g_849830c;                 /* 0x849830c: the zoom of the view */
 
 int g_ParseSub2;                        /* 0x5fd874: the number of triggers or actions read */
 MEDWIND *g_ParseWind;                   /* 0x5686a0: the wind that the parser fills */
 MEDWIND *g_ParseWindPrev;               /* 0x5686a8 */
-int med_4240f0(char *name);             /* 0x4240f0 (e04): the index of a weapon */
+int FindLoadout(char *name);             /* 0x4240f0 (e04): the index of a weapon */
 
 /* 0x437ef0 */
 /* near: one store of wp_names_red has its base and index registers exchanged
@@ -78,7 +77,7 @@ int MedParseLine(MEDTOK *tok, int line)
         if (!_stricmp(tok->argv[1], "item")) {
             g_ParseState = 2;
             g_ParseIndex = atoi(tok->argv[2]);
-            med_43e510(&g_ParseMap->items[g_ParseIndex]);
+            InitItem(&g_ParseMap->items[g_ParseIndex]);
             return 0;
         }
         if (!_stricmp(tok->argv[1], "waypoint")) {
@@ -155,7 +154,7 @@ int MedParseLine(MEDTOK *tok, int line)
         }
         if (!_stricmp(tok->argv[0], "terrain")) {
             strcpy(g_ParseMap->terrain, tok->argv[1]);
-            med_444f70(g_ParseMap->terrain, "trn");
+            SetExtension(g_ParseMap->terrain, "trn");
             g_ParseMap->terrain[strlen(g_ParseMap->terrain) - 4] = 0;
             return 0;
         }
@@ -205,7 +204,7 @@ int MedParseLine(MEDTOK *tok, int line)
         }
         if (!_stricmp(tok->argv[0], "sunset")) {
             strcpy(g_ParseMap->sunset, tok->argv[1]);
-            med_444f70(g_ParseMap->sunset, "env");
+            SetExtension(g_ParseMap->sunset, "env");
             g_ParseMap->sunset[strlen(g_ParseMap->sunset) - 4] = 0;
             return 0;
         }
@@ -247,7 +246,7 @@ int MedParseLine(MEDTOK *tok, int line)
         }
         if (!_stricmp(tok->argv[0], "terrain_tile_tga")) {
             strcpy(g_ParseMap->terrain_tile_tga, tok->argv[1]);
-            med_444f70(g_ParseMap->terrain_tile_tga, "tga");
+            SetExtension(g_ParseMap->terrain_tile_tga, "tga");
             g_ParseMap->terrain_tile_tga[strlen(g_ParseMap->terrain_tile_tga) - 4] = 0;
             return 0;
         }
@@ -255,7 +254,7 @@ int MedParseLine(MEDTOK *tok, int line)
             strcpy(g_ParseMap->loadoutfile, tok->argv[1]);
             if (*tok->argv[1] == 0)
                 strcpy(g_ParseMap->loadoutfile, "default");
-            med_444f70(g_ParseMap->loadoutfile, "ldo");
+            SetExtension(g_ParseMap->loadoutfile, "ldo");
             g_ParseMap->loadoutfile[strlen(g_ParseMap->loadoutfile) - 4] = 0;
             return 0;
         }
@@ -936,7 +935,7 @@ int MedParseLine(MEDTOK *tok, int line)
             g_ParseState = 0;
             return 0;
         }
-        i = med_4240f0(tok->argv[0]);
+        i = FindLoadout(tok->argv[0]);
         if (i == -1)
             return 0;
         if (!_stricmp(tok->argv[1], "ALWAYS_OFF")) {
@@ -966,35 +965,35 @@ int MedLoadMissionText(MEDMAP *m, char *name)
 
     FindFirstFileA(name, &fd);
     if (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-        sprintf(g_8c05480, med_444c60("Dialog Message", "OPENNING_READONLY"), name);
-        MessageBoxA(med_425ae0()->hwnd, g_8c05480, NULL, 0);
+        sprintf(g_8c05480, textbin_Find("Dialog Message", "OPENNING_READONLY"), name);
+        MessageBoxA(GetMed()->hwnd, g_8c05480, NULL, 0);
     }
     med_436680(m);
     g_ParseMap = m;
     g_ParseIndex = 0;
     g_ParseState = 0;
     g_ParseSub = 0;
-    if (med_4451b0(name, MedParseLine))
+    if (ParseTextFile(name, MedParseLine))
         return 0;
     strcpy(m->path, name);
-    med_425ae0()->f_753540[g_849833c] = 0;
+    GetMed()->f_753540[g_849833c] = 0;
     strcpy(bin, name);
-    med_431250(bin, g_4a95a0);
-    med_444f70(bin, "BIN");
-    data = med_48f1f0(bin);
-    med_425ae0()->f_753540[g_849833c] = (int)data;
+    med_431250(bin, "\\");
+    SetExtension(bin, "BIN");
+    data = text_LoadFile(bin);
+    GetMed()->f_753540[g_849833c] = (int)data;
     if (data == NULL) {
-        data = med_48f1f0("medmssn.bin");
-        med_425ae0()->f_753540[g_849833c] = (int)data;
+        data = text_LoadFile("medmssn.bin");
+        GetMed()->f_753540[g_849833c] = (int)data;
     }
     MedLoadTerrain(m);
-    med_42fd90(med_425ae0(), m->terrain);
+    med_LoadTrn(GetMed(), m->terrain);
     for (i = 0; i < m->nitems; i++) {
         if (m->items[i].cls == 0x65) {
             if (m->items[i].type_id >= 3) {
                 m->items[i].pos[1] &= 0xffff0000;
                 m->items[i].pos[0] &= 0xffff0000;
-                m->items[i].extra_val[1] = med_4255f0(med_425ae0()->f_76cb78[g_849833c],
+                m->items[i].extra_val[1] = AddMapTile(GetMed()->f_76cb78[g_849833c],
                     m->items[i].type_id - 3, m->items[i].pos[0], m->items[i].pos[1],
                     m->items[i].extra_val[0], m->items[i].layer);
                 if (m->items[i].extra_val[1] < 0) {
@@ -1004,7 +1003,7 @@ int MedLoadMissionText(MEDMAP *m, char *name)
                 }
             }
         } else {
-            m->items[i].def = med_423a70(m->items[i].type_id);
+            m->items[i].def = FindObjDef(m->items[i].type_id);
             if (m->items[i].def == 0)
                 m->items[i].cls = 1;
             else
@@ -1022,8 +1021,8 @@ int MedLoadMissionText(MEDMAP *m, char *name)
     }
     for (i = 0; i < m->nitems; i++) {
         if (m->items[i].height_lock) {
-            m->items[i].pos[2] -= med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
-            m->items[i].extra_bheight -= med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].pos[2] -= GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].extra_bheight -= GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
         }
     }
     return 1;
@@ -1040,8 +1039,8 @@ int MedLoadMapJpg(MEDMAP *m)
     int size;
     void *buf;
 
-    strcpy(name, g_5fda84);
-    med_444f70(name, "jpg");
+    strcpy(name, g_MedTerrain.jpg);
+    SetExtension(name, "jpg");
     if (!file_ExistsEx(name))
         return 0;
     size = file_FileSizeEx(name);
@@ -1051,9 +1050,9 @@ int MedLoadMapJpg(MEDMAP *m)
     file_OpenEx(name);
     file_ReadEx(buf, size);
     file_CloseEx();
-    if (med_48c400(buf, size, &w, &h) && w == 0x400 && h == 0x400) {
+    if (jpg_GetDimensions(buf, size, &w, &h) && w == 0x400 && h == 0x400) {
         dst = m->img;
-        if (med_48c7d0(buf, size, &w, &h, &dst, 0)) {
+        if (jpg_JPGToRGB(buf, size, &w, &h, &dst, 0)) {
             free(buf);
             return 1;
         }
@@ -1065,19 +1064,19 @@ int MedLoadMapJpg(MEDMAP *m)
 }
 #pragma auto_inline(on)
 
-int med_446450(char *terrain, MEDTERR *t); /* 0x446450 (e12): read a terrain definition */
-void med_420bc0(MEDTGA *img);           /* 0x420bc0 (e02): init a TGA image */
-int med_420390(MEDTGA *img, char *name); /* 0x420390 (e02): load a TGA image */
-int med_420800(MEDTGA *img, char *name); /* 0x420800 (e02): load a PCX image as 32-bit */
-void med_41fe50(MEDTGA *img);           /* 0x41fe50 (e02): free a TGA image */
-void med_420bb0(MEDPCX *img);           /* 0x420bb0 (e02): init a PCX image */
-int med_420130(MEDPCX *img, char *name); /* 0x420130 (e02): load a PCX image */
-void med_41fe30(MEDPCX *img);           /* 0x41fe30 (e02): free a PCX image */
-char *med_48f0c0(char *name, int n);    /* 0x48f0c0: the extension of a file name */
+int LoadTerrDef(char *terrain, MEDTERR *t); /* 0x446450 (e12): read a terrain definition */
+void InitImage(MEDTGA *img);           /* 0x420bc0 (e02): init a TGA image */
+int LoadTGA(MEDTGA *img, char *name); /* 0x420390 (e02): load a TGA image */
+int LoadPicture(MEDTGA *img, char *name); /* 0x420800 (e02): load a PCX image as 32-bit */
+void FreeImage(MEDTGA *img);           /* 0x41fe50 (e02): free a TGA image */
+void InitPicture(MEDPCX *img);           /* 0x420bb0 (e02): init a PCX image */
+int LoadPcxPicture(MEDPCX *img, char *name); /* 0x420130 (e02): load a PCX image */
+void FreePicture(MEDPCX *img);           /* 0x41fe30 (e02): free a PCX image */
+char *path_Part(char *name, int n);    /* 0x48f0c0: the extension of a file name */
 void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); /* 0x48f480 (game) */
 void *fmem_Free(void *p);               /* 0x48f5f0 (game) */
-void med_451970(int *data, int w, int h); /* 0x451970 (e14) */
-void med_444be0(void);                  /* 0x444be0 (e11) */
+void ShadePixels(int *data, int w, int h); /* 0x451970 (e14) */
+void SetMissionDefaults(void);                  /* 0x444be0 (e11) */
 
 MEDTERR g_MedTerrain;                   /* 0x5fd880: the terrain definition of the map */
 
@@ -1100,19 +1099,19 @@ int MedLoadTerrain(MEDMAP *m)
     m->f_15c0818 = 1;
     if (m->terrain[0] == 0)
         return 1;
-    if (med_446450(m->terrain, &g_MedTerrain))
+    if (LoadTerrDef(m->terrain, &g_MedTerrain))
         return 0;
     m->f_15c1374 = g_MedTerrain.f_e40;
     m->f_15c1378 = g_MedTerrain.f_e44;
     m->tinfo = g_MedTerrain.info;
-    med_420bc0(&tga);
+    InitImage(&tga);
     file_ExistsEx(g_MedTerrain.jpg);
     if (!MedLoadMapJpg(m)) {
-        if (_stricmp(med_48f0c0(g_MedTerrain.jpg, 8), ".tga") == 0) {
-            if (med_420390(&tga, g_MedTerrain.jpg) == 0)
+        if (_stricmp(path_Part(g_MedTerrain.jpg, 8), ".tga") == 0) {
+            if (LoadTGA(&tga, g_MedTerrain.jpg) == 0)
                 memcpy(m->img, tga.data, sizeof(m->img));
-        } else if (_stricmp(med_48f0c0(g_MedTerrain.jpg, 8), ".pcx") == 0) {
-            if (med_420800(&tga, g_MedTerrain.jpg) == 0)
+        } else if (_stricmp(path_Part(g_MedTerrain.jpg, 8), ".pcx") == 0) {
+            if (LoadPicture(&tga, g_MedTerrain.jpg) == 0)
                 memcpy(m->img, tga.data, sizeof(m->img));
         }
     }
@@ -1143,21 +1142,21 @@ int MedLoadTerrain(MEDMAP *m)
     }
     fmem_Free(data);
     file_ExistsEx(g_MedTerrain.tga);
-    if (_stricmp(med_48f0c0(g_MedTerrain.tga, 8), ".tga") == 0) {
-        if (med_420390(&tga, g_MedTerrain.tga) == 0) {
+    if (_stricmp(path_Part(g_MedTerrain.tga, 8), ".tga") == 0) {
+        if (LoadTGA(&tga, g_MedTerrain.tga) == 0) {
             memcpy(m->f_1100814, tga.data, tga.w * tga.h * 4);
-            med_451970(tga.data, tga.w, tga.h);
+            ShadePixels(tga.data, tga.w, tga.h);
             memcpy(m->f_d00814, tga.data, tga.w * tga.h * 4);
-            med_444be0();
+            SetMissionDefaults();
         }
     } else {
         m->f_15c0818 = 0;
     }
-    med_41fe50(&tga);
-    med_420bb0(&pcx);
+    FreeImage(&tga);
+    InitPicture(&pcx);
     file_ExistsEx(g_MedTerrain.pcx);
-    if (_stricmp(med_48f0c0(g_MedTerrain.pcx, 8), ".pcx") == 0) {
-        if (med_420130(&pcx, g_MedTerrain.pcx) == 0) {
+    if (_stricmp(path_Part(g_MedTerrain.pcx, 8), ".pcx") == 0) {
+        if (LoadPcxPicture(&pcx, g_MedTerrain.pcx) == 0) {
             memcpy(m->f_c00514, pcx.data, sizeof(m->f_c00514));
             memcpy(m->f_d00514, pcx.pal, sizeof(m->f_d00514));
             g_38a25a0[g_849833c].f_15c0854 = 0;
@@ -1165,7 +1164,7 @@ int MedLoadTerrain(MEDMAP *m)
     } else {
         m->f_15c0818 = 0;
     }
-    med_41fe30(&pcx);
+    FreePicture(&pcx);
     for (y = 0; y < 0x400; y++) {
         for (x = 0; x < 0x400; x++) {
             d = m->depth[(y & 0x3ff) * 0x400 + (x & 0x3ff)];
@@ -1182,9 +1181,9 @@ int MedLoadTerrain(MEDMAP *m)
     return 1;
 }
 
-char *med_423ab0(int type);             /* 0x423ab0 (e04): the name of a type id */
-extern int g_8c05880;                   /* 0x8c05880: the number of weapons */
-extern MEDWEAPON g_8c058a0[];           /* 0x8c058a0: the weapons */
+char *FindObjDefNameOf(int type);             /* 0x423ab0 (e04): the name of a type id */
+extern int g_NumLoadouts;                   /* 0x8c05880: the number of weapons */
+extern MEDWEAPON g_Loadouts[];           /* 0x8c058a0: the weapons */
 void MedBuildAreas(MEDMAP *m);
 void MedBuildWaypointLists(MEDMAP *m);
 void MedCountGroups(MEDMAP *m);
@@ -1203,16 +1202,16 @@ int MedSaveMissionText(MEDMAP *m, char *name)
 
     FindFirstFileA(name, &fd);
     if (fd.dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-        sprintf(g_8c05480, med_444c60("Dialog Message", "OPENNING_READONLY"), name);
-        MessageBoxA(med_425ae0()->hwnd, g_8c05480, NULL, 0);
+        sprintf(g_8c05480, textbin_Find("Dialog Message", "OPENNING_READONLY"), name);
+        MessageBoxA(GetMed()->hwnd, g_8c05480, NULL, 0);
     }
     f = fopen(name, "w");
     if (f == NULL)
         return 0;
     for (i = 0; i < m->nitems; i++) {
         if (m->items[i].height_lock) {
-            m->items[i].pos[2] += med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
-            m->items[i].extra_bheight += med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].pos[2] += GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].extra_bheight += GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
         }
     }
     GetLocalTime(&st);
@@ -1278,8 +1277,8 @@ int MedSaveMissionText(MEDMAP *m, char *name)
     fprintf(f, "  default_accessory %s\n", m->default_accessory);
     fprintf(f, "end general_information\n\n");
     fprintf(f, "begin weapon_availability\n\n");
-    for (i = 0; i < g_8c05880; i++) {
-        if (g_8c058a0[i].f_40) {
+    for (i = 0; i < g_NumLoadouts; i++) {
+        if (g_Loadouts[i].f_40) {
             switch (m->weapons[i]) {
             case 2:
                 avail = "ARMORY_ONLY";
@@ -1291,7 +1290,7 @@ int MedSaveMissionText(MEDMAP *m, char *name)
                 avail = "ALWAYS_OFF";
                 break;
             }
-            fprintf(f, "  %-20s%s\n", g_8c058a0[i].name, avail);
+            fprintf(f, "  %-20s%s\n", g_Loadouts[i].name, avail);
         }
     }
     fprintf(f, "end weapon_availability\n\n");
@@ -1404,8 +1403,8 @@ int MedSaveMissionText(MEDMAP *m, char *name)
                 fprintf(f, "  name \"%s\"\n", "MapTile");
             fprintf(f, "  iai_name \"%.8s\"\n", "");
         } else {
-            fprintf(f, "  name \"%s\"\n", med_423ab0(m->items[i].type_id));
-            fprintf(f, "  iai_name \"%.8s\"\n", g_8c082b0[med_423a70(m->items[i].type_id)].iai_name);
+            fprintf(f, "  name \"%s\"\n", FindObjDefNameOf(m->items[i].type_id));
+            fprintf(f, "  iai_name \"%.8s\"\n", g_8c082b0[FindObjDef(m->items[i].type_id)].iai_name);
         }
         fprintf(f, "  ai_textfile \"%.8s\"\n", m->items[i].ai_textfile);
         fprintf(f, "  id %i\n", m->items[i].id);
@@ -1518,14 +1517,14 @@ int MedSaveMissionText(MEDMAP *m, char *name)
     fclose(f);
     for (i = 0; i < m->nitems; i++) {
         if (m->items[i].height_lock) {
-            m->items[i].pos[2] -= med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
-            m->items[i].extra_bheight -= med_424f90(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].pos[2] -= GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
+            m->items[i].extra_bheight -= GroundHeight(m, m->items[i].pos[0], m->items[i].pos[1]);
         }
     }
     return 1;
 }
 
-void med_42d530(MEDAPP *app);           /* 0x42d530 (e08) */
+void med_ClearUndo(MEDAPP *app);           /* 0x42d530 (e08) */
 
 /* 0x43ce10 */
 int MedAddItem(MEDMAP *m, int type, int x, int y, int z)
@@ -1534,8 +1533,8 @@ int MedAddItem(MEDMAP *m, int type, int x, int y, int z)
 
     if (m->nitems >= 0x1fa0)
         return 0;
-    med_425ae0()->dirty[g_849833c] = 1;
-    med_42d530(med_425ae0());
+    GetMed()->dirty[g_849833c] = 1;
+    med_ClearUndo(GetMed());
     memset(&m->items[m->nitems], 0, sizeof(MEDITEM));
     m->items[m->nitems].type_id = type;
     max = 0;
@@ -1543,7 +1542,7 @@ int MedAddItem(MEDMAP *m, int type, int x, int y, int z)
         if (m->items[i].id > max)
             max = m->items[i].id;
     m->items[m->nitems].id = max + 1;
-    med_43e510(&m->items[m->nitems]);
+    InitItem(&m->items[m->nitems]);
     m->items[m->nitems].pos[0] = x;
     m->items[m->nitems].pos[1] = y;
     m->items[m->nitems].pos[2] = z;
@@ -1615,7 +1614,7 @@ void MedItemToRecord(MEDITEM *src, MEDREC *dst)
     dst->wpgoal[1] = src->wpgoal[1];
     dst->wpgoal[2] = src->wpgoal[2];
     dst->wpgoal[3] = src->wpgoal[3];
-    name = g_8c082b0[med_423a70(src->type_id)].iai_name;
+    name = g_8c082b0[FindObjDef(src->type_id)].iai_name;
     for (i = 0; i < 8; i++) {
         if (name[i] == 0)
             break;
@@ -1694,18 +1693,18 @@ int MedToggleSelect(MEDMAP *m, int item)
     return 1;
 }
 
-void med_425680(int a, int b);          /* 0x425680 (e07) */
+void DeleteMapTile(int a, int b);          /* 0x425680 (e07) */
 
 /* 0x43d3d0 */
 void MedDeleteSelected(MEDMAP *m)
 {
     int i, j, k, idx;
 
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = 0; i < m->nsel; i++) {
         idx = m->sel[i];
         if (m->items[idx].cls == 0x65 && m->items[idx].type_id >= 3) {
-            med_425680(med_425ae0()->f_76cb78[g_849833c], m->items[idx].extra_val[1]);
+            DeleteMapTile(GetMed()->f_76cb78[g_849833c], m->items[idx].extra_val[1]);
             for (j = 0; j < m->nitems; j++) {
                 if (m->items[j].cls == 0x65 && m->items[j].type_id >= 3
                     && m->items[j].extra_val[1] >= m->items[idx].extra_val[1])
@@ -1727,7 +1726,7 @@ void MedShowAll(MEDMAP *m)
 {
     int i;
 
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = 0; i < m->nitems; i++)
         m->items[i].hidden = 0;
 }
@@ -1737,7 +1736,7 @@ void MedHideSelected(MEDMAP *m)
 {
     int i;
 
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = 0; i < m->nsel; i++)
         m->items[m->sel[i]].hidden = 1;
 }
@@ -1747,7 +1746,7 @@ void MedHideUnselected(MEDMAP *m)
 {
     int i;
 
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = 0; i < m->nitems; i++)
         m->items[i].hidden = 1;
     for (i = 0; i < m->nsel; i++)
@@ -1762,7 +1761,7 @@ void MedBuildWaypointLists(MEDMAP *m)
 
     for (i = 0; i < 0x80; i++)
         m->wps[i].n = 0;
-    def = med_423a70(0x1775);
+    def = FindObjDef(0x1775);
     if (def == 0)
         return;
     for (i = 0; i < m->nitems; i++) {
@@ -1810,7 +1809,7 @@ void MedBuildAreas(MEDMAP *m)
 
     for (i = 0; i < 100; i++)
         m->areas[i].id = 0;
-    def = med_423a70(0x177d);
+    def = FindObjDef(0x177d);
     if (def == 0)
         return;
     for (i = 0; i < m->nitems; i++) {
@@ -1882,10 +1881,10 @@ int MedDeleteEvent(MEDMAP *m, int ev)
             if (m->items[i].wp_adv_trigger > ev) {
                 m->items[i].wp_adv_trigger--;
             } else if (m->items[i].wp_adv_trigger == ev) {
-                sprintf(g_8c05480, med_444c60("Dialog Message", "WP_EVENT_DELETED"),
+                sprintf(g_8c05480, textbin_Find("Dialog Message", "WP_EVENT_DELETED"),
                         m->items[i].waypoint_id, m->items[i].wpnumber, m->items[i].id);
-                MessageBoxA(med_425ae0()->hwnd, g_8c05480,
-                            med_444c60("Dialog Message", "WARNING"), 0);
+                MessageBoxA(GetMed()->hwnd, g_8c05480,
+                            textbin_Find("Dialog Message", "WARNING"), 0);
                 m->items[i].wp_adv_trigger = -1;
             }
         }
@@ -1900,7 +1899,7 @@ void MedInsertEvent(MEDMAP *m, MEDEVENT *src, int ev)
 
     if (ev < 0 || ev >= m->nevents)
         return;
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = m->nevents; i > ev; i--)
         m->events[i] = m->events[i - 1];
     m->events[ev] = *src;
@@ -1933,7 +1932,7 @@ int MedDeleteTrigger(MEDMAP *m, int ev, int k)
         return 1;
     if (k >= m->events[ev].ntriggers)
         return 1;
-    med_425ae0()->dirty[g_849833c] = 1;
+    GetMed()->dirty[g_849833c] = 1;
     for (i = k; i < m->events[ev].ntriggers - 1; i++)
         m->events[ev].triggers[i] = m->events[ev].triggers[i + 1];
     memset(&m->events[ev].triggers[m->events[ev].ntriggers - 1], 0, sizeof(MEDTRIG));

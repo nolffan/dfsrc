@@ -57,32 +57,7 @@ struct MSGBUF {
 extern MSGBUF g_Msg;                                       // 0x71e0b8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
-// The reply of the NovaWorld gate (0x194 bytes).
-struct NWGATE {
-    char unknown00[0x20];
-    char cus[0x20];                             // +0x20, "CUS"
-    char pvt[0x20];                             // +0x40, "PVT"
-    char unknown60[0x100 - 0x60];
-    char key[0x20];                             // +0x100, pvt with a host password, else cus
-    unsigned long postaddr;                     // +0x120, "POSTIPADDRESS"
-    int postport;                               // +0x124, "POSTIPPORT"
-    char unknown128[0x14c - 0x128];
-    char metaddr[0x20];                         // +0x14c, "METIPADDRESS"
-    int metport;                                // +0x16c, "METIPPORT"
-    char metlabel[0x20];                        // +0x170, "METLABEL"
-    unsigned long addr;                         // +0x190, the address of metaddr
-};
-#ifdef DFSRC_MODERN
-// One structure, as in retail: serverlog.cpp's g_StatusLobby .. g_StatusAddr
-// are its fields (dfsrc_net.h).
-NWGATE g_NwGate;                                             // 0x9ddb10
-extern "C" char *DfsrcNwGate(void)
-{
-    return (char *)&g_NwGate;
-}
-#else
-extern NWGATE g_NwGate;                                      // 0x9ddb10 (not defined yet)
-#endif
+#include "nwgate.h"                                     // g_NwGate
 struct OPTIONS;
 extern "C++" OPTIONS g_Options;
 #define g_HostPassword ((char *)((char *)&g_Options + 0x1e8)) // g_Options+0x1e8; 0xa343a0
@@ -448,6 +423,7 @@ inline unsigned long HostAddr(char *name)
     return a;
 }
 
+#ifndef DFSRC_LC
 // 0x485640: asks the NovaWorld gate (g_NwServer, g_NwPort) with the key of
 // the game and waits for the reply: the address and the port to post to,
 // the key of the game list, and the address, the port and the label of
@@ -522,6 +498,7 @@ fail:
     gate_Close(req);
     return -1;
 }
+#endif // DFSRC_LC: dfbhdlc.exe cannot host a game, and has no gateapi.c
 
 // 0x485a40: the data of the round o for a message (the number of the
 // object at +0, the kind of its definition at +2, n at +4, the data from

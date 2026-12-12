@@ -12,8 +12,7 @@
 
 GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4
-DWORD g_Unknownb80710;                                       // 0xb80710, the second colour of a stage
-DWORD g_Unknownb80714;                                       // 0xb80714, the colour of the other stages
+#include "blk_gsys.h"
 // 0xb8078c, the shadow matrices of the vertex shaders, is g_GSysCaps.m_6c (gsys.cpp).
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
@@ -763,7 +762,6 @@ SCENELIGHTS g_SceneLights;                                   // 0xb80a10
 // 0xb80850, the colour of the sun: in retail the field Specular of
 // g_Material, not a global of its own.
 #define g_Unknownb80850 (g_Material.Specular)                // 0xb80850
-extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
 #define g_SkyConst ((float *)&g_Unknownb7fe60[0x10])         // 0xb7fea0, the sky colour of the shaders
 #define g_GroundConst ((float *)&g_Unknownb7fe60[0x14])      // 0xb7feb0
 #define g_AmbientConst ((float *)&g_Unknownb7fe60[0x18])     // 0xb7fec0

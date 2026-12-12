@@ -354,8 +354,8 @@ typedef struct MEDTOK {
     char *argv[32];
 } MEDTOK;
 
-/* the application (0x8498380); med_425ae0 gives its address */
-MEDAPP *med_425ae0(void);               /* 0x425ae0 (e07) */
+/* the application (0x8498380); GetMed gives its address */
+MEDAPP *GetMed(void);               /* 0x425ae0 (e07) */
 extern int g_849833c;                   /* 0x849833c: the index of the current map */
 extern MEDMAP g_38a25a0[];              /* 0x38a25a0: the maps */
 extern MEDDEF *g_8c082b0;               /* 0x8c082b0: the definitions of the item types */

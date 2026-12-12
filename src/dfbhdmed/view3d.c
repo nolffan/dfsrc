@@ -246,7 +246,7 @@ typedef struct PROJ {
     int hide;                           /* +0x80 */
 } PROJ;
 
-int med_424f90(void *map, int x, int z);                    /* 0x424f90 (e04), the height of the ground */
+int GroundHeight(void *map, int x, int z);                    /* 0x424f90 (e04), the height of the ground */
 
 void DrawLine(VIEW *v, int x0, int y0, int x1, int y1, DWORD color);
 void DrawGpmModel2(VIEW *v, int a2, int x, int y, int z, float a6, float a7, float a8, float a9,
@@ -310,7 +310,7 @@ void SetView(VIEW *v, int x, int y, int z, float a5, float a6, float a7, float a
     g_Proj.cos5 = (float)cos(a5);
     g_Proj.sin6 = (float)sin(a6);
     g_Proj.cos6 = (float)cos(a6);
-    g_Proj.ground = ((float)med_424f90(v->map, mapx, mapz) + mapy) * (1.0f / 65536.0f);
+    g_Proj.ground = ((float)GroundHeight(v->map, mapx, mapz) + mapy) * (1.0f / 65536.0f);
     g_Proj.fx = x * (1.0f / 65536.0f);
     g_Proj.fy = y * (1.0f / 65536.0f);
     g_Proj.fz = z * (1.0f / 65536.0f);
@@ -374,12 +374,12 @@ void DrawLine3D(VEC3 *a, VEC3 *b)
     p1.z = (float)g_Proj.depth;
     if (v->hide && g_Proj.hide) {
         h0 = a->y - g_Proj.fz - g_Proj.camy + g_Proj.ground;
-        under0 = med_424f90(g_Proj.view->map,
+        under0 = GroundHeight(g_Proj.view->map,
                             g_Proj.mapx - (int)((a->x - g_Proj.fx - g_Proj.camx) * -65536.0f),
                             g_Proj.mapz - (int)((a->z - g_Proj.fy - g_Proj.camz) * -65536.0f)) *
                      (1.0f / 65536.0f) > h0;
         h1 = b->y - g_Proj.fz - g_Proj.camy + g_Proj.ground;
-        under1 = med_424f90(g_Proj.view->map,
+        under1 = GroundHeight(g_Proj.view->map,
                             g_Proj.mapx - (int)((b->x - g_Proj.fx - g_Proj.camx) * -65536.0f),
                             g_Proj.mapz - (int)((b->z - g_Proj.fy - g_Proj.camz) * -65536.0f)) *
                      (1.0f / 65536.0f) > h1;
@@ -777,7 +777,7 @@ void DrawWater(VIEW *v)
             r = (m->radius >> 16) + 2;
         else
             r = 2;
-        h = med_424f90(v->map, it->x, it->y) + it->z;
+        h = GroundHeight(v->map, it->x, it->y) + it->z;
         x0 = it->x - (r << 16) - 0x8000;
         px = x0;
         py = it->y - (r << 16) - 0x8000;
@@ -804,7 +804,7 @@ void DrawWater(VIEW *v)
             fx = (float)(i << 8) + (float)(step << 7) + az;
             fy = (float)((level << 7) - (h >> 8)) + ay;
             fz = (float)(j << 8) + (float)(step << 7) + ax;
-            if (level << 15 >= med_424f90(v->map, px, py)) {
+            if (level << 15 >= GroundHeight(v->map, px, py)) {
                 sx = (-fx * sinyaw - fz * cosyaw) * (zoom * (1.0f / 65536.0f)) + cx;
                 sy = (fx * sinpitch * cosyaw - fy * cospitch - fz * sinpitch * sinyaw) *
                      (zoom * (1.0f / 65536.0f)) + cy;
@@ -1003,7 +1003,7 @@ void DrawGpmModel(VIEW *v, int a2, int x, int y, int z, float a6, float a7, floa
     VEC3 p1;
     VEC3 p2;
 
-    med_424f90(v->map, mapx, mapz);
+    GroundHeight(v->map, mapx, mapz);
     if (!obj->groups->subs || !obj->groups->subs->nrecs1)
         obj = m->obj0;
     if (!obj)

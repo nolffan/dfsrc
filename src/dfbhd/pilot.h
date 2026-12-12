@@ -296,9 +296,6 @@ extern int g_InvertAxis3;                                    // 0x9f2104
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f2194;                                         // 0x9f2194
 // gameloop.cpp: C++ linkage.
-extern int g_ReportColor;                                    // 0x9f3660
-extern int g_ChatColor;                                      // 0x9f3668
-extern int g_TeamColor;                                      // 0x9f366c
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_Unknown9f36a4;                                  // 0x9f36a4
 extern int g_Unknown9f36a8;                                  // 0x9f36a8

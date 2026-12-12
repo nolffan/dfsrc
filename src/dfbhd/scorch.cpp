@@ -88,7 +88,7 @@ GVertexBuffer g_ScorchVB;                                    // 0xdf4800
 GIndexBuffer g_ScorchIB;                                     // 0xdf47e8
 GVertexBuffer g_GlassVB;                                     // 0xdf47c8
 GIndexBuffer g_GlassIB;                                      // 0xdf4730
-char g_ScorchHeap[0x18];                                     // 0xdf4748
+char g_ScorchHeap[0x7c];                                     // 0xdf4748, a HEAP (nlib.h)
 SCAR g_Scars[0x400];                                         // 0xdf4820
 OBJECT *g_ScarObject;                                        // 0xdf4728
 int g_ScarHeapOk;                                            // 0xe04820, not 0: the heap of the scars is there

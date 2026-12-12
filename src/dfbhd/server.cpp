@@ -1776,7 +1776,8 @@ extern "C++" int g_9ed620;                                         // 0x9ed620, 
 }
 extern int g_9f2194;                                         // 0x9f2194, the counts of the client are kept
 // The counts of the client: a field of g_Net (0x71f4d4, clientmsg.cpp).
-extern CNetClient g_Net;                                     // 0x71f4d4
+#include "blk_client.h"
+#include "blk_colors.h"
 #define g_7c6500 (*(NETCOUNTS *)((char *)&g_Net + 0xa702c))  // 0x7c6500
 
 extern "C" {
@@ -3016,7 +3017,6 @@ void *NameValueFind(BANLIST *list, char *name);              // 0x486340 (novawo
 extern "C" void UnitDisband(UNIT *unit);                     // 0x4b29d0 (units.cpp)
 extern UNITLIST *g_Units;                                    // 0x9ed6b4
 extern BANLIST *g_BanList;                                   // 0x9ed5d4 (serverstat.cpp)
-extern int g_ReportColor;                                    // 0x9f3660, a color
 
 // A text of the kind 3 to the player pl (message 0xf), through the text
 // buffer b of the caller.
@@ -3419,7 +3419,6 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
 }
 
 
-extern int g_ReportColor;                                    // 0x9f3660, a color
 
 extern int g_9f22a4;                                         // 0x9f22a4 (not defined yet), the kills of the own team before a kick (-1: none)
 extern "C" {

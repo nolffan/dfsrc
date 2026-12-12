@@ -589,7 +589,7 @@ int WeaponMode2(void);                                       // 0x488dc0 (player
 void ResetZoom(void);                                        // 0x4889f0 (player.cpp)
 }
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
-extern int g_Unknown9f20c8;                                  // 0x9f20c8, the detail of the particles
+#include "blk_detail.h"
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 

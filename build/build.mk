@@ -62,9 +62,11 @@ WORKSPACES := \
     src/CMPRSSH1/CMPRSSH1.dsw:CMPRSSH1 \
     src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
     src/TextTool/TextTool.dsw:TextTool \
+    src/pack/pack.dsw:pack \
     src/TrnGen/TrnGen.dsw:TrnGen \
     src/IBGL/IBGL.dsw:IBGL \
     src/dfbhd/dfbhd.dsw:dfbhd \
+    src/dfbhdlc/dfbhdlc.dsw:dfbhdlc \
     src/dfbhdmed/dfbhdmed.dsw:dfbhdmed
 
 # ---------------------------------------------------------------------------
@@ -85,6 +87,7 @@ TC      := $(ROOT)/ext/toolchains
 VC8966  := $(TC)/msvc-6.00-8966
 VC8168  := $(TC)/msvc-6.00-8168
 VC9782  := $(TC)/msvc-6.00-9782
+VC70    := $(TC)/msvc-7.00-9466
 VC71    := $(TC)/msvc-7.10-3077
 DXSDK   := $(TC)/dxsdk-8.1
 CL      := $(VC8966)/BIN/cl.exe
@@ -101,12 +104,14 @@ ws = $(if $(filter $(ROOT)/src $(ROOT)/src/%,$(1)),s:$(subst /,\,$(patsubst $(RO
 ENV_VC6 = WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(1))\BIN;$(call ws,$(VC9782))\Common\MSDev98\Bin' \
     INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(1))\INCLUDE;$(call ws,$(1))\MFC\INCLUDE;$(call ws,$(ROOT)/src/dfsrc)' \
     LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(1))\LIB;$(call ws,$(1))\MFC\LIB'
-ENV_VC71 := WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(VC71))\bin' \
-    INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(VC71))\include;$(call ws,$(VC71))\atlmfc\include;$(call ws,$(VC71))\PlatformSDK\include;$(call ws,$(ROOT)/src/dfsrc)' \
-    LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(VC71))\lib;$(call ws,$(VC71))\atlmfc\lib;$(call ws,$(VC71))\PlatformSDK\lib'
+ENV_VC7 = WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(1))\bin' \
+    INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(1))\include;$(call ws,$(1))\atlmfc\include;$(call ws,$(1))\PlatformSDK\include;$(call ws,$(ROOT)/src/dfsrc)' \
+    LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(1))\lib;$(call ws,$(1))\atlmfc\lib;$(call ws,$(1))\PlatformSDK\lib'
+ENV_VC70 := $(call ENV_VC7,$(VC70))
+ENV_VC71 := $(call ENV_VC7,$(VC71))
 ENV_GAME := $(call ENV_VC6,$(VC8966))
 
-# $(call toolchain,<project>,8168|8966|7.10): the project's compiler,
+# $(call toolchain,<project>,8168|8966|7.00|7.10): the project's compiler,
 # linker, librarian and environment (ext/tools/dsp2mk.py's CL_<project>,
 # LINK_<project>, LIBEXE_<project>, ENV_<project>)
 define toolchain
@@ -115,6 +120,11 @@ CL_$(1)     := $(VC71)/bin/cl.exe
 LINK_$(1)   := $(VC71)/bin/link.exe
 LIBEXE_$(1) := $(VC71)/bin/lib.exe
 ENV_$(1)    := $(ENV_VC71)
+else ifeq ($(2),7.00)
+CL_$(1)     := $(VC70)/bin/cl.exe
+LINK_$(1)   := $(VC70)/bin/link.exe
+LIBEXE_$(1) := $(VC70)/bin/lib.exe
+ENV_$(1)    := $(ENV_VC70)
 else
 CL_$(1)     := $(TC)/msvc-6.00-$(2)/BIN/cl.exe
 LINK_$(1)   := $(TC)/msvc-6.00-$(2)/BIN/link.exe
@@ -126,6 +136,8 @@ endef
 # The toolchain of each project that is not the default (progress/COMPILERS.md)
 $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
+# pack.exe: Visual C++ .NET 2002 (cl 13.00.9466, link 7.00.9466)
+$(eval $(call toolchain,pack,7.00))
 # IBGL.dll: Visual C++ .NET 2003; its xn library (src/IBGL/xn/xn.dsp) is
 # the Rich header's 13 C objects of cl 12.00.8799 (VC6 SP4)
 $(eval $(call toolchain,IBGL,7.10))

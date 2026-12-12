@@ -39,7 +39,8 @@ struct MNUSTRING {
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
-extern int g_95b804;                                         // 0x95b804
+extern struct PFF *g_Pffs[];                                // 0x95b7f4 (main.cpp)
+#define g_95b804 (g_Pffs[4])                                // 0x95b804, exp1.pff: Team Sabre
 
 // The globals of this file (.bss 0xaa7a48..0xaa82dc).
 int g_aa7a48;                                                // 0xaa7a48, the screen before the game is open
@@ -129,7 +130,9 @@ int menus_PostStart(void)
         if (g_GameState == 9 || g_GameState == 10 || g_GameState == 11) {
             g_a34714 = 1;
             g_a34718 = 0;
-        } else if (g_Multiplayer && g_Replay) {
+        }
+#ifndef DFSRC_LC
+        else if (g_Multiplayer && g_Replay) {
             if (g_9f219c == 1 || g_9f219c == 2) {
                 if (g_9f219c == 2)
                     NameListNext(g_9f1f62, &g_9f1fc4);
@@ -138,6 +141,7 @@ int menus_PostStart(void)
                 return 1;
             }
         }
+#endif
     }
     if (!menus_Load()) {
         ShowErrorBox("Menu init error", "MNU_POST: Unable to initialize menu system");
@@ -198,9 +202,7 @@ extern unsigned char g_9f2150;                               // 0x9f2150, the ch
 extern int g_9f21a0;                                         // 0x9f21a0, the send rate
 extern int g_GameType;                                       // 0x9f21a4
 extern char g_PlayerName[];                                  // 0x9f1f28 (links.cpp)
-extern unsigned short g_7c7244;                              // 0x7c7244 (client.cpp)
-extern unsigned short g_7c7246;                              // 0x7c7246
-extern unsigned short g_7c7248;                              // 0x7c7248
+#include "blk_client.h"
 extern int g_7c725c;                                         // 0x7c725c (client.cpp)
 extern int g_a78f30;                                         // 0xa78f30 (mnucursor.cpp)
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
@@ -248,8 +250,10 @@ int menus_PostPump(void)
         switch (g_aa7a4c) {
         case 1:
             g_aa7a4c = 0;
+#ifndef DFSRC_LC
             if (g_9f218c == 1)
                 g_a78f30 = 0;
+#endif
             g_aa7a6c = 0;
             ServerShutdown();
             CloseClient();
@@ -284,13 +288,16 @@ int menus_PostPump(void)
     if (CurrentMenu())
         return 1;
     if (g_aa7a6c == 0) {
-        if (g_Replay)
+        if (g_Replay) {
+#ifndef DFSRC_LC
             g_aa7a6c = 1;
-        else {
+#endif
+        } else {
             g_aa7a58 = 0;
             g_aa7a6c = 2;
         }
     } else if (g_aa7a6c == 1) {
+#ifndef DFSRC_LC
         r = StartHost();
         if (!r)
             g_aa7a6c = 5;
@@ -312,6 +319,7 @@ int menus_PostPump(void)
             g_aa7a54 = 3;
             return 0;
         }
+#endif
     } else if (g_aa7a6c == 2) {
         ShowStatus("Generic Strings", "PRE_JOININGSESSION");
         if (g_9f218c == 1) {
@@ -456,6 +464,7 @@ int menus_PostPump(void)
     return 0;
 }
 
+#ifndef DFSRC_LC
 // 0x4e8720: hosts the multiplayer game: opens the connection, the game
 // (its name, the players, the password, the flags of the service and of
 // the passwords) and the player of the host. 0, or the error: 1 the
@@ -542,6 +551,7 @@ int StartHost(void)
     g_9f21a0 = NetRateOfGame(g_9f218c, 0);
     return 0;
 }
+#endif // DFSRC_LC
 
 // near: retail joins the first error blocks with the last one (tail
 // merge); ours keeps a copy of the status of the search.
@@ -748,6 +758,7 @@ void initPreGame(void)
         g_a34718 = g_Menus.top;
         txt_SetBuffer("tGameStatus", 0, 0x80, menus_TextDone, menus_TextDone);
         if (g_Replay) {
+#ifndef DFSRC_LC
             m = (MNUSTRING *)string_Find("HOSTING_GAME_TITLE");
             if (m) {
                 if ((t = m->text) != 0) {
@@ -764,6 +775,7 @@ void initPreGame(void)
                 g_GameStatus = t;
                 txt_SetBuffer("tGameStatus", t, 0x80, menus_TextDone, menus_TextDone);
             }
+#endif
         } else {
             m = (MNUSTRING *)string_Find("JOINING_GAME_TITLE");
             if (m) {
@@ -1329,8 +1341,10 @@ void Unknown4ea490(void)
     Ghw_SetClearZ(0.99900001f);
     Ghw_SetClearColor(black);
     Ghw_Clear(0, 3);
+#ifndef DFSRC_LC
     if (g_a78f9c && browse_UpdateImage())
         g_a78f9c--;
+#endif
     if (!Ghw_BeginScene()) {
         mnu_Draw();
         Ghw_EndScene();
@@ -1345,8 +1359,10 @@ void Unknown4ea4f0(void)
         return;
     Ghw_SetClearZ(0.99900001f);
     Ghw_Clear(0, 2);
+#ifndef DFSRC_LC
     if (g_a78f9c && browse_UpdateImage())
         g_a78f9c--;
+#endif
     mnu_Draw();
 }
 
@@ -1354,10 +1370,12 @@ void Unknown4ea4f0(void)
 int Unknown4ea530(void)
 {
     sys_Pump();
+#ifndef DFSRC_LC
     if (g_a78fa0) {
         g_a78fa0 = 0;
         Unknown4e1b90();
     }
+#endif
     mnu_Update();
     if (g_af65550) {
         SetGameMenu(0);

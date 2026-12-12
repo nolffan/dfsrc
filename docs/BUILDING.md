@@ -122,6 +122,20 @@ retail game (relocations aside). For each other function that has a
 takes a few seconds. To record a function, build and score the project
 (`make`, then `make progress-update`).
 
+For `dfbhdlc.exe`, write the file as `dfbhdlc/<file>`:
+
+```sh
+build/try.sh dfbhdlc/mnumain.cpp mytag
+```
+
+The script compiles `src/dfbhd/mnumain.cpp` with the flags of `dfbhd`
+and `/D DFSRC_LC`, and compares it with `dfbhdlc.exe`. It writes the
+object to `out/try/mytag-lc/`. It prints only the list of the functions
+that are not identical.
+
+`make link` links `dfbhd.exe` and then `dfbhdlc.exe`
+(`build/link.sh dfbhd`, `build/link.sh dfbhdlc`).
+
 The full build compiles the 186 objects of `dfbhd` in parallel (about
 15 seconds on 16 processors), because `dfbhd.dsp` does not use `/YX`.
 

@@ -780,10 +780,13 @@ Sources: `src/dfbhd/`.
   `ebp-0x3ec`) has 0x68 bytes, but `ReadMapHeader` (0x416b10) clears and
   reads a full `MAPHEADER` (0x268 bytes) into it. The 0x200 bytes after
   the buffer are the buffers `line` and `mus`, which do not hold data at
-  that time, thus retail does not fail. In our build the order of the
-  locals is different, and the write sets `full` to 0: the weapon
-  definitions are not loaded, and `EwepInit` (0x4d40c0) fails on the
-  first emplaced weapon. The modern build gives the buffer 0x268 bytes.
+  that time, thus retail does not fail. When our source had three
+  separate arrays, VC6 put them in a different order, and the write went
+  over the other locals and the frame of the caller: `full` became 0, the
+  weapon definitions were not loaded, and `EwepInit` (0x4d40c0) failed on
+  the first emplaced weapon. Now the three arrays are one structure (`hm`)
+  in all builds, with the retail order: the write stays in the structure
+  and goes into `line` and `mus`, as in retail.
 
 ### Calls with other arguments than the function takes
 
@@ -857,6 +860,28 @@ Source: `src/TextTool/texttool.c`.
 * `SaveRcFile` shows "Unable to create RC file" for all `.rc` failures.
 * The Justify Type column always shows "LEFT".
 * Spelling mistakes in messages: "umatched", "Arguemnt".
+
+### `pack.exe`
+
+Source: `src/pack/`.
+
+* `WriteUpdateList` (0x403700), `WriteUpdateBatch` (0x403820) and
+  `DumpTable` (0x4038f0) compare the handle from `CreateFileA` with 0, not
+  with `INVALID_HANDLE_VALUE`. When the file cannot be made, they write to
+  the handle -1.
+* `Merge` (0x4033c0) gives the head of the list to `MergeDeadSpace`.
+  `MergeDeadSpace` goes from its argument to the previous entries, thus it
+  examines only the head entry. `OpenDestination` gives the tail.
+* `RemoveFiles` (0x402860) writes "Removing file '%s'." to the log after
+  it changes the name to "<DEAD SPACE>". The log thus never shows the name
+  of the removed file.
+* `Optimize` (0x403480): after a seek or write error, the code goes to the
+  previous entry but stays in the copy loop of the entry that failed. It
+  thus continues to copy the remaining size of the failed entry from its
+  offsets.
+* `LogRun` (0x401e60) writes `g_msg` to `pack.dk` also when `localtime`
+  fails. `g_msg` then holds the last message, not the record.
+* Spelling mistakes in messages: "corupt", "occured".
 
 ### `TrnGen.exe`
 

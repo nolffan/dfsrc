@@ -213,7 +213,7 @@ void fmem_Free(void *p);                                     // 0x563a20
 
 int g_LodLoaded;                                             // 0xe5d744
 void *g_LodBuffer;                                           // 0xe6d918
-extern int g_9f52b4;                                         // 0x9f52b4 (gameloop.cpp), the sum of the file
+#include "blk_sums.h"
 
 // 0x538b00
 void FreeLodData(void)

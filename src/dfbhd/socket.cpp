@@ -124,6 +124,25 @@ void net_StrCopy(char *dst, const char *src, int size)
     *dst = 0;
 }
 
+#ifdef DFSRC_LC
+#include <ctype.h>
+
+// dfbhdlc.exe 0x5b9c80: dfbhdlc.exe has no gateapi.c, and this file has the
+// copy of gate_StrEqual that the network library calls (the same code).
+int gate_StrEqual(const char *a, const char *b)
+{
+    if (a && b) {
+        for (; *a && *b; a++, b++) {
+            if (toupper(*a) != toupper(*b))
+                break;
+        }
+        if (!*a && !*b)
+            return 1;
+    }
+    return 0;
+}
+#endif
+
 // 0x5bfb80
 int socket_GetSendBuf(void)
 {

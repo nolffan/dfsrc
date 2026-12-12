@@ -7,7 +7,7 @@
 
 void *med_4364b0(char *name, int size);  // 0x4364b0: a named allocation
 void med_4365f0(void *p);                // 0x4365f0: its free
-void med_421e30(char *path);             // 0x421e30: the path without its file name
+void StripFileName(char *path);             // 0x421e30: the path without its file name
 
 /* the time of a file, packed */
 typedef struct DIRTIME {
@@ -112,7 +112,7 @@ DIRLIST *ReadDirList(char *pattern, int flags)
 	if (h == INVALID_HANDLE_VALUE)
 		return NULL;
 	strcpy(dir, pattern);
-	med_421e30(dir);
+	StripFileName(dir);
 	list = (DIRLIST *)med_4364b0("_EDIRLIST", sizeof(DIRLIST));
 	if (!list)
 		return NULL;

@@ -81,15 +81,14 @@ void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern OBJECT *g_Objects;                                    // 0x715900
-extern int g_7c656c;                                         // 0x7c656c, the page of the list
+#include "blk_client.h"
+#include "blk_colors.h"
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f21c0;                                         // 0x9f21c0
-extern int g_TeamColor;                                      // 0x9f366c
-extern int g_ReportColor2;                                   // 0x9f3674
 extern int g_TextColor;                                      // 0x9f3690
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
@@ -97,7 +96,6 @@ extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_SessionLost;                                    // 0x9f369c
 extern int g_7f2c28;                                         // 0x7f2c28
-extern unsigned long g_ClientTime0;                          // 0x7c7220
 #define g_7c6500 (*(char (*)[0x20])((char *)&g_Net + 0xa702c)) // 0x7c6500, the counts (NETCOUNTS)
 #define g_71f4ec NETCLIENT_FIELD(char, 0x18)                 // 0x71f4ec
 #define g_71f4ed NETCLIENT_FIELD(char, 0x19)                 // 0x71f4ed
@@ -108,25 +106,7 @@ extern unsigned long g_ClientTime0;                          // 0x7c7220
 extern int g_7c725c;                                         // 0x7c725c
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
-extern unsigned short g_7c7246;                              // 0x7c7246
-extern int g_Ping;                                           // 0x71f4d0
 
-int g_7c6564;                                                // 0x7c6564
-int g_OverlayMode;                                           // 0x7c6568
-int g_7c656c;                                                // 0x7c656c, the page of the list
-int g_7c6570;                                               // 0x7c6570, the entries of the kill list
-KILLENTRY g_Kills[64];                                       // 0x7c6574 (the score list of clientutil.cpp too)
-SCORETEAMS g_ScoreTeams;                                     // 0x7c7174
-int g_ClientJoined;                                          // 0x7c71c8
-int g_GameState2;                                            // 0x7c71e0
-int g_GameState3;                                            // 0x7c71e4
-int g_GameState4;                                            // 0x7c71e8
-int g_GameState1;                                            // 0x7c71ec
-int g_7c71f0;                                               // 0x7c71f0
-short g_Score1;                                              // 0x7c71f4
-int g_Score2;                                                // 0x7c71f8
-int g_Score3;                                                // 0x7c71fc
-int g_GameEvents;                                            // 0x7c71d8
 
 // The name of the class c of a player.
 inline char *ClassName(int c)
@@ -150,7 +130,6 @@ inline char *ClassName(int c)
 
 extern "C++" int g_FlagColor;                                // (its file)
 #define g_9f368c (*(int *)((char *)&g_FlagColor))            // 0x9f368c
-extern OBJECT *g_7c721c;                                     // 0x7c721c, the flag carrier
 // The score of an entry of the score list (in the name field of the kill
 // list).
 #define KILLSCORE(e) (*(int *)((e)->name + 0x20))

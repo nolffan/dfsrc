@@ -9,6 +9,12 @@ TrnGen.exe	retail	ELL32.dll
 TrnGen.exe	retail	WINMM.dll
 TrnGen.exe	retail	texfmt.txt
 
+# pack.exe: the retail import names have USER32.dll between KERNEL32.dll
+# and WSOCK32.dll, but no USER32 import: the retail link discarded all its
+# references (/OPT:REF, as LNK4089 tells). The function that called USER32
+# is not in the image, so our source does not have it.
+pack.exe	retail	ER32.dll
+
 # IBGL.dll is written function by function (src/IBGL): the text of the functions that are not written yet is only in retail; ours imports WS2_32.dll by name, retail by ordinal, until the DLL is complete; ours keeps the locale tables of the C library (the link has /OPT:NOREF until then)
 IBGL.dll	ours	Argentina
 IBGL.dll	ours	Australia
@@ -530,12 +536,85 @@ dfbhd.exe	retail	vidtest.txt
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	Post Menu
 dfbhd.exe	ours	mcia`DC
-dfbhd.exe	ours	mdnl@;M
-dfbhd.exe	ours	pewe 2M
+dfbhd.exe	ours	pewe`2M
 
 # Not text: bytes of the RTTI data of libcpmt (wlocale.obj) in .rdata that look like text at some layouts of our link
 dfbhd.exe	ours	aB3Ghja
 
+# dfbhdlc.exe is scored from its link (build/link.sh dfbhdlc) since this change: the differences are those of dfbhd.exe (above: the text of the functions that are not written yet, the import tables of our import libraries, the MN2 parse messages), and the tables of a four-character code and a function pointer (the bytes of our code addresses read as text)
+dfbhdlc.exe	ours	Post Menu
+dfbhdlc.exe	ours	aB3G(\na
+dfbhdlc.exe	ours	import DSOUND.dll #1
+dfbhdlc.exe	ours	import WSOCK32.dll #15
+dfbhdlc.exe	ours	mcia AC
+dfbhdlc.exe	retail	Attached
+dfbhdlc.exe	retail	CMAP_WEAPON_AUX1
+dfbhdlc.exe	retail	CMAP_WEAPON_AUX2
+dfbhdlc.exe	retail	CMAP_WEAPON_GRENADE
+dfbhdlc.exe	retail	CMAP_WEAPON_PRIMARY
+dfbhdlc.exe	retail	CMAP_WEAPON_SECONDARY
+dfbhdlc.exe	retail	CMAP_WEAPON_SIDEARM
+dfbhdlc.exe	retail	Chapter Mark
+dfbhdlc.exe	retail	Copyright Novalogic, Inc.
+dfbhdlc.exe	retail	Courier New Bold
+dfbhdlc.exe	retail	Default Application Id
+dfbhdlc.exe	retail	Dnw;lkjnsbdsfg
+dfbhdlc.exe	retail	Ease In
+dfbhdlc.exe	retail	Ease Out
+dfbhdlc.exe	retail	Edit Fade
+dfbhdlc.exe	retail	FACEANIM_AGGRESSIVE
+dfbhdlc.exe	retail	FACEANIM_ANGRY
+dfbhdlc.exe	retail	FACEANIM_DISGUST
+dfbhdlc.exe	retail	FACEANIM_FEAR
+dfbhdlc.exe	retail	FACEANIM_HAPPY
+dfbhdlc.exe	retail	FACEANIM_NORMAL
+dfbhdlc.exe	retail	FACEANIM_SAD
+dfbhdlc.exe	retail	FACEANIM_SMIRK
+dfbhdlc.exe	retail	FACEANIM_SURPRISE
+dfbhdlc.exe	retail	Fade In
+dfbhdlc.exe	retail	Fade Out
+dfbhdlc.exe	retail	Fade Stay
+dfbhdlc.exe	retail	GATEAPI Version 1.0.1
+dfbhdlc.exe	retail	Game Console
+dfbhdlc.exe	retail	Game Console Lg
+dfbhdlc.exe	retail	Game Hud
+dfbhdlc.exe	retail	Image Fade
+dfbhdlc.exe	retail	Letterbox
+dfbhdlc.exe	retail	Linear
+dfbhdlc.exe	retail	Linear
+dfbhdlc.exe	retail	Linked
+dfbhdlc.exe	retail	MemMgr Base
+dfbhdlc.exe	retail	Move Camera
+dfbhdlc.exe	retail	Quadratic
+dfbhdlc.exe	retail	RANK_CO
+dfbhdlc.exe	retail	RANK_LTCO
+dfbhdlc.exe	retail	RANK_MAJOR
+dfbhdlc.exe	retail	RANK_MWO
+dfbhdlc.exe	retail	RANK_WO
+dfbhdlc.exe	retail	RANK_WO2
+dfbhdlc.exe	retail	RANK_WO3
+dfbhdlc.exe	retail	RANK_WO4
+dfbhdlc.exe	retail	Relative
+dfbhdlc.exe	retail	S-curve
+dfbhdlc.exe	retail	Shaky
+dfbhdlc.exe	retail	Show_Ticks
+dfbhdlc.exe	retail	SineWave
+dfbhdlc.exe	retail	SquareLaw
+dfbhdlc.exe	retail	Target
+dfbhdlc.exe	retail	Teletype
+dfbhdlc.exe	retail	Text Fade
+dfbhdlc.exe	retail	Unnamed Application
+dfbhdlc.exe	retail	Use_System_Events
+dfbhdlc.exe	retail	aB3GP*a
+dfbhdlc.exe	retail	import DSOUND.dll #11
+dfbhdlc.exe	retail	mdlg32.dll
+dfbhdlc.exe	retail	mdnl`@M
+dfbhdlc.exe	retail	novaworld.net
+dfbhdlc.exe	retail	pewe`1M
+dfbhdlc.exe	retail	vidtest.txt
+# dfbhdmed.exe is scored from its link (build/medlink.sh): "Bad Texttool String" alone is a string of a textbin.c function that the retail link removed (/OPT:REF keeps the strings of a removed function); WINMM.dll is the name of an import library whose imports the retail link removed (all references discarded), which our link does not read
+dfbhdmed.exe	retail	Bad Texttool String
+dfbhdmed.exe	retail	WINMM.dll
 # IBGL.dll: the page text of IBGlDll_Create (not written yet)
 IBGL.dll	retail	<HTML><HEAD><TITLE></TITLE></HEAD><BODY TEXT="#FFFFFF" BGCOLOR="#000000" LINK="#EA8D35" VLINK="#EA8D35" ALINK="#D50B08"><!--IBDLL:IBGL.DLL --><br></BODY></HTML>
 
