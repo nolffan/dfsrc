@@ -42,10 +42,13 @@ mkdir -p "$sub"
 git -C "$sub" init -q
 git -C "$sub" config core.sparseCheckout true
 git -C "$sub" config core.sparseCheckoutCone false
-{ echo '/*.md'; for d in $TOOLCHAINS; do echo "/$d/"; done; } > "$(git -C "$sub" rev-parse --git-dir)/info/sparse-checkout"
+{ echo '/*.md'; for d in $TOOLCHAINS; do echo "/$d/"; done; } > "$(git -C "$sub" rev-parse --absolute-git-dir)/info/sparse-checkout"
 fetch=(git -C "$sub" fetch -q --depth 1 --filter=blob:none)
 [ -n "${DFSRC_TOOLCHAINS_UPLOAD_PACK:-}" ] && fetch+=(--upload-pack="$DFSRC_TOOLCHAINS_UPLOAD_PACK")
 "${fetch[@]}" "$url" "$sha"
-git -C "$sub" -c advice.detachedHead=false checkout -q FETCH_HEAD
+# (a checkout from an unborn branch writes every file: read-tree keeps to
+# the sparse list)
+git -C "$sub" update-ref --no-deref HEAD FETCH_HEAD
+git -C "$sub" read-tree -mu HEAD
 git submodule init "$sub" >/dev/null
 echo "== $sub: $(du -sh "$sub" | cut -f1) checked out"

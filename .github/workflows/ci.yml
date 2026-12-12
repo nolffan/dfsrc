@@ -5,7 +5,8 @@
 # `make NODISCS=1 <target>` (build/variant.sh, DFSRC_NODISCS=1):
 #
 #   * It compiles and links every binary from this repository as always.
-#     The binaries are the same as in a build with the retail game. It takes
+#     The binaries are the same as in a build with the retail game (but
+#     the time stamps of their PE headers). It takes
 #     no game data and no Bink or other retail library.
 #   * Its game directory, out/dfbhd-<variant>-nodiscs/, does not play. Its
 #     public archive, out/dfbhd-<legacy|modern>-<release|debug>-public.tar.gz
