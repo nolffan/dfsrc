@@ -1342,3 +1342,11 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `AscReadObject` (0x427dd0), `AscIndex` (0x427b60) and `AscNextLine`
   (0x427ad0) write 0 at `strchr(line, '\n')`. A line without an end of
   line writes to address 0.
+
+### The start of the editor (`oedstart.cpp`)
+
+* `InitEditor` (0x4365d0) gets the DC of the main window with `GetDC`,
+  but it frees the DC with `DeleteDC`, not with `ReleaseDC`.
+* `InitEditor` (0x4365d0) makes the folder of the settings in the
+  application data of the user (`Novalogic\OED`). The modern build must
+  keep the settings next to the program.
