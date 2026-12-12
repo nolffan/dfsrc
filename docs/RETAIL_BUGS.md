@@ -827,6 +827,24 @@ Sources: `src/IBrowse/`.
   an index less than 0.
 * `ibcfg_Save` (0x1001cc30), the end of the browser: the function closes
   the wake event, then sets it (`SetEvent` with a closed handle).
+* `ib_ResolveUrl` (0x1001b830): for a path that starts with `/`, the
+  function keeps the path of the base and adds the new path. For a
+  relative path, the function does not keep the folder of the base page.
+  Links that are not full URLs thus go to the wrong place.
+* `ib_StrIStr` (0x1001c5b0): the test of the first letter makes the
+  difference of the two letters positive, then compares it with -32.
+  Thus only a letter of the same case starts a match.
+* `ib_ParseDate` (0x1001c750): for the `asctime` form
+  (`Sun Nov  6 08:49:37 1994`) the function reads the month as the day
+  and the day as the month. For the RFC 850 form the year has two digits
+  (`06-Nov-94`), and the function counts the years from 1970 to 94: the
+  date is thus in 1970.
+* `CIbFonts::FindFace` (0x100042a0): the face is a list of names with
+  commas between them. The next name starts at the comma, thus its length
+  is 0, and `ib_StrNICmp` with a length of 0 agrees with the first font
+  or face. When the first name is not found, the browser thus uses a
+  font that the page did not ask for. When `CreateFontIndirectA` fails,
+  the function does not delete the information context.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

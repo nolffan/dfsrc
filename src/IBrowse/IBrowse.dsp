@@ -89,6 +89,22 @@ SOURCE=.\browser.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\control.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\fonts.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\draw.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\timer.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibrowse.cpp
 # End Source File
 # Begin Source File

@@ -168,6 +168,9 @@ TARGETS = [
          built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
          # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0)
          app=[(0x10001000, 0x100280b0)],
+         # .text$x, $yc, $yd: the exception funclets, the initializers
+         # and the terminators of our objects
+         compiler_output=[(0x10038380, 0x100387aa)],
          own_symbols=_addr_comments("src/IBrowse"),
          own_names=_addr_comments("src/IBrowse", cpp=True)),
     dict(label="IBGL.dll", what="the in-game browser's network library",

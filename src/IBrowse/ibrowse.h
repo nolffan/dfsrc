@@ -228,6 +228,11 @@ public:
     void Stop();                                                /* 0x10005e80 */
     int Open(const char *url);                                  /* 0x100066f0 */
     int OnMouse(int x, int y, int type);                        /* 0x10006940 */
+    void OnScroll(int done, int pos);                           /* 0x10004e30 */
+    void SetFocus(class CIbControl *c);                         /* 0x10004d90 */
+    void KillFocus();                                           /* 0x10004dc0 */
+    void SetEdit(class CIbControl *c);                          /* 0x10004dd0 */
+    void Command(const char *cmd);                              /* 0x10006f90 */
 
     char m_body[0x1328];
 };
@@ -353,6 +358,309 @@ static __forceinline char *ibs_Cat(char *a, const char *b)
         delete a;
     return p;
 }
+
+/* A doubly linked list of values (the node is 0x10 bytes for a value of 8
+ * bytes). The same code for each value type of the same size (/OPT:ICF).
+ * The retail code calls these members; it never expands them inline. */
+template <class T> class IBNode
+{
+public:
+    T data;
+    IBNode *next;
+    IBNode *prev;
+
+    IBNode() { memset(&data, 0, sizeof(T)); next = 0; prev = 0; }
+    ~IBNode() {}
+    __declspec(noinline) IBNode *InsertAfter(T *v);
+};
+
+/* 0x100146b0 (8-byte value), 0x10014640 (0x14-byte value) */
+template <class T> IBNode<T> *IBNode<T>::InsertAfter(T *v)
+{
+    IBNode *n = new IBNode;
+    if (!n)
+        return 0;
+    n->data = *v;
+    n->prev = this;
+    n->next = next;
+    if (next)
+        next->prev = n;
+    next = n;
+    return n;
+}
+
+template <class T> class IBList
+{
+public:
+    IBNode<T> *m_head;
+    IBNode<T> *m_tail;
+
+    __declspec(noinline) IBNode<T> *Add(IBNode<T> *after, T *v);
+    __declspec(noinline) void Clear();
+};
+
+/* 0x100096d0 (8-byte value) */
+template <class T> IBNode<T> *IBList<T>::Add(IBNode<T> *after, T *v)
+{
+    if (after)
+    {
+        IBNode<T> *n = after->InsertAfter(v);
+        if (!n->next)
+            m_tail = n;
+        return 0;
+    }
+    if (!m_head)
+    {
+        IBNode<T> *n = new IBNode<T>;
+        m_head = n;
+        if (!n)
+            return 0;
+        m_tail = n;
+        n->data = *v;
+        return n;
+    }
+    IBNode<T> *n = m_tail->InsertAfter(v);
+    if (!n)
+        return 0;
+    m_tail = n;
+    return n;
+}
+
+/* 0x1000bbc0 */
+template <class T> void IBList<T>::Clear()
+{
+    while (m_head)
+    {
+        IBNode<T> *n = m_head;
+        m_head = m_head->next;
+        delete n;
+    }
+    m_tail = 0;
+    m_head = 0;
+}
+
+/* A list that frees its nodes when it is destroyed (the lists of the
+ * font manager). The retail code calls the destructor only from the
+ * unwind code of ~CIbFonts (0x10004970, 0x10004980). */
+template <class T> class IBOwnList : public IBList<T>
+{
+public:
+    IBOwnList() { m_head = 0; m_tail = 0; }
+    ~IBOwnList() { Clear(); }
+};
+
+/* A font face of the browser: the glyphs of 256 characters in one
+ * 32-bit picture (0x128c bytes). */
+typedef struct IBFONT
+{
+    HBITMAP bmp;                        /* +0: the picture of the glyphs */
+    LOGFONTA lf;                        /* +4: the face name is at +0x20 */
+    int height;                         /* +0x40 */
+    ABC abc[256];                       /* +0x44 */
+    BITMAPV4HEADER *bmi;                /* +0xc44: the header of the picture */
+    void *bits;                         /* +0xc48 */
+    TEXTMETRICA tm;                     /* +0xc4c */
+    unsigned long flags;                /* +0xc84: 0x20 antialiased */
+    int x[256];                         /* +0xc88: the left of each glyph */
+    int ascent;                         /* +0x1088 */
+    unsigned short ch[256];             /* +0x108c: the character of each glyph */
+} IBFONT;
+
+/* A face that the system has (EnumFontFamiliesEx), 0x124 bytes */
+typedef struct IBFACE
+{
+    ENUMLOGFONTEXA elf;                 /* +0: the face name is at +0x1c */
+    NEWTEXTMETRICEXA ntm;               /* +0xbc: the Unicode ranges are at +0x104 */
+    unsigned long type;                 /* +0x11c */
+    int unused;
+} IBFACE;
+
+/* the font manager (0x10048670, 0x14 bytes) */
+class CIbFonts
+{
+public:
+    CIbFonts();                                                 /* 0x10004990 */
+    ~CIbFonts();                                                /* 0x100049a0 */
+    int Init();                                                 /* 0x10004750 */
+    const char *GetFont(int block);                             /* 0x10004110 */
+    int Release();                                              /* 0x10004830 */
+    long RenderFont(HFONT font, IBFONT *f);                     /* 0x10003870 */
+    long AddGlyph(IBFONT *f, unsigned short ch);                /* 0x10003cd0 */
+    IBFONT *FindFace(const char *face, int unused, int size, int unused2,
+                     unsigned flags, unsigned charset);         /* 0x100042a0 */
+    IBFONT *GetFace(IBFONT *f, unsigned short ch);              /* 0x10004580 */
+    IBFONT *GetFont2(const char *face, int size, int flags);    /* 0x100047b0 */
+    IBFONT *FindFont(int unused, int size, int flags);          /* 0x100047d0 */
+    int TextWidthW(IBFONT *f, unsigned short *text);            /* 0x10004890 */
+
+    IBOwnList<IBFONT> m_fonts;          /* +0: the fonts that are made */
+    IBOwnList<IBFACE> m_faces;          /* +8: the faces of the system */
+    int m_dpi;                          /* +0x10: the pixels for each inch */
+};
+extern CIbFonts g_Fonts;                /* 0x10048670 */
+
+/* a block of Unicode with its two fonts (0x10042758, 0x4c bytes each) */
+typedef struct IBBLOCK
+{
+    const char *name;
+    unsigned short first;
+    unsigned short last;
+    int font;
+    char fixed[0x20];
+    char prop[0x20];
+} IBBLOCK;
+extern IBBLOCK g_Blocks[];              /* 0x10042758 */
+extern int g_Utf8;                      /* 0x10048648 */
+
+/* the fonts that the pages name (0x10048684) */
+typedef struct IBFONTNAME
+{
+    int font;
+    char *name;
+} IBFONTNAME;
+extern IBOwnList<IBFONTNAME> g_FontMap;    /* 0x10048684 */
+
+/* the glyph copies (0x100129f0, 0x10012b10) */
+int ib_Blit(int pitch, void *pixels, RECT *rc, RECT *clip, int srcpitch, void *src, RECT *srcrc); /* 0x100128f0 */
+int ib_BlitGlyph(int pitch, void *pixels, RECT *rc, RECT *clip, int srcpitch, void *src, RECT *srcrc, unsigned long key, unsigned long color);
+int ib_BlitGlyphAA(int pitch, void *pixels, RECT *rc, RECT *clip, int srcpitch, void *src, RECT *srcrc, unsigned long key, unsigned long color);
+
+/* ibutil.cpp */
+int ib_Utf8ToWide(const unsigned char *src, int srclen, unsigned short *dst, int dstlen); /* 0x1001af50 */
+const unsigned char *ib_Utf8Next(const unsigned char *p);      /* 0x1001b030 */
+int ib_IsSpace(char c);                                         /* 0x1001b0a0 */
+int ib_StrCmp(const char *a, const char *b);                    /* 0x1001b280 */
+int ib_StrNICmp(const char *a, const char *b, size_t n);        /* 0x1001b2b0 */
+
+/* the colours of a page (COLORREF values, 0x00bbggrr) */
+typedef struct IBCOLORS
+{
+    unsigned long c[0x1c];
+} IBCOLORS;
+
+/* a COLORREF as a pixel (0x00rrggbb) */
+#define IBRGB(c) ((((c) & 0xff) << 16) | (((c) >> 16) & 0xff) | ((c) & 0xff00))
+
+/* a picture of a page (0x4c bytes) */
+class CIbImage
+{
+public:
+    CIbImage();                                                 /* 0x1000def0 */
+    ~CIbImage();                                                /* 0x1000e790 */
+    char m_body[0x4c];
+};
+
+/* A one-shot timer in its own thread: the callback runs when the period
+ * ends without a Reset. The blinking caret of a text field uses one. */
+class IBTimer;
+typedef void (*IBTIMERPROC)(IBTimer *t, int a, int b);
+typedef struct IBTIMERCTX
+{
+    IBTimer *owner;
+    int a;
+    int b;
+    unsigned long period;
+    IBTIMERPROC proc;
+    HANDLE event;
+} IBTIMERCTX;
+
+class IBTimer
+{
+public:
+    IBTimer();                                                  /* 0x10012700 */
+    ~IBTimer();                                                 /* 0x10012710 (empty) */
+    void Stop();                                                /* 0x10012720 */
+    long Reset();                                               /* 0x10012820 */
+    long Start(unsigned long period, IBTIMERPROC proc, int a, int b); /* 0x10012840 */
+
+    IBTIMERCTX *m_ctx;
+    int m_stop;
+    int m_busy;
+};
+
+/* the drawing primitives of 32-bit pictures (0x10012f00..) */
+int ib_FillRect(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long color);    /* 0x10012f00 */
+int ib_FillRect2(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long color);   /* 0x10012f60 */
+int ib_FocusRect(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long color);   /* 0x10012fe0 */
+int ib_Frame3D(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long face,
+               unsigned long hi, unsigned long lo, int width);                       /* 0x10013180 */
+int ib_Frame3DEdge(int pitch, void *pixels, RECT *rc, RECT *clip,
+                   unsigned long hi, unsigned long lo, int width);                   /* 0x10013390 */
+void ib_ArrowUp3D(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long color); /* 0x10013580 */
+void ib_ArrowDown3D(int pitch, void *pixels, RECT *rc, RECT *clip, unsigned long color); /* 0x10013620 */
+void ib_ArrowUp(int pitch, void *pixels, RECT *rc, RECT *clip);                      /* 0x100136b0 */
+void ib_ArrowDown(int pitch, void *pixels, RECT *rc, RECT *clip);                    /* 0x10013730 */
+
+/* the text (url.cpp) */
+int ib_DrawText(IBFONT *font, const unsigned char *text, IBSURFACE *s, void *pixels,
+                RECT *rc, RECT *clip, unsigned long color, int unused, int utf8);  /* 0x1001c1e0 */
+int ib_TextWidth(IBFONT *f, const unsigned char *text, int len, int utf8);          /* 0x1001c3d0 */
+void ib_StrSplice(char **str, int pos, int n);                                      /* 0x1001c490 */
+int ib_HasWide(const char *s);                                                      /* 0x1001c650 */
+
+/* a form control (control.cpp, 0xb4 bytes) */
+class CIbControl
+{
+public:
+    RECT m_rc;
+    int m_10;
+    int m_type;                 /* 1 button, 4 text, 5/6 scroll bar, 7 hidden, 9 progress */
+    char *m_text;
+    int m_min;                  /* a text field: the first character shown */
+    int m_max;
+    int m_pos;                  /* a text field: the caret */
+    int m_step;
+    int m_state;                /* 2 pressed */
+    unsigned long m_flags;      /* 1 shown, 4 3D, 0x20 password, 0x80 submit, 0x100 focus */
+    int m_part;                 /* the part of a scroll bar: 1 up, 2 down, 3 thumb */
+    RECT m_rcDown;
+    RECT m_rcUp;
+    RECT m_rcThumb;
+    unsigned m_dragPos;
+    int m_dragX;
+    int m_dragY;
+    int m_74;
+    double m_scale;
+    unsigned m_maxlen;
+    char *m_name;
+    char *m_value;
+    char *m_font;
+    int m_fontsize;
+    int m_caretOn;
+    IBTimer *m_caret;
+    CRITICAL_SECTION m_cs;
+
+    int SetText(const char *text);                              /* 0x10001c40 */
+    void SetType(int type);                                     /* 0x10001d10 */
+    int SetFlags(unsigned long flags);                          /* 0x10001d20 */
+    unsigned long GetFlags();                                   /* 0x10001d30 */
+    int SetRect(const RECT *rc);                                /* 0x10001d40 */
+    void SetMaxLength(unsigned n);                              /* 0x10001da0 */
+    int DrawButton(IBSURFACE *s, void *pixels, RECT *rc, RECT *clip, POINT *ofs, IBCOLORS *c);
+    int DrawEdit(IBSURFACE *s, void *pixels, RECT *rc, RECT *clip, POINT *ofs, IBCOLORS *c);
+    int DrawScroll(IBSURFACE *s, void *pixels, RECT *rc, RECT *clip, POINT *ofs, IBCOLORS *c,
+                   int height, int width);
+    int DrawProgress(IBSURFACE *s, void *pixels, RECT *rc, RECT *clip, POINT *ofs, IBCOLORS *c);
+    int SetRange(int min, int max);                             /* 0x10002a90 */
+    int SetPos(int pos);                                        /* 0x10002ab0 */
+    void SetStep(int step);                                     /* 0x10002ac0 */
+    int OnMouse(int x, int y, int type, CHtmlView *view);       /* 0x10002ad0 */
+    int OnKey(unsigned key, unsigned flags, CHtmlView *view);   /* 0x10002ec0 */
+    void GetSize(int *w, int *h);                               /* 0x10003120 */
+    void SetName(const char *name);                             /* 0x10003200 */
+    const char *GetName();                                      /* 0x10003270 */
+    int GetValue(char **out);                                   /* 0x10003280 */
+    void KillFocus();                                           /* 0x100032f0 */
+    void SetFocus();                                            /* 0x10003320 */
+    void SetValue(const char *value);                           /* 0x10003350 */
+    const char *GetValueText();                                 /* 0x100033c0 */
+    void Copy(CIbControl *c);                                   /* 0x100033d0 */
+    int Free();                                                 /* 0x10003420 */
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *ofs, IBCOLORS *c, int width); /* 0x100034b0 */
+    void Reset();                                               /* 0x10003610 */
+    CIbControl();                                               /* 0x10003660 */
+    ~CIbControl();                                              /* 0x100037f0 */
+};
 
 /* the page plug-ins (ibdll.cpp) */
 typedef int (*IBDLLMSGFN)(void *msg);
