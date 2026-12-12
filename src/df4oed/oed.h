@@ -146,7 +146,12 @@ typedef struct MATWAVES {
     WAVE alpha;                 // +0x2c
 } MATWAVES;
 extern MATWAVES g_MatWaves;                     // 0x4bf07c
+void ComboFill(HWND hwnd, const NAMEVAL *t);           // 0x41ee10
+void ComboFillDlg(HWND hDlg, int id, const NAMEVAL *t); // 0x41ee70
+BOOL ComboSelect(HWND hwnd, int data);                  // 0x41ee90
 void ComboSelectData(HWND hDlg, int id, int data);     // 0x41ef10
+int ComboGetData(HWND hwnd);                            // 0x41efb0
+int ComboGetDataDlg(HWND hDlg, int id);                 // 0x41efe0
 BOOL ComboSelectFlags(HWND hDlg, int id, DWORD flags); // 0x41ef30
 
 // An object of the model ("Objects (%i)").

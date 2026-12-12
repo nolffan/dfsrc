@@ -105,6 +105,18 @@ SOURCE=.\oedinfo.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oedrender.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedctrl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\oedmain.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oed.h
 # End Source File
 # End Group
