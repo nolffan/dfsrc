@@ -85,6 +85,7 @@ these files are ours. `oed.h` holds the shared types (`MATERIAL`,
 | `oedase.cpp` | the mesh files of 3D Studio: the scene, the index and the objects of an .asc file, the braces of an .ase file, the reload of the mesh of a model |
 | `oed3di.cpp` | the export of the models to the 3DI file of the game: the log of the export, the list of the models of the export |
 | `oedconv.cpp` | the materials of a model (the list of the materials that the triangles use, the sequences of textures, the removal of a material) and the conversion of a .ase scene to a model |
+| `oededit.cpp` | the dialogs EditPartAnimation, EditLighting and EditMaterials, and the page of the effects of a material |
 | `oedstart.cpp` | the start of the editor: the folders and the files of the settings, the memory, the main window and its child windows, the renderer, the DIB of the rendering, the choice of the device |
 | `oedmain.cpp` | `WinMain`, the message loop, the recent files, the menus, the settings, the print command |
 

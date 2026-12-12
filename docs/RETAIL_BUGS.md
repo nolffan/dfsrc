@@ -1364,6 +1364,20 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `AseToModel` (0x422600) keeps the .ase object of a subobject before it
   tests the limit of 1000 .ase objects.
 
+### The edit dialogs (`oededit.cpp`)
+
+* `PartAnimDlgProc` (0x4087f0) and `EditLightingDlgProc` (0x409e70) use
+  the name of an object or of a light as the format of `sprintf`. A `%`
+  in the name reads the stack.
+* `EditMaterialsDlgProc` (0x40ae70) adds the control registers of the
+  selected material only, once for each material. It does not add the
+  registers of the other materials.
+* `EditMaterialsDlgProc` (0x40ae70) gives the u function of the second
+  pass to the register of the v function of the second pass (0x44e).
+* `EditMaterialsDlgProc` (0x40ae70) gives a size of 0x64 bytes (the size
+  of an RGBGEN) to the registers of the functions of time (0x54 bytes).
+  A paste into such a register writes 0x10 bytes past the function.
+
 ### The start of the editor (`oedstart.cpp`)
 
 * `InitEditor` (0x4365d0) gets the DC of the main window with `GetDC`,

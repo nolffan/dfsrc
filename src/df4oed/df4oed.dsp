@@ -157,6 +157,10 @@ SOURCE=.\oedconv.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\oededit.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\oedstart.cpp
 # End Source File
 # Begin Source File

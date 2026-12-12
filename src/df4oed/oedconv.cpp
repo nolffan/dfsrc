@@ -160,7 +160,7 @@ void ModelMaterials(MODEL *m)
 
 // 0x422200: adds the materials of the sequence s to the model m, each a
 // copy of tmpl with its texture.
-void AddTexSequence(TEXSEQ *s, MODEL *m, MATERIAL *tmpl)
+void AddTexSequence(MODEL *m, TEXSEQ *s, MATERIAL *tmpl)
 {
     char ext[5];
     char letter[4];

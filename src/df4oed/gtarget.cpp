@@ -22,6 +22,7 @@ GTarget *GTarget::s_List;           // 0xecd090
 int g_TargetSaved;                  // 0xecd094
 GEnvCube *g_CubeList;               // 0xecd098
 
+extern GUserTexture *g_UserTexList;  // (gtexture.cpp)
 extern int g_TexMem;                // 0xecd830 (gtexture.cpp)
 extern D3DDEVTYPE g_DevType;        // 0x65be08 (gdevice.cpp)
 
@@ -34,6 +35,27 @@ static D3DFORMAT s_TargetDepth16[] = {
 };                                  // 0x65cfa4
 
 // 0x483530
+// dfbhd.exe 0x5b78e0 (gtexture.cpp)
+GUserTexture::~GUserTexture()
+{
+    GUserTexture *p;
+
+    g_TexMem -= m_Size;
+    Ghw_StatSub(10, m_Size);
+    if (m_pTex) {
+        m_pTex->Release();
+        m_pTex = 0;
+    }
+    if (g_UserTexList == this) {
+        g_UserTexList = m_pNext;
+    } else {
+        for (p = g_UserTexList; p; p = p->m_pNext)
+            if (p->m_pNext == this)
+                p->m_pNext = m_pNext;
+    }
+}
+
+// (the address in df4oed.exe is not known; 0x483530 is ~GUserTexture)
 // dfbhd.exe 0x5b5060
 GTarget::~GTarget()
 {
