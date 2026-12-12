@@ -95,6 +95,7 @@ char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gamelo
 int SameWord(char *a, char *b);                              // 0x431c10
 }
 #include "nwgate.h"                                     // g_StatusLobby: +0x20 the address, +0x24 the port
+#include "dfsrc_net.h"                                  // the master server (modern build only)
 extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
 extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
 extern int g_9f2194;                                         // 0x9f2194

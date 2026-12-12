@@ -54,6 +54,9 @@ for name in "$@"; do
     if ! make link >> "$log" 2>&1; then
         echo "STOP: $name: the link failed ($log)"; git merge --abort; exit 1
     fi
+    if ! make modern >> "$log" 2>&1; then
+        echo "STOP: $name: the modern build failed ($log)"; git merge --abort; exit 1
+    fi
     make progress >> "$log" 2>&1
     grep -E '^dfbhd.exe  ' "$log" | tail -1
     # ACCEPT_LOSSES=1: the losses of byte-identical functions are accepted
