@@ -58,7 +58,8 @@ typedef struct MATERIAL {
     int specintensity;          // +0x0c4, specular_intensity
     int specsharpness;          // +0x0c8, specular_sharpness
     int transparency;           // +0x0cc
-    char unknownd0[0xe0 - 0xd0];
+    int textures[3];            // +0x0d0, of the export (exp3di.cpp)
+    int alphatex;               // +0x0dc
     DWORD multitexture;         // +0x0e0, multitexture_flags (MT_*)
     char unknowne4[4];
     float uoffset;              // +0x0e8
@@ -173,14 +174,15 @@ typedef struct OEDVERT {
     VEC3 pos;                   // +0x00
     int bone0;                  // +0x0c, the objects the vertex is bound to
     int bone1;                  // +0x10
-    char unknown14[0x2c - 0x14];
+    int unknown14[2];
+    float weight[4];            // +0x1c, of the bones (exp3di.cpp)
     int bound;                  // +0x2c, 1: in a bone box (BindVerts)
 } OEDVERT;                      // 0x30 bytes
 
 typedef struct OEDOBJECT {
     char name[32];              // +0x00
     DWORD flags;                // +0x20, 1: bound to the bone boxes
-    char unknown24[4];
+    int firstpoint;             // +0x24, the first normal in g_ExpPoints (exp3di.cpp)
     int parent;                 // +0x28, the parent object (from the attach point)
     char unknown2c[4];
     int nverts;                 // +0x30

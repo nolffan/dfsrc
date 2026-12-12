@@ -1947,6 +1947,33 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `AseToModel` (0x422600) keeps the .ase object of a subobject before it
   tests the limit of 1000 .ase objects.
 
+### The 3D view (`oedinfo.cpp`)
+
+* `RenderFrame` (0x413e00) writes the texture memory into the text of
+  the view, but it then writes the size of the model into the same
+  buffer before it shows the text. The texture memory is not shown.
+
+### The export to the 3DI file (`exp3di.cpp`)
+
+* `ExpCollision` (0x443980) writes the plane distance into the field of
+  the normal index, and it writes the height of the part as the 2D
+  radius.
+* `WriteExpObjects` (0x446d90) writes the alpha phase into the field of
+  the index of the control register. It also mixes the components of the
+  offset from the parent.
+* `AsePhysiqueToModel` (0x449460) increments the count of the up points
+  for each bone. The count is set to 0 again before the up points are
+  added.
+* `AsePhysiqueToModel` (0x449460) sets the diagonal of a 4x4 matrix at
+  the axes of the first center point. The last value 1.0 is after the
+  point. When the model has one center point, this value is past the
+  end of the list.
+* `AsePhysiqueToModel` (0x449460) adds a plane for each face of a part
+  that has a new plane. It does not test the limit of 32 planes of the
+  part.
+* `AsePhysiqueToModel` (0x449460) uses the name of an up point after the
+  space as the format of `sprintf`. A `%` in the name reads the stack.
+
 ### The edit dialogs (`oededit.cpp`)
 
 * `PartAnimDlgProc` (0x4087f0) and `EditLightingDlgProc` (0x409e70) use

@@ -53,6 +53,8 @@ extern int g_RenderMode;                        // 0x14d5cd0 (oedrender.cpp)
 DWORD g_ViewFlags;                              // 0x14d57b0
 float g_ViewYaw;                                // 0x14d57bc
 float g_ViewPitch;                              // 0x14d57c0
+float g_Render14d57c4;                          // 0x14d57c4
+float g_Render14d57c8;                          // 0x14d57c8
 float g_ViewZoom;                               // 0x14d57cc
 int g_ViewMode;                                 // 0x14d57f4
 int g_InsertMode;                               // 0x14d57f8

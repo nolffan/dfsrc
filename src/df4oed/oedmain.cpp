@@ -546,8 +546,8 @@ HWND g_hRenderBtn[3];                    // 0x10fe38c: Wire, Render, Render All
 HWND g_hLodBtn[4];                       // 0x10fe398: H, M, L, T
 HWND g_hUnitBtn;                         // 0x10fe3a8: "1unit = 1m"
 HWND g_hRenderCtrls;                     // 0x10fe3ac: "Update Textures"
-int g_Render14d57b4;                     // 0x14d57b4
-int g_Render14d57b8;                     // 0x14d57b8
+float g_Render14d57b4;                   // 0x14d57b4
+float g_Render14d57b8;                   // 0x14d57b8
 int g_14d580c;                           // 0x14d580c
 int g_LightVec[3];                       // 0x14d57dc, the direction of the light
 int g_LightYaw;                          // 0x14d57e8

@@ -1503,6 +1503,12 @@ void Unknown4fe810(void)
     g_SoftwareBlend = 0;
 }
 
+// 0x41d370: the queued draws (a jump to Unknown4fe810).
+void FlushDraws(void)
+{
+    Unknown4fe810();
+}
+
 // A primitive of a part (0x28 bytes and its nidx indices).
 struct MDTGPRIM {
     MDTMAT *mat;                                // +0x00
