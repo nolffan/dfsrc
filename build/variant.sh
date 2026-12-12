@@ -77,6 +77,9 @@ if [ -n "$cd_dir" ]; then
         [ -e "$GAME/dfbhd/$(basename "$f")" ] || ln "$f" "$GAME/dfbhd/"
     done
 fi
+# the modern build: the open-source binkw32.dll and the FFmpeg DLLs in the
+# place of RAD's binkw32.dll (build/bink.sh, docs/MODERN.md)
+case "$VARIANT" in modern*) bash build/bink.sh "$GAME" ;; esac
 rm -f "$GAME/dfbhd.exe"
 cp "$LINK/dfbhd.exe" "$LINK/dfbhd.map" "$GAME/"
 [ -f "$LINK/dfbhd.pdb" ] && cp "$LINK/dfbhd.pdb" "$GAME/"
