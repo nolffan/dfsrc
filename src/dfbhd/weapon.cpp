@@ -1749,7 +1749,7 @@ int ParseWeapon(TOKENS *tokens, int line)
     }
     if (!_stricmp(key, "category")) {
         n = atoi(tokens->token[1]);
-        if (n < 0 || n > 9) {
+        if (n < 0 || n >= 10) {
             WeaponError(def->name, key, tokens->token[1], "category out of range, reset to zero");
             n = 0;
         }
@@ -1758,7 +1758,7 @@ int ParseWeapon(TOKENS *tokens, int line)
     }
     if (!_stricmp(key, "rank")) {
         n = atoi(tokens->token[1]);
-        if (n < 0 || n > 24) {
+        if (n < 0 || n >= 25) {
             WeaponError(def->name, key, tokens->token[1], "rank out of range, reset to zero");
             n = 0;
         }

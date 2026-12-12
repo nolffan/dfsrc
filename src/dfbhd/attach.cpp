@@ -1549,8 +1549,12 @@ extern "C" OBJECT *FindVehicleTarget(OBJECT *obj);           // 0x451b70 (guns.c
 // or the attack: it turns to the target and fires the primary weapon,
 // else the secondary weapon. A dead plane falls (the command 4, or 3 on
 // the ground).
+// The burst of ATEAM_LOCK (combat & 0x80) uses the ammunition of the
+// weapon as it is: retail does not change it for a soldier target there
+// (PLANE_AMMO) and does not set the lead (PLANE_LEAD).
 // near: written from the code; the order of the blocks and the
-// registers differ.
+// registers differ. Retail calls SetVehicleTarget(obj, t) after
+// FindPlaneTarget in two copies (a test of VEHAI_OF(t) chooses one).
 void PlaneCombat(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -1621,9 +1625,8 @@ void PlaneCombat(OBJECT *obj)
             ai->unknowna4 = 0;
             if (!ai->unknownc4) {
                 if (AIFIELD(int, 0xd8) && (AIFIELD(unsigned int, 0xd4) & 0xffff) >= (unsigned int)pa->weap[0].rate) {
-                    PLANE_AMMO(&pa->weap[0]);
+                    WANTAMMO = pa->weap[0].ammo;
                     pl = *(PLACE *)&obj->pos;
-                    PLANE_LEAD();
                     if (VehWeaponAim(obj, &pl, ai->numprim, (char **)ai->prim, (char *)&pa->weap[0], AIFIELD(int, 0xd8), 0)) {
                         if (AIFIELD(int, 0xd8) > 0)
                             AIFIELD(int, 0xd8)--;
@@ -1635,9 +1638,8 @@ void PlaneCombat(OBJECT *obj)
                     }
                 }
                 if (AIFIELD(int, 0xdc) && AIFIELD(unsigned int, 0xd4) >> 16 >= (unsigned int)pa->weap[1].rate) {
-                    PLANE_AMMO(&pa->weap[1]);
+                    WANTAMMO = pa->weap[1].ammo;
                     pl = *(PLACE *)&obj->pos;
-                    PLANE_LEAD();
                     if (VehWeaponAim(obj, &pl, ai->numsec, (char **)ai->sec, (char *)&pa->weap[1], AIFIELD(int, 0xdc), 0)) {
                         if (AIFIELD(int, 0xdc) > 0)
                             AIFIELD(int, 0xdc)--;

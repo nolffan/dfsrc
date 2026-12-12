@@ -7551,7 +7551,7 @@ int PlyrFn4(OBJIO *io)
             IOWRITE(io, char, (unsigned int)(obj->yaw + 0x800000) >> 24);
             IOWRITE(io, char, (unsigned int)(obj->pitch + 0x800000) >> 24);
             IOWRITE(io, short, FIELD(obj, 0x74, int));
-            IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+            IOWRITE(io, char, FIELD(obj, 0x100, int) >> 16);
             IOWRITE(io, char, f);
             IOWRITE(io, char, (char)obj->unknown164);
             IOWRITE(io, char, (char)obj->weapondef);
@@ -7679,7 +7679,7 @@ int PlyrFn4(OBJIO *io)
         IOWRITE(io, short, (unsigned int)obj->yaw >> 16);
         IOWRITE(io, short, (unsigned int)obj->pitch >> 16);
         IOWRITE(io, short, FIELD(obj, 0x74, int));
-        IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+        IOWRITE(io, char, FIELD(obj, 0x100, int) >> 16);
         IOWRITE(io, char, (char)obj->unknown164);
         IOWRITE(io, char, (char)obj->weapondef);
         if (!c) {
