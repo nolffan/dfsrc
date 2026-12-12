@@ -100,18 +100,20 @@ TARGETS = [
          # inflate_fast (0x5a7f60 + 2624)
          middleware=[(0x00578440, 0x005a7f60 + D3DX_SIZE_INFLATE_FAST)],
          third_party=["d3dx8.lib", "stubs.obj", "binkw32.lib", "APIClient.lib", "IBrowse.lib"]),
-    dict(label="dfbhdlc.exe", what="the game, without the in-game browser",
+    dict(label="dfbhdlc.exe", what="the game, the LAN client (no browser, no host)",
          kind="image",
          shipped=REFERENCE + "/dfbhdlc.exe", stem="dfbhdlc",
-         built="src/built/Release/dfbhdlc/dfbhdlc.exe", optional=True,
+         built="src/built/Release/dfbhdlc-link/dfbhdlc.exe", optional=True,
          # The same source as dfbhd.exe, linked seven minutes later, without
          # IBrowse.dll (its import table does not name it, and its Rich
          # header has no implib 7.10 row); the "Large Install" setup type
-         # copies it from the disc. While the game does not link, it is
-         # scored from the objects of dfbhd.exe, as dfbhd.exe is: the code
-         # of the two links is the same, only the addresses differ (the
-         # browser's code is not in it). provisional: libcmt.lib from
-         # sprintf.obj (0x5bbd7f)
+         # copies it from the disc. It is scored from its link
+         # (build/link.sh dfbhdlc): the objects of dfbhd, with the objects
+         # of src/dfbhdlc/dfbhdlc.dsp (the same files, compiled with
+         # /D DFSRC_LC) in the place of those of the same names. The
+         # objects are also the unplaced fallback. libcmt.lib from
+         # sprintf.obj (0x5bbd7f; _fpmath and _cfltcvt_init before it are
+         # screen-exclude rows)
          partial_objs=["src/built/Release/dfbhd/*.obj"],
          app=[(0x00401000, 0x005bbd7f)],
          middleware=[(0x00574430, 0x005a3f42 + D3DX_SIZE_INFLATE_FAST)],

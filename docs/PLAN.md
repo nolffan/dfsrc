@@ -24,7 +24,7 @@ gives the toolchain of each.
 | Binary | Size of its code | What it is |
 |---|--:|---|
 | `dfbhd.exe` | 1.6 MB, 5,696 functions | the game (VC6 SP5) |
-| `dfbhdlc.exe` | 1.6 MB, 5,593 functions | the same source, without the in-game browser |
+| `dfbhdlc.exe` | 1.6 MB, 5,593 functions | the same source, the LAN client (`/D DFSRC_LC`) |
 | `dfbhdmed.exe` | 386 KB, 743 functions | the mission editor (VC6 SP5) |
 | `IBrowse.dll` | 157 KB, 666 functions | the in-game web browser (VC .NET 2003) |
 | `IBGL.dll` | 66 KB, 256 functions | its network library (VC .NET 2003) |
@@ -56,8 +56,9 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
   (`JODemo/JO_DEMO_031804_US.exe`): a later game on the same engine.
   Its binaries can have names or debug data that the retail game does not
   have. This must be examined.
-* `dfbhdlc.exe` is a second build of the same source. The functions that
-  are different between the two images show where the browser code is.
+* `dfbhdlc.exe` is a second build of the same source: the LAN client.
+  The switch is `DFSRC_LC` (docs/DFBHD.md, "dfbhdlc.exe: the LAN client").
+  `build/link.sh dfbhdlc` links it.
 
 ## Open questions
 
