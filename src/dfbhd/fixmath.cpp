@@ -82,10 +82,14 @@ void Matrix3ToMatrix4(MATRIX3F *m, float *out);
 
 int g_SinTable[1281];                                        // 0xe920e8
 int *g_CosTable = g_SinTable + 256;                          // 0x654cf4
-int g_SeedB;                                                 // 0xe934f0
-int g_SeedD;                                                 // 0xe934f4
+// The seeds of RandomC, RandomB, Random and RandomD. The names of the
+// SeedRandom functions do not agree with the generators that they seed:
+// SeedRandomB seeds RandomC, SeedRandomC seeds RandomD and SeedRandomD
+// seeds RandomB (as in retail; StartMission calls them in gameloop.cpp).
+int g_SeedC;                                                 // 0xe934f0
+int g_SeedB;                                                 // 0xe934f4
 int g_Seed;                                                  // 0xe934f8
-int g_SeedC;                                                 // 0xe934fc
+int g_SeedD;                                                 // 0xe934fc
 
 // 0x55d400: the matrix of Direct3D of a matrix of the game (2.22; the
 // translation 16.16).
@@ -699,10 +703,10 @@ int RandomB(void)
     return r;
 }
 
-// 0x55e7c0
+// 0x55e7c0: sets the seed of RandomD.
 void SeedRandomC(int seed)
 {
-    g_SeedC = seed;
+    g_SeedD = seed;
 }
 
 // 0x55e7d0
@@ -716,10 +720,10 @@ int RandomC(void)
     return r;
 }
 
-// 0x55e810
+// 0x55e810: sets the seed of RandomC.
 void SeedRandomB(int seed)
 {
-    g_SeedB = seed;
+    g_SeedC = seed;
 }
 
 // 0x55e820
@@ -733,10 +737,10 @@ int Random(void)
     return r;
 }
 
-// 0x55e860
+// 0x55e860: sets the seed of RandomB.
 void SeedRandomD(int seed)
 {
-    g_SeedD = seed;
+    g_SeedB = seed;
 }
 
 // 0x55e870
