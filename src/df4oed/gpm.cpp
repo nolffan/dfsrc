@@ -2272,35 +2272,42 @@ extern "C++" GTexture *LoadTexture2(char *name, char *path, int a, unsigned flag
 extern "C++" GTexture *LoadBumpAlphaTexture(char *name, char *name2, int slot, unsigned flags, float scale); // 0x4fadf0
 }
 
-// The stand-in of a texture that does not load: a checker of w x h.
-#define CHECKERTEX(t, slot) \
-    { \
-        int w = t->w; \
-        int h = t->h; \
-        unsigned int *bits = (unsigned int *)operator new(w * h * 4); \
-        unsigned int *p; \
-        int x, y; \
-        char name[0x100]; \
-        for (y = 0, p = bits; y < h; y++, p += w) { \
-            for (x = 0; x < w; x++) \
-                p[x] = (x ^ y) & 4 ? 0xff505050 : 0xff303030; \
-        } \
-        sprintf(name, "S%ldW%ldH%ld", slot, w, h); \
-        t->tex[slot] = Ghw_CreateTexture(name, bits, w, h, slot, 0); \
-        operator delete(bits); \
+// 0x42c1d0: the stand-in of a texture that does not load: a checker of
+// w x h (dfbhd.exe makes it inline in LoadModelTexture; near: the order
+// of the register moves).
+GTexture *MakeCheckerTex(int w, int h, int slot)
+{
+    unsigned int *bits = (unsigned int *)operator new(w * h * 4);
+    unsigned int *row, *p;
+    int x, y;
+    char name[0x100];
+    GTexture *t;
+
+    for (y = 0, row = bits; y < h; y++, row += w) {
+        p = row;
+        for (x = 0; x < w; x++)
+            *p++ = (x ^ y) & 4 ? 0xff505050 : 0xff303030;
     }
+    sprintf(name, "S%ldW%ldH%ld", slot, w, h);
+    t = Ghw_CreateTexture(name, bits, w, h, slot, 0);
+    operator delete(bits);
+    return t;
+}
 
 // 0x42c290
-// dfbhd.exe 0x516050 (near): loads the texture of the slot (0 or 1) of t, or its
-// bumps; a checker when it does not load.
+// dfbhd.exe 0x516050 (an older form: it logs the textures that do not
+// load; near: retail tests flags & 0x100 as a word, and puts the alpha
+// block after the function): loads the texture of the slot (0 or 1) of t, or its bumps; a
+// checker when it does not load.
 extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
 {
     char text[0x100];
     int alpha = 0;
     int named = 0;
     unsigned int flags;
+    DWORD start, now;
 
-    timeGetTime();
+    start = timeGetTime();
     flags = g_LodScale;
     if (!(t->flags & 8) && t->name[0]) {
         if (t->flags & 0x100) {
@@ -2325,6 +2332,10 @@ extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
                 t->bump = LoadBumpAlphaTexture(t->name, t->name2, 0, flags | 0x1000, 0.015625f);
                 sprintf(text, "'%s'", t->name);
             }
+            if (!t->bump) {
+                sprintf(g_ModelText, "Error: Could not load texture %s\n", text);
+                ExpLog(g_ModelText);
+            }
             return;
         }
         if (t->tex[0])
@@ -2339,9 +2350,12 @@ extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
             t->tex[0] = LoadTexture(t->name, 0, flags);
             sprintf(text, "'%s'", t->name);
         }
-        timeGetTime();
-        if (!t->tex[0])
-            CHECKERTEX(t, 0)
+        now = timeGetTime();
+        if (!t->tex[0]) {
+            sprintf(g_ModelText, "Error: Could not load texture %s   (%ld)\n", text, now - start);
+            ExpLog(g_ModelText);
+            t->tex[0] = MakeCheckerTex(t->w, t->h, 0);
+        }
     } else if (slot == 1) {
         if (t->tex[1])
             return;
@@ -2358,9 +2372,12 @@ extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
             t->tex[1] = LoadTexture(t->name, 1, flags);
             sprintf(text, "'%s'", t->name);
         }
-        timeGetTime();
-        if (!t->tex[1])
-            CHECKERTEX(t, 1)
+        now = timeGetTime();
+        if (!t->tex[1]) {
+            sprintf(g_ModelText, "Error: Could not load texture %s   (%ld)\n", text, now - start);
+            ExpLog(g_ModelText);
+            t->tex[1] = MakeCheckerTex(t->w, t->h, 1);
+        }
     }
 }
 
@@ -3805,6 +3822,24 @@ void InitModelBuffers(void)
     PrintVBStats();
     InitModelVB();
     ClearModelVBs();
+}
+
+extern GHWCAPS g_GSysCaps;                                   // 0x4e6b10 (gsys.cpp)
+
+// 0x42ce50: the level of the shaders of the models: -1 when the device
+// has other caps than the models, else 0 (no range fog), 1 (no vertex
+// shaders or no pixel shaders) or 2 (near: retail puts the return of -1
+// before the levels).
+int GetShaderLevel(void)
+{
+    if (g_ShaderOff[0] != g_GSysCaps.rangeFog || g_ShaderOff[1] != g_GSysCaps.vshaders
+        || g_ShaderOff[2] != g_GSysCaps.pshaders)
+        return -1;
+    if (!g_ShaderOff[0])
+        return 0;
+    if (!g_ShaderOff[1])
+        return 1;
+    return (g_ShaderOff[2] != 0) + 1;
 }
 
 // 0x42cec0
