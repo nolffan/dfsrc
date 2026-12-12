@@ -1,0 +1,41 @@
+# Single Player: the first mission of the campaign (the modern build: no
+# CD check). Escape skips the movies of the start.
+# A new game directory first shows the dialog of the video test: OK.
+wait 5
+click 653 556
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 175 180
+wait 5
+shot single
+click 120 251
+wait 3
+shot mission
+click 940 738
+wait 5
+shot loadout
+click 511 660
+wait 10
+shot load1
+wait 20
+shot brief
+click 511 741
+wait 20
+shot game1
+wait 20
+shot game2
+wait 30
+shot game3
+wait 20
+shot game4
