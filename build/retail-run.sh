@@ -32,6 +32,7 @@ export WINEPREFIX="$REPO/out/wineprefix-run" WINEDEBUG=-all
 wine reg add 'HKLM\Software\Wine\Drives' /v e: /d cdrom /f >/dev/null 2>&1
 wineserver -w
 ln -sfn "$REPO/$disc" "$WINEPREFIX/dosdevices/e:"
+mkdir -p out/run
 [ -d out/run/game ] || cp -al "$inst" out/run/game
 printf 'e:' > out/run/game/assets.cd
 exec bash build/run.sh "$which" "$@"
