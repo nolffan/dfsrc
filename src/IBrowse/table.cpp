@@ -515,7 +515,7 @@ int CIbTable::Align()
                     j++;
                     p++;
                 } while (ly == er->top && j < (int)ni);
-                if (c->align || (c->nitems > 0 && (*first)->para && (*first)->para->align))
+                if (c->align || (c->nitems > 0 && (*first)->tag && (*first)->tag->saved.align))
                 {
                     int w = 0;
                     int k;
@@ -525,12 +525,12 @@ int CIbTable::Align()
                         w += er->right - er->left;
                     }
                     int dx;
-                    if (!(c->align & 0xf) && c->nitems > 0 && (*first)->para && !((*first)->para->align & 0xf))
+                    if (!(c->align & 0xf) && c->nitems > 0 && (*first)->tag && !((*first)->tag->saved.align & 0xf))
                         dx = 0;
                     else
                     {
                         dx = (c->rc.right - c->rc.left) - w;
-                        if ((c->align & 1) || (c->nitems > 0 && (*first)->para && ((*first)->para->align & 1)))
+                        if ((c->align & 1) || (c->nitems > 0 && (*first)->tag && ((*first)->tag->saved.align & 1)))
                             dx >>= 1;
                     }
                     for (k = i; k < j; k++)

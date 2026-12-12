@@ -898,6 +898,12 @@ Sources: `src/IBrowse/`.
 * `ibtag_Sup` (0x10009110), the handler of `<sup>`: the opening tag does
   not increment the superscript count, but the closing tag decrements
   it. Thus the page never shows superscript text.
+* `ib_ListMarker` (0x100082a0): for `<ol type=A>` and `<ol type=a>`
+  above 26, the second letter is `'A' + n % 26`. Thus item 27 is "AB"
+  and not "AA", and item 52 is "BA".
+* `ib_ListMarker` (0x100082a0): for `<ol type=I>` and `<ol type=i>`, the
+  function adds one "M" less than the thousands. Thus 1000 gives an empty
+  number and 2000 gives "M".
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
