@@ -63,6 +63,8 @@ if [ -n "${RUN_STEPS:-}" ]; then
   # RUN_STEPS=<file>: the steps of the run, one a line, in place of the
   # screenshots every 10 seconds (# starts a comment):
   #   wait <seconds>     click <x> <y>     key <xdotool key name>
+  #   down / up          (the left mouse button held / released: fire)
+  #   move <dx> <dy>     (the mouse moved by dx, dy: turn and aim)
   #   shot <name>        (out/run/shot-<name>.png)
   # The run ends after the last step, or after <seconds> when the game
   # stops first.
@@ -74,6 +76,9 @@ if [ -n "${RUN_STEPS:-}" ]; then
            # the game reads the button: press and release apart
            xdotool mousedown 1; sleep 0.3; xdotool mouseup 1 ;;
     key)   xdotool key "$a" ;;
+    down)  xdotool mousedown 1 ;;
+    up)    xdotool mouseup 1 ;;
+    move)  xdotool mousemove_relative -- "$a" "$b" ;;
     shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
     ''|\#*) ;;
     *)     echo "run.sh: unknown step: $cmd" >&2 ;;
