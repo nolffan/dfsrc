@@ -192,3 +192,19 @@ operands; the scoring of the image compares what they point to.
   the first name in alphabetical order (`mem_InitSys`), and then finds
   that its operands are those of the other function. The source is
   correct; the scoreboard records the two functions as near.
+
+## The editor under Wine
+
+`build/medrun.sh` runs the editor in the build container (Wine, Xvfb) and
+does the steps of a file (`build/medrun/open-save-export.txt`). Our link
+and the retail image give the same result:
+
+* The editor starts. The screen is the same as the screen of retail, pixel
+  for pixel.
+* File > Open of `sample.mis` (the mission of the game folder) loads the
+  terrain and the items. The 2D map is the same as retail.
+* A click selects a waypoint; the Info panel shows its values. The 3D
+  wireframe opens.
+* File > Save As writes a `.mis` that is the same as retail's, but for the
+  time in its first line. Export Binary Mission writes a `.bms` that is
+  the same as retail's, byte for byte.
