@@ -7,6 +7,12 @@
 
 #include <stdlib.h>
 #include "nlib.h"
+#include "mixc.h"
+
+/* The modern build calls the mixer of mixc.c (C) in place of the assembly
+ * of mixer.asm (docs/MODERN.md, "The sound mixer"). The word of the
+ * mixer: dl the volume (the level of the low band), dh the reverb send. */
+#define MIXWORD(vol, send) ((unsigned char)(vol) | ((unsigned char)(send) << 8))
 
 int g_SndOn;
 int g_SndMode;
@@ -17,11 +23,15 @@ void *g_WavData;
 /* 0x56b940 */
 void snd_Init(void)
 {
+#ifdef DFSRC_MODERN
+    mixc_Init();
+#else
     __asm {
         pushad
         call mix_Init
         popad
     }
+#endif
     g_SndOn = 1;
 }
 
@@ -54,6 +64,9 @@ void *wav_Load(char *name)
     if (g_WavData) {
         g_WavSize = file_RawLoaderEx(name, g_WavData);
         snd = data = g_WavData;
+#ifdef DFSRC_MODERN
+        snd = mixc_Load(snd, name);
+#else
         __asm {
             pushad
             mov eax, snd
@@ -62,6 +75,7 @@ void *wav_Load(char *name)
             mov snd, eax
             popad
         }
+#endif
         g_WavData = snd;
         if (g_WavData) {
             ((char **)g_WavData)[-2] = name;
@@ -75,16 +89,27 @@ void *wav_Load(char *name)
 /* 0x56ba30 */
 void snd_Unknown56ba30(void)
 {
+#ifdef DFSRC_MODERN
+    mixc_StopAll();
+#else
     __asm {
         pushad
         call mix_605e75
         popad
     }
+#endif
 }
 
 /* 0x56ba40 */
 int snd_Unknown56ba40(void *snd)
 {
+#ifdef DFSRC_MODERN
+    int ch;
+
+    g_SndResult = mixc_Check((int)snd, &ch);
+    if (g_SndResult)
+        mixc_Stop(ch);
+#else
     __asm {
         pushad
         mov eax, snd
@@ -95,12 +120,16 @@ int snd_Unknown56ba40(void *snd)
 skip:
         popad
     }
+#endif
     return g_SndResult;
 }
 
 /* 0x56ba70 */
 int snd_Unknown56ba70(void *snd, char a, char b, char c, int d)
 {
+#ifdef DFSRC_MODERN
+    g_SndResult = mixc_PlayAny(snd, d, (unsigned char)a, (unsigned char)b, MIXWORD(b, c));
+#else
     __asm {
         pushad
         mov eax, snd
@@ -113,12 +142,16 @@ int snd_Unknown56ba70(void *snd, char a, char b, char c, int d)
         mov g_SndResult, eax
         popad
     }
+#endif
     return g_SndResult;
 }
 
 /* 0x56baa0 */
 int snd_Unknown56baa0(void *snd, char a, char b, char c, int d, int e)
 {
+#ifdef DFSRC_MODERN
+    g_SndResult = mixc_PlayLoop(snd, e, d, (unsigned char)a, (unsigned char)b, MIXWORD(b, c));
+#else
     __asm {
         pushad
         mov eax, snd
@@ -132,12 +165,20 @@ int snd_Unknown56baa0(void *snd, char a, char b, char c, int d, int e)
         mov g_SndResult, eax
         popad
     }
+#endif
     return g_SndResult;
 }
 
 /* 0x56bad0 */
 int snd_Unknown56bad0(void *snd, char a, char b, char c, int d)
 {
+#ifdef DFSRC_MODERN
+    int ch;
+
+    g_SndResult = mixc_Check((int)snd, &ch);
+    if (g_SndResult)
+        mixc_Set(ch, d, (unsigned char)a, (unsigned char)b, MIXWORD(b, c));
+#else
     __asm {
         pushad
         mov eax, snd
@@ -153,12 +194,16 @@ int snd_Unknown56bad0(void *snd, char a, char b, char c, int d)
 skip:
         popad
     }
+#endif
     return g_SndResult;
 }
 
 /* 0x56bb10: the volume, 0..255. */
 void snd_SetVolume(unsigned int v)
 {
+#ifdef DFSRC_MODERN
+    mixc_SetMusicVolume(v > 0xff ? 0xff : v);
+#else
     __asm {
         mov eax, v
         cmp eax, 0xff
@@ -167,17 +212,22 @@ void snd_SetVolume(unsigned int v)
 ok:
         call mix_60534d
     }
+#endif
 }
 
 /* 0x56bb30 */
 int snd_Unknown56bb30(void)
 {
+#ifdef DFSRC_MODERN
+    g_SndResult = mixc_Count();
+#else
     __asm {
         pushad
         call mix_5e50a3
         mov g_SndResult, eax
         popad
     }
+#endif
     return g_SndResult;
 }
 
@@ -190,6 +240,9 @@ void *wav_Data(void *snd)
 /* 0x56bb60: a sound of the mixer from a wave file in memory. */
 void *wav_Make(void *data, char *name)
 {
+#ifdef DFSRC_MODERN
+    data = mixc_Load(data, name);
+#else
     __asm {
         pushad
         mov eax, data
@@ -198,12 +251,18 @@ void *wav_Make(void *data, char *name)
         mov data, eax
         popad
     }
+#endif
     return data;
 }
 
 /* 0x56bb80 */
 int snd_Unknown56bb80(void *snd)
 {
+#ifdef DFSRC_MODERN
+    int ch;
+
+    g_SndResult = mixc_Check((int)snd, &ch);
+#else
     __asm {
         pushad
         mov eax, snd
@@ -211,12 +270,16 @@ int snd_Unknown56bb80(void *snd)
         mov g_SndResult, eax
         popad
     }
+#endif
     return g_SndResult;
 }
 
 /* 0x56bba0 */
 int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d)
 {
+#ifdef DFSRC_MODERN
+    g_SndResult = mixc_Play(snd, e, d, (unsigned char)a, (unsigned char)b, MIXWORD(b, c));
+#else
     __asm {
         pushad
         mov eax, snd
@@ -230,5 +293,6 @@ int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d)
         mov g_SndResult, eax
         popad
     }
+#endif
     return g_SndResult;
 }

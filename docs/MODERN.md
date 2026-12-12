@@ -65,3 +65,89 @@ remove the behaviour; record the decision here.
   `build/blocks.py <exe> --list` shows the table. Before, the memset of
   `InitClient` cleared 0xa7d94 bytes after our `g_ClientDone`, over the
   globals of other modules.
+
+## The sound mixer
+
+The scored build links NovaLogic's assembly mixer (`src/dfbhd/mixer.asm`,
+docs/DFBHD.md, "How the mixer works"). The assembly uses MMX and changes
+its own code. The modern build uses a C version of it,
+`src/dfbhd/mixc.c` (with `mixc.h`), and does not link `mixer.obj`.
+
+* `mixc.c` has the state and the algorithm of the assembly: 24 channels,
+  each with a current sound, a loop sound and a queue of 16 sounds; the
+  mix at 22050 Hz; each output sample is the mean of 4 reads of the
+  sound; the gains come from the two pan tables of the assembly (copied
+  into `mixc.c`) and from the volume squared; the output stage has a
+  64-sample delay, a 128-sample low band and the two-tap echo of the
+  reverb settings. It calculates with 16-bit words and saturates them as
+  the MMX instructions do.
+* It sets `g_Ticks60a924` and `g_Unknown60a928` (the level of channel 0)
+  each 1024 samples, as the assembly does. The game reads them.
+* It also defines the other names that `mixer.asm` exports: `g_DsRate`,
+  `g_DsBlockAlign`, `g_DsMode`, `g_DsChannels`, `mix_Reset`,
+  `mix_Queued`, `SoundDoneThunk`, `dsnd_Restore` and `dsnd_Suspend`.
+* The functions have C arguments. `audiowav.c` and `sndbank.c` call
+  them under `#ifdef DFSRC_MODERN`. The retail `__asm` calls with
+  registers stay in the `#else` branch, thus the scored objects do not
+  change.
+* The game calls the mixer from its main thread. The audio thread of
+  SDL calls `mixc_Fill`. A critical section keeps the state of the mixer.
+  (The assembly used two flags, and a fill wrote nothing while a flag
+  was set.)
+* The output is the same as the output of the assembly.
+  `make mixtest` (`build/mixtest.sh`) builds one scenario
+  (`build/mixtest.c`) two times, with `mixer.obj` and with `mixc.c`:
+  sounds of each format, loops, stops, changes of the parameters, music
+  blocks, the 4 reverb settings of the retail `reverb.def`, 2 and 6
+  output channels. The output samples and the levels must be identical,
+  bit for bit. The differences are only in cases
+  that the retail game does not have:
+  * A sound of 0 samples: the assembly loops without end. `mixc.c` plays
+    nothing on that channel.
+  * A read after the 4 guard samples (only at a very high pitch): the
+    assembly reads the memory after the sound. `mixc.c` reads from the
+    start of the sound.
+  * A `g_SndMode` that is not 0..19: the assembly reads after its table
+    of settings. `mixc.c` uses the setting 0.
+  * A fault in `reverb.def`: the assembly shows a fatal error. `mixc.c`
+    stops the parse and keeps the settings that it has. (The retail game
+    does not read `reverb.def`: docs/RETAIL_BUGS.md.)
+* `build/link.sh` removes `mixer.obj` from the objects of the link when
+  `DFSRC_CFLAGS` has `/D DFSRC_MODERN`, and does not give
+  `/SECTION:_text,ERW`. In the scored build `mixc.c` has no code: its
+  whole text is in `#ifdef DFSRC_MODERN`. (In the modern build, `lib.exe`
+  shows LNK4006 for the names that `mixc.obj` and `mixer.obj` both
+  define. The library is not linked; ignore these warnings.)
+
+## The sound output: SDL2
+
+The scored build plays the mix through DirectSound (`dsound.c`): the
+timer thread fills a DirectSound buffer. The modern build uses SDL2 (an
+open-source library, zlib licence) in place of DirectSound.
+
+* `dsound.c` loads `SDL2.dll` at run time (`LoadLibrary` and
+  `GetProcAddress`). It has its own declarations of the 7 functions and of
+  `SDL_AudioSpec`. VC6 does not compile the headers of SDL.
+* `dsound_Open` opens the audio device of SDL: 16-bit samples,
+  `g_DsRate` (22050 Hz), `g_DsChannels` (2 or 6), buffers of 512
+  samples. SDL converts the output to the format of the device. The
+  callback of SDL calls `mixc_Fill`. `dsound_Update` (the timer) does
+  nothing.
+* When the game is not active (`WM_ACTIVATEAPP`), `dsnd_Suspend` pauses
+  the device, and `dsnd_Restore` starts it again. Retail has the same
+  result: a DirectSound buffer without the global focus is silent, and
+  the timer does not fill it. If the mixer started while the game was
+  not active, `dsnd_Restore` opens the device.
+* If `SDL2.dll` is not there, or SDL cannot open a device, the game runs
+  without sound. The modern debug build writes the cause in `dfsrc.log`.
+* `build/variant.sh` puts `SDL2.dll` and its licence, `README-SDL.txt`,
+  into the game directory of a modern variant. It takes them from the
+  official release `SDL2-2.32.10-win32-x86.zip` (sha256
+  `d72b0728a315ab25ad43123b89baa2ab6fd7c335a43f737213685d29fd2aa4fe`).
+  It keeps the zip in `out/`, and downloads it when it is not there. It
+  stops if the sha256 is not correct. The repository does not contain the
+  DLL.
+* To test without an audio device (for example in the build container),
+  set `SDL_AUDIODRIVER=disk`: SDL then writes the output (16-bit
+  little-endian samples) into the file that `SDL_DISKAUDIOFILE` gives.
+  Wine gives the environment to the game.
