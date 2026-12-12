@@ -45,8 +45,8 @@ extern "C" __declspec(dllexport) int ibdll_MsgHandler(IBDLLMSG *msg)
                 break;
             if ((unsigned int)msg->b < 1)
                 break;
-            if (s_dll->Command((const char *)msg->a, msg->b, msg->c,
-                               msg->d) < 0)
+            if (s_dll->Command((const char *)msg->a, msg->b,
+                               (const char *)msg->c, msg->d) < 0)
                 break;
             xnmutex_Unlock(s_mutex);
             return 0;
@@ -1698,6 +1698,661 @@ void IBGl::PlayersTable(char *s)
         sprintf(s + strlen(s), "%s", labels.text[21]);
 }
 
+/* 0x10007870: the page of a message from the server (msg) */
+void IBGl::MessagePage(BUF *b)
+{
+    char text[0x4000];
+    char line[0x2000];
+    char url[0x200];
+    const char *p;
+
+    text[0] = 0;
+    BUF_ReplaceNoCase(b, "<!-- INSERTHEADHERE -->", text);
+    p = msg.data;
+    text[0] = 0;
+    while (xnstr_GetLine(p, &p, line, sizeof(line)) >= 0) {
+        Expand(NULL, NULL, 1, line);
+        sprintf(text + strlen(text), line);
+        sprintf(text + strlen(text), "\r\n");
+    }
+    if (xnstr_FindNoCase(msg.data, "CMD=DONEWITHMESSAGE") == NULL) {
+        sprintf(url, "%s?cmd=donewithmessage", IBGL_CMD);
+        sprintf(text + strlen(text), "<br>\r\n");
+        sprintf(text + strlen(text), "<br>\r\n");
+        sprintf(text + strlen(text), "<A HREF=\"%s\">OK</a>", url);
+        sprintf(text + strlen(text), "<br>\r\n");
+    }
+    BUF_ReplaceNoCase(b, "<!-- INSERTBODYHERE -->", text);
+}
+
+/* 0x10007a60: the page with the list of the games */
+void IBGl::GamesPage(BUF *b)
+{
+    char text[0x20000];
+    char line[0x800];
+    IBGlMsgData *m;
+    int found;
+    int i;
+
+    text[0] = 0;
+    BUF_ReplaceNoCase(b, "<!-- INSERTHEADHERE -->", text);
+    found = 0;
+    text[0] = 0;
+    for (m = (IBGlMsgData *)msgBlocks.First(); m != NULL; m = (IBGlMsgData *)m->link.Next()) {
+        if (m->type != 0)
+            continue;
+        found = 1;
+        if (xnstr_FindNoCase(m->text, "@INFOBAR@") != NULL)
+            AddTotals(text);
+        else if (xnstr_FindNoCase(m->text, "@NAVBAR@") != NULL)
+            NavBar(text, &games, gameCount);
+        else if (xnstr_FindNoCase(m->text, "@PAGEBAR@") != NULL)
+            PageBar(text, &games, gameCount);
+        else if (xnstr_FindNoCase(m->text, "@GAMELIST@") != NULL)
+            GamesTable(text);
+        else if (xnstr_FindNoCase(m->text, "@PAGEBUILT@") != NULL)
+            LastUpdated(text);
+        else {
+            strcpy(line, m->text);
+            ibgl_ColorCodes(line);
+            sprintf(text + strlen(text), "%s", line);
+            sprintf(text + strlen(text), "\r\n");
+        }
+    }
+    if (!found) {
+        sprintf(text + strlen(text), "%s", labels.text[4]);
+        if (labels.text[44] != NULL)
+            sprintf(text + strlen(text), "%s", labels.text[44]);
+        for (i = orderMin; i <= orderMax; i++) {
+            if (partEnabled[0] && partOrder[0] == i)
+                AddTotals(text);
+            if (partEnabled[1] && partOrder[1] == i)
+                NavBar(text, &games, gameCount);
+            if (partEnabled[2] && partOrder[2] == i)
+                PageBar(text, &games, gameCount);
+            if (partEnabled[3] && partOrder[3] == i)
+                GamesTable(text);
+            if (partEnabled[4] && partOrder[4] == i)
+                LastUpdated(text);
+        }
+        if (labels.text[45] != NULL)
+            sprintf(text + strlen(text), "%s", labels.text[45]);
+        sprintf(text + strlen(text), "%s", labels.text[5]);
+    }
+    BUF_ReplaceNoCase(b, "<!-- INSERTBODYHERE -->", text);
+}
+
+/* 0x10007e20: the page of one game (selGame) and its players */
+void IBGl::GamePage(BUF *b)
+{
+    char text[0x10000];
+    char line[0x2000];
+    GL *list;
+    IBGlGameEntry *e;
+    IBGlMsgData *m;
+    GLPLAYER *pl;
+    int i;
+
+    list = gl;
+    text[0] = 0;
+    BUF_ReplaceNoCase(b, "<!-- INSERTHEADHERE -->", text);
+    text[0] = 0;
+    for (e = gameHead; e != NULL; e = e->next) {
+        if (e->row != NULL && e->row->id == selGame)
+            break;
+    }
+    if (e != NULL) {
+        for (m = (IBGlMsgData *)msgBlocks.First(); m != NULL; m = (IBGlMsgData *)m->link.Next()) {
+            if (m->type != 1)
+                continue;
+            if (xnstr_FindNoCase(m->text, "@PLAYERNAME@") != NULL) {
+                if (list != NULL) {
+                    pl = list->players;
+                    for (i = 0; i < list->nplayers; i++, pl++) {
+                        if (pl->game == selGame) {
+                            strcpy(line, m->text);
+                            xnstr_ReplaceNoCase(line, "@PLAYERNAME@", pl->name);
+                            ibgl_ColorCodes(line);
+                            sprintf(text + strlen(text), "%s", line);
+                        }
+                    }
+                }
+            } else {
+                strcpy(line, m->text);
+                Expand(NULL, e, 1, line);
+                ibgl_ColorCodes(line);
+                sprintf(text + strlen(text), "%s", line);
+            }
+        }
+    }
+    BUF_ReplaceNoCase(b, "<!-- INSERTBODYHERE -->", text);
+}
+
+/* 0x10008030: the page with the list of the players */
+void IBGl::PlayersPage(BUF *b)
+{
+    char text[0x20000];
+    char line[0x800];
+    IBGlMsgData *m;
+
+    text[0] = 0;
+    BUF_ReplaceNoCase(b, "<!-- INSERTHEADHERE -->", text);
+    text[0] = 0;
+    for (m = (IBGlMsgData *)msgBlocks.First(); m != NULL; m = (IBGlMsgData *)m->link.Next()) {
+        if (m->type != 2)
+            continue;
+        if (xnstr_FindNoCase(m->text, "@INFOBAR@") != NULL)
+            AddTotals(text);
+        else if (xnstr_FindNoCase(m->text, "@NAVBAR@") != NULL)
+            NavBar(text, &players, playerCount);
+        else if (xnstr_FindNoCase(m->text, "@PAGEBAR@") != NULL)
+            PageBar(text, &players, playerCount);
+        else if (xnstr_FindNoCase(m->text, "@PLAYERLIST@") != NULL)
+            PlayersTable(text);
+        else if (xnstr_FindNoCase(m->text, "@PAGEBUILT@") != NULL)
+            LastUpdated(text);
+        else {
+            strcpy(line, m->text);
+            ibgl_ColorCodes(line);
+            sprintf(text + strlen(text), "%s", line);
+            sprintf(text + strlen(text), "\r\n");
+        }
+    }
+    BUF_ReplaceNoCase(b, "<!-- INSERTBODYHERE -->", text);
+}
+
+/* 0x10008230: a page of the type 3 message blocks */
+void IBGl::TextPage(BUF *b)
+{
+    char text[0x10000];
+    char line[0x800];
+    IBGlMsgData *m;
+
+    text[0] = 0;
+    BUF_ReplaceNoCase(b, "<!-- INSERTHEADHERE -->", text);
+    text[0] = 0;
+    for (m = (IBGlMsgData *)msgBlocks.First(); m != NULL; m = (IBGlMsgData *)m->link.Next()) {
+        if (m->type != 3)
+            continue;
+        strcpy(line, m->text);
+        Expand(NULL, NULL, 1, line);
+        ibgl_ColorCodes(line);
+        sprintf(text + strlen(text), "%s", line);
+    }
+    BUF_ReplaceNoCase(b, "<!-- INSERTBODYHERE -->", text);
+}
+
+/* 0x10008320: makes the page for the current state */
+int IBGl::BuildPage()
+{
+    BUF_Truncate(&page, 0);
+    if (tmpl2.data != NULL && tmpl2.len > 0)
+        BUF_Write(&page, tmpl2.data, tmpl2.len);
+    if (msg.data != NULL && msg.len > 0) {
+        MessagePage(&page);
+        return 0;
+    }
+    if (state != 0) {
+        if (state == 1) {
+            LoadingPage(&page);
+            return 0;
+        }
+        if (state == 2) {
+            PingPage(&page);
+            return 0;
+        }
+        if (state == 3) {
+            if (view == 0) {
+                GamesPage(&page);
+                return 0;
+            }
+            if (view == 1) {
+                GamePage(&page);
+                return 0;
+            }
+            if (view == 2) {
+                PlayersPage(&page);
+                return 0;
+            }
+            if (view == 3) {
+                TextPage(&page);
+                return 0;
+            }
+        } else if (state == -1) {
+            ErrorPage(&page);
+            return 0;
+        }
+    }
+    ClearMarkers(&page);
+    return 0;
+}
+
+#define IBGL_SPACE(c) ((c) == ' ' || (c) == '\t' || (c) == '\r' || (c) == '\n')
+
+/* the template keys that set a label, in the order of IBGlLabels */
+#define IBGL_LABEL(key, n) \
+    if (xnstr_SameNoCase(name, key)) { \
+        xnstr_Copy(labels.text[n], value, 0x200); \
+        continue; \
+    }
+
+/* the template keys that set an int */
+#define IBGL_INT(key, var) \
+    if (xnstr_SameNoCase(name, key)) { \
+        var = atol(value); \
+        continue; \
+    }
+
+/* the template keys that set an int of the view v */
+#define IBGL_VIEW(key, var) \
+    if (xnstr_SameNoCase(name, key)) { \
+        if (v != NULL) \
+            v->var = atol(value); \
+        continue; \
+    }
+
+/* 0x10008400: reads the settings in the <!--IBDLL: ... --> comment of
+ * the template (tmpl) */
+void IBGl::ParseTemplate()
+{
+    char tag[0x200];
+    char block[0x200];
+    char value1[0x200];
+    char value2[0x200];
+    char s2[0x200];
+    char var[0x200];
+    char value[0x2000];
+    char s1[0x200];
+    char name[0x200];
+    int named;
+    int changed;
+    long pingModeVersion;
+    long gameListMaxVersion;
+    long playerListMaxVersion;
+    IBGlField *field;
+    IBGlPlayerField *pfield;
+    int inMsg, inGameList, inGameInfo, inPlayerList, inConfig;
+    IBGlView *v;
+    char *p, *end;
+    int n, quoted, esc;
+
+    named = 0;
+    s1[0] = 0;
+    s2[0] = 0;
+    changed = 0;
+    pingModeVersion = 0;
+    gameListMaxVersion = 0;
+    playerListMaxVersion = 0;
+    p = strstr(tmpl.data, "<!--IBDLL:");
+    if (p == NULL)
+        return;
+    p += 10;
+    end = strstr(p, "-->");
+    if (end == NULL)
+        return;
+    for (n = 0; p < end && !IBGL_SPACE(*p); p++)
+        if (n < 0x1ff)
+            tag[n++] = *p;
+    tag[n] = 0;
+    field = NULL;
+    pfield = NULL;
+    var[0] = 0;
+    value1[0] = 0;
+    value2[0] = 0;
+    block[0] = 0;
+    inMsg = 0;
+    inGameList = 0;
+    inGameInfo = 0;
+    inPlayerList = 0;
+    inConfig = 0;
+    v = &games;
+    for (;;) {
+        while (IBGL_SPACE(*p))
+            p++;
+        if (p >= end)
+            break;
+        for (n = 0; !IBGL_SPACE(*p) && *p != '=' && p < end; p++)
+            if (n < 0x1ff)
+                name[n++] = *p;
+        name[n] = 0;
+        while (IBGL_SPACE(*p))
+            p++;
+        if (*p == '=') {
+            p++;
+            if (p >= end)
+                break;
+            while (IBGL_SPACE(*p))
+                p++;
+            n = 0;
+            quoted = 0;
+            esc = 0;
+            for (; p < end; p++) {
+                if (esc) {
+                    esc = 0;
+                    if (n < 0x1ff)
+                        value[n++] = *p;
+                } else if (*p == '\\')
+                    esc = 1;
+                else if (*p == '"')
+                    quoted = !quoted;
+                else {
+                    if (!quoted && IBGL_SPACE(*p))
+                        break;
+                    if (n < 0x1ff)
+                        value[n++] = *p;
+                }
+            }
+            value[n] = 0;
+        } else
+            value[0] = 0;
+        xnstr_SameNoCase(name, "DATA");
+        if (xnstr_SameNoCase(name, "NAME")) {
+            if (!named) {
+                if (xnstr_SameNoCase(tmplName, value))
+                    return;
+                Reset();
+                xnstr_Copy(tmplName, value, sizeof(tmplName));
+                named = 1;
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "PINGMODE")) {
+            if (ini.pingModeVersion < pingModeVersion) {
+                changed = 1;
+                ini.pingModeVersion = pingModeVersion;
+                ini.pingMode = atol(value);
+                if (ini.pingMode < 0)
+                    ini.pingMode = 1;
+                else if (ini.pingMode > 2)
+                    ini.pingMode = 1;
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "PINGMODEVERSION")) {
+            pingModeVersion = atol(value);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "GAMELISTMAX")) {
+            if (ini.gameListMaxVersion < gameListMaxVersion) {
+                changed = 1;
+                ini.gameListMaxVersion = gameListMaxVersion;
+                ini.gameListMax = atol(value);
+                if (ini.gameListMax < 1)
+                    ini.gameListMax = 1;
+                else if (ini.gameListMax > 99)
+                    ini.gameListMax = 100;
+                games.perPage = ini.gameListMax;
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "GAMELISTMAXVERSION")) {
+            gameListMaxVersion = atol(value);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "PLAYERLISTMAX")) {
+            if (ini.playerListMaxVersion < playerListMaxVersion) {
+                changed = 1;
+                ini.playerListMaxVersion = playerListMaxVersion;
+                ini.playerListMax = atol(value);
+                if (ini.playerListMax < 1)
+                    ini.playerListMax = 1;
+                else if (ini.playerListMax > 99)
+                    ini.playerListMax = 100;
+                players.perPage = ini.playerListMax;
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "PLAYERLISTMAXVERSION")) {
+            playerListMaxVersion = atol(value);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "GAMELISTURL")) {
+            xnstr_Copy(listUrl, value, sizeof(listUrl));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "SETCOL")) {
+            if (v != NULL) {
+                v->sortCol = atol(value);
+                v->setCol = atol(value);
+            }
+            continue;
+        }
+        IBGL_VIEW("SECONDSORTCOL", sortCol2)
+        IBGL_VIEW("TOP", start)
+        IBGL_VIEW("NUMBERING_ENABLED", showNumber)
+        IBGL_VIEW("NAVBAR_REFRESH_ENABLED", refresh)
+        IBGL_VIEW("NAVBAR_RELOAD_ENABLED", reload)
+        IBGL_VIEW("NAVBAR_PING_ENABLED", ping)
+        IBGL_VIEW("NAVBAR_TOP_ENABLED", top)
+        IBGL_VIEW("NAVBAR_PREV_ENABLED", prev)
+        IBGL_VIEW("NAVBAR_PAGEWINDOW_ENABLED", pageWindow)
+        IBGL_VIEW("NAVBAR_PAGEWINDOW_SIZE", pageWindowSize)
+        IBGL_VIEW("NAVBAR_NEXT_ENABLED", next)
+        IBGL_VIEW("NAVBAR_BOTTOM_ENABLED", bottom)
+        IBGL_INT("SHOWPINGPERCENTDONE", showPingPercent)
+        IBGL_INT("CALCULATEPIXPING", calcPixPing)
+        IBGL_INT("PIXPINGVALUE1", pixPingValue1)
+        IBGL_INT("PIXPINGVALUE2", pixPingValue2)
+        IBGL_INT("PIXPINGMAKEGREY", pixPingMakeGrey)
+        IBGL_INT("GAMELIST_NUMBERING_ENABLED", games.showNumber)
+        IBGL_INT("INFOBAR_ENABLED", partEnabled[0])
+        IBGL_INT("NAVBAR_ENABLED", partEnabled[1])
+        IBGL_INT("PAGEBAR_ENABLED", partEnabled[2])
+        IBGL_INT("GAMELIST_ENABLED", partEnabled[3])
+        IBGL_INT("PAGEBUILT_ENABLED", partEnabled[4])
+        IBGL_INT("INFOBAR_ORDER", partOrder[0])
+        IBGL_INT("NAVBAR_ORDER", partOrder[1])
+        IBGL_INT("PAGEBAR_ORDER", partOrder[2])
+        IBGL_INT("GAMELIST_ORDER", partOrder[3])
+        IBGL_INT("PAGEBUILT_ORDER", partOrder[4])
+        IBGL_LABEL("LABEL_LOADINGSERVERLIST", 0)
+        IBGL_LABEL("LABEL_GETTINGPINGTIMES", 1)
+        IBGL_LABEL("LABEL_PINGPERCENTPOST", 2)
+        IBGL_LABEL("LABEL_CANCELPING", 3)
+        IBGL_LABEL("LABEL_GAMELISTHEADER", 4)
+        IBGL_LABEL("LABEL_GAMELISTFOOTER", 5)
+        IBGL_LABEL("LABEL_TOTALSERVERSONLINE", 6)
+        IBGL_LABEL("LABEL_TOTALPLAYERSONLINE", 7)
+        IBGL_LABEL("LABEL_SPACER", 8)
+        IBGL_LABEL("LABEL_HEADERPREFIX", 9)
+        IBGL_LABEL("LABEL_HEADERPOSTFIX", 10)
+        IBGL_LABEL("LABEL_SORTPREFIX", 11)
+        IBGL_LABEL("LABEL_SORTPOSTFIX", 12)
+        IBGL_LABEL("LABEL_SORTREVERSEPREFIX", 13)
+        IBGL_LABEL("LABEL_SORTREVERSEPOSTFIX", 14)
+        IBGL_LABEL("LABEL_DATAPREFIX", 15)
+        IBGL_LABEL("LABEL_DATAPOSTFIX", 16)
+        IBGL_LABEL("LABEL_GAMESERVERFOUNDMESSAGE", 17)
+        IBGL_LABEL("LABEL_PLAYERFOUNDMESSAGE", 18)
+        IBGL_LABEL("LABEL_TABLEPREFIX", 19)
+        IBGL_LABEL("LABEL_TABLEATTRIBUTES", 20)
+        IBGL_LABEL("LABEL_TABLEPOSTFIX", 21)
+        IBGL_LABEL("LABEL_SELPREFIX", 22)
+        IBGL_LABEL("LABEL_SELPOSTFIX", 23)
+        IBGL_LABEL("LABEL_DISABLEPREFIX", 24)
+        IBGL_LABEL("LABEL_DISABLEPOSTFIX", 25)
+        IBGL_LABEL("LABEL_NAVBARPREFIX", 26)
+        IBGL_LABEL("LABEL_NAVBARPOSTFIX", 27)
+        IBGL_LABEL("LABEL_REFRESH", 30)
+        IBGL_LABEL("LABEL_RELOAD", 28)
+        IBGL_LABEL("LABEL_PING", 29)
+        IBGL_LABEL("LABEL_TOP", 31)
+        IBGL_LABEL("LABEL_PREVIOUS", 32)
+        IBGL_LABEL("LABEL_NEXT", 33)
+        IBGL_LABEL("LABEL_BOTTOM", 34)
+        IBGL_LABEL("LABEL_PAGE", 35)
+        IBGL_LABEL("LABEL_PAGEWINDOWPRE", 36)
+        IBGL_LABEL("LABEL_PAGEWINDOWPOST", 37)
+        IBGL_LABEL("LABEL_GAMELISTLASTUPDATED", 38)
+        IBGL_LABEL("LABEL_PST", 39)
+        IBGL_LABEL("LABEL_PINGNA", 40)
+        IBGL_LABEL("LABEL_PINGWORKING", 41)
+        IBGL_LABEL("LABEL_PINGMS", 42)
+        IBGL_LABEL("LABEL_PINGTIMEOUT", 43)
+        IBGL_LABEL("LABEL_PAGETOP", 44)
+        IBGL_LABEL("LABEL_PAGEBOTTOM", 45)
+        IBGL_LABEL("LABEL_CANTLOAD", 46)
+        IBGL_LABEL("LABEL_ERRORCODE", 47)
+        if (xnstr_SameNoCase(name, "subst"))
+            continue;
+        if (xnstr_SameNoCase(name, "var")) {
+            xnstr_Copy(var, value, sizeof(var));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "value1")) {
+            xnstr_Copy(value1, value, sizeof(value1));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "value2")) {
+            xnstr_Copy(value2, value, sizeof(value2));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "endsubst")) {
+            if (var[0] != 0)
+                ibgl_AddSubst(this, &substs, var, value1, value2);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "gamelistfield") || xnstr_SameNoCase(name, "field")) {
+            field = ibgl_NewGameField(this);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "endgamelistfield") || xnstr_SameNoCase(name, "endfield")) {
+            field = NULL;
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "playerlistfield")) {
+            pfield = ibgl_NewPlayerField(this);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "endplayerlistfield")) {
+            pfield = NULL;
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "align")) {
+            if (field != NULL) {
+                if (xnstr_SameNoCase(value, "LEFT"))
+                    field->align = 0;
+                else if (xnstr_SameNoCase(value, "RIGHT"))
+                    field->align = 1;
+                else if (xnstr_SameNoCase(value, "CENTER"))
+                    field->align = 2;
+            } else if (pfield != NULL) {
+                if (xnstr_SameNoCase(value, "LEFT"))
+                    pfield->align = 0;
+                else if (xnstr_SameNoCase(value, "RIGHT"))
+                    pfield->align = 1;
+                else if (xnstr_SameNoCase(value, "CENTER"))
+                    pfield->align = 2;
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "width")) {
+            n = atol(value);
+            if (field != NULL)
+                field->SetWidth(n);
+            else if (pfield != NULL)
+                pfield->SetWidth(n);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "label")) {
+            if (field != NULL)
+                field->SetLabel(value);
+            else if (pfield != NULL)
+                pfield->SetLabel(value);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "data")) {
+            if (inMsg)
+                ibgl_AddMsgData(this, -1, block, value);
+            else if (inGameList)
+                ibgl_AddMsgData(this, 0, "", value);
+            else if (inGameInfo)
+                ibgl_AddMsgData(this, 1, "", value);
+            else if (inPlayerList)
+                ibgl_AddMsgData(this, 2, "", value);
+            else if (inConfig)
+                ibgl_AddMsgData(this, 3, "", value);
+            else if (field != NULL)
+                field->SetData(value);
+            else if (pfield != NULL)
+                pfield->SetData(value);
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "s1")) {
+            xnstr_Copy(s1, value, sizeof(s1));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "s2")) {
+            xnstr_Copy(s2, value, sizeof(s2));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "url")) {
+            if (field != NULL) {
+                if (s1[0] == 0)
+                    field->link2.SetUrl(value);
+                else {
+                    ibgl_AddArg(&field->link2, s1, s2, value);
+                    s1[0] = 0;
+                }
+            } else if (pfield != NULL) {
+                if (s1[0] == 0)
+                    pfield->link2.SetUrl(value);
+                else {
+                    ibgl_AddArg(&pfield->link2, s1, s2, value);
+                    s1[0] = 0;
+                }
+            }
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "MSGBLOCK")) {
+            inMsg = 1;
+            v = NULL;
+            xnstr_Copy(block, value, sizeof(block));
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "endmsgblock")) {
+            v = NULL;
+            inMsg = 0;
+            continue;
+        }
+        if (xnstr_SameNoCase(name, "gamelist")) {
+            inGameList = 1;
+            v = &games;
+        } else if (xnstr_SameNoCase(name, "endgamelist")) {
+            v = NULL;
+            inGameList = 0;
+        } else if (xnstr_SameNoCase(name, "gameinfo"))
+            inGameInfo = 1;
+        else if (xnstr_SameNoCase(name, "endgameinfo"))
+            inGameInfo = 0;
+        else if (xnstr_SameNoCase(name, "playerlist")) {
+            inPlayerList = 1;
+            v = &players;
+        } else if (xnstr_SameNoCase(name, "endplayerlist")) {
+            v = NULL;
+            inPlayerList = 0;
+        } else if (xnstr_SameNoCase(name, "config")) {
+            inConfig = 1;
+            v = NULL;
+        } else if (xnstr_SameNoCase(name, "endconfig")) {
+            v = NULL;
+            inConfig = 0;
+        }
+    }
+    if (pixPingValue2 < pixPingValue1) {
+        n = pixPingValue2;
+        pixPingValue2 = pixPingValue1;
+        pixPingValue1 = n;
+    }
+    CalcOrderRange();
+    if (changed)
+        ini.Save();
+}
+
+#undef IBGL_LABEL
+#undef IBGL_INT
+#undef IBGL_VIEW
+
 /* 0x10005e60 */
 void IBLink::Attach(IBList *l)
 {
@@ -2009,16 +2664,16 @@ void IBGl::Reset()
     }
     stateTime = GetTickCount();
     state = 0;
-    unk2D0 = 0;
-    unk2D4 = 0;
+    view = 0;
+    prevView = 0;
     filter = 0;
-    unk2DC = 0;
+    selGame = 0;
     error[0] = 0;
     errorCode = 0;
-    unkA8[0] = 0;
+    tmplName[0] = 0;
     listUrl[0] = 0;
     games.start = 0;
-    games.unk08 = 0;
+    games.setCol = 0;
     games.sortCol = 0;
     games.sortCol2 = 0;
     games.sortDir = 0;
@@ -2034,7 +2689,7 @@ void IBGl::Reset()
     games.showNumber = 0;
     games.pattern[0] = 0;
     players.start = 0;
-    players.unk08 = 0;
+    players.setCol = 0;
     players.sortCol = 0;
     players.sortCol2 = 0;
     players.sortDir = 0;

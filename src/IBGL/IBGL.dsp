@@ -95,6 +95,14 @@ SOURCE=.\gl.c
 
 SOURCE=.\ibgl.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\ibgldll.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ping.cpp
+# End Source File
 # End Group
 # End Target
 # End Project

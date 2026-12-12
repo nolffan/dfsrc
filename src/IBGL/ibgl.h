@@ -160,16 +160,62 @@ struct IBGlPlayerEntry {
 };
 
 /* the ping of the servers (ICMP echo) */
+struct IBGlPingEntry;
+
+/* the ICMP ping of the game servers (0x40 bytes). A thread sends the
+ * echo requests and reads the replies */
 class IBGlPing {
 public:
+    long resendTime;            /* 0x00: ms to wait for a reply */
+    long numResendsMax;         /* 0x04 */
+    long msBetweenSends;        /* 0x08 */
+    long sleepQuantum;          /* 0x0c: ms that the thread sleeps */
+    int ok;                     /* 0x10: 1 if the raw socket is open */
+    unsigned int sock;          /* 0x14 */
+    unsigned long countTime;    /* 0x18: the last Count from Update */
+    int running;                /* 0x1c: the thread runs */
+    int stop;                   /* 0x20: tells the thread to stop */
+    unsigned long sendTime;     /* 0x24: the last send */
+    unsigned long created;      /* 0x28 */
+    int busy;                   /* 0x2c: entries with a status > 0 */
+    int waiting;                /* 0x30: entries with status 3 */
+    IBGlPingEntry *head;        /* 0x34 */
+    IBGlPingEntry *tail;        /* 0x38 */
+    int count;                  /* 0x3c */
+
+    void Reply(const char *buf, int len, unsigned long from);
+    void Count();
     int PercentDone();
+    int Start();
+    int Stop();
+    int Thread(int start);
     void Update();
+    void RemoveAll();
+};
+
+/* one address to ping (0x28 bytes and the name) */
+struct IBGlPingEntry {
+    IBGlPing *ping;             /* 0x00 */
+    IBGlPingEntry *prev;        /* 0x04 */
+    IBGlPingEntry *next;        /* 0x08 */
+    char *name;                 /* 0x0c */
+    int status;                 /* 0x10: 1 resolve, 2 send, 3 wait, 0 reply,
+                                   -1 no host, -2 no socket, -3 send
+                                   failed, -4 timeout */
+    unsigned long addr;         /* 0x14 */
+    int seq;                    /* 0x18 */
+    int sends;                  /* 0x1c */
+    unsigned long sendTime;     /* 0x20 */
+    unsigned long ms;           /* 0x24: the round trip time */
+
+    void Step(char *buf, int size);
+    void Remove();
 };
 
 IBGlPing *IBGlPing_Create(int resendTime, int numResendsMax,
                           int numMsBetweenSends, int sleepQuantum);
 void IBGlPing_Destroy(IBGlPing **ping);
-void IBGlPing_Add(IBGlPing *ping, unsigned long addr);
+IBGlPingEntry *IBGlPing_Add(IBGlPing *ping, unsigned long addr);
 
 /* the settings in ibgl.ini */
 struct IBGlIni {
@@ -201,7 +247,7 @@ struct IBGlLabels {
 struct IBGlView {
     int start;                  /* 0x00: the first entry on the page */
     int perPage;                /* 0x04 */
-    int unk08;                  /* 0x08 */
+    int setCol;                 /* 0x08: SETCOL, the first sort column */
     int sortCol;                /* 0x0c */
     int sortCol2;               /* 0x10 */
     int sortDir;                /* 0x14 */
@@ -231,14 +277,14 @@ public:
     GL *gl;                     /* 0x09c */
     IBGlPing *ping;             /* 0x0a0 */
     int pingDone;               /* 0x0a4 */
-    char unkA8[0x20];           /* 0x0a8 */
+    char tmplName[0x20];        /* 0x0a8: NAME of the template */
     char listUrl[0x200];        /* 0x0c8 */
     unsigned long stateTime;    /* 0x2c8 */
     int state;                  /* 0x2cc */
-    int unk2D0;                 /* 0x2d0 */
-    int unk2D4;                 /* 0x2d4 */
+    int view;                   /* 0x2d0: 0 games, 1 one game, 2 players, 3 text */
+    int prevView;               /* 0x2d4: for MODE=PREV */
     int filter;                 /* 0x2d8 */
-    int unk2DC;                 /* 0x2dc */
+    int selGame;                /* 0x2dc: the id of the game for view 1 */
     char error[0x400];          /* 0x2e0 */
     int errorCode;              /* 0x6e0 */
     IBList substs;              /* 0x6e4: IBGlSubst */
@@ -282,6 +328,19 @@ public:
     int Expand(IBGlPlayerEntry *p, IBGlGameEntry *g, int subst, char *buf);
     void SortGames(int col, int col2, int desc);
     void GamesTable(char *s);
+    void MessagePage(BUF *b);
+    void GamesPage(BUF *b);
+    void GamePage(BUF *b);
+    void PlayersPage(BUF *b);
+    void TextPage(BUF *b);
+    int BuildPage();
+    void ParseTemplate();
+    void CopyPings();
+    int FilterGames();
+    int FilterPlayers();
+    int SetList(const void *data, int size);
+    void Update();
+    void BeginPing();
     void PlayersTable(char *s);
     void SortPlayers(int col, int col2, int desc);
 };
@@ -293,9 +352,30 @@ public:
 
     int GetVersion(int *version);
     int SetPage(const char *html, int len);
-    int Command(const char *url, unsigned int len, int c, int d);
+    int Command(const char *url, unsigned int len, const char *post, int postLen);
     int GetPage(char **html, int *len);
 };
+
+IBGlArg *ibgl_AddArg(IBGlLink *k, const char *name, const char *value,
+                     const char *text);
+IBGlSubst *ibgl_AddSubst(IBGl *gl, IBList *l, const char *name,
+                         const char *value1, const char *value2);
+IBGlField *ibgl_NewGameField(IBGl *gl);
+IBGlPlayerField *ibgl_NewPlayerField(IBGl *gl);
+IBGlMsgData *ibgl_AddMsgData(IBGl *gl, int type, const char *name, const char *text);
+
+void ibgl_NumberGames(IBGl *gl);
+void ibgl_RemoveGames(IBGl *gl);
+void ibgl_NumberPlayers(IBGl *gl);
+void ibgl_RemovePlayers(IBGl *gl);
+int ibgl_GetArg(const char *s, int len, const char *name, char *out, int size);
+int ibgl_Match(const char *s, const char *pat);
+int ibgl_ReplaceNoCase(char *str, const char *find, const char *repl);
+
+IBGl *ibgl_Create(void);
+void ibgl_Destroy(IBGl **pp);
+IBGlGameEntry *ibgl_GetGame(IBGl *gl, int n);
+IBGlGameEntry *ibgl_FindGame(IBGl *gl, int id);
 
 IBGlDll *IBGlDll_Create(void);
 void IBGlDll_Destroy(IBGlDll **dll);

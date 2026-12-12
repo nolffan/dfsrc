@@ -825,6 +825,22 @@ Sources: `src/IBGL/` (docs/IBGL.md).
   between them are thus not both replaced.
 * `BUF_Reset` (0x100013f0): the function frees the data but does not set
   the length to 0.
+* `IBGlDll::Command` (0x1000aa50): a parameter without `=` that has a `&`
+  after it (for example `?a&b=1`) stops the parser. The name loop stops
+  at the `&` but does not move past it, so the next pass reads an empty
+  name at the same position again. The loop does not end, and the DLL
+  keeps its mutex. Only a page with such a link can cause this.
+* `IBGl::FilterGames` (0x1000a3a0): the filter of `FINDGAMEMODE`
+  (NovaWorld, public, private) applies only when the game name search
+  text is not empty. With no search text, all games show, also when the
+  user selected a filter.
+* `IBGlDll::Command` (0x1000aa50), `CMD=BOTTOM` and `CMD=NEXT`: the last
+  page starts at `count / perPage * perPage`. When the number of items is
+  a multiple of the page size, this page is empty. (`IBGl::NavBar`
+  calculates the number of pages correctly.)
+* `IBGlPing::PercentDone` (0x1000c480): the function counts only the
+  servers that replied. When a server does not reply, the percentage on
+  the "Getting ping times" page does not get to 100.
 
 ### `IBrowse.dll`
 
