@@ -18,6 +18,7 @@ compilers for the image's own code, and each file has its compiler:
 | `items.cpp` | 0x405150-0x405faa | VC7, C++ | the file list, the install, `PACK.EXE` |
 | `update.cpp` | 0x405fb0-0x407e80 | VC7, C++ | the texts, the main window, the steps |
 | `update.h` | | | the shared declarations |
+| `UPDATE.rc`, `res/` | | | the dialogs 101 (welcome), 102 (progress), 110 (contact) and `LICENSE`, the bitmap 106 and the animations 107 to 109 (written by `ext/tools/rsrc2rc.py`; all 8 resources byte-identical) |
 
 The project compiles with `/O2 /Ob1` and links `libcmt.lib`. From
 0x407e90, the link puts the `WSOCK32` and `LZ32` import thunks; the C
@@ -52,7 +53,5 @@ linkage (`update.h`).
   `edx`, for its count).
 * `items.cpp`: `ReadBytes` (the order of two instructions).
 * `update.cpp`: `ReplaceTerr` (the registers of the two `toupper` calls).
-* The resources (the dialogs 101, 102, 110 and `LICENSE`, the bitmap 106
-  and the AVI files 107 to 109).
 
 The retail bugs are in `docs/RETAIL_BUGS.md`.

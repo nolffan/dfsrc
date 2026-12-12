@@ -94,6 +94,10 @@ SOURCE=.\items.cpp
 
 SOURCE=.\update.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\UPDATE.rc
+# End Source File
 # End Group
 # Begin Group "Header Files"
 
