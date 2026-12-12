@@ -9,6 +9,12 @@ TrnGen.exe	retail	ELL32.dll
 TrnGen.exe	retail	WINMM.dll
 TrnGen.exe	retail	texfmt.txt
 
+# pack.exe: the retail import names have USER32.dll between KERNEL32.dll
+# and WSOCK32.dll, but no USER32 import: the retail link discarded all its
+# references (/OPT:REF, as LNK4089 tells). The function that called USER32
+# is not in the image, so our source does not have it.
+pack.exe	retail	ER32.dll
+
 # IBGL.dll is written function by function (src/IBGL): the text of the functions that are not written yet is only in retail; ours imports WS2_32.dll by name, retail by ordinal, until the DLL is complete; ours keeps the locale tables of the C library (the link has /OPT:NOREF until then)
 IBGL.dll	ours	Argentina
 IBGL.dll	ours	Australia
