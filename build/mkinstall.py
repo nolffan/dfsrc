@@ -71,6 +71,13 @@ SCRIPTS = os.path.join(REPO, "build", "game-scripts")
 MARKER = "__DFSRC_INSTALL_DATA__"
 
 
+
+# The files of the retail install that the modern build does not use: the
+# updater (UPDATE.EXE, its helper REVUPDAT.EXE and its settings UPDATE.WIZ).
+# The modern build has no Update button, and NovaLogic's update servers are
+# gone (docs/MODERN.md). build/variant.sh does not link them either.
+MODERN_SKIP = {"update.exe", "revupdat.exe", "update.wiz"}
+
 def main():
     if len(sys.argv) != 4 or sys.argv[3] not in ("legacy", "modern"):
         sys.exit(__doc__)
@@ -114,6 +121,8 @@ def main():
             continue                        # modtools/: not installed
         if dest.lower() in ours:
             continue                        # ours, in the archive
+        if kind == "modern" and dest.lower() in MODERN_SKIP:
+            continue                        # the updater: not in the modern build
         if re.search(r"[\t|\"'`$\\%!]", dest):
             sys.exit(f"mkinstall: {dest}: a name the scripts do not handle")
         data.append(f"F {f.size} {f.sha} {f.kind} {need}\t{dest}\t{'|'.join(names)}")

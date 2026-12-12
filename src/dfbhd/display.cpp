@@ -36,6 +36,7 @@ void display_Reset(void)
     g_Display.movies43 = 1;
     g_Display.menus43 = 1;
     g_Display.hud43 = 0;
+    g_Display.lod = 400;
 }
 
 // The settings are in the section [Display] of modern.ini, beside the
@@ -64,6 +65,7 @@ void display_LoadOptions(int *windowed, int *aa)
     g_Display.movies43 = cfg_GetInt(SECTION, "movies_4x3", 1) != 0;
     g_Display.menus43 = cfg_GetInt(SECTION, "menus_4x3", 1) != 0;
     g_Display.hud43 = cfg_GetInt(SECTION, "hud_4x3", 0) != 0;
+    g_Display.lod = Clamp(cfg_GetInt(SECTION, "model_detail", 400), 25, 1600);
 }
 
 void display_SaveOptions(int windowed, int aa)
@@ -77,6 +79,26 @@ void display_SaveOptions(int windowed, int aa)
     cfg_SetInt(SECTION, "movies_4x3", g_Display.movies43);
     cfg_SetInt(SECTION, "menus_4x3", g_Display.menus43);
     cfg_SetInt(SECTION, "hud_4x3", g_Display.hud43);
+    cfg_SetInt(SECTION, "model_detail", g_Display.lod);
+}
+
+// Retail scales the size of a model on the screen by 640 / the width of
+// the view, thus the detail does not change with the resolution. Two
+// changes: the width is at most the 4:3 width of the height (with Hor+
+// a wider view does not make the models larger, and retail's scale lowered
+// the detail by 25% at 16:9), and model_detail (percent) moves the
+// changes of detail further away. Retail's high-quality screenshots
+// (g_ShotFlags) use 4.0, the default 400% at the high detail.
+float display_LodScale(int w, int h)
+{
+    int w43 = h * 4 / 3;
+    int lod = g_Display.lod ? g_Display.lod : 100;
+
+    if (w43 > 0 && w43 < w)
+        w = w43;
+    if (w <= 0)
+        w = 640;
+    return 640.0f / w * (lod / 100.0f);
 }
 
 // ---------------------------------------------------------------------

@@ -105,6 +105,18 @@ void mnu_DestroyAll(void)
 /* 0x56f6a0: a block of a menu resource file, by its name. */
 int mnu_ParseBlock(MNUBLOCK *b)
 {
+#ifdef DFSRC_MODERN
+    unsigned int i;
+
+    /* The modern build has no updater: the button that runs update.exe
+     * (bOPT_Update, the tab "Update" of the options) is not made. The
+     * NovaLogic update servers are gone, and the install has no
+     * UPDATE.EXE (docs/MODERN.md). */
+    if (!_stricmp(b->type, "BUTTON"))
+        for (i = 0; i < b->count; i++)
+            if (!_stricmp(b->pair[i].key, "CALLBACK") && !_stricmp(b->pair[i].value, "update_game"))
+                return 1;
+#endif
     if (!_stricmp(b->type, "BUTTON"))
         return button_Parse(b);
     if (!_stricmp(b->type, "ESCAPECB"))

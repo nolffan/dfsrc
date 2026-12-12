@@ -89,7 +89,12 @@ else
     mkdir -p "$GAME"
     # the retail files: hard links, made again each time (a link the game
     # replaced, by writing its settings, stays as the game wrote it)
+    # (the modern build: not the updater; build/mkinstall.py MODERN_SKIP)
     (cd "$inst" && find . -type f) | while read -r f; do
+        case "$VARIANT/$(basename "$f" | tr A-Z a-z)" in
+          modern*/update.exe|modern*/revupdat.exe|modern*/update.wiz)
+            rm -f "$GAME/$f"; continue ;;
+        esac
         [ -e "$GAME/$f" ] || { mkdir -p "$GAME/$(dirname "$f")"; ln "$inst/$f" "$GAME/$f"; }
     done
     if [ -n "$cd_dir" ]; then

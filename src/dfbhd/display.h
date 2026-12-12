@@ -28,6 +28,7 @@ typedef struct DISPLAYCFG {
     int movies43;           /* movies_4x3: 1 the movies keep their aspect */
     int menus43;            /* menus_4x3: 1 the menus are 4:3 in the centre */
     int hud43;              /* hud_4x3: 1 the HUD is 4:3 in the centre; 0 at the edges */
+    int lod;                /* model_detail: percent of the distances of the models' details; 100 retail */
 } DISPLAYCFG;
 extern DISPLAYCFG g_Display;
 
@@ -80,6 +81,10 @@ float display_Aspect(float w, float h);
 /* The field of view of the normal view of the player (16.16 degrees):
  * the setting fov, else the mission's. */
 int display_PlayerFov(int mission);
+/* The scale of the level of detail of the models for a view of w x h:
+ * retail's 640 / w, with the 4:3 width of the height when the view is
+ * wider (the wide screen does not lower the detail), times model_detail. */
+float display_LodScale(int w, int h);
 
 /* The 2D of the menus (800 x 600 units): the scale and the offset of x.
  * mnu_Init calls display_MenuScale. */

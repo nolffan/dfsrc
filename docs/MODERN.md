@@ -548,6 +548,7 @@ area has its section; other modern work can add sections.
 | `[Display]` | `movies_4x3` | 1 | 1: the movies keep their aspect (black bars at the sides); 0: the movies fill the screen (retail) |
 | `[Display]` | `menus_4x3` | 1 | 1: the menus, the loading screen and the briefing are 4:3 in the centre (black bars at the sides); 0: they fill the screen (retail) |
 | `[Display]` | `hud_4x3` | 0 | 0: the HUD keeps its aspect, at the edges of the screen; 1: the HUD keeps its aspect, in a 4:3 part in the centre |
+| `[Display]` | `model_detail` | 400 | percent: how far away the models keep their high details (25..1600). 100 is retail. "The level of detail of the models" below |
 
 The game has no menu item for these settings yet (an open item). Its
 options menus come from the data of the game; a new item needs a change
@@ -810,6 +811,44 @@ The results at 1920 x 1080 (Wine, llvmpipe):
   the adapter gives only the size of the display. Thus the tests do not
   show a full-screen mode of another size, or the step to the next
   smaller mode when a mode fails.
+
+## The level of detail of the models
+
+Each model has up to four levels of detail. `AddViewObjects` and
+`DrawWorld` (`render.cpp`) select one by the size of the model on the
+screen: the size times `g_RenderScale`. Retail sets `g_RenderScale` to
+(object detail x 0.33 + 0.34) x 640 / the width of the view. Thus the
+level does not change with the resolution: at 1920 x 1080 a model changes
+to a lower level at the same part of the screen as at 640 x 480, and the
+low levels are easy to see.
+
+The modern build (`display_LodScale`, `display.cpp`) makes two changes:
+
+* The width is at most the 4:3 width of the height. With the Hor+ field
+  of view a wide screen does not make the models larger, but retail's
+  640 / width made the scale 25% smaller at 16:9.
+* `model_detail` of `[Display]` (percent, default 400) multiplies the
+  scale. At 400 and the high object detail the scale is 4.0. Retail
+  itself uses 4.0 for its high-quality screenshots (`g_ShotFlags`).
+
+The models of 2003 are small for current hardware: the cost of the
+higher levels is low. The hulls (`DrawHulls`, `hull.cpp`) and the terrain
+have their own distances; the modern build does not change them.
+
+## The updater
+
+Retail has a button "Update" (the fifth tab of Options, `bOPT_Update`,
+callback `update_game`). It starts `UPDATE.EXE`, which gets patches from
+the servers of NovaLogic. These servers are gone. The modern build:
+
+* does not make a button with the callback `update_game`
+  (`mnu_ParseBlock`, `menures.c`);
+* does not put `UPDATE.EXE`, `REVUPDAT.EXE` and `UPDATE.WIZ` into its
+  game directory (`build/variant.sh`) or install them
+  (`build/mkinstall.py`, `MODERN_SKIP`).
+
+The legacy build keeps them. The decompilation of `UPDATE.EXE` continues
+for the preservation (docs/UPDATE.md).
 
 ## The community patches
 

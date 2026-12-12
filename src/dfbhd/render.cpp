@@ -6,6 +6,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef DFSRC_MODERN
+#include "display.h"
+#endif
 #include <stdio.h>
 #include "render.h"
 #include "sky.h"
@@ -113,9 +116,10 @@ struct LODSET {
 int g_ForcedLod;                                             // 0xdef318, 1..4; 0: by the distance
 float g_LodBlend;                                            // 0xdef31c
 
-// The width of the view (game.h's VIEWPORT).
+// The width and the height of the view (game.h's VIEWPORT).
 struct VIEWPORT {
     int width;                                  // +0x00
+    int height;                                 // +0x04
 };
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 
@@ -1673,7 +1677,11 @@ void DrawWorld(RCAMERA *cam, int a)
     g_d99210 = g_da0744;
     g_da0744 = 0;
     g_d96910 = 0;
+#ifdef DFSRC_MODERN
+    g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * display_LodScale(CAMINT(0x1c), CAMINT(0x20));
+#else
     g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / CAMINT(0x1c));
+#endif
     if (g_ShotFlags)
         g_RenderScale = 4.0f;
     ClearUnknownbe8b70();
@@ -1735,7 +1743,11 @@ void RenderViews(int a)
     g_d99168 = 0;
     g_d99214 = 0;
     g_NumViews = 0;
+#ifdef DFSRC_MODERN
+    g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * display_LodScale(g_Viewport.width, g_Viewport.height);
+#else
     g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / g_Viewport.width);
+#endif
     if (g_ShotFlags)
         g_RenderScale = 4.0f;
     AddViewObjects(0x2000000);
