@@ -185,7 +185,7 @@ python3 build/dataextent.py --image=out/reference/dfbhd.exe \
 python3 - <<'PY' || rc=1
 import sys
 new = [l.rstrip() for l in open("out/progress/dataextent.txt")
-       if l.split(" ")[0] in ("PAST", "BEFORE", "MERGED") and not l.rstrip().endswith("(known)")]
+       if l.split(" ")[0] in ("PAST", "BEFORE", "MERGED", "SPLIT") and not l.rstrip().endswith("(known)")]
 span = sum(1 for l in open("out/progress/dataextent.txt") if l.startswith("SPAN"))
 for l in new:
     print("  NEW " + l)

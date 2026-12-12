@@ -565,7 +565,8 @@ void CmapPlayers(VIEWPORT *v, int nbars)
         PlaceThumb(s);
     }
     g_NumPlayerLines = ListPlayers(g_PlayerLines, v, 0x2d0, 0xd0, 0x100, 0x14, g_Scroll3, 1, 1, 1, 0);
-    for (i = 0; i < 32; i++) {
+    // 24 lines: retail's loop ends at 0x7e4488, g_PlayerLines[24]
+    for (i = 0; i < 24; i++) {
         y = g_PlayerLines[i].y1;
         x = g_PlayerLines[i].x1;
         sprintf(num, "%ld", g_Scroll3 + i + 1);
