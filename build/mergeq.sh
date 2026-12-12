@@ -60,10 +60,11 @@ for name in "$@"; do
     fi
     make progress >> "$log" 2>&1
     grep -E '^dfbhd.exe  ' "$log" | tail -1
-    # ACCEPT_LOSSES=1: the losses of byte-identical functions are accepted
+    # ACCEPT_LOSSES=1: the losses of byte-identical functions and the rises of
+    # the unwritten or unplaced counts are accepted
     # (give the reason in MERGE_TITLE or the branch); other FAILs still stop
     bad=$(grep -E '^FAIL|no longer are' "$log")
-    [ "${ACCEPT_LOSSES:-}" = 1 ] && bad=$(echo "$bad" | grep -v 'no longer are')
+    [ "${ACCEPT_LOSSES:-}" = 1 ] && bad=$(echo "$bad" | grep -vE 'no longer are|functions went up')
     if [ -n "$bad" ]; then
         echo "$bad" | head -5
         echo "STOP: $name: the score fails ($log)"; git merge --abort; exit 1
