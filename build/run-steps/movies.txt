@@ -1,6 +1,7 @@
 # The movies and the credits of the menu Options > Credits (docs/TOUR.md,
 # the second tour): "Irene" (dfbhdm.bik), the end (dfbhdo.bik) and the
-# credits. Escape stops each.
+# credits. Escape stops each (or, after the end of a movie, leaves the
+# options: then the clicks Options and Credits open the page again).
 wait 14
 shot dialog
 key Return
@@ -29,6 +30,10 @@ shot irene3
 key Escape
 wait 4
 shot back1
+click 125 372
+wait 4
+click 707 97
+wait 3
 click 548 550
 wait 3
 shot ending1
@@ -39,6 +44,10 @@ shot ending3
 key Escape
 wait 4
 shot back2
+click 125 372
+wait 4
+click 707 97
+wait 3
 click 548 397
 wait 5
 shot cred1

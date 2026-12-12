@@ -7,6 +7,11 @@ remove the behaviour; record the decision here.
 
 ## To review for the modern build
 
+* The movies of Options > Credits (docs/TOUR.md, the second tour,
+  `build/run-steps/movies.txt`): our Bink player shows the same frames
+  as retail, but some frames later (the pictures at 3 s, 10 s and 30 s of
+  the movie of the end and of "Irene"). Examine the start time of the
+  player and its frame clock.
 
 ## Decisions
 
