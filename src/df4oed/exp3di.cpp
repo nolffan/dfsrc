@@ -2,7 +2,7 @@
 // file of the game (Export3di): the list of the points, the box of the
 // model, the parts, the pools of the vertices, the segments of the
 // objects, the control registers, the projectors.
-// Reconstructed for dfsrc from df4oed.exe (0x441b80..0x449460). The names
+// Reconstructed for dfsrc from df4oed.exe (0x441b80..0x44bfc0). The names
 // of the file and of the functions are ours.
 
 #include <windows.h>
@@ -3256,4 +3256,810 @@ int IsAseBone(ASEOBJ *o)
     if ((o->name[0] < '0' || o->name[0] > '9') && o->bone < 0)
         return 0;
     return 1;
+}
+
+void ProgPump(void);                                    // 0x41fa00 (oedmodel.cpp)
+void ProgOpen(void);                                    // 0x41fa10
+void ProgText(const char *s);                           // 0x41fa20
+void ProgClose(void);                                   // 0x41fa40
+BOOL ProgIsOpen(void);                                  // 0x41fa50
+void PartClear(OEDPART *p);                             // 0x4200a0
+void ObjectClear(OEDOBJECT *o);                         // 0x4200b0
+struct HULL;
+BOOL HullIsConvex(HULL *h);                             // 0x420590
+void ModelPolyFrames(MODEL *m);                         // 0x420860
+void ModelMaterials(MODEL *m);                          // 0x421d40 (oedconv.cpp)
+extern "C" {
+void *fmem_AllocNamed(int size, int align, int unused, char *name); // 0x486bb0
+}
+extern int g_NumBoneBoxes;                              // 0x5b3138 (oedmodel.cpp)
+
+// A vertex of a model with its four bones (OEDVERT).
+typedef struct PHYSVERT {
+    VEC3 pos;                   // +0x00
+    int bone[4];                // +0x0c, -1: none
+    float weight[4];            // +0x1c
+    int bound;                  // +0x2c
+} PHYSVERT;
+
+char g_PhysText[256];                                   // 0x214c060
+int g_PhysSubObjects[1000][1000];                       // 0x214c160, [0]: the count, then the .ase objects
+
+#define UPPER(c) ((c) >= 'a' && (c) <= 'z' ? (c) - 0x20 : (c))
+
+// 0x449460: AseToModel for a .ase scene with bones (Physique): an object
+// for each bone ("nn..." objects follow the bones), an attach point and
+// a center point at the place of each bone, the vertices with their four
+// weights. "_01 Center" gives the center of the model.
+void AsePhysiqueToModel(MODEL *m, ASESCENE *s, float scale)
+{
+    char num[4];
+    char c0, c1;
+    ASEOBJ *a;
+    ASEOBJFACE *f;
+    OEDOBJECT *o;
+    OEDPOINT *pt;
+    OEDPART *part;
+    OEDPART tpart;
+    OEDUP *up;
+    OEDUP tup;
+    OEDLIGHT *l;
+    PHYSVERT *pv;
+    VEC3 sum, v, n, v0, v1, v2, d3, center;
+    float plane[4];
+    float len, dist, r, r2, d;
+    int *grp;
+    int error;
+    int delay;
+    int voff, toff;
+    int nplanes, last, found;
+    int len2, idx;
+    int maxbone, hascenter;
+    int i, j, k;
+    char *name;
+
+    error = 0;
+    delay = 200;
+    maxbone = 0;
+    hascenter = 0;
+    if (!s)
+        return;
+    ProgOpen();
+    ProgText("Converting to internal format...");
+    ProgPump();
+    memset(g_PhysSubObjects, 0, sizeof(g_PhysSubObjects));
+    g_NumBoneBoxes = 0;
+    for (i = 0; i < s->nobjects; i++) {
+        if (s->objects[i].bone >= 0 && s->objects[i].bone > maxbone)
+            maxbone = s->objects[i].bone;
+    }
+
+    // Count the objects, the parts and the up points.
+    for (i = 0; i < s->nobjects; i++) {
+        a = &s->objects[i];
+        c0 = a->name[0];
+        c1 = a->name[1];
+        if (c0 >= 'a' && c0 <= 'z')
+            c0 = c0 - 'a' + 'A';
+        if (c1 >= 'a' && c1 <= 'z')
+            c1 = c1 - 'a' + 'A';
+        if (!((c0 < '0' || c0 > '9') && a->bone < 0)) {
+            c1 = a->name[2];
+            a->name[2] = 0;
+            if (c0 >= '0' && c0 <= '9') {
+                k = atoi(s->objects[i].name) + 1 + maxbone;
+            } else {
+                k = s->objects[i].bone + 1;
+                s->objects[i].cverts = 0;
+                s->objects[i].nverts = 0;
+                s->objects[i].ncverts = 0;
+                s->objects[i].nfaces = 0;
+                s->objects[i].ncvfaces = 0;
+                s->objects[i].ntverts = 0;
+            }
+            s->objects[i].name[2] = c1;
+            grp = g_PhysSubObjects[k - 1];
+            grp[0]++;
+            g_PhysSubObjects[k - 1][grp[0]] = i;
+            if (grp[0] >= 1000) {
+                sprintf(g_PhysText, "ERROR!  Exceeded maximum MAX objects for subobject %ld!", k);
+                error = 1;
+            }
+            if (k > m->nobjects)
+                m->nobjects = k;
+        } else {
+            if (strchr("CBLDO", c0)) {
+                if (c1 >= 'A' && c1 <= 'Z' && _strnicmp(s->objects[i].name, "Bip", 3)
+                        && _strnicmp(s->objects[i].name, "BN", 2))
+                    m->nparts++;
+            } else if (c0 == 'U') {
+                m->nups++;
+            } else if (!_stricmp(s->objects[i].name, "_01 Center")) {
+                center = s->objects[i].tm3;
+                hascenter = 1;
+            }
+        }
+    }
+    for (i = 1; i - 1 < m->nobjects; i++) {
+        if (!g_PhysSubObjects[i - 1][0]) {
+            sprintf(g_PhysText, "SubObject %02ld:    ERROR!  No MAX object exists!", i);
+            error = 1;
+        } else {
+            sprintf(g_PhysText, "SubObject %02ld:    %ld MAX objects", i, g_PhysSubObjects[i - 1][0]);
+        }
+        ProgText(g_PhysText);
+        delay += 50;
+    }
+    m->nattach = m->nobjects;
+    m->ncenters = m->nobjects;
+
+    // The materials of the .ase file.
+    m->nasemats = s->nmats;
+    m->asemats = (ASEMAT *)fmem_AllocNamed(m->nasemats * sizeof(ASEMAT), 0x20, 0, "model, srcmat");
+    memset(m->asemats, 0, m->nasemats * sizeof(ASEMAT));
+    for (i = 0; i < m->nasemats; i++) {
+        *(DWORD *)m->asemats[i].unknown00 = s->mats[i].mapflags;
+        strcpy(m->asemats[i].name, s->mats[i].name);
+        strcpy(m->asemats[i].bitmap, s->mats[i].bitmap[0]);
+        strcpy(m->asemats[i].subname, s->mats[i].bitmap[1]);
+        strcpy(m->asemats[i].alpha[0], s->mats[i].opacity[0]);
+        strcpy(m->asemats[i].alpha[1], s->mats[i].opacity[1]);
+        m->asemats[i].uoffset[0] = s->mats[i].uoffset[0];
+        m->asemats[i].voffset[0] = s->mats[i].voffset[0];
+        m->asemats[i].uoffset[1] = s->mats[i].uoffset[1];
+        m->asemats[i].voffset[1] = s->mats[i].voffset[1];
+        m->asemats[i].utiling[0] = s->mats[i].utiling[0];
+        m->asemats[i].vtiling[0] = s->mats[i].vtiling[0];
+        m->asemats[i].utiling[1] = s->mats[i].utiling[1];
+        m->asemats[i].vtiling[1] = s->mats[i].vtiling[1];
+        m->asemats[i].render = s->mats[i].flags;
+    }
+    m->objects = (OEDOBJECT *)fmem_AllocNamed(m->nobjects * sizeof(OEDOBJECT), 0x20, 0, "model, obj");
+    m->parts = (OEDPART *)fmem_AllocNamed(m->nparts * sizeof(OEDPART), 0x20, 0, "model, bobj");
+    m->attach = (OEDPOINT *)fmem_AllocNamed(m->nattach * sizeof(OEDPOINT), 0x20, 0, "model, tran");
+    m->centers = (OEDPOINT *)fmem_AllocNamed(m->ncenters * sizeof(OEDPOINT), 0x20, 0, "model, cent");
+    if (m->nups) {
+        m->ups = (OEDUP *)fmem_AllocNamed(m->nups * sizeof(OEDUP), 0x20, 0, "model, userpt");
+        memset(m->ups, 0, m->nups * sizeof(OEDUP));
+    }
+    for (i = 0; i < m->nobjects; i++)
+        ObjectClear(&m->objects[i]);
+    memset(m->attach, 0, m->nattach * sizeof(OEDPOINT));
+    memset(m->centers, 0, m->ncenters * sizeof(OEDPOINT));
+    for (i = 0; i < m->nparts; i++)
+        PartClear(&m->parts[i]);
+
+    // The objects: the .ase objects of each bone.
+    for (i = 0; i < m->nobjects; i++) {
+        o = &m->objects[i];
+        grp = g_PhysSubObjects[i];
+        o->nverts = 0;
+        o->nuvs = 0;
+        o->npolys = 0;
+        o->nuvs2 = 0;
+        for (j = 0; j < grp[0]; j++) {
+            a = &s->objects[grp[j + 1]];
+            o->nverts += a->nverts;
+            o->nuvs += a->ntverts;
+            o->npolys += a->nfaces;
+            o->nuvs2 += a->ncvfaces;
+            strcpy(o->name, a->name);
+        }
+        if (o->nuvs2)
+            o->nuvs2 = o->npolys;
+        o->verts = (OEDVERT *)fmem_AllocNamed(o->nverts * sizeof(OEDVERT), 0x10, 0, "model, vert");
+        o->uvs = (float (*)[2])fmem_AllocNamed(o->nuvs * 8, 0x10, 0, "model, tvert");
+        o->polys = (OEDPOLY *)fmem_AllocNamed(o->npolys * sizeof(OEDPOLY), 0x10, 0, "model, face");
+        if (o->nuvs2)
+            o->uvs2 = (DWORD (*)[3])fmem_AllocNamed(o->nuvs2 * 12, 0x10, 0, "model, facelight");
+        else
+            o->uvs2 = 0;
+        memset(o->verts, 0, o->nverts * sizeof(OEDVERT));
+        memset(o->uvs, 0, o->nuvs * 8);
+        memset(o->polys, 0, o->npolys * sizeof(OEDPOLY));
+        memset(o->uvs2, 0, o->nuvs2 * 12);
+        o->nverts = 0;
+        o->nuvs = 0;
+        o->npolys = 0;
+        o->nuvs2 = 0;
+        voff = 0;
+        toff = 0;
+        for (j = 0; j < grp[0]; j++) {
+            a = &s->objects[grp[j + 1]];
+            for (k = 0; k < a->nverts; k++) {
+                o->verts[o->nverts].pos.x = scale * a->verts[k].x;
+                o->verts[o->nverts].pos.y = scale * a->verts[k].y;
+                o->verts[o->nverts].pos.z = scale * a->verts[k].z;
+                pv = (PHYSVERT *)o->verts;
+                pv[o->nverts].bone[0] = a->weights[k].bone[0];
+                pv[o->nverts].weight[0] = a->weights[k].weight[0];
+                if (a->weights[k].bone[0] == -1) {
+                    pv[o->nverts].bone[0] = pv[o->nverts].bone[0];
+                    pv[o->nverts].weight[0] = 0;
+                }
+                pv[o->nverts].bone[1] = a->weights[k].bone[1];
+                pv[o->nverts].weight[1] = a->weights[k].weight[1];
+                if (a->weights[k].bone[1] == -1) {
+                    pv[o->nverts].bone[1] = pv[o->nverts].bone[0];
+                    pv[o->nverts].weight[1] = 0;
+                }
+                pv[o->nverts].bone[2] = a->weights[k].bone[2];
+                pv[o->nverts].weight[2] = a->weights[k].weight[2];
+                if (a->weights[k].bone[2] == -1) {
+                    pv[o->nverts].bone[2] = pv[o->nverts].bone[0];
+                    pv[o->nverts].weight[2] = 0;
+                }
+                pv[o->nverts].bone[3] = a->weights[k].bone[3];
+                pv[o->nverts].weight[3] = a->weights[k].weight[3];
+                if (a->weights[k].bone[3] == -1) {
+                    pv[o->nverts].bone[3] = pv[o->nverts].bone[0];
+                    pv[o->nverts].weight[3] = 0;
+                }
+                pv[o->nverts].bound = 0;
+                o->nverts++;
+            }
+            for (k = 0; k < a->ntverts; k++) {
+                o->uvs[o->nuvs][0] = a->tverts[k].x;
+                o->uvs[o->nuvs][1] = (float)(1.0 - a->tverts[k].y);
+                o->nuvs++;
+            }
+            for (k = 0; k < a->nfaces; k++) {
+                f = &a->faces[k];
+                o->polys[o->npolys].asemat = f->mat;
+                o->polys[o->npolys].selected = f->smooth;
+                o->polys[o->npolys].v[0] = f->v[0] + voff;
+                o->polys[o->npolys].v[1] = f->v[1] + voff;
+                o->polys[o->npolys].v[2] = f->v[2] + voff;
+                o->polys[o->npolys].v3 = f->v[3] + voff;
+                o->polys[o->npolys].t[0] = f->t[0] + toff;
+                o->polys[o->npolys].t[1] = f->t[1] + toff;
+                o->polys[o->npolys].t[2] = f->t[2] + toff;
+                o->polys[o->npolys].t3 = f->t[3] + toff;
+                o->polys[o->npolys].edge[0] = (char)f->edge[0];
+                o->polys[o->npolys].edge[1] = (char)f->edge[1];
+                o->polys[o->npolys].edge[2] = (char)f->edge[2];
+                o->polys[o->npolys].edge3 = (char)f->edge[3];
+                o->npolys++;
+            }
+            if (o->uvs2) {
+                if (!a->ncvfaces) {
+                    for (k = 0; k < a->nfaces; k++) {
+                        o->uvs2[o->nuvs2][0] = 0x80000000;
+                        o->uvs2[o->nuvs2][1] = 0;
+                        o->uvs2[o->nuvs2][2] = 0;
+                        o->nuvs2++;
+                    }
+                } else {
+                    for (k = 0; k < a->nfaces; k++) {
+                        o->uvs2[o->nuvs2][0] = a->cverts[a->faces[k].c[0]];
+                        o->uvs2[o->nuvs2][1] = a->cverts[a->faces[k].c[1]];
+                        o->uvs2[o->nuvs2][2] = a->cverts[a->faces[k].c[2]];
+                        o->nuvs2++;
+                    }
+                }
+            }
+            voff += a->nverts;
+            toff += a->ntverts;
+        }
+    }
+
+    // The parent of each object: the object of the parent node.
+    for (i = 0; i < m->nobjects; i++) {
+        o = &m->objects[i];
+        a = &s->objects[g_PhysSubObjects[i][1]];
+        if (i > 0) {
+            o->parent = 0;
+            for (j = 0; j < m->nobjects; j++) {
+                if (!_stricmp(m->objects[j].name, a->parent)) {
+                    o->parent = j;
+                    break;
+                }
+            }
+        }
+    }
+    ProgPump();
+
+    // The attach and the center points: the places of the bones.
+    m->nattach = 0;
+    for (i = 0; i < s->nobjects; i++) {
+        a = &s->objects[i];
+        if (!IsAseBone(a))
+            continue;
+        // Retail bug: the count of the up points is used as a counter.
+        m->nups++;
+        if (a->name[0] >= '0' && a->name[0] <= '9')
+            k = atoi(s->objects[i].name) - 1;
+        else
+            k = a->bone;
+        pt = &m->attach[k];
+        strcpy(pt->name, a->name);
+        pt->pos.x = scale * a->tm3.x;
+        pt->pos.y = scale * a->tm3.y;
+        pt->pos.z = scale * a->tm3.z;
+        pt->axis[0].x = 0;
+        pt->axis[0].y = 0;
+        pt->axis[0].z = 0;
+        pt->axis[1].x = 0;
+        pt->axis[1].y = 0;
+        pt->axis[1].z = 0;
+        pt->axis[2].x = 0;
+        pt->axis[2].y = 0;
+        pt->axis[2].z = 0;
+        pt->axis[2].z = 1.0f;
+        pt->axis[1].y = 1.0f;
+        pt->axis[0].x = 1.0f;
+        m->centers[k] = *pt;
+        m->nattach++;
+    }
+
+    // The parts.
+    m->nparts = 0;
+    for (i = 0; i < s->nobjects; i++) {
+        c0 = UPPER(s->objects[i].name[0]);
+        c1 = UPPER(s->objects[i].name[1]);
+        if (!strchr("CBLDO", c0) || c1 < 'A' || c1 > 'Z'
+                || !_strnicmp(s->objects[i].name, "Bip", 3)
+                || !_strnicmp(s->objects[i].name, "BN", 2))
+            continue;
+        a = &s->objects[i];
+        part = &m->parts[m->nparts];
+        part->flags = 0;
+        m->nparts++;
+        idx = 2;
+        switch (c0) {
+        case 'C':
+            switch (c1) {
+            case 'A': part->type = 6; break;
+            case 'B': part->type = 1; break;
+            case 'C': part->type = 3; break;
+            case 'D': part->type = 9; break;
+            case 'E': part->type = 7; break;
+            case 'L': part->type = 4; break;
+            case 'S': part->type = 2; break;
+            case 'T': part->type = 10; break;
+            case 'V': part->type = 5; break;
+            case 'P': part->type = 19; break;
+            default: part->type = 0; break;
+            }
+            break;
+        case 'D':
+            switch (c1) {
+            case 'H': part->type = 16; break;
+            case 'M': part->type = 17; break;
+            case 'L': part->type = 18; break;
+            default: part->type = 0; break;
+            }
+            break;
+        case 'B':
+            if (c1 != 'B') {
+                part->type = 0;
+                break;
+            }
+            part->type = 8;
+            part->flags = 0x3e;
+            name = s->objects[i].name;
+            len2 = strlen(name);
+            for (idx = 2; idx < len2; idx++) {
+                switch (name[idx]) {
+                case 'V': case 'v': part->flags &= ~2; break;
+                case 'S': case 's': part->flags &= ~4; break;
+                case 'W': case 'w': part->flags &= ~8; break;
+                case 'L': case 'l': part->flags &= ~0x10; break;
+                case 'O': case 'o': part->flags &= ~0x20; break;
+                }
+                name = s->objects[i].name;
+                if (name[idx] >= '0' && name[idx] <= '9')
+                    break;
+            }
+            break;
+        case 'L':
+            if (c1 == 'P')
+                part->type = 14;
+            else
+                part->type = 0;
+            break;
+        case 'O':
+            switch (c1) {
+            case 'B': part->type = 20; break;
+            case 'S': part->type = 21; break;
+            case 'P': part->type = 22; break;
+            case 'H': part->type = 23; break;
+            default: part->type = 0; break;
+            }
+            break;
+        default:
+            part->type = 0;
+            break;
+        }
+        strcpy(part->name, a->name);
+        name = &s->objects[i].name[idx];
+        num[0] = name[0];
+        num[1] = name[1];
+        num[2] = 0;
+        if (num[0] < '0' || num[0] > '9' || num[1] < '0' || num[1] > '9') {
+            ProgText("");
+            sprintf(g_PhysText, "ERROR! Bad collision box: %s", s->objects[i].name);
+            ProgText(g_PhysText);
+            error = 1;
+        }
+        part->object = atoi(num) - 1;
+        if (part->type == 22) {
+            name = &s->objects[i].name[idx];
+            if (name[2] != '-') {
+                part->opobject = 0;
+            } else {
+                num[0] = name[3];
+                num[1] = name[4];
+                num[2] = 0;
+                if (num[0] < '0' || num[0] > '9' || num[1] < '0' || num[1] > '9') {
+                    ProgText("");
+                    sprintf(g_PhysText, "ERROR! Bad OP box: %s", s->objects[i].name);
+                    ProgText(g_PhysText);
+                    error = 1;
+                }
+                part->opobject = atoi(num) - 1;
+            }
+        }
+        sum.x = 0.0f;
+        sum.y = 0.0f;
+        sum.z = 0.0f;
+        for (k = 0; k < a->nverts; k++) {
+            sum.x += scale * a->verts[k].x;
+            sum.y += scale * a->verts[k].y;
+            sum.z += scale * a->verts[k].z;
+        }
+        part->center.x = sum.x / (float)a->nverts;
+        part->center.y = sum.y / (float)a->nverts;
+        part->center.z = sum.z / (float)a->nverts;
+        r = 0.0f;
+        for (k = 0; k < a->nverts; k++) {
+            v.x = scale * a->verts[k].x - part->center.x;
+            v.y = scale * a->verts[k].y - part->center.y;
+            v.z = scale * a->verts[k].z - part->center.z;
+            dist = (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+            if (dist > r)
+                r = dist;
+        }
+        part->radius = r;
+        r = 0.0f;
+        for (k = 0; k < a->nverts; k++) {
+            v.x = scale * a->verts[k].x - part->center.x;
+            v.y = scale * a->verts[k].y - part->center.y;
+            dist = (float)sqrt(v.x * v.x + v.y * v.y);
+            if (dist > r)
+                r = dist;
+        }
+        part->radius2d = r;
+        part->xmax = part->xmin = part->center.x;
+        part->ymax = part->ymin = part->center.y;
+        part->zmax = part->zmin = part->center.z;
+        for (k = 0; k < a->nverts; k++) {
+            v.x = scale * a->verts[k].x;
+            v.y = scale * a->verts[k].y;
+            v.z = scale * a->verts[k].z;
+            if (v.x < part->xmin)
+                part->xmin = v.x;
+            if (v.x > part->xmax)
+                part->xmax = v.x;
+            if (v.y < part->ymin)
+                part->ymin = v.y;
+            if (v.y > part->ymax)
+                part->ymax = v.y;
+            if (v.z < part->zmin)
+                part->zmin = v.z;
+            if (v.z > part->zmax)
+                part->zmax = v.z;
+        }
+        part->unknown54 = 0;
+        part->hx = (float)((part->xmax - part->xmin) / 2.0);
+        part->hy = (float)((part->ymax - part->ymin) / 2.0);
+        d = part->zmax - part->zmin;
+        part->height = d;
+        part->hz = (float)(d / 2.0);
+        if (part->type == 3)
+            part->center.z = part->zmin;
+
+        // The planes: the six of the box, then those of the faces.
+        part->planes[0].n.x = 1.0f;
+        part->planes[0].n.y = 0.0f;
+        part->planes[0].n.z = 0.0f;
+        part->planes[0].d = -part->xmax;
+        part->planes[1].n.x = -1.0f;
+        part->planes[1].n.y = 0.0f;
+        part->planes[1].n.z = 0.0f;
+        part->planes[1].d = part->xmin;
+        part->planes[2].n.x = 0.0f;
+        part->planes[2].n.y = 1.0f;
+        part->planes[2].n.z = 0.0f;
+        part->planes[2].d = -part->ymax;
+        part->planes[3].n.x = 0.0f;
+        part->planes[3].n.y = -1.0f;
+        part->planes[3].n.z = 0.0f;
+        part->planes[3].d = part->ymin;
+        part->planes[4].n.x = 0.0f;
+        part->planes[4].n.y = 0.0f;
+        part->planes[4].n.z = 1.0f;
+        part->planes[4].d = -part->zmax;
+        part->planes[5].n.x = 0.0f;
+        part->planes[5].n.y = 0.0f;
+        part->planes[5].n.z = -1.0f;
+        part->planes[5].d = part->zmin;
+        nplanes = 6;
+        last = 0;
+        for (j = 0; j < a->nfaces; j++) {
+            f = &a->faces[j];
+            v0 = a->verts[f->v[0]];
+            v1 = a->verts[f->v[1]];
+            v2 = a->verts[f->v[2]];
+            n.x = (v2.z - v0.z) * (v1.y - v0.y) - (v2.y - v0.y) * (v1.z - v0.z);
+            n.y = (v2.x - v0.x) * (v1.z - v0.z) - (v2.z - v0.z) * (v1.x - v0.x);
+            n.z = (v2.y - v0.y) * (v1.x - v0.x) - (v2.x - v0.x) * (v1.y - v0.y);
+            len = (float)sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+            f->plane = 0;
+            if (len > 0.0001) {
+                n.x /= len;
+                n.y /= len;
+                n.z /= len;
+                d = -(n.x * v0.x + n.y * v0.y + n.z * v0.z) * scale;
+                found = 0;
+                for (k = 0; k < nplanes; k++) {
+                    if (fabs(part->planes[k].n.x - n.x) <= 0.005
+                            && fabs(part->planes[k].n.y - n.y) <= 0.005
+                            && fabs(part->planes[k].n.z - n.z) <= 0.005
+                            && fabs(part->planes[k].d - d) <= 0.03) {
+                        f->plane = k;
+                        found = 1;
+                        last = k;
+                    }
+                }
+                if (!found) {
+                    // Retail bug: no test of the 32 planes of the part.
+                    part->planes[nplanes].n = n;
+                    part->planes[nplanes].d = d;
+                    last = nplanes;
+                    f->plane = nplanes;
+                    nplanes++;
+                }
+            }
+        }
+        part->nplanes = nplanes;
+        if (part->type == 4) {
+            memcpy(plane, &part->planes[0], sizeof(plane));
+            part->planes[0] = part->planes[last];
+            memcpy(&part->planes[last], plane, sizeof(plane));
+        }
+        if (!HullIsConvex((HULL *)a))
+            part->flags |= 1;
+        part->nverts = a->nverts;
+        part->npolys = a->nfaces;
+        part->verts = (OEDVERT *)fmem_AllocNamed(part->nverts * sizeof(OEDVERT), 0x10, 0, "model, vert");
+        part->polys = (OEDPOLY *)fmem_AllocNamed(part->npolys * sizeof(OEDPOLY), 0x10, 0, "model, face");
+        memset(part->verts, 0, part->nverts * sizeof(OEDVERT));
+        memset(part->polys, 0, part->npolys * sizeof(OEDPOLY));
+        for (k = 0; k < part->nverts; k++) {
+            part->verts[k].pos.x = scale * a->verts[k].x;
+            part->verts[k].pos.y = scale * a->verts[k].y;
+            part->verts[k].pos.z = scale * a->verts[k].z;
+            part->verts[k].bone0 = 0;
+            part->verts[k].bone1 = 0;
+        }
+        for (k = 0; k < part->npolys; k++) {
+            part->polys[k].v[0] = a->faces[k].v[0];
+            part->polys[k].v[1] = a->faces[k].v[1];
+            part->polys[k].v[2] = a->faces[k].v[2];
+            part->polys[k].v3 = a->faces[k].v[3];
+            part->polys[k].edge[0] = (char)a->faces[k].edge[0];
+            part->polys[k].edge[1] = (char)a->faces[k].edge[1];
+            part->polys[k].edge[2] = (char)a->faces[k].edge[2];
+            part->polys[k].edge3 = (char)a->faces[k].edge[3];
+            part->polys[k].plane = a->faces[k].plane;
+        }
+    }
+    m->totalplanes = 0;
+    for (i = 0; i < m->nparts; i++)
+        m->totalplanes += m->parts[i].nplanes;
+    for (i = 0; i < m->nparts - 1; i++) {
+        for (j = i + 1; j < m->nparts; j++) {
+            if (m->parts[i].object > m->parts[j].object) {
+                tpart = m->parts[i];
+                m->parts[i] = m->parts[j];
+                m->parts[j] = tpart;
+            }
+        }
+    }
+
+    // The up points.
+    m->nups = 0;
+    for (i = 0; i < s->nobjects; i++) {
+        a = &s->objects[i];
+        if ((a->name[0] != 'u' && a->name[0] != 'U') || (a->name[1] != 'p' && a->name[1] != 'P'))
+            continue;
+        up = &m->ups[m->nups++];
+        len2 = strlen(a->name);
+        for (k = 0; k < len2; k++)
+            if (a->name[k] == ' ')
+                break;
+        if (k < len2) {
+            for (; k < len2; k++)
+                if (a->name[k] != ' ')
+                    break;
+        }
+        // Retail bug: the rest of the name is the format of sprintf.
+        if (k < len2)
+            sprintf(up->name, a->name + k);
+        else
+            sprintf(up->name, "Noname");
+        up->kind = UPPER(s->objects[i].name[2]);
+        s->objects[i].name[5] = 0;
+        up->number = atoi(&s->objects[i].name[3]) - 1;
+        sum.x = 0.0f;
+        sum.y = 0.0f;
+        sum.z = 0.0f;
+        for (k = 0; k < a->nverts; k++) {
+            sum.x += scale * a->verts[k].x;
+            sum.y += scale * a->verts[k].y;
+            sum.z += scale * a->verts[k].z;
+        }
+        up->pos.x = sum.x / (float)a->nverts;
+        up->pos.y = sum.y / (float)a->nverts;
+        up->pos.z = sum.z / (float)a->nverts;
+        memcpy(up->axis, &a->tm1, sizeof(up->axis));
+        up->axis[0].Normalize();
+        up->axis[1].Normalize();
+        up->axis[2].Normalize();
+    }
+    for (i = 0; i < m->nups - 1; i++) {
+        for (j = i + 1; j < m->nups; j++) {
+            if (m->ups[i].number < m->ups[j].number) {
+                tup = m->ups[i];
+                m->ups[i] = m->ups[j];
+                m->ups[j] = tup;
+            }
+        }
+    }
+
+    // The lights ("LPnn"), at their numbers.
+    m->nlights = 0;
+    m->lights = (OEDLIGHT *)fmem_AllocNamed(s->nlights * sizeof(OEDLIGHT), 0x10, 0, "model, light");
+    memset(m->lights, 0, s->nlights * sizeof(OEDLIGHT));
+    for (i = 0; i < s->nlights; i++) {
+        c0 = UPPER(s->lights[i].name[0]);
+        c1 = UPPER(s->lights[i].name[1]);
+        if (c0 != 'L' || c1 != 'P')
+            continue;
+        num[0] = s->lights[i].name[2];
+        num[1] = s->lights[i].name[3];
+        if (num[1] >= '0' && num[1] <= '9')
+            num[2] = 0;
+        else
+            num[1] = 0;
+        k = atoi(num);
+        j = k - 1;
+        if (j < 0 || j >= s->nlights)
+            continue;
+        l = &m->lights[j];
+        strcpy(l->name, s->lights[i].name);
+        l->pos.x = scale * s->lights[i].pos.x;
+        l->pos.y = scale * s->lights[i].pos.y;
+        l->pos.z = scale * s->lights[i].pos.z;
+        l->asecolor[0] = s->lights[i].color[0];
+        l->asecolor[1] = s->lights[i].color[1];
+        l->asecolor[2] = s->lights[i].color[2];
+        l->intens = s->lights[i].intens;
+        l->radius1 = scale * s->lights[i].attnstart;
+        l->radius2 = scale * s->lights[i].attnend;
+        if (j >= m->nlights)
+            m->nlights = k;
+    }
+
+    // The center of the model: "_01 Center", else the middle of the
+    // vertices in x and y, their lowest z.
+    m->ncenters = 0;
+    if (hascenter) {
+        m->centers[0].pos.x = center.x;
+        m->centers[0].pos.y = center.y;
+        sum.z = center.z;
+    } else {
+        m->ncenters = 1;
+        memset(m->centers, 0, sizeof(OEDPOINT));
+        sum.x = 0.0f;
+        sum.y = 0.0f;
+        sum.z = 256.0f;
+        k = 0;
+        for (i = 0; i < m->nobjects; i++) {
+            if (m->objects[i].nverts > 0) {
+                k += m->objects[i].nverts;
+                for (j = 0; j < m->objects[i].nverts; j++) {
+                    sum.x += m->objects[i].verts[j].pos.x;
+                    sum.y += m->objects[i].verts[j].pos.y;
+                    if (m->objects[i].verts[j].pos.z < sum.z)
+                        sum.z = m->objects[i].verts[j].pos.z;
+                }
+            }
+        }
+        m->centers[0].pos.x = sum.x / (float)k;
+        m->centers[0].pos.y = sum.y / (float)k;
+    }
+    m->centers[0].pos.z = sum.z;
+    // Retail bug: the diagonal of a 4x4 matrix at the axes: the last 1.0
+    // is after the point (past the end of the list when it has 1 point).
+    ((float *)m->centers)[11] = 1.0f;
+    ((float *)m->centers)[15] = 1.0f;
+    ((float *)m->centers)[19] = 1.0f;
+    ((float *)m->centers)[23] = 1.0f;
+    m->ncenters = m->nobjects;
+
+    // Everything relative to the center.
+    d3 = m->centers[0].pos;
+    for (i = 0; i < m->nobjects; i++) {
+        for (j = 0; j < m->objects[i].nverts; j++) {
+            m->objects[i].verts[j].pos.x -= d3.x;
+            m->objects[i].verts[j].pos.y -= d3.y;
+            m->objects[i].verts[j].pos.z -= d3.z;
+        }
+    }
+    for (i = 0; i < m->nups; i++) {
+        m->ups[i].pos.x -= d3.x;
+        m->ups[i].pos.y -= d3.y;
+        m->ups[i].pos.z -= d3.z;
+    }
+    for (i = 0; i < m->ncenters; i++) {
+        m->centers[i].pos.x -= d3.x;
+        m->centers[i].pos.y -= d3.y;
+        m->centers[i].pos.z -= d3.z;
+    }
+    for (i = 0; i < m->nattach; i++) {
+        m->attach[i].pos.x -= d3.x;
+        m->attach[i].pos.y -= d3.y;
+        m->attach[i].pos.z -= d3.z;
+    }
+
+    // The radii of the model.
+    m->radius = 0.0f;
+    m->radius2d = 0.0f;
+    m->height = 0;
+    for (i = 0; i < m->nobjects; i++) {
+        for (j = 0; j < m->objects[i].nverts; j++) {
+            v = m->objects[i].verts[j].pos;
+            r = (float)sqrt(v.z * v.z + v.y * v.y + v.x * v.x);
+            if (r > m->radius)
+                m->radius = r;
+            v = m->objects[i].verts[j].pos;
+            r2 = (float)sqrt(v.y * v.y + v.x * v.x);
+            if (r2 > m->radius2d)
+                m->radius2d = r2;
+        }
+    }
+    ModelMaterials(m);
+    for (i = 0; i < m->nparts; i++) {
+        part = &m->parts[i];
+        if (part->object >= 0 && part->object < m->nobjects
+                && (part->type < 20 || part->type > 24))
+            m->objects[part->object].nparts++;
+    }
+    if (s->unknown4c & 1)
+        m->attributes |= 1;
+    else
+        m->attributes &= ~1;
+    ModelPolyFrames(m);
+    ProgText("");
+    ProgText("Done");
+    ProgPump();
+    if (error) {
+        MessageBeep(MB_ICONEXCLAMATION);
+        while (ProgIsOpen()) {
+            ProgPump();
+            Sleep(1);
+        }
+        ProgClose();
+        return;
+    }
+    while (delay) {
+        delay--;
+        if (!ProgIsOpen())
+            break;
+        ProgPump();
+        Sleep(1);
+    }
+    ProgClose();
 }
