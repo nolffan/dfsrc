@@ -1,0 +1,61 @@
+# The screens of the menus (docs/TOUR.md, the second tour): Options (each
+# page, and some changes of the values), Player Info and Multiplayer.
+# The pilot of build/cmp/unlock.py. No change is kept (BACK).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 125 372
+wait 4
+shot opt-general
+click 488 208
+wait 1
+click 488 260
+wait 1
+click 488 362
+wait 1
+click 488 566
+wait 1
+click 975 260
+wait 1
+shot opt-general2
+click 318 97
+wait 3
+shot opt-audio
+click 513 97
+wait 3
+shot opt-remap
+click 707 97
+wait 3
+shot opt-credits1
+wait 10
+shot opt-credits2
+key Escape
+wait 3
+shot opt-credits3
+click 902 97
+wait 3
+shot opt-update
+click 80 738
+wait 4
+shot menu2
+click 155 307
+wait 4
+shot player
+click 80 738
+wait 4
+click 175 243
+wait 5
+shot mp1
+click 940 738
+wait 6
+shot mp2

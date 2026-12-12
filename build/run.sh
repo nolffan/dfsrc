@@ -33,7 +33,7 @@ ours=src/built/Release/dfbhd-link/dfbhd.exe
 
 run=${RUN_DIR:-out/run}
 mkdir -p "$run"
-rm -f "$run"/shot-*.png "$run"/wine.log "$run"/result.txt
+rm -f "$run"/shot-*.png "$run"/wine.log "$run"/result.txt "$run"/steps.log
 game="$run/game"
 if [ -d "$which" ]; then
   game="$which"
@@ -50,6 +50,17 @@ else
   fi
 fi
 
+# RUN_AUDIO=1: the sound output of Wine (ALSA) goes into $run/audio.raw
+# (16-bit little-endian, stereo, 44100 Hz; the ALSA "null" device has no
+# clock: the file is not exactly in time with the game)
+rm -f "$run/audio.raw"
+if [ "${RUN_AUDIO:-0}" = 1 ]; then
+  mkdir -p "$HOME"
+  cat > "$HOME/.asoundrc" <<EOF
+pcm.!default { type plug; slave { pcm "capture"; format S16_LE; rate 44100; channels 2 } }
+pcm.capture { type file; slave.pcm "null"; file "$REPO/$run/audio.raw"; format "raw" }
+EOF
+fi
 export WINEPREFIX="${RUN_PREFIX:-$REPO/out/wineprefix-run}"
 export WINEDEBUG=${RUN_WINEDEBUG:-+seh}      # (the image sets WINEDEBUG=-all)
 export WINEDLLOVERRIDES="mscoree,mshtml="
@@ -69,6 +80,8 @@ if [ -n "${RUN_STEPS:-}" ]; then
   #   down / up          (the left mouse button held / released: fire)
   #   move <dx> <dy>     (the mouse moved by dx, dy: turn and aim)
   #   shot <name>        (out/run/shot-<name>.png)
+  #   patch <pat> <rep>  (change bytes of the running game: build/cmp/memhack.py)
+  #   copy <file> <name> (a copy of <file> of the game directory: out/run/<name>)
   # The run ends after the last step, or after <seconds> when the game
   # stops first.
   while read -r cmd a b; do
@@ -83,6 +96,12 @@ if [ -n "${RUN_STEPS:-}" ]; then
     up)    xdotool mouseup 1 ;;
     move)  xdotool mousemove_relative -- "$a" "$b" ;;
     shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
+    patch) pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
+                   grep -q 'dfbhd.exe' /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
+           exec 3<> "/proc/$pid/mem" &&
+           python3 build/cmp/memhack.py "$game/dfbhd.exe" "$a" "$b" >> "$run/steps.log" 2>&1
+           exec 3<&- ;;
+    copy)  cp "$game/$a" "$run/$b" 2>/dev/null ;;
     ''|\#*) ;;
     *)     echo "run.sh: unknown step: $cmd" >&2 ;;
     esac
