@@ -413,10 +413,10 @@ long ibcookie_GetValue(const char *url, const char *name, char *buf, unsigned *s
 }
 
 /* 0x10014330: the cookies of the host of url whose names agree with the
- * pattern, as "name\0value\0..." With no buffer, *size is the length.
- * RETAIL BUG: with no buffer, the function clears one byte at address 0. */
+ * pattern, as "name\0value\0..." With no buffer, *size is the length. */
 long ibcookie_GetAll(const char *url, const char *pattern, char *buf, unsigned *size)
 {
+    /* RETAIL BUG: with no buffer, the function clears one byte at address 0. */
     IBURL u;
     unsigned left;
     long total = 0;

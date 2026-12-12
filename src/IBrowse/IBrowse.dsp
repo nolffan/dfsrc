@@ -97,6 +97,14 @@ SOURCE=.\fonts.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\image.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\object.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\http.cpp
 # End Source File
 # Begin Source File
@@ -145,7 +153,19 @@ SOURCE=.\novax.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\pcx.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\quant.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibwake.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\sysdump.cpp
 # End Source File
 # Begin Source File
 

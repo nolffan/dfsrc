@@ -167,7 +167,7 @@ void CBrowser::Stop()
 
 /* take the next event of the queue: S_FALSE when it is empty. The retail
  * code has no function for it (it is always expanded inline). */
-static __forceinline int ibq_Get(IBQueue<IBEVENT> *q, IBEVENT *e)
+static __forceinline int ibq_Pop(IBQueue<IBEVENT> *q, IBEVENT *e)
 {
     int r = S_FALSE;
     WaitForSingleObject(q->m_mutex, INFINITE);
@@ -198,7 +198,7 @@ unsigned __stdcall CBrowser::ThreadProc(void *p)
         }
         if (b->m_quit)
             break;
-        if (ibq_Get(&b->m_events, &e) == S_OK)
+        if (ibq_Pop(&b->m_events, &e) == S_OK)
         {
             switch (e.type)
             {

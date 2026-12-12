@@ -881,6 +881,20 @@ Sources: `src/IBrowse/`.
 * `CIbTable::Align` (0x10011b70): for a table in a cell, the function moves
   the rectangle of the table two times, but the cells of the table only
   one time.
+* `CIbImage::SetBitmap` (0x1000e010): when the second
+  `CreateCompatibleDC` fails, the function does not delete the first DC.
+* `CIbImage::Load` (0x1000ea20): on a PNG error, and when the function
+  cannot make a DC, it does not free the bitmap header.
+* `CIbImage::Load` (0x1000ea20): for a JPEG or a GIF picture, the function
+  does not set the width and the height of the picture.
+* `CIbImage::PngReadRows` (0x1000e640): the function does not destroy the
+  PNG read structures.
+* `ibq_InvMap` (0x10018700), used by `ib_Quantize` (0x100188a0): the
+  inverse colour map uses byte 2 of each palette colour as its first
+  axis. `ib_Quantize` reads the map with byte 2 of each pixel, and byte 2
+  of a pixel goes into byte 0 of the palette colour. Thus the red and the
+  blue are interchanged when the function finds the nearest colour, and
+  the 8-bit picture can have wrong colours.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

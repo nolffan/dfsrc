@@ -1328,3 +1328,17 @@ IBrowse.dll	retail	unknown critical chunk
 IBrowse.dll	retail	wx=%f, wy=%f, rx=%f, ry=%f\n
 IBrowse.dll	retail	zlib memory error
 IBrowse.dll	retail	zlib version error
+
+# IBrowse.dll: the text of the libpng and zlib functions that nothing in the DLL calls (the retail link's /OPT:REF removed them; ours keeps them, /OPT:NOREF, until the DLL is complete)
+IBrowse.dll	ours	\n libpng version 1.2.1 - December 12, 2001\n   Copyright (c) 1998-2001 Glenn Randers-Pehrson\n   Copyright (c) 1996, 1997 Andreas Dilger\n   Copyright (c) 1995, 1996 Guy Eric Schalnat, Group 42, Inc.\n
+IBrowse.dll	ours	 libpng version 1.2.1 - December 12, 2001 (header)\n
+IBrowse.dll	ours	1.0.6 or earlier
+IBrowse.dll	ours	Application uses deprecated png_read_init() and should be recompiled.
+IBrowse.dll	ours	Can't discard critical data on CRC error.
+IBrowse.dll	ours	The info struct allocated by application for reading is too small.
+IBrowse.dll	ours	The png struct allocated by the application for reading is too small.
+IBrowse.dll	ours	Too many bytes for PNG signature.
+IBrowse.dll	ours	Unknown freer parameter in png_data_freer.
+IBrowse.dll	ours	ignoring out of range rgb_to_gray coefficients
+IBrowse.dll	ours	zlib memory
+IBrowse.dll	ours	zlib version

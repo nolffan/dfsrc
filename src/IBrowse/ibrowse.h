@@ -719,14 +719,58 @@ typedef struct IBCOLORS
 /* a COLORREF as a pixel (0x00rrggbb) */
 #define IBRGB(c) ((((c) & 0xff) << 16) | (((c) >> 16) & 0xff) | ((c) & 0xff00))
 
-/* a picture of a page (0x4c bytes) */
+/* the source of a PNG picture in memory (image.cpp) */
+typedef struct IBPNGIO
+{
+    const unsigned char *data;
+    unsigned len;
+    unsigned pos;
+} IBPNGIO;
+
+/* a picture of a page (image.cpp, 0x4c bytes): a 32-bit DIB section */
 class CIbImage
 {
 public:
     CIbImage();                                                 /* 0x1000def0 */
     ~CIbImage();                                                /* 0x1000e790 */
-    char m_body[0x4c];
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x1000df20 */
+    int Free();                                                 /* 0x1000dfd0 */
+    long SetBitmap(HBITMAP hbm, int scale, RECT *rc, void *unused);   /* 0x1000e010 */
+    long CreateSolid(int w, int h, COLORREF color, RECT *rc);   /* 0x1000e360 */
+    void SetSize(int w, int h);                                 /* 0x1000e5c0 */
+    void SetBorder(int width, COLORREF color);                  /* 0x1000e5e0 */
+    void SetData(int v);                                        /* 0x1000e600 */
+    int GetData();                                              /* 0x1000e610 */
+    void SetFlag(unsigned char v);                              /* 0x1000e620 */
+    unsigned char GetFlag();                                    /* 0x1000e630 */
+    long PngReadRows(int h, unsigned char *bits, int pitch);    /* 0x1000e640 */
+    long PngEnd();                                              /* 0x1000e700 */
+    long PngStart();                                            /* 0x1000e7e0 */
+    long PngReadInfo(IBPNGIO *io, int *w, int *h, unsigned short *bpp,
+                     unsigned char *bg);                        /* 0x1000e880 */
+    long Load(const unsigned char *data, unsigned len, RECT *rc, void *bg);  /* 0x1000ea20 */
+    void FreeBits();                                            /* inline */
+    void MakeHeader(RECT *r);                                   /* inline */
+
+    RECT m_rc;
+    int m_unknown10;
+    int m_w;                /* +0x14: the size on the page */
+    int m_h;
+    HBITMAP m_bmp;          /* +0x1c */
+    void *m_bits;
+    BITMAPV4HEADER *m_bmi;  /* +0x24 */
+    int m_reqW;             /* +0x28: WIDTH and HEIGHT, -1 for none */
+    int m_reqH;
+    int m_border;           /* +0x30 */
+    COLORREF m_borderColor;
+    int m_pngOn;            /* +0x38 */
+    struct png_struct_def *m_png;
+    struct png_info_struct *m_info;
+    int m_data;             /* +0x44 */
+    unsigned char m_flag;   /* +0x48 */
 };
+
+int ib_PcxDecode(const unsigned char *data, void *bits, int pitch);    /* 0x10017410 */
 
 /* A one-shot timer in its own thread: the callback runs when the period
  * ends without a Reset. The blinking caret of a text field uses one. */
@@ -775,6 +819,57 @@ int ib_DrawText(IBFONT *font, const unsigned char *text, IBSURFACE *s, void *pix
 int ib_TextWidth(IBFONT *f, const unsigned char *text, int len, int utf8);          /* 0x1001c3d0 */
 void ib_StrSplice(char **str, int pos, int n);                                      /* 0x1001c490 */
 int ib_HasWide(const char *s);                                                      /* 0x1001c650 */
+
+/* The site that a NovaX plug-in object talks to (a COM-like interface, but
+ * __thiscall). */
+class INovaXSite
+{
+public:
+    virtual long QueryInterface(void *iid, void **out) = 0;
+    virtual long AddRef() = 0;
+    virtual long Release() = 0;
+    virtual long Invalidate() = 0;
+    virtual long CaptureMouse(int on) = 0;
+    virtual long CaptureKeys(int on) = 0;
+};
+
+/* The object that a NovaX plug-in gives (NovaXQuery); the first entries
+ * are those of an IBInputHook. */
+class INovaX
+{
+public:
+    virtual long QueryInterface(void *iid, void **out) = 0;
+    virtual long AddRef() = 0;
+    virtual long Release() = 0;
+    virtual long Init(int a, int b, int c, int d) = 0;
+    virtual long SetSite(INovaXSite *site) = 0;
+    virtual int OnMouse(int x, int y, int type) = 0;
+    virtual int OnKey(int key, int type) = 0;
+    virtual int Draw(IBSURFACE *s, void *pixels, RECT *rc) = 0;
+};
+
+/* an object of the page that a NovaX plug-in draws (object.cpp) */
+class CIbObject : public INovaXSite
+{
+public:
+    CIbObject();                                                /* 0x1000ee50 */
+    ~CIbObject();                                               /* 0x1000ecc0 */
+    long Create(const char *name, int unused1, int unused2,
+                int a, int b, int c, int d);                    /* 0x1000ece0 */
+    int Draw(IBSURFACE *s, void *pixels, RECT *clip, POINT *scroll);  /* 0x1000ed30 */
+    long QueryInterface(void *iid, void **out);                 /* 0x1000edc0 */
+    long AddRef();                                              /* folded, returns 0 */
+    long Release();                                             /* folded, returns 0 */
+    long Invalidate();                                          /* 0x1000edd0 */
+    long CaptureMouse(int on);                                  /* 0x1000edf0 */
+    long CaptureKeys(int on);                                   /* 0x1000ee20 */
+
+    RECT m_rc;              /* +0x04 */
+    int m_unknown14;
+    int m_hidden;           /* +0x18 */
+    char m_unknown1c[0x14];
+    INovaX *m_plugin;       /* +0x30 */
+};
 
 /* a run of text of the page (textrun.cpp, 0x38 bytes) */
 class CIbText
@@ -1084,7 +1179,8 @@ void ibdl_StopAll(void);                                        /* 0x10014d10 */
 int ibcache_Init(void);                                         /* 0x10014940 */
 void ibcache_Flush(void);                                       /* 0x10014f40 */
 void ibcache_Shutdown(void);                                    /* 0x10014e30 */
-void ib_Quantize(unsigned long *src, void *dst, int w, int h, void *pal, int palsize); /* 0x100188a0 */
+int ib_Quantize(unsigned long *src, void *dst, int w, int h, void *pal, int palsize); /* 0x100188a0 */
+void ib_SysDump(EXCEPTION_POINTERS *ep, char **out);            /* 0x10018b20 */
 int ibrowse_IsAsleep(void);                                     /* 0x100189e0 */
 int ibrowse_SetCallbackFn(int which, void (*fn)(void));         /* 0x10018a00 */
 void ib_Callback(int which, int arg, int wait);                 /* 0x10018a20 */
