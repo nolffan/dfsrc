@@ -21,7 +21,7 @@ D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec
 float g_Float64b4f0 = 0.2f;                                  // 0x64b4f0
 
-char g_TexturePath[0x100];                                   // 0xb7a044
+char g_TexturePath[0x100];                                   // 0xb7a044 (df4oed.exe 0x4dfbd8)
 
 extern "C" {
 int file_Exists(char *name);                                 // 0x564040 (nlib.h)
@@ -394,8 +394,49 @@ void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h)
     dev->SetViewport(&vp);
 }
 
-float g_FogStart;                                            // 0xb808c0
-float g_FogEnd;                                              // 0xb7fe58
+// 0x417480
+// dfbhd.exe 0x4fbca0
+#pragma optimize("p", on)
+float SetFloat64b4f0(float v)
+{
+    float old = g_Float64b4f0;
+
+    g_Float64b4f0 = v;
+    return old;
+}
+#pragma optimize("", on)
+
+float g_FogStart;                                            // 0xb808c0 (df4oed.exe 0x4e6ad8)
+float g_FogEnd;                                              // 0xb7fe58 (df4oed.exe 0x4e6ba0)
+
+// 0x4174a0
+// dfbhd.exe 0x4fc100: mode 0: no fog; 2 and 3: the fog starts at a half
+// and at a quarter of its end. This version also resets the blend mode.
+// near: retail keeps start and end in esi and edi for the stores.
+void SetGameFog(float start, float end, int mode)
+{
+    if (mode == 0)
+        Ghw_SetFog(start, end, 0);
+    else if (mode == 2) {
+        start = end * 0.5;
+        Ghw_SetFog(start, end, 1);
+    } else if (mode == 3) {
+        start = end * 0.25;
+        Ghw_SetFog(start, end, 1);
+    } else
+        Ghw_SetFog(start, end, 1);
+    g_FogStart = start;
+    g_FogEnd = end;
+    Ghw_SetBlendMode(-1);
+}
+
+int g_Unknown4b819c;                                         // 0x4b819c
+
+// 0x417500
+void SetUnknown4b819c(int v)
+{
+    g_Unknown4b819c = v;
+}
 
 int g_Unknownb807bc;                                         // 0xb807bc, the time of the frame (timeGetTime)
 
@@ -407,7 +448,7 @@ public:
 extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
 
 
-// 0x417700
+// 0x417510
 // dfbhd.exe 0x4fc170: the colour of a flicker at the time (in 1/256 s). Retail
 // bug: the alpha is never set, and nothing is set when the flicker has
 // no kind.

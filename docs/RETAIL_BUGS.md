@@ -1272,6 +1272,10 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
   writes the letter of the next level of detail into the name, 5
   characters before the old end. If the name had a `.` before that
   position, the letter goes after the end of the name and has no effect.
+* `ImportPcxDlg` (0x411530) makes a mask from an 8-bit `.pcx` file. When
+  the load or the save fails, it shows the error and returns, but it does
+  not release the pixels of the picture. Each failed save thus loses the
+  memory of one picture.
 
 
 ### The material dialog (`oedmatdlg.cpp`)
@@ -1291,6 +1295,9 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `IniLine` (0x433b80) does not examine the index of a `PREVFILE` line of
   `oed.ini`. An index that is not 0..3 writes outside the list of the
   recent files.
+* `CreateFrameControls` (0x432600) gives the group box "Show:" a height
+  that is equal to its top (half a line plus 10 lines). The box is thus
+  taller than the 9 check boxes in it.
 
 ### The presets of the functions (`oedfuncs.cpp`)
 

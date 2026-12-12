@@ -221,6 +221,10 @@ SOURCE=.\glib.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\gsys.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gsysinfo.cpp
 # End Source File
 # Begin Source File
