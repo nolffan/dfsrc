@@ -30,12 +30,9 @@ CFG=IBGL - Win32 Release
 # network library ("xn", xn/xn.dsp) is a static library of Visual C++ 6.0
 # SP4 (cl 12.00.8799): the Rich header's 13 C objects of that build.
 #
-# /FORCE:UNRESOLVED: until every function is written, the link leaves the
-# calls of the functions that are not written unresolved. The scorer reads
-# the map and the objects; the DLL does not run. /OPT:NOREF and the
-# /INCLUDE: of one symbol of each xn object keep the functions that
-# nothing calls yet in the image, so the scorer finds them in the map.
-# All three go when the DLL is complete.
+# The link names xn.lib before ws2_32.lib: the import thunks of the WS2_32
+# functions that xn calls directly come after the xn code (0x100117b0), as
+# in retail.
 
 # Begin Project
 # PROP AllowPerConfigDependencies 0
@@ -69,7 +66,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll"
-# ADD LINK32 kernel32.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll" /FORCE:UNRESOLVED /OPT:NOREF /include:"_xnstr_Copy" /include:"_xnmem_Create" /include:"_xnet_Init" /include:"_xnmutex_Create" /include:"_xnfile_Open" /include:"_xndate_Now" /include:"_xntcp_Startup" /include:"_xndir_Exists" /include:"_xntcp_Create" /include:"_xnlog_Write" /include:"_xncookie_Set" /include:"_xnthread_Create" /include:"_xnhttp_Create"
+# ADD LINK32 kernel32.lib ..\built\Release\xn\xn.lib ws2_32.lib /nologo /dll /machine:I386 /out:"..\built\Release\IBGL\IBGL.dll"
 
 !ENDIF 
 
@@ -85,7 +82,23 @@ SOURCE=.\buf.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\crypt.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\gl.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\ibgl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ibgldll.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ping.cpp
 # End Source File
 # End Group
 # End Target
