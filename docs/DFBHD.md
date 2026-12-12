@@ -100,6 +100,19 @@ into `g_MnuScaleY`, the next common in our link, and each image of the
 menus had a height of 0: the screen stayed black. With 0x21 ints the
 main menu is the same as retail's, pixel for pixel.
 
+A second fix: the table of the material colours (`matcolor.h`). The
+stages of the models name the colours 0..10 by index (`SetStageLight`,
+`mdtcache.cpp`), but our `g_MatColorTab` had only the colours 0..4. In
+retail the entries 5..10 are the next globals: 0xb80810, the ambient
+colour 0xb80820 and `g_Material` 0xb80830. `MakeStageDesc` (`gpm.cpp`)
+gives the colour 10 (the emissive colour of `g_Material`) to
+`D3DRS_AMBIENT`, and the colour 6 to the emissive colour. Our link read
+other globals there, thus the ambient light of the models was black: the
+houses, the vehicles and the weapon of the player were too dark. Now
+`g_MatColorBlock` holds the 11 colours in retail's order. To find this,
+a trace of the Direct3D calls (`WINEDEBUG=trace+d3d8`) of retail and of
+our build was compared: retail set `D3DRS_AMBIENT` to 0xffffff, ours to 0.
+
 ## Facts of VC6 that decide the layout
 
 These were proven on this project's binaries. Use them when you write a
