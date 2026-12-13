@@ -5,6 +5,12 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x5a89b0..0x5aa7e0); the first
 // object of GLib2, after d3dx8.lib.
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_BlendMode g_BlendMode_e96820
+#endif
 #include <string.h>
 #include <windows.h>
 #include <d3d8.h>

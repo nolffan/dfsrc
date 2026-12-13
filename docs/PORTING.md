@@ -77,16 +77,34 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
 
 * **All 194 files compile for 32-bit Linux** (`build/linux/probe.sh`), at
   `-O2` as the real build will (at `-O0` clang has too few free registers
-  for some of the inline assembly). Nothing links yet: the functions
-  declared by the headers are not implemented.
-* **D3DX 8 math: done and tested** (`src/platform/d3dx8/math.c`,
-  `tests/d3dx8/run.sh`: 43 checks against the documentation's formulas
-  and identities, 32- and 64-bit).
-* The headers declare what the game uses of Win32, Winsock, winmm, MSVC's
-  C library, D3DX and DirectInput 8 (`dinput.h`: the joystick and force
-  feedback of `joystick.c` and `reverb.c`, written from the DirectX
-  documentation). `dsound.h` is empty: the modern build plays its sound
-  through SDL2, which `dsound.c` loads at run time (`LoadLibrary`).
+  for some of the inline assembly).
+* **The link** (`build/linux/probe.sh --link`) has **104 symbols left**
+  that nothing defines (`out/linux-probe/undefined.txt`): the window, its
+  messages and the GDI text (user32, gdi32: on SDL2, next), Direct3D 8
+  (DXVK), D3DX's textures and shader assembler, DirectInput, Bink, and the
+  in-game browser (IBrowse) and Zboard (APIClient) DLLs. The 79 globals
+  that upstream defines nowhere yet get space, as in the Windows builds.
+* **The Win32 layer, without the window: done and tested**
+  (`src/platform/linux/`, `tests/win32/run.sh`: 154 checks, 32- and
+  64-bit). kernel32's files (CreateFile, the `_lopen` family, OpenFile,
+  FindFirstFile, mappings), time, threads, mutexes, critical sections,
+  memory, modules (`LoadLibrary` on `dlopen`: `SDL2.dll` is
+  `libSDL2-2.0.so.0`), the profile (.ini) files and the system; winmm's
+  timers (the game's clock); Winsock's start, errors and `ioctlsocket`;
+  shlwapi's three path functions; MSVC's `_splitpath`, `_findfirst`,
+  `_itoa`, `_pctype` and the others; `main`, which goes to the game's
+  directory and calls `WinMain`.
+* **Paths:** the game's paths have backslashes and any case. `w32_path`
+  (`path.c`) gives the Linux file: `\` becomes `/`, a drive letter is
+  dropped, and each part is found in the case it has on the disk. The C
+  library's own file functions (`fopen`, `open`, `remove`, ...) take the
+  same way through the linker's `--wrap`. The game's module is
+  `.\dfbhd.exe` in its working directory (its directory: `$DFBHD_DIR`, or
+  the program's), so its own paths stay short and Windows-like.
+* **D3DX 8 math: done and tested** (`tests/d3dx8/run.sh`, 43 checks).
+* `-Werror=implicit-function-declaration`: a C call of an undeclared
+  function is an error on Linux (cl took it, and so did the probe until
+  now).
 
 How the last files were done:
 
@@ -100,6 +118,15 @@ How the last files were done:
   crash report (signals) later. In C++ libstdc++ has its own `__try`, so
   `aitask.cpp`, which catches an access violation, has a `DFSRC_LINUX`
   branch without protection: where Windows went on, Linux crashes.
+* **Two globals of one name.** cl decorates the name of a C++ global with
+  its type, so retail has, for example, an `int g_TargetSize[3]` in
+  `grm.cpp` and an `int g_TargetSize` in `polytrn2.cpp`: two objects.
+  Linux does not decorate them: they would be one. Nine such names; on
+  Linux the second one has its retail address in its name (a `#define` at
+  the top of `action.cpp`, `aiteam.cpp`, `shaders.cpp`, `polytrn2.cpp`,
+  `dlgitems.cpp`, `glib.cpp` and `gsnap.cpp`). Two declarations with
+  `unsigned long` where the definition has `DWORD` (one type with cl, two
+  on Linux) are `DWORD` (`hud.h`) or chosen by `DFSRC_LINUX` (`weapon.cpp`).
 * **Small differences of the libraries**, in the game's source, each one
   giving the same code with cl: function pointers passed as `void *` cast
   (`airweapons.cpp`, `ptlfiles.cpp`, `credits.cpp`); `abs` of an unsigned
@@ -113,17 +140,20 @@ How the last files were done:
 
 ## Next, in order
 
-1. The Win32 layer (`src/platform/linux/`): files, time, threads, the
-   window and messages on SDL2, the profile files, `LoadLibrary` on
-   `dlopen` (SDL2 for the sound); with tests where it can be tested
-   without the game.
+1. user32 and gdi32 on SDL2: the window, the message loop (SDL's events
+   as `WM_` messages to the game's window procedure), the cursor, the
+   keyboard state; GDI's text into a DIB section (the game draws its
+   font this way) with a TrueType renderer; the two dialogs (the video
+   test, the cinematic editor) as no-ops at first.
 2. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
    in its source, so each can be checked against the SDK's assembler's
    output) and the textures (image decoding, mipmaps).
 3. DirectInput 8 on SDL2 (the joystick, force feedback on SDL's haptics).
-4. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
+4. Bink (the modern build's FFmpeg player, built for Linux), IBrowse and
+   APIClient as "not there".
+5. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
    binary. Then run it with the game data.
-5. A crash report on signals, and the protection of `aitask.cpp`'s
+6. A crash report on signals, and the protection of `aitask.cpp`'s
    access violation.
 
 ## What Team Beef's Quest ports show

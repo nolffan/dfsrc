@@ -5,6 +5,12 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x40d740..0x40f280); the seventh
 // object of the link.
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_Teams g_Teams_6839bc
+#endif
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

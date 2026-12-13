@@ -3,6 +3,12 @@
 // a group (the side, the group, the health, the four values of the group).
 // Reconstructed for dfsrc from dfbhd.exe (0x43d6a0..0x442130).
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_Marks g_Marks_7f8228
+#endif
 #include <math.h>
 #include "hudblock.h"
 #include <stdlib.h>

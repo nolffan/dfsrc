@@ -3,6 +3,12 @@
 // buffers and render targets, its draw.
 // Reconstructed for dfsrc from dfbhd.exe (0x5397f0..0x53fa40).
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_TargetSize g_TargetSize_e752fc
+#endif
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

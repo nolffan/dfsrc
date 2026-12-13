@@ -40,6 +40,11 @@ typedef void *HGDIOBJ, *HICON, *HCURSOR, *HBRUSH, *HMENU, *HFONT, *HBITMAP, *HGL
 typedef void *LPSECURITY_ATTRIBUTES;
 typedef ULONG_PTR DWORD_PTR;
 typedef GUID *LPGUID;
+typedef UINT *PUINT, *LPUINT;
+/* Windows' tags of its structures, the ones DXVK names otherwise */
+#define tagRECT RECT
+#define tagPOINT POINT
+#define tagSIZE SIZE
 
 typedef LRESULT (*WNDPROC)(HWND, UINT, WPARAM, LPARAM);
 typedef INT_PTR (*DLGPROC)(HWND, UINT, WPARAM, LPARAM);
@@ -238,6 +243,7 @@ typedef struct timecaps_tag {
 #define FILE_CURRENT 1
 #define FILE_END 2
 #define INVALID_FILE_SIZE ((DWORD)0xFFFFFFFF)
+#define PAGE_NOACCESS 0x01
 #define PAGE_READONLY 0x02
 #define PAGE_READWRITE 0x04
 #define PAGE_EXECUTE_READWRITE 0x40
@@ -248,7 +254,26 @@ typedef struct timecaps_tag {
 #define MEM_DECOMMIT 0x4000
 #define MEM_RELEASE 0x8000
 #define ERROR_SUCCESS 0
+#define ERROR_FILE_NOT_FOUND 2
+#define ERROR_PATH_NOT_FOUND 3
+#define ERROR_TOO_MANY_OPEN_FILES 4
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INVALID_HANDLE 6
+#define ERROR_NOT_ENOUGH_MEMORY 8
+#define ERROR_NO_MORE_FILES 18
+#define ERROR_WRITE_PROTECT 19
+#define ERROR_SHARING_VIOLATION 32
+#define ERROR_HANDLE_EOF 38
+#define ERROR_NOT_SUPPORTED 50
+#define ERROR_FILE_EXISTS 80
+#define ERROR_INVALID_PARAMETER 87
+#define ERROR_DISK_FULL 112
+#define ERROR_INSUFFICIENT_BUFFER 122
+#define ERROR_MOD_NOT_FOUND 126
+#define ERROR_PROC_NOT_FOUND 127
+#define ERROR_DIR_NOT_EMPTY 145
 #define ERROR_ALREADY_EXISTS 183
+#define INVALID_SET_FILE_POINTER ((DWORD)-1)
 #define STILL_ACTIVE 259
 #define STD_INPUT_HANDLE ((DWORD)-10)
 #define STD_OUTPUT_HANDLE ((DWORD)-11)
@@ -465,6 +490,8 @@ typedef struct timecaps_tag {
 #define LOBYTE(w) ((BYTE)((DWORD_PTR)(w) & 0xff))
 #define HIBYTE(w) ((BYTE)(((DWORD_PTR)(w) >> 8) & 0xff))
 #define MAKELONG(a, b) ((LONG)(((WORD)(a)) | ((DWORD)((WORD)(b))) << 16))
+#define MAKELPARAM(l, h) ((LPARAM)(DWORD)MAKELONG(l, h))
+#define MAKEWPARAM(l, h) ((WPARAM)(DWORD)MAKELONG(l, h))
 #define MAKEWORD(a, b) ((WORD)(((BYTE)(a)) | ((WORD)((BYTE)(b))) << 8))
 #ifndef CALLBACK
 #define CALLBACK

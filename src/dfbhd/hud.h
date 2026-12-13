@@ -146,7 +146,7 @@ void ResetHudState(void);                                    // 0x5016d0
 GImage *LoadHudImage(char *name, int format, unsigned long flags); // 0x501700
 int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n);     // 0x501840
 int DrawHudArrow(VECTOR *a, VECTOR *b, int color, int n);    // 0x501a60
-void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, unsigned long color); // 0x502840
+void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color); // 0x502840
 void DrawStanceIcon(void);                                   // 0x50a600
 void DrawSpinMap(int x1, int y1, int x2, int y2, int back); // 0x5093e0
 void DrawMapScreen(void);                                    // 0x507d00

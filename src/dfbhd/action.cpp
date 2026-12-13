@@ -13,6 +13,12 @@
 //         function <name> [<n> ...]
 //     end
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_Actions g_Actions_663480
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

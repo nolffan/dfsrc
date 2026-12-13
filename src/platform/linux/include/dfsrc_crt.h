@@ -28,6 +28,12 @@ extern "C" {
 char *_strupr(char *s);
 char *_strlwr(char *s);
 char *_itoa(int value, char *buf, int radix);
+#define _MAX_DRIVE 3
+#define _MAX_DIR 256
+#define _MAX_FNAME 256
+#define _MAX_EXT 256
+void _splitpath(const char *path, char *drive, char *dir, char *fname, char *ext);
+void _makepath(char *path, const char *drive, const char *dir, const char *fname, const char *ext);
 int _getw(FILE *stream);
 int _putw(int w, FILE *stream);
 

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """The stubs of build/mkstubs.py, as assembly for clang.
 
-  build/clang/mkstubs.py <unresolved.txt> <out.s>
+  build/clang/mkstubs.py [--elf] <unresolved.txt> <out.s>
+
+--elf: the names of an ELF link (Linux: a C name has no "_" first, a C++
+name is Itanium's): data is a name that starts with g_.
 
 lld-link does not accept the COFF object that build/mkstubs.py writes
 (it reports a .data section of more than 4 GiB), so the clang build
@@ -18,9 +21,13 @@ from mkstubs import DATA_SIZE, FUNC_SIZE, is_data  # noqa: E402
 
 
 def main():
+    args = [a for a in sys.argv[1:] if a != '--elf']
+    elf = '--elf' in sys.argv
+    sys.argv[1:] = args
     syms = [s.strip() for s in open(sys.argv[1]) if s.strip()]
-    data = [s for s in syms if is_data(s)]
-    funcs = [s for s in syms if not is_data(s)]
+    data_of = (lambda s: s.startswith('g_')) if elf else is_data
+    data = [s for s in syms if data_of(s)]
+    funcs = [s for s in syms if not data_of(s)]
     out = ['# the stubs of the symbols that nothing defines (build/clang/link.sh)']
     if data:
         out.append('.bss')

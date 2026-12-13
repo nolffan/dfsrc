@@ -3,6 +3,15 @@
 // device that decide them, and the third-person view.
 // Reconstructed for dfsrc from dfbhd.exe (0x52a8d0..0x52ced0).
 
+#ifdef DFSRC_LINUX
+/* On Linux C++ names of globals are not decorated with their type:
+ * this file's global of this name is another than the other files'
+ * (retail has two), so it has a name of its own (docs/PORTING.md). */
+#define g_ShaderMat2 g_ShaderMat2_e049c0
+#define g_ShaderMat3 g_ShaderMat3_e04978
+#define g_ShaderMat4 g_ShaderMat4_e0497c
+#define g_ShaderMat5 g_ShaderMat5_e049ac
+#endif
 #include <string.h>
 #include <string>
 #include "render.h"
