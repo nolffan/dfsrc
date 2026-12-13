@@ -37,6 +37,24 @@ struct MATRIX {
 // (a * b) >> 16 and (a * b) >> 22 with a 64-bit product; the result is in
 // eax.
 #pragma warning(disable: 4035)
+#ifdef DFSRC_NOASM
+// (the C versions: the low 32 bits of the 64-bit result, as shrd and idiv
+// give them; docs/PORTING.md)
+inline int FixedMul(int a, int b)
+{
+    return (int)(unsigned int)(((__int64)a * b) >> 16);
+}
+
+inline int FixedMul22(int a, int b)
+{
+    return (int)(unsigned int)(((__int64)a * b) >> 22);
+}
+
+inline int FixedDiv(int a, int b)
+{
+    return (int)(unsigned int)(((__int64)a * 65536) / b);
+}
+#else
 inline int FixedMul(int a, int b)
 {
     __asm {
@@ -65,6 +83,7 @@ inline int FixedDiv(int a, int b)
         idiv ecx
     }
 }
+#endif
 #pragma warning(default: 4035)
 
 #endif

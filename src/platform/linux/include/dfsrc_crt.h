@@ -63,6 +63,14 @@ extern int __mb_cur_max;                /* 1: no multibyte locale */
 #define __min(a, b) (((a) < (b)) ? (a) : (b))
 #define __max(a, b) (((a) > (b)) ? (a) : (b))
 
+/* DFSRC_NOASM: the game's C versions of its inline assembly (the x86
+ * assembly of MSVC, which 32-bit x86 alone can run). Set on any other
+ * machine; on 32-bit x86 by -DDFSRC_NOASM, to check the C versions against
+ * the assembly (tests/noasm). The Windows builds never set it. */
+#if !defined(DFSRC_NOASM) && !defined(__i386__)
+#define DFSRC_NOASM 1
+#endif
+
 /* Structured exceptions (src/platform/linux/seh.c, on signals).
  *
  * In C, __try / __except as the game writes them: a fault in the block

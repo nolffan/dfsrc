@@ -463,6 +463,13 @@ void FTransform4(FMATRIX *m, D3DXVECTOR3 *in, D3DXVECTOR4 *out)
 
 // A row of a matrix (2.22) times a vector, with a 64-bit sum, rounded.
 #pragma warning(disable: 4035)
+#ifdef DFSRC_NOASM
+inline int Dot22(int *row, VECTOR *v)
+{
+    __int64 t = (__int64)row[0] * v->x + (__int64)row[1] * v->y + (__int64)row[2] * v->z;
+    return (int)(unsigned int)((t + 0x200000) >> 22);
+}
+#else
 inline int Dot22(int *row, VECTOR *v)
 {
     __asm {
@@ -485,10 +492,17 @@ inline int Dot22(int *row, VECTOR *v)
         shrd eax, edx, 22
     }
 }
+#endif
 #pragma warning(default: 4035)
 
 // 1 / b (2.22, unsigned).
 #pragma warning(disable: 4035)
+#ifdef DFSRC_NOASM
+inline int Recip22(int b)
+{
+    return (int)(unsigned int)(((unsigned __int64)1 << 44) / (unsigned int)b);
+}
+#else
 inline int Recip22(int b)
 {
     __asm {
@@ -500,10 +514,17 @@ inline int Recip22(int b)
         div ecx
     }
 }
+#endif
 #pragma warning(default: 4035)
 
 // The next value of a generator: seed = rol(rol(seed, 11) + seed, 4) ^ 1;
 // the random number is its low 16 bits.
+#ifdef DFSRC_NOASM
+#define DFSRC_ROL(x, n) (((unsigned int)(x) << (n)) | ((unsigned int)(x) >> (32 - (n))))
+#define NEXTRANDOM(seed, r) \
+    seed = (int)(DFSRC_ROL(DFSRC_ROL(seed, 11) + (unsigned int)(seed), 4) ^ 1); \
+    r = seed & 0xffff
+#else
 #define NEXTRANDOM(seed, r) \
     __asm mov eax, seed \
     __asm rol eax, 11 \
@@ -513,6 +534,7 @@ inline int Recip22(int b)
     __asm mov seed, eax \
     __asm and eax, 0FFFFh \
     __asm mov r, eax
+#endif
 
 // 0x55e2d0: the rows of a matrix.
 void MatrixRow2(MATRIX *m, VECTOR *v)
@@ -566,11 +588,15 @@ void Normalize(int *x, int *y, int *z)
     int len;
 
     len = FixedMul(*x, *x) + FixedMul(*y, *y) + FixedMul(*z, *z);
+#ifdef DFSRC_NOASM
+    len = (int)lrint(sqrt((double)len));   // (fistp: the nearest, ties to even)
+#else
     __asm {
         fild len
         fsqrt
         fistp len
     }
+#endif
     len = len << 8 | 0x80;
     *x = FixedDiv(*x, len);
     *y = FixedDiv(*y, len);
@@ -589,6 +615,9 @@ inline void SinCosLerp(int angle, int *sin, int *cos)
 
     base = g_SinTable[i];
     d = g_SinTable[i + 1] - base;
+#ifdef DFSRC_NOASM
+    *sin = (int)(unsigned int)(((__int64)frac * d) >> 22) + base;
+#else
     __asm {
         mov eax, frac
         mov ecx, d
@@ -598,8 +627,12 @@ inline void SinCosLerp(int angle, int *sin, int *cos)
         add eax, base
         mov [ecx], eax
     }
+#endif
     base = g_CosTable[i];
     d = g_CosTable[i + 1] - base;
+#ifdef DFSRC_NOASM
+    *cos = (int)(unsigned int)(((__int64)frac * d) >> 22) + base;
+#else
     __asm {
         mov eax, frac
         mov ecx, d
@@ -609,6 +642,7 @@ inline void SinCosLerp(int angle, int *sin, int *cos)
         add eax, base
         mov [ecx], eax
     }
+#endif
 }
 
 // Turns (y, x) by the angle of the sine s and the cosine c (2.22).
@@ -809,6 +843,13 @@ void TranslationMatrix(MATRIX *m, int x, int y, int z)
 #pragma warning(disable: 4035)
 // The product of a row of a matrix and a column of another (2.22, a 64-bit
 // sum, rounded).
+#ifdef DFSRC_NOASM
+inline int DotColumn22(int *row, int *col)
+{
+    __int64 t = (__int64)row[0] * col[0] + (__int64)row[1] * col[4] + (__int64)row[2] * col[8];
+    return (int)(unsigned int)((t + 0x200000) >> 22);
+}
+#else
 inline int DotColumn22(int *row, int *col)
 {
     __asm {
@@ -831,6 +872,7 @@ inline int DotColumn22(int *row, int *col)
         shrd eax, edx, 22
     }
 }
+#endif
 #pragma warning(default: 4035)
 
 // 0x55ea70: out = a * b (the rotation and the translation; the last row
@@ -1448,7 +1490,11 @@ void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 }
 
 // The sine and cosine of a (double) into the floats s and c.
+#ifdef DFSRC_NOASM
+#define FSINCOS(a, s, c) { s = (float)sin(a); c = (float)cos(a); }
+#else
 #define FSINCOS(a, s, c) __asm fld a __asm fsincos __asm fstp c __asm fstp s
+#endif
 // The rotation of the pair (u, v) by the angle of c and s.
 #define ROT(u, v) { float u0 = u, v0 = v; u = u0 * c - v0 * s; v = u0 * s + v0 * c; }
 

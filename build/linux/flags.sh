@@ -1,0 +1,14 @@
+# build/linux/flags.sh -- the compiler's flags of the game's files for
+# Linux, sourced by probe.sh and the tests (tests/noasm). Sets FLAGS.
+#   $DXVK         DXVK Native's include/native
+#   $PROBE_FLAGS  more flags: -DDFSRC_NOASM builds the C versions of the
+#                 inline assembly on 32-bit x86 too (docs/PORTING.md)
+# MS extensions (__int64, __declspec, ...) and the inline assembly of MSVC
+# (-fasm-blocks): still 32-bit x86. -O2 as the real build: at -O0 clang
+# has too few registers for some of the inline assembly (models.cpp). -fpermissive: errors of old C++ that
+# GCC and clang accept with it.
+FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -fms-extensions -fasm-blocks -fdelayed-template-parsing
+  -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wno-everything
+  -Werror=implicit-function-declaration -Werror=implicit-int
+  -D DFSRC_MODERN -D DFSRC_CLANG -D DFSRC_LINUX -D_GNU_SOURCE -include dfsrc_crt.h
+  -I src/platform/linux/include -I src/platform/d3dx8 -I "$DXVK/windows" -I "$DXVK/directx" -I src/dfsrc ${PROBE_FLAGS:-})

@@ -13,6 +13,10 @@
 #                                platform's (src/platform/) and lists the
 #                                functions and data that nothing defines
 #
+#   PROBE_FLAGS=-DDFSRC_NOASM PROBE_OUT=out/linux-probe-noasm \
+#   build/linux/probe.sh --link  the game with the C versions of its
+#                                inline assembly (build/linux/flags.sh)
+#
 # Needs clang and the 32-bit C and C++ libraries' headers (Debian/Ubuntu:
 # g++-multilib), and the submodule ext/dxvk with its DirectX headers:
 #   git submodule update --init ext/dxvk
@@ -21,21 +25,13 @@ set -uo pipefail
 LINK=""; [ "${1:-}" = --link ] && { LINK=1; shift; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
-OUT=$ROOT/out/linux-probe
+OUT=${PROBE_OUT:-$ROOT/out/linux-probe}
 SRC=src/dfbhd
 DXVK=ext/dxvk/include/native
 [ -f "$DXVK/directx/d3d8.h" ] || git -C ext/dxvk submodule update --init --depth 1 include/native/directx
 rm -rf "$OUT"; mkdir -p "$OUT/log" "$OUT/obj"
 
-# MS extensions (__int64, __declspec, ...) and the inline assembly of MSVC
-# (-fasm-blocks): still 32-bit x86. -O2 as the real build: at -O0 clang
-# has too few registers for some of the inline assembly (models.cpp). -fpermissive: errors of old C++ that
-# GCC and clang accept with it.
-FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -fms-extensions -fasm-blocks -fdelayed-template-parsing
-  -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wno-everything
-  -Werror=implicit-function-declaration -Werror=implicit-int
-  -D DFSRC_MODERN -D DFSRC_CLANG -D DFSRC_LINUX -D_GNU_SOURCE -include dfsrc_crt.h
-  -I src/platform/linux/include -I src/platform/d3dx8 -I "$DXVK/windows" -I "$DXVK/directx" -I src/dfsrc)
+source "$ROOT/build/linux/flags.sh"
 
 # the sources: dfbhd.dsp's, with the replacements of build/linux/replaced.txt
 grep -v '^#' build/linux/replaced.txt | awk 'NF == 2' > "$OUT/replaced.txt"
