@@ -108,6 +108,18 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
   forwarded to `./libbinkw32.so` when it is there, else the videos are
   skipped (`BinkOpen` fails, as without the file); IBrowse (the in-game
   browser) does nothing and APIClient (Zboard) does not start.
+* **The movies: done and tested** (`build/linux/bink.sh`:
+  `libbinkw32.so`, the modern build's player, `src/modern/binkw32`, on
+  FFmpeg's Bink decoders, with SDL2 audio on Linux; `tests/bink/run.sh`,
+  10 checks: timing, colours, sound, the game's Windows path). The game
+  loads it when it lies beside the program, else skips the movies.
+* **Structured exceptions and the crash report: done and tested**
+  (`seh.c`, `test_seh`, 15 checks, 32- and 64-bit): `__try`/`__except`
+  on signals and `sigsetjmp` (in C as the game writes them; `DFSRC_TRY` in
+  C++, `aitask.cpp`, which now survives its access violation as on
+  Windows). A fault with no `__try` calls the game's own filter at once,
+  on its own stack (`sys_Filter`: its crash file, from `WinMain`'s Linux
+  branch), then prints a backtrace to the terminal and dies by the signal.
 * Mappings of the page file (`CreateFileMapping` of
   `INVALID_HANDLE_VALUE`, which the maps use) are `memfd`s.
 * **The window: done and tested on SDL2** (`user32.c`, `keymap.c`,
@@ -189,12 +201,23 @@ How the last files were done:
 
 1. Run it with the game's data on a Linux PC (docs/LINUX.md) and fix what
    breaks: the first run of the game's own code past its start.
-2. Bink for Linux: the modern build's FFmpeg player (`src/modern/binkw32`)
-   as `libbinkw32.so`, for the videos.
-3. A crash report on signals, and the protection of `aitask.cpp`'s
-   access violation.
-4. 64-bit and ARM64 (the inline assembly of `models.cpp` and others needs C
-   versions), then Android and the Quest's OpenXR layer (from `hello_xr`).
+2. 64-bit and ARM64, which the Quest needs (its OpenXR runtime is 64-bit
+   only). Measured by compiling every file for x86-64:
+   * **301 blocks of inline assembly in 65 files** (sound scripts in
+     `sndbank.c` 63, `sky.cpp` 41, `fixmath.cpp` 16, ...). Each gets a C
+     version under `DFSRC_NOASM`, which the 32-bit build can also use, so
+     each C version is checked against its assembly on the same machine
+     (tests/noasm).
+   * **About 1,350 casts of a pointer to a 32-bit integer** (handles of
+     objects kept in `int` fields, ...): each to `intptr_t`, or a table of
+     handles where the value goes into the network or a file.
+   * **The game's global blocks** (`gblocks.h`, `blk_*.h`) have retail's
+     layout, checked at 120 offsets; with 8-byte pointers they move. The
+     checks hold for the 32-bit builds only; code that depends on an
+     offset (assembly, copies by size) is found with the assembly.
+   * `__declspec(naked)` functions (the sound scripts' interpreter,
+     `sndbank.c`, `mixc.c`): rewritten in C.
+3. Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
 

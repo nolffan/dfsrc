@@ -37,6 +37,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "dfbhd: cannot open the game's directory %s\n", dir);
         return 1;
     }
+    w32_seh_install();      /* (seh.c: a crash gives a report and a backtrace) */
     w32_set_command_line(argc, argv);
     /* WinMain gets the command line without the program's name */
     cmd = GetCommandLineA();

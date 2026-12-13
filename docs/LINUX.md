@@ -16,8 +16,14 @@ you find.
   sudo dpkg --add-architecture i386 && sudo apt update
   sudo apt install clang lld g++-multilib meson ninja-build glslang-tools \
       libsdl2-dev libsdl2-2.0-0:i386 libvulkan1:i386 libfontconfig1:i386 \
-      mesa-vulkan-drivers:i386    # (or your GPU's 32-bit Vulkan driver)
+      mesa-vulkan-drivers:i386 \
+      libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
+      libavformat60:i386 libavcodec60:i386 libswscale7:i386
   ```
+
+  `mesa-vulkan-drivers:i386` is Mesa's 32-bit Vulkan (AMD, Intel); with
+  NVIDIA, its 32-bit driver instead. The FFmpeg packages are for the movies;
+  their numbers change between releases (Ubuntu 24.04's are above).
 
 ## Build
 
@@ -27,11 +33,12 @@ cd dfsrc-lin
 build/linux/build.sh --dxvk
 ```
 
-This gives `out/linux/`: `dfbhd`, `libdxvk_d3d8.so` and `libdxvk_d3d9.so.0`.
+This gives `out/linux/`: `dfbhd`, `libdxvk_d3d8.so`, `libdxvk_d3d9.so.0` and
+(with 32-bit FFmpeg) `libbinkw32.so`, the movie player.
 
 ## Run
 
-Copy the three files into the game's directory (beside `dfbhd.exe`), then:
+Copy these files into the game's directory (beside `dfbhd.exe`), then:
 
 ```sh
 cd "/path/to/Black Hawk Down"
@@ -53,7 +60,10 @@ Settings that can help:
 | `DFSRC_NO_MESSAGEBOX=1` | message boxes go to the terminal only |
 | `DXVK_HUD=fps` and DXVK's other variables | as for any DXVK game |
 
-Not there yet: the videos (Bink; skipped), the in-game browser and Zboard,
+If it crashes, it prints a report and a backtrace in the terminal, and the
+game writes its own crash file as on Windows: please send both.
+
+Not there yet: the in-game browser and Zboard,
 DirectPlay (multiplayer uses the game's own sockets), the video-test and
 cinematic-editor dialogs.
 
@@ -63,6 +73,7 @@ cinematic-editor dialogs.
 tests/win32/run.sh    # the Win32 layer and DirectInput (SDL, no display needed)
 tests/d3dx8/run.sh    # D3DX: math, textures, the shader assembler
 tests/d3d8/run.sh     # Direct3D 8 on DXVK, drawn by lavapipe in Xvfb (no GPU needed)
+tests/bink/run.sh     # the movie player (needs the ffmpeg program to make a clip)
 ```
 
 How the port is made: [PORTING.md](PORTING.md).

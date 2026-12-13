@@ -1322,7 +1322,7 @@ int _AITeamTaskAutoAttackRoom::Update()
         break;
     case 2:
 #if defined(DFSRC_LINUX)
-        {   // no structured exceptions on Linux (docs/PORTING.md)
+        DFSRC_TRY {     // (src/platform/linux/seh.c)
 #elif defined(DFSRC_CLANG)
         __try {
 #else
@@ -1347,7 +1347,7 @@ int _AITeamTaskAutoAttackRoom::Update()
                 return 0;
             }
 #if defined(DFSRC_LINUX)
-        } if (0) {
+        } DFSRC_EXCEPT {
 #elif defined(DFSRC_CLANG)
         } __except (1 /* EXCEPTION_EXECUTE_HANDLER */) {
 #else

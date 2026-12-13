@@ -1234,6 +1234,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     g_Sys.dumpOn = 1;
     g_Sys.timerRate = 33;
     sys_StartTimer();
+#ifdef DFSRC_LINUX
+    /* (Linux: the filter runs at the fault, from the signal; then the
+     * program dies, as here when the filter gives 0. src/platform/linux/seh.c) */
+    SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)sys_Filter);
+    GameMain(GetCommandLine());
+    if (g_Sys.onExit)
+        g_Sys.onExit();
+    if (g_Timer.on) {
+        timeEndPeriod(g_Timer.res);
+        timeKillEvent(g_Timer.id);
+        g_Timer.on = 0;
+    }
+#else
     __try {
         __try {
             GameMain(GetCommandLine());
@@ -1248,6 +1261,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
     } __except (sys_Filter(GetExceptionInformation())) {
     }
+#endif
     if (g_Sys.hWnd) {
         PostMessage(g_Sys.hWnd, WM_CLOSE, 0, 0);
         while (GetMessage(&msg, 0, 0, 0)) {

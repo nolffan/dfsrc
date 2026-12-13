@@ -7,7 +7,11 @@
 #   build/linux/build.sh --dxvk    the game, then DXVK Native's Direct3D 8
 #                                  (build/linux/dxvk.sh) beside it
 #
-# To play: copy out/linux/dfbhd, libdxvk_d3d8.so and libdxvk_d3d9.so.0 into
+# The movie player (build/linux/bink.sh, libbinkw32.so) is built too when
+# 32-bit FFmpeg is installed; without it the game skips its movies.
+#
+# To play: copy out/linux/dfbhd and the libraries beside it (libdxvk_d3d8.so,
+# libdxvk_d3d9.so.0, libbinkw32.so) into
 # the directory of your installed game (docs/LINUX.md).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,6 +25,7 @@ fi
 mkdir -p out/linux
 cp out/linux-probe/dfbhd out/linux/dfbhd
 echo "build.sh: out/linux/dfbhd"
+bash build/linux/bink.sh || echo "build.sh: no movie player (see build/linux/bink.sh); the movies will be skipped"
 if [ "${1:-}" = --dxvk ]; then
   bash build/linux/dxvk.sh 32
 fi

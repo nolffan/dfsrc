@@ -596,14 +596,7 @@ int MulDiv(int a, int b, int c)
     return (int)q;
 }
 
-typedef LONG (*filter_fn)(EXCEPTION_POINTERS *);
-static filter_fn s_Filter;
-LPTOP_LEVEL_EXCEPTION_FILTER SetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER f)
-{
-    filter_fn old = s_Filter;
-    s_Filter = f;   /* kept; the crash report on signals is to come */
-    return old;
-}
+/* (SetUnhandledExceptionFilter: seh.c) */
 
 void ExitProcess(UINT code) { exit((int)code); }
 BOOL TerminateProcess(HANDLE p, UINT code)

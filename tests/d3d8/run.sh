@@ -28,7 +28,7 @@ FLAGS=(-m32 -O2 -D_GNU_SOURCE -fms-extensions -Wno-pragma-pack -include dfsrc_cr
 WRAP=(-Wl,--wrap=fopen -Wl,--wrap=open -Wl,--wrap=remove -Wl,--wrap=rename
       -Wl,--wrap=unlink -Wl,--wrap=access -Wl,--wrap=mkdir)
 objs=()
-for s in src/platform/linux/{path,kernel32_file,kernel32_sys,crt,winsock,shlwapi,winmm,user32,keymap,gdi32,dlls}.c \
+for s in src/platform/linux/{path,kernel32_file,kernel32_sys,crt,winsock,shlwapi,winmm,user32,keymap,gdi32,dlls,seh}.c \
          src/CMPRSSH1/cmprssh1.c src/platform/d3dx8/math.c; do
   o=$OUT/$(basename "${s%.c}").o
   clang "${FLAGS[@]}" -c "$s" -o "$o"

@@ -42,10 +42,96 @@
  *
  * DFSRC_BINK_LOG=<file> in the environment: the player writes one line
  * for each movie that it opens and closes (for the tests).
+ *
+ * LINUX. build/linux/bink.sh builds the same file as libbinkw32.so, which
+ * the game loads when it is there (src/platform/linux/dlls.c, which also
+ * gives it the Linux path of the movie). It uses no Win32: below, its few
+ * Win32 calls are made on POSIX, and waveOut on SDL2's queued audio (a
+ * second audio device beside the game's).
  */
 
+#ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
+#else
+#include <SDL.h>
+#include <time.h>
+
+#define __stdcall
+#define MAX_PATH 260
+typedef unsigned short WORD;
+typedef unsigned int DWORD;
+typedef char *LPSTR;
+typedef union { long long QuadPart; } LARGE_INTEGER;
+
+static void QueryPerformanceFrequency(LARGE_INTEGER *f) { f->QuadPart = 1000000000LL; }
+static void QueryPerformanceCounter(LARGE_INTEGER *c)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    c->QuadPart = (long long)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+static DWORD GetEnvironmentVariableA(const char *name, char *buf, DWORD size)
+{
+    const char *v = getenv(name);
+    if (!v || !*v)
+        return 0;
+    snprintf(buf, size, "%s", v);
+    return (DWORD)strlen(buf);
+}
+static void lstrcpynA(char *d, const char *s, int n) { snprintf(d, (size_t)n, "%s", s); }
+
+/* waveOut, as this file uses it: one buffer, played once */
+typedef unsigned int MMRESULT;
+typedef SDL_AudioDeviceID HWAVEOUT;
+#define MMSYSERR_NOERROR 0
+#define MMSYSERR_ERROR 1
+#define WAVE_FORMAT_PCM 1
+#define WAVE_MAPPER ((unsigned int)-1)
+#define CALLBACK_NULL 0
+typedef struct { WORD wFormatTag, nChannels; DWORD nSamplesPerSec, nAvgBytesPerSec;
+                 WORD nBlockAlign, wBitsPerSample, cbSize; } WAVEFORMATEX;
+typedef struct { LPSTR lpData; DWORD dwBufferLength; } WAVEHDR;
+
+static MMRESULT waveOutOpen(HWAVEOUT *w, unsigned int dev, const WAVEFORMATEX *f,
+                            size_t cb, size_t inst, DWORD fl)
+{
+    SDL_AudioSpec want, have;
+    (void)dev; (void)cb; (void)inst; (void)fl;
+    *w = 0;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+        return MMSYSERR_ERROR;
+    SDL_zero(want);
+    want.freq = (int)f->nSamplesPerSec;
+    want.format = AUDIO_S16SYS;
+    want.channels = (Uint8)f->nChannels;
+    want.samples = 4096;
+    *w = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    if (!*w) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        return MMSYSERR_ERROR;
+    }
+    return MMSYSERR_NOERROR;
+}
+static MMRESULT waveOutPrepareHeader(HWAVEOUT w, WAVEHDR *h, unsigned int n) { (void)w; (void)h; (void)n; return 0; }
+static MMRESULT waveOutUnprepareHeader(HWAVEOUT w, WAVEHDR *h, unsigned int n) { (void)w; (void)h; (void)n; return 0; }
+static MMRESULT waveOutWrite(HWAVEOUT w, WAVEHDR *h, unsigned int n)
+{
+    (void)n;
+    if (SDL_QueueAudio(w, h->lpData, h->dwBufferLength) != 0)
+        return MMSYSERR_ERROR;
+    SDL_PauseAudioDevice(w, 0);
+    return MMSYSERR_NOERROR;
+}
+static MMRESULT waveOutReset(HWAVEOUT w) { SDL_PauseAudioDevice(w, 1); SDL_ClearQueuedAudio(w); return 0; }
+static MMRESULT waveOutClose(HWAVEOUT w)
+{
+    SDL_CloseAudioDevice(w);
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return 0;
+}
+#endif
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -238,7 +324,7 @@ static void OpenSound(PLAYER *p, const char *path)
     mr = waveOutOpen(&p->wave, WAVE_MAPPER, &wfx, 0, 0, CALLBACK_NULL);
     if (mr != MMSYSERR_NOERROR) {
         Log("%s: waveOutOpen failed (%u): no sound", p->name, (unsigned)mr);
-        p->wave = NULL;
+        p->wave = 0;
         goto done;
     }
     memset(&p->hdr, 0, sizeof(p->hdr));
@@ -246,7 +332,7 @@ static void OpenSound(PLAYER *p, const char *path)
     p->hdr.dwBufferLength = (DWORD)(n * sizeof(short));
     if (waveOutPrepareHeader(p->wave, &p->hdr, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
         waveOutClose(p->wave);
-        p->wave = NULL;
+        p->wave = 0;
         goto done;
     }
     p->pcm = pcm;
@@ -266,7 +352,7 @@ static void CloseSound(PLAYER *p)
         waveOutReset(p->wave);
         waveOutUnprepareHeader(p->wave, &p->hdr, sizeof(WAVEHDR));
         waveOutClose(p->wave);
-        p->wave = NULL;
+        p->wave = 0;
     }
     free(p->pcm);
     p->pcm = NULL;
@@ -327,6 +413,11 @@ static void FreePlayer(PLAYER *p)
 }
 
 /* ---- the exports (binkw32.def gives them RAD's decorated names) --------- */
+
+#ifndef _WIN32
+#undef __stdcall
+#define __stdcall __attribute__((visibility("default")))
+#endif
 
 /* RAD's returns the function that opens its DirectSound output; the game
  * only gives it to BinkSetSoundSystem. */

@@ -63,19 +63,43 @@ extern int __mb_cur_max;                /* 1: no multibyte locale */
 #define __min(a, b) (((a) < (b)) ? (a) : (b))
 #define __max(a, b) (((a) > (b)) ? (a) : (b))
 
-/* Structured exceptions (__try, __except, __finally) exist on Windows
- * only. On Linux the protected block runs unprotected, a __finally block
- * runs after it, and an __except block never runs (its filter is not
- * evaluated). The game uses them in C in its crash report (sysmgr.c), which
- * Linux replaces with its own (to do), and once in aitask.cpp to survive
- * an access violation: there the Linux build crashes where Windows went
- * on (docs/PORTING.md). */
-#ifndef __cplusplus  /* (C++: libstdc++ has its own __try; aitask.cpp tests DFSRC_LINUX) */
-#define __try if (1)
-#define __except(...) else if (0)
-#define __finally
-#define GetExceptionInformation() ((struct _EXCEPTION_POINTERS *)0)
-#define GetExceptionCode() 0
+/* Structured exceptions (src/platform/linux/seh.c, on signals).
+ *
+ * In C, __try / __except as the game writes them: a fault in the block
+ * jumps back to it (sigsetjmp), the filter is evaluated (with
+ * GetExceptionInformation() and GetExceptionCode() of the fault) and the
+ * handler runs. The block must not leave by break, continue, goto or
+ * return (the game's do not). __finally is not made: WinMain (sysmgr.c),
+ * its one user, has a Linux branch, which gives its filter to
+ * SetUnhandledExceptionFilter.
+ *
+ * In C++ libstdc++ has its own __try: there DFSRC_TRY { } DFSRC_EXCEPT { }
+ * (aitask.cpp), whose block may return. */
+#include <setjmp.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+sigjmp_buf *w32_try_begin(void);
+void w32_try_end(void);
+struct _EXCEPTION_POINTERS *w32_exception_info(void);
+unsigned int w32_exception_code(void);
+void w32_seh_install(void);
+#ifdef __cplusplus
+}
+struct w32_try_scope {
+    sigjmp_buf *jb;
+    w32_try_scope() : jb(w32_try_begin()) {}
+    ~w32_try_scope() { w32_try_end(); }
+};
+#define DFSRC_TRY if (w32_try_scope w32_scope_; sigsetjmp(*w32_scope_.jb, 1) == 0)
+#define DFSRC_EXCEPT else
+#else
+#define __try if (sigsetjmp(*w32_try_begin(), 1) == 0) \
+    for (int w32_once_ = 1; w32_once_; w32_once_ = 0, w32_try_end())
+#define __except(...) else if (w32_try_end(), (__VA_ARGS__))
+#define __finally __finally_is_not_made_on_linux
+#define GetExceptionInformation() w32_exception_info()
+#define GetExceptionCode() w32_exception_code()
 #endif
 
 #ifdef __cplusplus

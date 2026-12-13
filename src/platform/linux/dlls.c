@@ -60,9 +60,13 @@ static void *bink(const char *name)
 {
     if (!s_BinkTried) {
         s_BinkTried = 1;
-        s_Bink = dlopen("./libbinkw32.so", RTLD_NOW);
+        /* (beside the program, by its RPATH of $ORIGIN; or in the game's
+         * directory) */
+        s_Bink = dlopen("libbinkw32.so", RTLD_NOW);
         if (!s_Bink)
-            s_Bink = dlopen("libbinkw32.so", RTLD_NOW);
+            s_Bink = dlopen("./libbinkw32.so", RTLD_NOW);
+        if (!s_Bink)
+            fprintf(stderr, "dfbhd: no movies: %s\n", dlerror());
     }
     return s_Bink ? dlsym(s_Bink, name) : NULL;
 }
@@ -79,7 +83,20 @@ static void *bink(const char *name)
 
 BINKFN(void *, BinkOpenDirectSound, (unsigned int p), (p), NULL)
 BINKFN(int, BinkSetSoundSystem, (void *open, unsigned int p), (open, p), 0)
-BINKFN(void *, BinkOpen, (const char *name, unsigned int flags), (name, flags), NULL)
+
+/* The player is FFmpeg's, which opens the file itself: it gets the Linux
+ * path of the game's. */
+void *BinkOpen(const char *name, unsigned int flags)
+{
+    typedef void *(*fn_t)(const char *, unsigned int);
+    static fn_t fn;
+    char path[4096];
+    if (!fn)
+        fn = (fn_t)bink("BinkOpen");
+    if (!fn || !name)
+        return NULL;
+    return fn(w32_path(name, path, sizeof(path)) ? path : name, flags);
+}
 BINKFN(int, BinkWait, (void *b), (b), 1)
 BINKFN(int, BinkDoFrame, (void *b), (b), 0)
 BINKFN(int, BinkCopyToBufferRect, (void *b, void *dest, int pitch, unsigned int h, unsigned int dx,
