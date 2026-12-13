@@ -19,8 +19,7 @@
 #
 # Needs clang and the 32-bit C and C++ libraries' headers (Debian/Ubuntu:
 # g++-multilib), and the submodule ext/dxvk with its DirectX headers:
-#   git submodule update --init ext/dxvk
-#   git -C ext/dxvk submodule update --init --depth 1 include/native/directx
+#   (fetched by build/linux/deps.sh when it is missing)
 set -uo pipefail
 LINK=""; [ "${1:-}" = --link ] && { LINK=1; shift; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -28,7 +27,8 @@ cd "$ROOT"
 OUT=${PROBE_OUT:-$ROOT/out/linux-probe}
 SRC=src/dfbhd
 DXVK=ext/dxvk/include/native
-[ -f "$DXVK/directx/d3d8.h" ] || git -C ext/dxvk submodule update --init --depth 1 include/native/directx
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk headers
 rm -rf "$OUT"; mkdir -p "$OUT/log" "$OUT/obj"
 
 source "$ROOT/build/linux/flags.sh"

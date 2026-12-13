@@ -19,9 +19,8 @@ OUT=$ROOT/out/linux
 BUILD=$ROOT/out/dxvk-build.$BITS
 mkdir -p "$OUT"
 
-git -C "$SRC" submodule update --init --depth 1 include/native/directx include/vulkan include/spirv \
-    subprojects/libdisplay-info subprojects/dxbc-spirv
-git -C "$SRC/subprojects/dxbc-spirv" submodule update --init --depth 1
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk full
 
 # SDL2's headers for DXVK's SDL2 window system; the 32-bit build takes the
 # machine's own when no 32-bit ones are installed (as build/linux/probe.sh)

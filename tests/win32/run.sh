@@ -12,7 +12,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 DXVK=ext/dxvk/include/native
-[ -f "$DXVK/directx/d3d8.h" ] || git -C ext/dxvk submodule update --init --depth 1 include/native/directx
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk headers
 OUT=out/tests/win32
 mkdir -p "$OUT"
 SDL_CFLAGS=$(pkg-config --cflags sdl2 2>/dev/null || echo "-I/usr/include/SDL2 -D_REENTRANT")

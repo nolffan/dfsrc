@@ -16,6 +16,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk headers
 DXVK=ext/dxvk/include/native
 source build/linux/flags.sh
 OUT=out/tests/noasm

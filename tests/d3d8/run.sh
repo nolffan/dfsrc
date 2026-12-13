@@ -10,6 +10,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk headers
 [ -f out/linux/libdxvk_d3d8.so ] || bash build/linux/dxvk.sh 32
 DXVK=ext/dxvk/include/native
 OUT=out/tests/d3d8

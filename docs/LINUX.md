@@ -33,6 +33,10 @@ cd dfsrc-lin
 build/linux/build.sh --dxvk
 ```
 
+A clone with `--recursive` is best. A clone without it, or GitHub's "Download
+ZIP", works too: the build fetches DXVK into `ext/dxvk` itself the first time
+(it needs git and the network for that).
+
 This gives `out/linux/`: `dfbhd`, `libdxvk_d3d8.so`, `libdxvk_d3d9.so.0` and
 (with 32-bit FFmpeg) `libbinkw32.so`, the movie player.
 

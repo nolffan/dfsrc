@@ -6,7 +6,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 DXVK=ext/dxvk/include/native
-[ -f "$DXVK/directx/d3d8.h" ] || git -C ext/dxvk submodule update --init --depth 1 include/native/directx
+source "$ROOT/build/linux/deps.sh"
+dfsrc_need_dxvk headers
 OUT=out/tests/d3dx8
 mkdir -p "$OUT"
 INC=(-D_GNU_SOURCE -include dfsrc_crt.h -I src/platform/linux/include -I src/platform/d3dx8
