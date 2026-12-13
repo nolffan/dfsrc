@@ -319,3 +319,182 @@ TOKENS Tokenize(char *line)
     }
     return g_Tokens;
 }
+
+// The processor, the memory and the system (0x104 bytes), as the game's
+// startup.h.
+struct CPUSYSINFO {
+    char vendor[0x30];                          // +0x00
+    int type;                                   // +0x30
+    int family;                                 // +0x34
+    int model;                                  // +0x38
+    int stepping;                               // +0x3c
+    int mmx;                                    // +0x40
+    int amd3dnow;                               // +0x44
+    int simd;                                   // +0x48
+    int unknown4c;
+    int cache;                                  // +0x50, 0: unknown
+    DWORD l1code;                               // +0x54
+    DWORD l1data;                               // +0x58
+    DWORD l2;                                   // +0x5c
+    int numcpus;                                // +0x60
+    unsigned int physmem;                       // +0x64
+    unsigned int physfree;                      // +0x68
+    unsigned int pagemem;                       // +0x6c
+    unsigned int pagefree;                      // +0x70
+    int os;                                     // +0x74, 1 Windows, 2 NT
+    int major;                                  // +0x78
+    int minor;                                  // +0x7c
+    int unknown80;
+    char csd[0x80];                             // +0x84
+};
+void CacheDesc(DWORD r, DWORD *data, DWORD *code, DWORD *l2); // 0x483770 (gsysinfo.cpp)
+
+// 0x43fef0
+// dfbhd.exe 0x4c6620 (sysinfo.cpp): the processor (cpuid: Intel and AMD),
+// the memory and the version of Windows. In the editor, the sizes of the
+// caches of the descriptors of cpuid 2 come from GLib2's CacheDesc; the
+// game has them inline. Retail bug (as in the game): for the size of the
+// second cache of an AMD processor, it compares the signature of cpuid
+// 0x80000001 (not the highest function of cpuid 0x80000000) with 6.
+void GetSysInfo(CPUSYSINFO *info)
+{
+    unsigned int a;
+    unsigned int d;
+    unsigned int c;
+    int n, dst, max;
+    unsigned int b;
+    OSVERSIONINFO vi;
+    SYSTEM_INFO si;
+    MEMORYSTATUS ms;
+
+    dst = (int)info;
+    memset(info, 0, sizeof(*info));
+    __asm {
+        pushad
+        mov edi, dst
+        mov eax, 0
+        cpuid
+        mov a, eax
+        mov [edi], ebx
+        mov [edi+8], ecx
+        mov [edi+4], edx
+        popad
+    }
+    max = a;
+    if (!strcmp(info->vendor, "GenuineIntel")) {
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info->type = (a >> 12) & 3;
+        info->family = (a >> 8) & 0xf;
+        info->model = (a >> 4) & 0xf;
+        info->stepping = a & 0xf;
+        info->mmx = (d >> 23) & 1;
+        info->amd3dnow = 0;
+        info->simd = (d >> 25) & 1;
+        info->unknown4c = (d >> 18) & 1;
+        if ((unsigned int)max >= 2) {
+            info->cache = 1;
+            __asm {
+                pushad
+                mov eax, 2
+                cpuid
+                mov a, eax
+                mov b, ebx
+                mov c, ecx
+                mov d, edx
+                popad
+            }
+            for (n = a & 0xff; n > 0; n--) {
+                __asm {
+                    pushad
+                    mov eax, 2
+                    cpuid
+                    mov a, eax
+                    mov b, ebx
+                    mov c, ecx
+                    mov d, edx
+                    popad
+                }
+                a &= 0xffffff00;
+                CacheDesc(a, &info->l1code, &info->l1data, &info->l2);
+                CacheDesc(b, &info->l1code, &info->l1data, &info->l2);
+                CacheDesc(c, &info->l1code, &info->l1data, &info->l2);
+                CacheDesc(d, &info->l1code, &info->l1data, &info->l2);
+            }
+        }
+    } else if (!strcmp(info->vendor, "AuthenticAMD")) {
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info->type = (a >> 12) & 3;
+        info->family = (a >> 8) & 0xf;
+        info->model = (a >> 4) & 0xf;
+        info->stepping = a & 0xf;
+        info->mmx = (d >> 23) & 1;
+        info->simd = (d >> 25) & 1;
+        info->unknown4c = (d >> 18) & 1;
+        __asm {
+            pushad
+            mov eax, 0x80000001
+            cpuid
+            mov d, edx
+            popad
+        }
+        info->amd3dnow = d >> 31;
+        info->cache = 1;
+        __asm {
+            pushad
+            mov eax, 0x80000005
+            cpuid
+            mov c, ecx
+            mov d, edx
+            popad
+        }
+        info->l1code = c >> 24;
+        info->l1data = d >> 24;
+        __asm {
+            pushad
+            mov c, 0
+            mov eax, 0x80000001
+            cpuid
+            and eax, 0xffff
+            cmp eax, 6
+            jl nol2
+            mov eax, 0x80000006
+            cpuid
+            mov c, ecx
+        nol2:
+            popad
+        }
+        info->l2 = c >> 16;
+    }
+    memset(&si, 0, sizeof(si));
+    GetSystemInfo(&si);
+    info->numcpus = si.dwNumberOfProcessors;
+    memset(&ms, 0, sizeof(ms));
+    ms.dwLength = sizeof(ms);
+    GlobalMemoryStatus(&ms);
+    info->physmem = ms.dwTotalPhys;
+    info->physfree = ms.dwAvailPhys;
+    info->pagemem = ms.dwTotalPageFile;
+    info->pagefree = ms.dwAvailPageFile;
+    memset(&vi, 0, sizeof(vi));
+    vi.dwOSVersionInfoSize = sizeof(vi);
+    GetVersionEx(&vi);
+    info->major = vi.dwMajorVersion;
+    info->minor = vi.dwMinorVersion;
+    info->unknown80 = vi.dwBuildNumber;
+    info->os = vi.dwPlatformId;
+    strcpy(info->csd, vi.szCSDVersion);
+}

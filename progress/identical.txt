@@ -1010,6 +1010,7 @@ df4oed.exe	sub_410370
 df4oed.exe	sub_4103b0
 df4oed.exe	sub_4103f0
 df4oed.exe	sub_4105c0
+df4oed.exe	sub_410640
 df4oed.exe	sub_410b20
 df4oed.exe	sub_410ba0
 df4oed.exe	sub_410db0
@@ -1021,6 +1022,7 @@ df4oed.exe	sub_411290
 df4oed.exe	sub_4114c0
 df4oed.exe	sub_411730
 df4oed.exe	sub_411760
+df4oed.exe	sub_411c20
 df4oed.exe	sub_411c40
 df4oed.exe	sub_411dc0
 df4oed.exe	sub_411eb0
@@ -1031,6 +1033,7 @@ df4oed.exe	sub_4122a0
 df4oed.exe	sub_412650
 df4oed.exe	sub_412660
 df4oed.exe	sub_412830
+df4oed.exe	sub_412880
 df4oed.exe	sub_4128c0
 df4oed.exe	sub_413970
 df4oed.exe	sub_413a30
@@ -1074,13 +1077,18 @@ df4oed.exe	sub_417400
 df4oed.exe	sub_417420
 df4oed.exe	sub_417480
 df4oed.exe	sub_4176b0
+df4oed.exe	sub_417700
 df4oed.exe	sub_417770
 df4oed.exe	sub_4177b0
 df4oed.exe	sub_417840
+df4oed.exe	sub_417900
+df4oed.exe	sub_4179a0
 df4oed.exe	sub_417ec0
 df4oed.exe	sub_417fe0
 df4oed.exe	sub_418000
 df4oed.exe	sub_418030
+df4oed.exe	sub_418fe0
+df4oed.exe	sub_418ff0
 df4oed.exe	sub_419080
 df4oed.exe	sub_419110
 df4oed.exe	sub_419230
@@ -1102,6 +1110,7 @@ df4oed.exe	sub_41d2d0
 df4oed.exe	sub_41d370
 df4oed.exe	sub_41d380
 df4oed.exe	sub_41d3b0
+df4oed.exe	sub_41d480
 df4oed.exe	sub_41d770
 df4oed.exe	sub_41d790
 df4oed.exe	sub_41d920
@@ -1127,6 +1136,7 @@ df4oed.exe	sub_41f1b0
 df4oed.exe	sub_41f1e0
 df4oed.exe	sub_41f900
 df4oed.exe	sub_41f9e0
+df4oed.exe	sub_41f9f0
 df4oed.exe	sub_41fa00
 df4oed.exe	sub_41fa10
 df4oed.exe	sub_41fa20
@@ -1280,8 +1290,10 @@ df4oed.exe	sub_4398a0
 df4oed.exe	sub_439920
 df4oed.exe	sub_4399a0
 df4oed.exe	sub_439aa0
+df4oed.exe	sub_439ae0
 df4oed.exe	sub_439b10
 df4oed.exe	sub_439b80
+df4oed.exe	sub_439bb0
 df4oed.exe	sub_439c80
 df4oed.exe	sub_439da0
 df4oed.exe	sub_439db0
@@ -1289,6 +1301,7 @@ df4oed.exe	sub_439de0
 df4oed.exe	sub_43ee40
 df4oed.exe	sub_43fc90
 df4oed.exe	sub_43fd50
+df4oed.exe	sub_43fef0
 df4oed.exe	sub_440210
 df4oed.exe	sub_440b40
 df4oed.exe	sub_440c90
@@ -1328,6 +1341,7 @@ df4oed.exe	sub_47b9b0
 df4oed.exe	sub_47ba10
 df4oed.exe	sub_47baa0
 df4oed.exe	sub_47bb20
+df4oed.exe	sub_47bb60
 df4oed.exe	sub_47bbf0
 df4oed.exe	sub_47bc30
 df4oed.exe	sub_47bcc0
@@ -1434,6 +1448,7 @@ df4oed.exe	sub_486650
 df4oed.exe	sub_4866b0
 df4oed.exe	sub_486710
 df4oed.exe	sub_4867b0
+df4oed.exe	sub_4867f0
 df4oed.exe	sub_486840
 df4oed.exe	sub_4868a0
 df4oed.exe	sub_486ad0
@@ -1474,11 +1489,19 @@ df4oed.exe	sub_487fd0
 df4oed.exe	sub_488050
 df4oed.exe	sub_4880b0
 df4oed.exe	sub_488130
+df4oed.exe	sub_49a570
+df4oed.exe	sub_49a590
 df4oed.exe	sub_49a5b0
 df4oed.exe	sub_49a5f0
 df4oed.exe	sub_49a610
+df4oed.exe	sub_49a630
+df4oed.exe	sub_49a650
+df4oed.exe	sub_49a6f0
+df4oed.exe	sub_49a700
 df4oed.exe	sub_49a7d0
 df4oed.exe	sub_49a7e0
+df4oed.exe	sub_49a7f0
+df4oed.exe	sub_49a800
 dfbhd.exe	sub_401000
 dfbhd.exe	sub_4010b0
 dfbhd.exe	sub_4010e0

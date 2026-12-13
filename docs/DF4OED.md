@@ -194,3 +194,38 @@ difference.
 C4715). Thus our build returned the value in `eax`, not 0, and the
 callers test the result. Retail returns 0 (`xor %eax,%eax` before the
 `ret`). Our source now returns 0. The function is still near.
+
+## The link without stubs
+
+The link of the editor (`build/oedlink.sh`) has no function stubs. The
+last unresolved names had these causes:
+
+* The linkage. The C files of the game (`fmem.c`, `pff.c`, `img.c` and
+  more) give C names. The declarations in the C++ files of the editor
+  must have `extern "C"` (for example `AllocPicture`, `FreeImage`,
+  `InitLights`, `FindCtrlReg`, `CtrlValueNow`, `DrawWakePrims`).
+* Other names for the same function: `SetExtension` (0x43fd50),
+  `LoadPcx8` (0x415600), `GFont_Delete` (0x47ed10), `TexWaveMatrix`
+  (0x42c850), `SetLightView` (0x41d770).
+* Functions that were not written: `FlickerRgb` (0x417700), `CtrlValue`
+  (0x417900), `SetUnknown4e6e2c` (0x418fe0), `SetWorldShaderMatrices`
+  (0x418ff0), `SinCos2` (0x41d480), `GetSysInfo` (0x43fef0),
+  `GImage_Report` (0x4867f0), `RenderPaint` (0x47b990) and the empty
+  functions that the link folds (0x411c20, 0x485bf0).
+* Calls that the editor does not have: `CountRecords` in
+  `CModel::Load` and `ShadowTexMatrices`.
+
+The data stubs of `build/mkstubs.py` have 0x1000 bytes. This is too
+small for the large globals of the editor (`g_Models` has
+4 x 0x1eb2ac bytes). Thus the source must define all the globals.
+
+## The state of the views (0x14d57b0)
+
+The globals at 0x14d57b0..0x14d5cd4 are one block. `InitView`
+(0x433930) sets them through a pointer: the flags of "Show:", the
+angles, the zoom, the center, the light, the view mode, the layers,
+the grid and the visible layers. Our source has the block as
+`OEDSTATE g_Oed` (`oed.h`, `oedcad.cpp`). Macros give the old names
+(`g_ViewMode`, `g_GridSize` and more) to the fields. With separate
+globals, `InitView` wrote over other data, and the grid was not visible.
+

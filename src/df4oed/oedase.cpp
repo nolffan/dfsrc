@@ -474,10 +474,11 @@ int AseCountLine(TOKENS *tk)
 
 // 0x428a90: the second pass of a .ase file: reads the objects (their
 // nodes, meshes and bones), the materials and the lights. tk is 0 at the
-// end of the file.
+// end of the file. The points and the matrices of 3ds max turn: x = -y,
+// y = x.
 int AseReadLine(TOKENS *tk)
 {
-    float x, y, z;
+    float x, y, z, t;
     VEC3 *v;
     ASEWEIGHT *w;
     ASEOBJFACE *f;
@@ -628,7 +629,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[1]);
                 y = (float)atof(tk->token[2]);
                 z = (float)atof(tk->token[3]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 g_AseLight->pos.x = x;
                 g_AseLight->pos.y = y;
                 g_AseLight->pos.z = z;
@@ -638,7 +641,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[1]);
                 y = (float)atof(tk->token[2]);
                 z = (float)atof(tk->token[3]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 g_AseObject->tm0.x = x;
                 g_AseObject->tm0.y = y;
                 g_AseObject->tm0.z = z;
@@ -646,7 +651,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[1]);
                 y = (float)atof(tk->token[2]);
                 z = (float)atof(tk->token[3]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 g_AseObject->tm1.x = -x;
                 g_AseObject->tm1.y = -y;
                 g_AseObject->tm1.z = -z;
@@ -654,7 +661,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[1]);
                 y = (float)atof(tk->token[2]);
                 z = (float)atof(tk->token[3]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 g_AseObject->tm2.x = x;
                 g_AseObject->tm2.y = y;
                 g_AseObject->tm2.z = z;
@@ -662,7 +671,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[1]);
                 y = (float)atof(tk->token[2]);
                 z = (float)atof(tk->token[3]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 g_AseObject->tm3.x = x;
                 g_AseObject->tm3.y = y;
                 g_AseObject->tm3.z = z;
@@ -713,7 +724,9 @@ int AseReadLine(TOKENS *tk)
                 x = (float)atof(tk->token[2]);
                 y = (float)atof(tk->token[3]);
                 z = (float)atof(tk->token[4]);
-                x = -x;
+                t = x;
+                x = -y;
+                y = t;
                 v->x = x;
                 v->y = y;
                 v->z = z;

@@ -341,7 +341,62 @@ typedef struct MODEL {
 } MODEL;                        // 0x1eb2ac bytes
 typedef char MODEL_SIZE_CHECK[sizeof(MODEL) == 0x1eb2ac ? 1 : -1];
 
-extern int g_CurModel;                          // 0x14d5cc8
+// The state of the editor views at 0x14d57b0: one block (InitView, 0x433930,
+// sets it through a pointer). The names below are its fields.
+typedef struct OEDSTATE {
+    DWORD flags;                // +0x000, the "Show:" flags (VF_*)
+    float render14d57b4;        // +0x004
+    float render14d57b8;        // +0x008
+    float yaw;                  // +0x00c, of the perspective view
+    float pitch;                // +0x010
+    float render14d57c4;        // +0x014
+    float render14d57c8;        // +0x018
+    float zoom;                 // +0x01c
+    float center[3];            // +0x020, the center of the views
+    int lightvec[3];            // +0x02c, the direction of the light (a PLACE with the next three)
+    int lightyaw;               // +0x038
+    int lightpitch;             // +0x03c
+    int lightroll;              // +0x040
+    int viewmode;               // +0x044, VIEW_*
+    int insertmode;             // +0x048
+    int layermode;              // +0x04c, LAYER_*
+    int renderstyle;            // +0x050, 3: the alpha
+    int lightstyle;             // +0x054
+    int shownormals;            // +0x058, also the grid
+    int unknown5c;              // +0x05c
+    int gridsize;               // +0x060
+    int layervisible[3][100];   // +0x064
+    int unknown514;             // +0x514
+    int curmodel;               // +0x518
+    int printing;               // +0x51c
+    int rendermode;             // +0x520, 0: off, 1: the current model, 2: all
+} OEDSTATE;
+extern OEDSTATE g_Oed;                          // 0x14d57b0 (oedcad.cpp)
+#define g_ViewFlags     (g_Oed.flags)
+#define g_Render14d57b4 (g_Oed.render14d57b4)
+#define g_Render14d57b8 (g_Oed.render14d57b8)
+#define g_ViewYaw       (g_Oed.yaw)
+#define g_ViewPitch     (g_Oed.pitch)
+#define g_Render14d57c4 (g_Oed.render14d57c4)
+#define g_Render14d57c8 (g_Oed.render14d57c8)
+#define g_ViewZoom      (g_Oed.zoom)
+#define g_Center        (g_Oed.center)
+#define g_LightVec      (g_Oed.lightvec)
+#define g_LightYaw      (g_Oed.lightyaw)
+#define g_LightPitch    (g_Oed.lightpitch)
+#define g_LightRoll     (g_Oed.lightroll)
+#define g_ViewMode      (g_Oed.viewmode)
+#define g_InsertMode    (g_Oed.insertmode)
+#define g_LayerMode     (g_Oed.layermode)
+#define g_RenderStyle   (g_Oed.renderstyle)
+#define g_LightStyle    (g_Oed.lightstyle)
+#define g_ShowNormals   (g_Oed.shownormals)
+#define g_14d580c       (g_Oed.unknown5c)
+#define g_GridSize      (g_Oed.gridsize)
+#define g_LayerVisible  (g_Oed.layervisible)
+#define g_CurModel      (g_Oed.curmodel)
+#define g_Printing      (g_Oed.printing)
+#define g_RenderMode    (g_Oed.rendermode)
 extern MODEL g_Models[];                        // 0x14d5cd8
 extern HWND g_hViewWnd;                         // 0x10fe2ec
 
@@ -350,8 +405,6 @@ extern HWND g_hViewWnd;                         // 0x10fe2ec
 #define LAYER_OBJECTS   0
 #define LAYER_MATERIALS 1
 #define LAYER_PARTS     2
-extern int g_LayerMode;                         // 0x14d57fc
-extern int g_LayerVisible[3][100];              // 0x14d5814
 BOOL CALLBACK LayerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 
 // oedmodeless.cpp
@@ -374,7 +427,7 @@ BOOL CALLBACK CtrlTestDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 // lod.cpp: the control registers of the models (OBJECT_DESTROY is 62).
 extern int g_CtrlRegs[256];                     // 0x4df758
 #define CR_OBJECT_DESTROY 62                    // 16.16: 62 the sequence, 63..67 the stages
-int FindCtrlReg(char *name);                    // 0x416770
+extern "C" int FindCtrlReg(char *name);         // 0x416770 (lod.cpp)
 
 // oedfile.cpp
 extern char g_ExportDir[];                      // 0x10fec28
@@ -386,7 +439,7 @@ BOOL OfnSaveNoPrompt(HWND hwnd, char *file, char *title);
 void Ask3diDlg(HWND hwnd, char *name);
 void Load3da(HWND hwnd, char *path, char *title, MODEL *m);
 int Read3da(MODEL *m, char *file, float *scale);               // 0x425730
-void ChangeExt(char *file, char *ext);                          // 0x43fd50
+extern "C" void SetExtension(char *name, char *ext);            // 0x43fd50 (tokfile.cpp)
 void LoadH3da(HWND hwnd, char *path, char *title);
 void LoadAse(HWND hwnd, char *path, char *title, MODEL *m);
 
@@ -553,7 +606,6 @@ REGCTRL *RegAdd(HWND hDlg, int id, void *data, int size);     // 0x407dd0
 #define WM_REG_PASTED       (WM_USER + 0x20)
 
 // oeddlg.cpp
-extern float g_Center[3];                       // 0x14d57d0
 BOOL CALLBACK GetCenterDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 BOOL CALLBACK MemoryStackDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
 BOOL CALLBACK StatusDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);

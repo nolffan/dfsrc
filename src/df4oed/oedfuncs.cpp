@@ -309,7 +309,25 @@ public:
 };
 extern CWaveTables g_WaveTables;                // 0x1cc85c0 (rstream1.cpp)
 
-extern NAMEVAL g_ScalarGenStyles[];             // 0x4b8d00
+// The styles of the scalar functions (the combo box of EditFuncPreset).
+NAMEVAL g_ScalarGenStyles[] = {                 // 0x4b8d00
+    { "None", 0 },
+    { "Set", 24 },
+    { "Set Wave - Square", 49 },
+    { "Set Wave - Sine", 50 },
+    { "Set Wave - Triangle", 51 },
+    { "Set Wave - Saw", 52 },
+    { "Set Wave - Inverse Saw", 53 },
+    { "Set Wave - Random", 54 },
+    { "Set Wave - Smooth Random", 55 },
+    { "Set Wave - Half Sine", 56 },
+    { "Set Wave - Pulse", 57 },
+    { "Set Wave - Vibrate", 58 },
+    { "Set Wave - Heartbeat", 63 },
+    { "------------------------", 112 },
+    { "Set - Control Register", 113 },
+    { "", -1 },
+};
 
 // 0x417060: the value of a wave at the step i (0..255), in 0..255.
 int WaveSample(int wave, int i)

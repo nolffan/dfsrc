@@ -720,9 +720,11 @@ int LoadPictureFile(PICTURE *pic, char *name)
     return 0;
 }
 
-// The interface of GLib2 that the editor takes (Ghw_GetInterface): the
-// editor calls some of the functions of GLib2 through it.
-extern GHWAPI g_OedGhw;                                     // 0x25559a0
+// The interface of GLib2 (Ghw_GetInterface): the editor calls some of the
+// functions of GLib2 through it. Retail bug: no code of the editor fills
+// it (there is no call of Ghw_GetInterface), thus LoadDxtPicture calls
+// address 0.
+GHWAPI g_OedGhw;                                            // 0x25559a0
 
 // 0x415e50
 // dfbhd.exe 0x4ecc90: a DXT file, through a texture, as 32-bit pixels.

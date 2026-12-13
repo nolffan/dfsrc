@@ -18,7 +18,6 @@
 #define IDC_RENDER_ALL          1042
 #define IDC_STATUS_TEXT         3700
 
-extern int g_RenderMode;                        // 0x14d5cd0, 0: off, 1: the current model, 2: all
 void RenderHookA(void);                         // 0x411c20 (empty)
 void RenderHookB(void);                         // 0x411c20 (empty)
 void RenderInit(void);                          // 0x439bb0
@@ -26,7 +25,7 @@ void *RenderLoad3di(char *name);                // 0x439b10
 void RenderFree3di(void);                       // 0x439b80
 void RenderShutdown(void);                      // 0x439ae0
 void RenderSetup(void);                         // 0x4122a0
-void RenderFreeFont(void *font);                // 0x47ed10
+extern "C" int GFont_Delete(void *f);           // 0x47ed10 (gfont.cpp)
 void RenderLoadGrm(const char *name);           // 0x411c20 (empty)
 class GTexture;
 class GMaterial;
@@ -331,7 +330,7 @@ void RenderStop(void)
 {
     if (g_RenderMode) {
         if (g_RenderFont) {
-            RenderFreeFont(g_RenderFont);
+            GFont_Delete(g_RenderFont);
             g_RenderFont = NULL;
         }
         RenderFreeHooks();

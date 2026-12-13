@@ -80,7 +80,6 @@ HWND CreatePage(int left, int top, int right, int bottom);         // 0x413d40 (
 HWND CreateItemInfo(int left, int top, int right, int bottom);     // 0x413a30 (oedinfo.cpp)
 HWND CreateCenterInfo(int left, int top, int right, int bottom);   // 0x413970 (oedinfo.cpp)
 
-extern DWORD g_ViewFlags;                               // 0x14d57b0 (oedcad.cpp)
 extern char g_ExeDir[];                                 // 0x10ff040, the folder of the settings
 extern char g_FuncsName[];                              // 0x10fe090, the folder of the program
 extern char g_IniFile[];                                // 0x10fef38
@@ -102,7 +101,15 @@ int g_TempHeapSize;                                     // 0x10fdfe4
 int g_FileHeapSize;                                     // 0x10fdfe8
 HINSTANCE g_hInstance2;                                 // 0x10fdff0
 char g_ClassName[16];                                   // 0x10fe198
+HINSTANCE g_hInstance;                                  // 0x10fe1ac
 LPSTR g_CmdLine;                                        // 0x10fe1b0
+HWND g_hFrameWnd;                                       // 0x10fe1b4
+int g_10fe1e8;                                          // 0x10fe1e8
+char g_UserName[256];                                   // 0x10fe1ec
+HWND g_hViewWnd;                                        // 0x10fe2ec
+HGDIOBJ g_hFont;                                        // 0x10fe3b4
+char g_IniFile[MAX_PATH];                               // 0x10fef38
+char g_ExeDir[MAX_PATH];                                // 0x10ff040, the folder of the settings
 HWND g_hItemInfo;                                       // 0x10fe2f4
 HWND g_hCenterInfo;                                     // 0x10fe2f8
 HWND g_hDeviceCombo;                                    // 0x10fe3b0
@@ -218,7 +225,7 @@ void InitEditor(HINSTANCE hInst, LPSTR cmd)
     g_hMainMenu = LoadMenu(hInst, MAKEINTRESOURCE(101));
     g_hAccel = LoadAccelerators(g_hInstance, MAKEINTRESOURCE(107));
     g_hFrameWnd = CreateWindowEx(0, g_ClassName, "Graphic Object Editor",
-        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
+        WS_OVERLAPPEDWINDOW | WS_MAXIMIZE | WS_VISIBLE,
         CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
         NULL, g_hMainMenu, hInst, NULL);
     g_hMainWnd = g_hFrameWnd;

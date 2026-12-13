@@ -597,16 +597,15 @@ struct IMAGEFILE {
 };
 
 extern char g_EdTexturePath[];                  // 0x10fed2c (oedmain.cpp)
-extern int g_RenderStyle;                       // 0x14d5800, 3: the alpha
 extern "C" void SetExtension(char *name, char *ext);       // 0x43fd50 (tokfile.cpp)
 extern "C" void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); // 0x486bb0
-void FreePicture(PICTURE *pic);                 // 0x414b80 (dxt.cpp)
-void FreeImage(IMAGEFILE *img);                 // 0x414ba0 (dxt.cpp)
-void AllocPicture(PICTURE *pic, int width, int height); // 0x414bc0 (dxt.cpp)
-int LoadPcxAlpha(PICTURE *pic, char *name);     // 0x415600 (dxt.cpp)
+extern "C" void FreePicture(PICTURE *pic);      // 0x414b80 (dxt.cpp)
+extern "C" void FreeImage(IMAGEFILE *img);      // 0x414ba0 (dxt.cpp)
+extern "C" void AllocPicture(PICTURE *pic, int width, int height); // 0x414bc0 (dxt.cpp)
+extern "C" int LoadPcx8(PICTURE *pic, char *name); // 0x415600 (dxt.cpp)
 int LoadPictureStdio(IMAGEFILE *img, char *name); // 0x415820 (dxt.cpp)
-int LoadTGA(IMAGEFILE *img, char *name);        // 0x415f30 (dxt.cpp)
-void InitPicture(PICTURE *pic);                 // 0x416700 (dxt.cpp)
+extern "C" int LoadTGA(IMAGEFILE *img, char *name); // 0x415f30 (dxt.cpp)
+extern "C" void InitPicture(PICTURE *pic);      // 0x416700 (dxt.cpp)
 
 #define IDC_MAT_PREVIEW         2001
 #define IDC_MAT_PREVIEWTEXT     2006
@@ -768,7 +767,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
             for (i = 0; i < pic.size; i++)
                 pic.data[i] = img->data[i * 4 + 3];
         } else {
-            LoadPcxAlpha(&pic, alpha);
+            LoadPcx8(&pic, alpha);
             LoadPictureStdio(img, color);
         }
         if (!img->data) {
@@ -974,6 +973,25 @@ BOOL CALLBACK LayerDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 char *g_RenderFuncNames[20] = {                 // 0x4b3ab8
     "bldg", "cbot", "chel", "cmch", "cpln", "ctrn", "cveh", "door", "ewpn", "gnrc",
     "org0", "ptl1", "ptl2", "ptl3", "ptlf", "pung", "tree", "tgrp", "trrw", "veh0",
+};
+
+// The names of the control registers that the dialogs offer (256 bytes
+// each; an empty name ends the list).
+char g_CtrlRegPresets[60][256] = {              // 0x4b3b08
+    "AUDIO_BEAT", "HUD_HEALTH", "HUD_MANA", "HUD_COMPASS", "WPN_TRIGGER",
+    "WPN_HAMMER", "FLICKER", "SWING", "TALK", "HIT", "DOOR_00", "DOOR_01",
+    "DOOR_02", "DOOR_03", "DOOR_04", "DOOR_05", "DOOR_06", "DOOR_07",
+    "DOOR_08", "DOOR_09", "DOOR_10", "DOOR_11", "DOOR_12", "DOOR_13",
+    "DOOR_14", "DOOR_15", "UPL_INTENSITY", "LIGHTSWITCH0", "LIGHTSWITCH1",
+    "LIGHTSWITCH2", "LIGHTSWITCH3", "PARTICLE_ALPHA", "PARTICLE_RGB",
+    "HELO_GEARDOORS", "HELO_GEAR", "HELO_GEARB", "HELO_BAYDOORS",
+    "HELO_PCANOPY", "HELO_CPCANOPY", "HELO_ROTOR", "HELO_TAILROTOR",
+    "HELO_PILOTYAW", "HELO_PILOTPITCH", "HELO_CPILOTYAW", "HELO_CPILOTPITCH",
+    "HELO_GUNYAW", "HELO_GUNPITCH", "VEHICLE_WHEELS", "VEHICLE_STEERING",
+    "VEHICLE_GUNYAW", "VEHICLE_GUNPITCH", "VEHICLE_SPECIAL1",
+    "VEHICLE_SPECIAL2", "OBJECT_DESTROY", "OBJECT_DESTROY01",
+    "OBJECT_DESTROY02", "OBJECT_DESTROY03", "OBJECT_DESTROY04",
+    "OBJECT_DESTROY05", "",
 };
 
 // The controls of GenInfo, for each of the four models.

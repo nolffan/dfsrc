@@ -48,20 +48,8 @@ typedef struct CADVIEW {
 } CADVIEW;
 
 CADVIEW g_View;                                 // 0x4de240
-int g_Printing;                                 // 0x14d5ccc
-extern int g_RenderMode;                        // 0x14d5cd0 (oedrender.cpp)
-DWORD g_ViewFlags;                              // 0x14d57b0
-float g_ViewYaw;                                // 0x14d57bc
-float g_ViewPitch;                              // 0x14d57c0
-float g_Render14d57c4;                          // 0x14d57c4
-float g_Render14d57c8;                          // 0x14d57c8
-float g_ViewZoom;                               // 0x14d57cc
-int g_ViewMode;                                 // 0x14d57f4
-int g_InsertMode;                               // 0x14d57f8
-int g_RenderStyle;                              // 0x14d5800
-int g_LightStyle;                               // 0x14d5804
-int g_ShowNormals;                              // 0x14d5808, also the grid
-int g_GridSize;                                 // 0x14d5810
+OEDSTATE g_Oed;                                 // 0x14d57b0
+MODEL g_Models[4];                              // 0x14d5cd8, the levels of detail H, M, L and T
 
 #define CLIPMAX 2000            // the clip of the lines in pixels
 
@@ -631,7 +619,7 @@ void DrawCoords(HWND hwnd, HDC hdc, int x, int y)
 #define VF_SELONLY      0x400   // only the selected triangles
 
 // 0x40e840: draws the edges of the triangles of an object (the selected
-// ones in white).
+// ones in magenta).
 void DrawObjectEdges(OEDOBJECT *o, HDC hdc)
 {
     HGDIOBJ old;
@@ -647,7 +635,7 @@ void DrawObjectEdges(OEDOBJECT *o, HDC hdc)
             continue;
         if ((g_ViewFlags & VF_SELONLY) && !p->selected)
             continue;
-        c = p->selected ? RGB(255, 255, 255) : RGB(200, 200, 200);
+        c = p->selected ? RGB(255, 100, 255) : RGB(200, 200, 200);
         if (c != color) {
             DeleteObject(SelectObject(hdc, old));
             old = SelectObject(hdc, CreatePen(PS_SOLID, 1, c));

@@ -12,15 +12,17 @@
 #include "glib.h"
 
 struct OBJECT;
+struct OEDSTATE;
+extern OEDSTATE g_Oed;                          // 0x14d57b0 (oedcad.cpp, see oed.h)
+#define g_RenderStyle (((int *)&g_Oed)[0x50 / 4])  // 0x14d5800
 
-extern int g_RenderStyle;                       // 0x14d5800 (oedmain.cpp)
 extern int g_GSysMode;                          // 0x10fe7f0, 1: no features of the card, 2, 3: all
 extern GTarget *g_CubeTarget;                   // 0x10fe7ec
 extern char g_CubeMap[256];                     // 0x4bef58 (oedmain.cpp)
 
-void InitLights(void);                          // 0x41df40 (lights.cpp)
-void ResetLights(void);                         // 0x41df90 (lights.cpp)
-void FreeLights(void);                          // 0x41dfd0 (lights.cpp)
+extern "C" void InitLights(void);               // 0x41df40 (lights.cpp)
+extern "C" void ResetLights(void);              // 0x41df90 (lights.cpp)
+extern "C" void FreeLights(void);               // 0x41dfd0 (lights.cpp)
 void DrawHalos(void);                           // 0x41ee00
 void InitGSys(int n);                           // 0x4193e0 (gsys.cpp)
 extern "C" void SetGSysFlags(int flags);        // 0x417080 (gsys.cpp)
@@ -95,7 +97,7 @@ void RenderHalos(void)
 }
 
 // 0x439ba0: the editor draws all the lights.
-int ObjectMask(OBJECT *obj, int bit)
+extern "C" int ObjectMask(OBJECT *obj, int bit)
 {
     return 1;
 }
@@ -132,7 +134,7 @@ void RenderInit(void)
 }
 
 // 0x439c80: draws vertices (0x24 bytes each) through the buffer.
-void DrawWakePrims(int type, void *verts, unsigned count)
+extern "C" void DrawWakePrims(int type, void *verts, unsigned count)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     unsigned start;

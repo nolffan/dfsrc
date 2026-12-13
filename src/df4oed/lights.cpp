@@ -5,8 +5,11 @@
 // The game's file (src/dfbhd/lights.cpp) in an older version, of which
 // the object editor links the functions below (/OPT:REF).
 // Reconstructed for dfsrc from df4oed.exe (0x41d500..0x41ee00).
+// The editor has no sky: the random value of the flicker of a light is
+// rand() * 2, not a value of the table of the sky as in the game.
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "render.h"
 #include "sky.h"
@@ -318,7 +321,7 @@ int GetD3DLight(int id, D3DLIGHT8 *out)
     out->Diffuse.g = l->g * l->intensity * g_LightColor[1] * 1.5f;
     out->Diffuse.b = l->b * l->intensity * g_LightColor[2] * 1.5f;
     if (l->flicker) {
-        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+        g_FlickerRand = rand() * 2;
         c = FlickerColor(l->flicker);
         out->Diffuse.r = c.r * out->Diffuse.r;
         out->Diffuse.g = c.g * out->Diffuse.g;
@@ -399,7 +402,7 @@ int GetLightConsts(int id, float *pos, float *color, float *atten)
     color[2] = l->b * l->intensity * g_LightColor[2];
     color[3] = 1.0f;
     if (l->flicker) {
-        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+        g_FlickerRand = rand() * 2;
         c = FlickerColor(l->flicker);
         color[0] = c.r * color[0];
         color[1] = c.g * color[1];
@@ -696,7 +699,7 @@ void DrawLightHalos(int masked)
         col[1] = g_LightColor[1] * (l->g * l->intensity) * 0.0625f;
         col[2] = g_LightColor[2] * (l->b * l->intensity) * 0.0625f;
         if (l->flicker) {
-            g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+            g_FlickerRand = rand() * 2;
             fc = FlickerColor(l->flicker);
             col[0] = fc.r * col[0];
             col[1] = fc.g * col[1];

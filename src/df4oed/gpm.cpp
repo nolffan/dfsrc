@@ -66,7 +66,6 @@ public:
     CModel(char *name);                                         // 0x42aed0
     ~CModel();                                                  // 0x510c90
     int Load(char *file);                                       // 0x510e10, 0: loaded
-    void CountRecords(int *a, int *b);                          // 0x511b10
     unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
     GMaterial *MakeSurfBuffers(struct GPMSURFDESC *s);          // 0x5164b0, the last material
@@ -312,7 +311,6 @@ int CModel::Load(char *file)
     char *g;
     char *r;
     struct GPMRECLIST *rl;
-    int dummy1, dummy2;
     int kind;
     GPMHEADER hdr;
 
@@ -599,7 +597,6 @@ fail:
                 OBJI(o, 0x74) = 1;
         }
     }
-    CountRecords(&dummy1, &dummy2);
     if (unknownfc == 3) {
         animid[0] = 2;
         animid[1] = 2;
@@ -637,57 +634,9 @@ fail:
     return 0;
 }
 
-// dfbhd.exe 0x511b10 (near: registers; retail keeps a in ecx, this in eax and its
-// spill at -0xc, i at -0x10; ours this at -0x10. Other names of i do not
-// change the slots): the counts of the
-// records of the surfaces of the objects
-// that have indices: with the flag +0x0c not set in *a, set in *b.
-void CModel::CountRecords(int *a, int *b)
-{
-    GPMOBJ *o;
-    int i, j, k;
-    GPMRECLIST *l;
-    char *r;
-
-    *a = 0;
-    *b = 0;
-    for (i = 0; i < numobjs; i++) {
-        o = objs[i];
-        if (!o)
-            continue;
-        if (unknownf8) {
-            if (unknownfc != 3)
-                continue;
-            l = *o->reclist;
-            r = l->a;
-            for (k = 0; k < l->numa; k++) {
-                if (GPMREC_COUNT(r)) {
-                    if (!GPMREC_FLAG(r))
-                        (*a)++;
-                    else
-                        (*b)++;
-                }
-                r += 0x30 + GPMREC_COUNT(r) * 2;
-            }
-        } else {
-            for (j = 0; j < o->numgroups; j++) {
-                l = *(GPMRECLIST **)(o->groups + j * 0x48);
-                r = l->a;
-                for (k = 0; k < l->numa; k++) {
-                    if (GPMREC_COUNT(r))
-                        (*(GPMREC_FLAG(r) ? b : a))++;
-                    r += 0x28 + GPMREC_COUNT(r) * 2;
-                }
-                r = l->b;
-                for (k = 0; k < l->numb; k++) {
-                    if (GPMREC_COUNT(r))
-                        (*(GPMREC_FLAG(r) ? b : a))++;
-                    r += 0x28 + GPMREC_COUNT(r) * 2;
-                }
-            }
-        }
-    }
-}
+// The game's CModel::CountRecords (dfbhd.exe 0x511b10) is not in the
+// editor: the game's Load calls it and does not use the counts; the
+// editor's Load (0x42ed40) does not call it.
 
 // 0x42f890
 // dfbhd.exe 0x511c50 (near: the volatile store of mat keeps it before the load of

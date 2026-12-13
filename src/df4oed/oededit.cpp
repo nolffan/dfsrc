@@ -847,7 +847,7 @@ void AddTexSequence(MODEL *m, struct TEXSEQ *s, MATERIAL *tmpl);       // 0x4222
 void DeleteMaterial(MODEL *m, int i);                           // 0x422520 (oedconv.cpp)
 void MaterialDlgWrite(HWND hDlg, MATERIAL *sel);                // 0x402e20 (oedmatdlg.cpp)
 void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel); // 0x403750 (oedmatdlg.cpp)
-void FreeImage(IMAGEFILE *img);                                 // 0x414ba0 (dxt.cpp)
+extern "C" void FreeImage(IMAGEFILE *img);                      // 0x414ba0 (dxt.cpp)
 void PreviewSetMaterial(MATERIAL *mat);                         // 0x407e70 (oedprev.cpp)
 void PreviewDraw(HWND hwnd);                                    // 0x4082f0 (oedprev.cpp)
 void ImportPcxDlg(HWND hwnd);                                   // 0x411530
