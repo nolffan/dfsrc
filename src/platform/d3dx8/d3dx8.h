@@ -11,6 +11,10 @@
 
 #define D3DX_DEFAULT ((UINT)-1)
 
+/* the errors of D3DX (_FACDD 0x876) */
+#define D3DXERR_INVALIDDATA ((HRESULT)0x88760b59)
+#define D3DXERR_INVALIDMESH ((HRESULT)0x88760b54)
+
 #define D3DX_FILTER_NONE (1 << 0)
 #define D3DX_FILTER_POINT (2 << 0)
 #define D3DX_FILTER_LINEAR (3 << 0)

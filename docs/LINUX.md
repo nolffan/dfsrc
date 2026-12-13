@@ -1,0 +1,68 @@
+# Building and running on Linux
+
+The native Linux build of Delta Force: Black Hawk Down (32-bit x86, like the
+original). It has been built and its parts tested; it has **not yet been
+played with the game's data**, so expect problems, and please report what
+you find.
+
+## You need
+
+* The game's data: an installed copy of Black Hawk Down (the retail or a
+  digital edition, patched to 1.5 / Team Sabre). This project has none of it.
+* A Vulkan driver and its 32-bit loader (Direct3D 8 runs on DXVK, on Vulkan).
+* On Debian or Ubuntu, to build:
+
+  ```sh
+  sudo dpkg --add-architecture i386 && sudo apt update
+  sudo apt install clang lld g++-multilib meson ninja-build glslang-tools \
+      libsdl2-dev libsdl2-2.0-0:i386 libvulkan1:i386 libfontconfig1:i386 \
+      mesa-vulkan-drivers:i386    # (or your GPU's 32-bit Vulkan driver)
+  ```
+
+## Build
+
+```sh
+git clone --recursive -b linux-native https://github.com/shaeshame/dfsrc-lin
+cd dfsrc-lin
+build/linux/build.sh --dxvk
+```
+
+This gives `out/linux/`: `dfbhd`, `libdxvk_d3d8.so` and `libdxvk_d3d9.so.0`.
+
+## Run
+
+Copy the three files into the game's directory (beside `dfbhd.exe`), then:
+
+```sh
+cd "/path/to/Black Hawk Down"
+./dfbhd
+```
+
+Or leave them where they are and point at the data:
+`DFBHD_DIR="/path/to/Black Hawk Down" out/linux/dfbhd`. The game's file names
+are matched without regard to case, so a copy from a Windows disk works as
+it is.
+
+Settings that can help:
+
+| Variable | What it does |
+|---|---|
+| `DFBHD_DIR` | the game's directory (default: the program's own) |
+| `DFSRC_D3D8` | another `libdxvk_d3d8.so` (or any Direct3D 8 library) to load |
+| `DFSRC_FONT` | one `.ttf` for all of the game's fonts (default: fontconfig's match for the font named, Arial being Liberation Sans) |
+| `DFSRC_NO_MESSAGEBOX=1` | message boxes go to the terminal only |
+| `DXVK_HUD=fps` and DXVK's other variables | as for any DXVK game |
+
+Not there yet: the videos (Bink; skipped), the in-game browser and Zboard,
+DirectPlay (multiplayer uses the game's own sockets), the video-test and
+cinematic-editor dialogs.
+
+## Tests
+
+```sh
+tests/win32/run.sh    # the Win32 layer and DirectInput (SDL, no display needed)
+tests/d3dx8/run.sh    # D3DX: math, textures, the shader assembler
+tests/d3d8/run.sh     # Direct3D 8 on DXVK, drawn by lavapipe in Xvfb (no GPU needed)
+```
+
+How the port is made: [PORTING.md](PORTING.md).

@@ -387,16 +387,33 @@ HANDLE CreateFileMappingA(HANDLE h, LPSECURITY_ATTRIBUTES sa, DWORD protect, DWO
     w32_mapping *m;
     int fd = w32_file_fd(h);
     (void)sa; (void)name;
-    if (fd < 0) {   /* a mapping of the page file: not used by the game */
+    size_t size = (size_t)(((uint64_t)high << 32) | low);
+    if (fd < 0 && h != INVALID_HANDLE_VALUE) {
         w32_set_error(ERROR_INVALID_HANDLE);
         return NULL;
     }
     m = (w32_mapping *)w32_new(W32_MAPPING, sizeof(*m));
     if (!m)
         return NULL;
+    if (fd < 0) {
+        /* memory of the page file (farp.cpp's shared state): memory of
+         * this process, of the size asked, zeroed. (A name would share it
+         * with other programs on Windows; none of them is on Linux.) */
+        m->fd = memfd_create("dfsrc-mapping", MFD_CLOEXEC);
+        if (m->fd < 0 || size == 0 || ftruncate(m->fd, (off_t)size) != 0) {
+            if (m->fd >= 0)
+                close(m->fd);
+            free(m);
+            w32_set_error(ERROR_NOT_ENOUGH_MEMORY);
+            return NULL;
+        }
+        m->protect = protect;
+        m->size = size;
+        return (HANDLE)m;
+    }
     m->fd = dup(fd);
     m->protect = protect;
-    m->size = (size_t)(((uint64_t)high << 32) | low);
+    m->size = size;
     return (HANDLE)m;
 }
 

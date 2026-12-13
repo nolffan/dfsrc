@@ -661,7 +661,8 @@ DWORD GetModuleFileNameA(HMODULE m, LPSTR name, DWORD size)
 static int is_system_dll(const char *name)
 {
     static const char *const dlls[] = { "kernel32", "user32", "gdi32", "advapi32", "winmm",
-                                        "shlwapi", "ole32", "wsock32", "ws2_32", NULL };
+                                        "shlwapi", "ole32", "wsock32", "ws2_32",
+                                        "cmprssh1", NULL };     /* (dlls.c) */
     const char *b = strrchr(name, '\\');
     int i;
     b = b ? b + 1 : name;
@@ -725,6 +726,7 @@ HMODULE LoadLibraryA(LPCSTR name)
 }
 
 FARPROC w32_builtin_proc(const char *name);    /* user32.c */
+FARPROC w32_dll_proc(const char *name);        /* dlls.c */
 
 FARPROC GetProcAddress(HMODULE m, LPCSTR name)
 {
@@ -738,6 +740,8 @@ FARPROC GetProcAddress(HMODULE m, LPCSTR name)
         if (!strcmp(name, "IsDebuggerPresent"))
             return (FARPROC)IsDebuggerPresent_;
         if ((p = (void *)w32_builtin_proc(name)) != NULL)
+            return (FARPROC)p;
+        if ((p = (void *)w32_dll_proc(name)) != NULL)
             return (FARPROC)p;
     }
     p = dlsym(m == W32_MAIN_MODULE ? RTLD_DEFAULT : (void *)m, name);

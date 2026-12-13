@@ -80,8 +80,9 @@ echo "per file: $OUT/log/; all: $OUT/all.log"
 # but the replacements, compiled above), then one link that reports every
 # symbol that nothing defines
 if [ -n "$LINK" ]; then
-  find src/platform/linux src/platform/d3dx8 -maxdepth 1 -name '*.c' -o -maxdepth 1 -name '*.cpp' \
-    | grep -vxFf <(awk '{print $2}' "$OUT/replaced.txt") > "$OUT/platform.txt" || true
+  { find src/platform/linux src/platform/d3dx8 -maxdepth 1 -name '*.c' -o -maxdepth 1 -name '*.cpp'
+    echo src/CMPRSSH1/cmprssh1.c      # CMPRSSH1.DLL, built in (dlls.c)
+  } | grep -vxFf <(awk '{print $2}' "$OUT/replaced.txt") > "$OUT/platform.txt" || true
   while read -r f; do
     b=$(basename "$f"); case "$f" in *.c) lang=c ;; *) lang=c++ ;; esac
     clang++ -x $lang "${FLAGS[@]}" $SDL_CFLAGS -I src/dfbhd -c "$f" -o "$OUT/obj/$b.o" > "$OUT/log/$b.log" 2>&1 \
@@ -90,7 +91,7 @@ if [ -n "$LINK" ]; then
   # the C library's file functions through w32_path (src/platform/linux/path.c)
   WRAP=(-Wl,--wrap=fopen -Wl,--wrap=open -Wl,--wrap=remove -Wl,--wrap=rename
         -Wl,--wrap=unlink -Wl,--wrap=access -Wl,--wrap=mkdir)
-  LDFLAGS=(-m32 -no-pie -fuse-ld=lld -Wl,--error-limit=0 "${WRAP[@]}")
+  LDFLAGS=(-m32 -no-pie -fuse-ld=lld -Wl,--error-limit=0 -Wl,--disable-new-dtags,-rpath,'$ORIGIN' "${WRAP[@]}")
   # the globals that no file of upstream defines yet get space, as in the
   # Windows builds (build/clang/mkstubs.py); then the link again
   clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" > "$OUT/link1.log" 2>&1

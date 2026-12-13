@@ -4,6 +4,7 @@
 #   test_win32   kernel32, winmm, Winsock, shlwapi, the C library
 #   test_user32  the window and its messages (SDL's dummy video driver),
 #                GDI's text
+#   test_dinput  DirectInput 8 on SDL2 (a virtual game pad), called from C
 # Needs clang, SDL2 (its headers, and its library of each width) and
 # fontconfig with a sans-serif font (Liberation Sans or DejaVu Sans).
 set -euo pipefail
@@ -41,8 +42,13 @@ for m in -m32 -m64; do
     clang $m "${FLAGS[@]}" -c "src/platform/linux/$s" -o "$OUT/${s%.c}$m.o"
     objs+=("$OUT/${s%.c}$m.o")
   done
-  for t in test_win32 test_user32; do
-    clang $m "${FLAGS[@]}" tests/win32/$t.c "${objs[@]}" "${WRAP[@]}" $SDL_LIB -lm -lpthread -ldl -o "$OUT/$t$m"
+  clang++ $m "${FLAGS[@]}" -c src/platform/linux/dinput.cpp -o "$OUT/dinput$m.o"
+  clang $m "${FLAGS[@]}" -c src/platform/linux/dlls.c -o "$OUT/dlls$m.o"
+  clang $m "${FLAGS[@]}" -c src/CMPRSSH1/cmprssh1.c -o "$OUT/cmprssh1$m.o"
+  objs+=("$OUT/dinput$m.o" "$OUT/dlls$m.o" "$OUT/cmprssh1$m.o")
+  for t in test_win32 test_user32 test_dinput; do
+    clang $m "${FLAGS[@]}" -c tests/win32/$t.c -o "$OUT/$t$m.o"
+    clang++ $m "$OUT/$t$m.o" "${objs[@]}" "${WRAP[@]}" $SDL_LIB -lm -lpthread -ldl -o "$OUT/$t$m"
     echo "== $t $m"
     "$OUT/$t$m" || rc=1
   done

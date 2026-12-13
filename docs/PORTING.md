@@ -78,11 +78,38 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
 * **All 194 files compile for 32-bit Linux** (`build/linux/probe.sh`), at
   `-O2` as the real build will (at `-O0` clang has too few free registers
   for some of the inline assembly).
-* **The link** (`build/linux/probe.sh --link`) has **40 symbols left**
-  that nothing defines (`out/linux-probe/undefined.txt`): Direct3D 8
-  (DXVK), D3DX's textures and shader assembler, DirectInput, Bink, and the
-  in-game browser (IBrowse) and Zboard (APIClient) DLLs. The 79 globals
-  that upstream defines nowhere yet get space, as in the Windows builds.
+* **The game links and starts on Linux** (`build/linux/build.sh`:
+  `out/linux/dfbhd`, a 32-bit ELF of 3.2 MB; nothing is left undefined). The
+  79 globals that upstream defines nowhere yet get space, as in the Windows
+  builds. Without the game's data it writes its `.ini` files and stops at
+  "Unable to open EARLYERR.TXT", as the Windows program does there. It has
+  not yet run with the data: that is the next test (docs/LINUX.md says how).
+* **Direct3D 8: DXVK Native, built and tested** (`build/linux/dxvk.sh 32`:
+  `libdxvk_d3d8.so` and `libdxvk_d3d9.so.0`, which lie beside the game; its
+  RPATH of `$ORIGIN` finds them). `tests/d3d8/run.sh` (`test_d3d8`, 35
+  checks) takes the game's road to the screen: a window of our user32, a
+  device of DXVK on it, a clear, pretransformed triangles (the HUD's way), a
+  vertex shader of our assembler, a texture of our D3DX from a DDS, a
+  `Reset`; the frame is read back and its pixels checked. It runs on Mesa's
+  lavapipe (Vulkan on the CPU) in Xvfb, so it needs no GPU.
+* **D3DX: done and tested** (`src/platform/d3dx8/`, `tests/d3dx8/run.sh`):
+  the math (43 checks); the textures (`texture.cpp`: DDS with DXT1-5, and
+  TGA, BMP, PNG and JPEG by stb_image; conversions between formats, the
+  box and point filters, mipmaps, colour keys, the device's caps for sizes);
+  the shader assembler (`shader.cpp`: vs.1.0-1.1, ps.1.0-1.4 with their
+  modifiers, relative addressing, `def` and co-issue; 30 checks of the
+  tokens, and all 313 lines of the game's own shaders assemble).
+* **DirectInput 8: done and tested** (`dinput.cpp`, `test_dinput`, 28
+  checks on SDL's virtual game pad): joysticks and game pads on SDL2, a pad
+  laid out as the Xbox pad was under DirectInput (axes 0-65535, the d-pad
+  as a POV, the triggers on Z), force feedback as the pad's rumble.
+* **The other DLLs** (`dlls.c`): `CMPRSSH1.DLL` (multiplayer compression) is
+  built in from `src/CMPRSSH1` and found by `GetProcAddress`; Bink is
+  forwarded to `./libbinkw32.so` when it is there, else the videos are
+  skipped (`BinkOpen` fails, as without the file); IBrowse (the in-game
+  browser) does nothing and APIClient (Zboard) does not start.
+* Mappings of the page file (`CreateFileMapping` of
+  `INVALID_HANDLE_VALUE`, which the maps use) are `memfd`s.
 * **The window: done and tested on SDL2** (`user32.c`, `keymap.c`,
   `tests/win32/run.sh`: `test_user32`, on SDL's dummy video driver). The
   HWND is the `SDL_Window`, as DXVK Native wants it for Direct3D. SDL's
@@ -160,17 +187,14 @@ How the last files were done:
 
 ## Next, in order
 
-1. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
-   in its source, so each can be checked against the SDK's assembler's
-   output) and the textures (image decoding, mipmaps).
-2. DirectInput 8 on SDL2 (the joystick, force feedback on SDL's haptics).
-3. Bink (the modern build's FFmpeg player, built for Linux), IBrowse and
-   APIClient as "not there"; `CMPRSSH1.DLL` (multiplayer compression,
-   `socket.cpp` loads it) from its source in `src/CMPRSSH1`.
-4. Link with DXVK Native's `libdxvk_d3d8.so`: the first Linux binary.
-   Then run it with the game data.
-5. A crash report on signals, and the protection of `aitask.cpp`'s
+1. Run it with the game's data on a Linux PC (docs/LINUX.md) and fix what
+   breaks: the first run of the game's own code past its start.
+2. Bink for Linux: the modern build's FFmpeg player (`src/modern/binkw32`)
+   as `libbinkw32.so`, for the videos.
+3. A crash report on signals, and the protection of `aitask.cpp`'s
    access violation.
+4. 64-bit and ARM64 (the inline assembly of `models.cpp` and others needs C
+   versions), then Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
 
