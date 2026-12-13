@@ -120,6 +120,23 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
   Windows). A fault with no `__try` calls the game's own filter at once,
   on its own stack (`sys_Filter`: its crash file, from `WinMain`'s Linux
   branch), then prints a backtrace to the terminal and dies by the signal.
+* **The inline assembly: all of it has a C version** (`DFSRC_NOASM`, set
+  on every machine but 32-bit x86; `-DDFSRC_NOASM` there too, to compare).
+  301 blocks in 65 files, the sound scripts' machine among them (53
+  opcodes, a C interpreter now). `build/linux/noasm.sh` lists what has no
+  C version (0); the game links and starts with the C versions alone
+  (`PROBE_FLAGS=-DDFSRC_NOASM PROBE_OUT=out/linux-probe-noasm
+  build/linux/probe.sh --link`). The recurring pieces are
+  `src/dfsrc/dfsrc_noasm.h`. Each C version is checked against its own
+  assembly on 32-bit x86 (`tests/noasm/run.sh`, about 56 million checks
+  and 60,000 random scripts, all the same): the game's file is compiled
+  twice, the C copy's names renamed and its other definitions weak, so
+  both share the game's data; or, for a block inside a larger function,
+  the block is copied into the test with its C version (by a script, from
+  the file's text). The C versions give what 32-bit Linux gives (the x87 at
+  its full precision). Retail on Windows runs the x87 at 24 bits once
+  Direct3D starts (the game does not ask Direct3D to keep the FPU), so its
+  rounding differs in rare cases, as the 32-bit Linux build's already does.
 * Mappings of the page file (`CreateFileMapping` of
   `INVALID_HANDLE_VALUE`, which the maps use) are `memfd`s.
 * **The window: done and tested on SDL2** (`user32.c`, `keymap.c`,
@@ -201,22 +218,18 @@ How the last files were done:
 
 1. Run it with the game's data on a Linux PC (docs/LINUX.md) and fix what
    breaks: the first run of the game's own code past its start.
-2. 64-bit and ARM64, which the Quest needs (its OpenXR runtime is 64-bit
-   only). Measured by compiling every file for x86-64:
-   * **301 blocks of inline assembly in 65 files** (sound scripts in
-     `sndbank.c` 63, `sky.cpp` 41, `fixmath.cpp` 16, ...). Each gets a C
-     version under `DFSRC_NOASM`, which the 32-bit build can also use, so
-     each C version is checked against its assembly on the same machine
-     (tests/noasm).
+2. 64-bit, which the Quest needs (its OpenXR runtime is 64-bit only); the
+   assembly is done (above). Measured by compiling every file for x86-64:
    * **About 1,350 casts of a pointer to a 32-bit integer** (handles of
-     objects kept in `int` fields, ...): each to `intptr_t`, or a table of
-     handles where the value goes into the network or a file.
+     objects kept in `int` fields, the relocation of the scripts' programs
+     by `+= (int)prog`, ...): each to `intptr_t`, or a table of handles
+     where the value goes into the network or a file.
    * **The game's global blocks** (`gblocks.h`, `blk_*.h`) have retail's
      layout, checked at 120 offsets; with 8-byte pointers they move. The
-     checks hold for the 32-bit builds only; code that depends on an
-     offset (assembly, copies by size) is found with the assembly.
-   * `__declspec(naked)` functions (the sound scripts' interpreter,
-     `sndbank.c`, `mixc.c`): rewritten in C.
+     checks hold for the 32-bit builds only; what depends on a layout
+     (copies by size, structures read from files or the network) is found
+     by the casts.
+   * Then x86-64 first (the tests above run there as well), then ARM64.
 3. Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
