@@ -15,9 +15,10 @@ typedef struct LINEWORDS {
     char *word[30];
 } LINEWORDS;
 
-// 0x440270: reads a text file line by line. The callback gets each line
-// as words and the number of the line, and a NULL line at the end.
-int ReadTextFile(char *file, int (*line)(LINEWORDS *w, int n), int unused);
+// 0x440270 (tokfile.cpp): reads a token file line by line. The callback
+// gets each line as words and the number of the line, and a NULL line at
+// the end; magic 0: the file is not decoded.
+extern "C" int ParseFile(char *file, int (*line)(LINEWORDS *w, int n), int magic);
 
 extern char g_UserName[];                       // 0x10fe1ec
 
@@ -69,8 +70,8 @@ public:
     char ctrlreg[32];                           // +0xe4
 };
 
-#pragma auto_inline(off)
-
+// The initialiser of g_Funcs (0x49a5b0) has the constructors inline:
+// the objects are defined before the auto_inline(off).
 int g_ReadState;                                // 0x1c82a70
 int g_ReadVersion;                              // 0x1c82a78
 char g_ReadCreator[64];                         // 0x1c82a7c
@@ -79,6 +80,8 @@ int g_EditPreset;                               // 0x1c82ac0
 int g_NumFuncs;                                 // 0x1c82ac4
 CFuncPreset g_Funcs[1024];                      // 0x1c82ac8
 CFuncPreset g_EditFunc;                         // 0x4b8f58
+
+#pragma auto_inline(off)
 
 // 0x436c30
 char *CFuncPreset::Keyword()
@@ -464,7 +467,7 @@ BOOL CALLBACK EditFuncPresetDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 void ReadPresets(char *file)
 {
     g_ReadState = 0;
-    ReadTextFile(file, PresetLine, 0);
+    ParseFile(file, PresetLine, 0);
 }
 
 // 0x437bd0: reads funcs.pre.

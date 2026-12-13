@@ -33,6 +33,20 @@ void PumpMessages(void);                                // 0x4325b0
 
 #pragma auto_inline(off)
 
+// The mesh of a GRM model (GRMMESH, render1.h; 0x380 bytes).
+class GRMMESH {
+public:
+    char data[0x380];
+    GRMMESH();                                          // 0x41d3b0 (eyes.cpp)
+    ~GRMMESH();                                         // (folded into 0x411c20)
+};
+
+// A mesh of the editor; its only object (0x5aa0d8) is not used. Its
+// constructor (0x41f9e0) and destructor (0x41f9f0) call those of GRMMESH.
+class OEDMESH : public GRMMESH {
+};
+OEDMESH g_OedMesh;                                      // 0x5aa0d8
+
 #define DEG2RAD 0.017453292f
 
 // The progress window of the readers (the "Results" dialog).

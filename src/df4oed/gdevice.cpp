@@ -11,6 +11,13 @@
 #include <d3d8.h>
 #include "glib.h"
 
+// GHW::LogCaps is only in this version; glib.h is shared with the game
+// and does not declare it.
+class GHWLOG : public GHW {
+public:
+    void LogCaps(GHWCAPS *caps);                                // 0x484880
+};
+
 extern "C" IDirect3D8 *WINAPI Direct3DCreate8(UINT sdk);
 const char *Ghw_FormatName(D3DFORMAT f);                        // 0x5b8a30 (gobject.cpp)
 const char *Ghw_DepthModeName(int mode);                        // 0x5b8c60 (gobject.cpp)
@@ -338,7 +345,6 @@ int GHW::Create()
 int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
               int windowed, int mode, int aa)
 {
-    char line[1024];
     D3DCAPS8 dc;
     GHWCAPS caps;
     GDISPFMT *tbl;
@@ -477,16 +483,7 @@ int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
         Log("Driver:   WHQL certified\n");
     else
         Log("Driver:   non-WHQL certified\n");
-    if (caps.streams)
-        Log("Driver:   DX8 level\n");
-    else if (caps.devCaps15)
-        Log("Driver:   DX7 level\n");
-    else if (caps.devCaps13)
-        Log("Driver:   DX6 level\n");
-    sprintf(line, "Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n",
-            caps.rangeFog ? "YES" : "NO", caps.vshaders ? "YES" : "NO",
-            caps.pshaders ? "YES" : "NO", caps.blend ? "YES" : "NO");
-    Log(line);
+    ((GHWLOG *)this)->LogCaps(&caps);
     Log("<BREAK>");
     return 0;
 }
@@ -734,6 +731,31 @@ static __forceinline int SetWorkaroundsTail(GHW *g)
         g->Log("VENDOR_NUMBER9\n");
     }
     return 0;
+}
+
+// 0x4841c0
+// dfbhd.exe 0x5b09a0. Not inline: GTexture::InitFromMemory calls it.
+int GHW::GetTexOption()
+{
+    return m_TexOption;
+}
+
+// 0x484880: the level of the driver and the features of the card in the
+// log. In the game, GHW::Init does this itself.
+void GHWLOG::LogCaps(GHWCAPS *caps)
+{
+    char line[0x400];
+
+    if (caps->streams)
+        Log("Driver:   DX8 level\n");
+    else if (caps->devCaps15)
+        Log("Driver:   DX7 level\n");
+    else if (caps->devCaps13)
+        Log("Driver:   DX6 level\n");
+    sprintf(line, "Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n",
+            caps->rangeFog ? "YES" : "NO", caps->vshaders ? "YES" : "NO",
+            caps->pshaders ? "YES" : "NO", caps->blend ? "YES" : "NO");
+    Log(line);
 }
 
 // 0x4841d0

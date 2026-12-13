@@ -113,8 +113,9 @@ void SetExtension(char *name, char *ext)
 
 // 0x440210
 // Decodes a coded token file: the bytes in the other order, then each
-// byte XOR a key that changes with each byte.
-inline void DecodeData(char *data, int count, int key)
+// byte XOR a key that changes with each byte. (Not inlined here: the
+// game's version has `inline`.)
+void DecodeData(char *data, int count, int key)
 {
     if (data && count) {
         __asm {
@@ -156,6 +157,68 @@ inline void DecodeData(char *data, int count, int key)
 // Tokenize as the caller sees it: the result goes through the hidden
 // pointer and comes back in eax.
 typedef TOKENS *(*TOKENIZEFN)(TOKENS *out, char *line);
+
+// 0x440270
+// dfbhd.exe 0x4c6230: parses a token file line by line (fn gets each
+// line, then 0 at the end); a file that starts with "SCR\1" is decoded
+// with magic. Returns 1 when the file is missing, 2 without memory, else
+// the first result of fn that is not 0. This version reads the file with
+// file_OpenEx, file_ReadEx and file_CloseEx, and does not test the size.
+int ParseFile(char *file, PARSEFN fn, int magic)
+{
+    char *data;
+    int size;
+    char *p;
+    char *q;
+    char *end;
+    int r;
+    int line;
+    TOKENS tokens;
+    TOKENS tmp;
+
+    if (!file_ExistsEx(file))
+        return 1;
+    size = file_FileSizeEx(file);
+    file_OpenEx(file);
+    data = (char *)fmem_Alloc(size, 0x10, 0);
+    if (!data)
+        return 2;
+    file_ReadEx(data, size);
+    file_CloseEx();
+    if (magic && data[0] == 'S' && data[1] == 'C' && data[2] == 'R' && data[3] == 1) {
+        DecodeData(data + 4, size - 4, magic);
+        p = data + 4;
+    } else
+        p = data;
+    end = data + size;
+    r = 0;
+    line = 1;
+    while (p < end) {
+        q = p;
+        for (;;) {
+            if (q[0] == '\r' && q[1] == '\n')
+                break;
+            if (q >= end) {
+                q--;
+                break;
+            }
+            q++;
+        }
+        *q = 0;
+        tokens = *((TOKENIZEFN)Tokenize)(&tmp, p);
+        p = q + 2;
+        if (tokens.count && tokens.token[0][0] != '/')
+            r = fn(&tokens, line);
+        line++;
+        if (r) {
+            fmem_Free(data);
+            return r;
+        }
+    }
+    r = fn(0, line);
+    fmem_Free(data);
+    return r;
+}
 
 // 0x4403f0
 // near (229/254 bytes): retail keeps r in ebx and line in a frame slot

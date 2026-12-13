@@ -1,7 +1,8 @@
 // rstream1.cpp -- the tables of the waves (sines, ramps and noise) that
 // the animated textures read, the ripples of the water, and the stream of
 // bits that the render streams are read from.
-// Reconstructed for dfsrc from dfbhd.exe (0x536af0..0x537450).
+// Reconstructed for dfsrc from dfbhd.exe (0x536af0..0x537450). The
+// first function (SkinVertices) is from the game's shadow.cpp.
 // df4oed.exe: the game's file (src/dfbhd/rstream1.cpp), of which the object
 // editor links the functions below (/OPT:REF), at its own addresses.
 
@@ -10,6 +11,7 @@
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include <d3dx8math.h>
 
 // The tables of the waves (0xb00 bytes): its constructor makes them.
 class CWaveTables {
@@ -30,6 +32,72 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmat
 int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
 }
 
+
+// The skinning of the vertices: the only function of the game's shadow.cpp
+// (src/dfbhd/shadow.cpp) that the object editor links. The file is not
+// in the project; the function is put here, before the first function of
+// rstream1.cpp, as in the game.
+
+// A vertex of a skinned part (0x38 bytes).
+struct SKINVERT {
+    D3DXVECTOR3 pos;                            // +0x00
+    float w[3];                                 // +0x0c
+    unsigned char idx[4];                       // +0x18
+    D3DXVECTOR3 normal;                         // +0x1c
+    DWORD rest[4];                              // +0x28
+};
+
+// The vertex that the skinning gives (0x2c bytes).
+struct SKINOUT {
+    D3DXVECTOR3 pos;                            // +0x00
+    D3DXVECTOR3 normal;                         // +0x0c
+    DWORD diffuse;                              // +0x18
+    DWORD rest[4];                              // +0x1c
+};
+
+// 0x440500
+// dfbhd.exe 0x536950: the skinning of n vertices by the matrices m (the
+// normal by the matrix of the first index only).
+void SkinVertices(SKINVERT *in, SKINOUT *out, int n, D3DXMATRIX *m)
+{
+    int i;
+    float w3;
+    float w;
+    D3DXVECTOR3 t;
+    D3DXVECTOR3 p;
+    D3DXVECTOR3 nrm;
+
+    for (i = 0; i < n; i++, in++, out++) {
+        w3 = 1.0f - (in->w[0] + in->w[2] + in->w[1]);
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[0]]);
+        w = in->w[0];
+        p.x = t.x * w;
+        p.y = t.y * w;
+        p.z = t.z * w;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[1]]);
+        w = in->w[1];
+        p.x = t.x * w + p.x;
+        p.y = t.y * w + p.y;
+        p.z = t.z * w + p.z;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[2]]);
+        w = in->w[2];
+        p.x = w * t.x + p.x;
+        p.y = t.y * w + p.y;
+        p.z = t.z * w + p.z;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[3]]);
+        p.x = t.x * w3 + p.x;
+        p.y = t.y * w3 + p.y;
+        p.z = t.z * w3 + p.z;
+        out->pos = p;
+        D3DXVec3TransformNormal(&nrm, &in->normal, &m[in->idx[0]]);
+        out->normal = nrm;
+        out->diffuse = 0;
+        out->rest[0] = in->rest[0];
+        out->rest[1] = in->rest[1];
+        out->rest[2] = in->rest[2];
+        out->rest[3] = in->rest[3];
+    }
+}
 
 // 0x4406e0
 // near: VC6 makes an induction variable of (0xff - i) * 2 (one

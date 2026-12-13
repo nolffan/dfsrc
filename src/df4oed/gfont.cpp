@@ -510,7 +510,31 @@ struct GTEXTLINE {
     int len;
     const unsigned char *text;
     int pos;
+    int Next();                                                 // 0x47d970
 };
+
+// 0x47d970: the next line of the text in buf; 0 at the end of the text.
+// In the game, GFont::Draw has this code inline. Workaround:
+// auto_inline(off) keeps it out of Draw, which calls it.
+#pragma auto_inline(off)
+int GTEXTLINE::Next()
+{
+    int n = 0;
+
+    while (text[pos] && text[pos] != '\n') {
+        if (text[pos] != '\r')
+            buf[n++] = text[pos];
+        pos++;
+    }
+    if (text[pos])
+        pos++;
+    else if (!n)
+        return 0;
+    buf[n] = 0;
+    len = n;
+    return 1;
+}
+#pragma auto_inline(on)
 
 // 0x47e330
 // dfbhd.exe 0x5adfc0. Draws text with the textures of the font, once for each page
@@ -575,19 +599,7 @@ int GFont::Draw(float x, float y, DWORD color, const unsigned char *text, float 
         line.text = text;
         line.pos = 0;
         line.buf[0] = 0;
-        for (;;) {
-            n = 0;
-            while (line.text[line.pos] && line.text[line.pos] != '\n') {
-                if (line.text[line.pos] != '\r')
-                    line.buf[n++] = line.text[line.pos];
-                line.pos++;
-            }
-            if (line.text[line.pos])
-                line.pos++;
-            else if (!n)
-                break;
-            line.buf[n] = 0;
-            line.len = n;
+        while (line.Next()) {
             if (flags & 1) {
                 GetTextSize(line.buf, size1, 0);
                 x = left - size1[0] * sx * 0.5f;

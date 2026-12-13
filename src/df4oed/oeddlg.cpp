@@ -78,7 +78,7 @@ BOOL CALLBACK StatusDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
     return FALSE;
 }
 
-// 0x411c20: four empty functions; the retail link folds them into one.
+// 0x411c20: five empty functions; the retail link folds them into one.
 // They are in this file and not in oedinfo.cpp or oedrender.cpp, because
 // cl removes a call to an empty function of the same file.
 void DrawPageOverlay(HDC hdc)
@@ -94,6 +94,11 @@ void RenderHookB(void)
 }
 
 void RenderLoadGrm(const char *name)
+{
+}
+
+// InitGSys (0x4193e0) calls it with 1 (dfbhd.exe 0x5382e0).
+void GSysUnknown(int v)
 {
 }
 
