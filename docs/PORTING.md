@@ -27,11 +27,11 @@ Why this way:
   files (72,000 lines). DXVK runs Direct3D 8 on Vulkan, also as a native
   Linux library (DXVK Native: Portal 2 and others use it), so the drawing
   code can stay.
-* **The Quest later.** The Quest 3 runs Android with Vulkan. Whether DXVK
-  runs well on its Vulkan driver is not known yet; if not, a smaller
-  Direct3D 8 on OpenGL ES or Vulkan for the subset the game uses (`gdevice.cpp`,
-  `glib.cpp` and their callers) can replace it under the same interfaces.
-  The Win32, input and D3DX layers serve Android as well.
+* **The Quest later.** Whether DXVK runs on the Quest's Vulkan driver is
+  not known; Team Beef's ports all use OpenGL ES 3 (below). If DXVK does
+  not, a smaller Direct3D 8 on GLES 3 for the subset the game uses
+  (`gdevice.cpp`, `glib.cpp` and their callers) replaces it under the same
+  interfaces. The Win32, input and D3DX layers serve Android as well.
 
 The first Linux build is **32-bit x86** (i686): the game's 58 or so files with
 MSVC inline assembly still compile there (clang's `-fasm-blocks`), and the
@@ -112,6 +112,48 @@ The 20 files that do not compile yet:
 4. DirectInput on SDL2; DirectPlay as "no sessions".
 5. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
    binary. Then run it with the game data.
+
+## What Team Beef's Quest ports show
+
+Team Beef's ports (QuestZDoom, JKXR, Doom3Quest, RTCWQuest, Lambda1VR,
+BeefRaiderXR: `github.com/Team-Beef-Studios`) are the model for step 4.
+Read in December 2026 (QuestZDoom `e7c9489`, JKXR `9c0967a`):
+
+* **Graphics: OpenGL ES 3 and OpenXR, every one.** None uses Vulkan; the
+  engines with an OpenGL 1.x renderer (JKXR's OpenJK) run it through gl4es
+  (OpenGL 1.x on GLES). None of them starts from Direct3D. For this game
+  that makes DXVK on the Quest a risk to test early (Meta's OpenXR runtime
+  takes Vulkan apps too, but DXVK needs Vulkan features that the Quest's
+  own Adreno driver may not have). The other way, a Direct3D 8 for the
+  subset the game uses, on GLES 3, follows their path.
+* **A small, reusable VR layer** (`TBXR_Common.cpp`, about 2,300 lines,
+  shared by their ports): it owns OpenXR (instance, session, swapchains,
+  the frame loop, controllers, haptics), and the engine calls a handful
+  of hooks: `TBXR_FrameSetup`, then for each eye
+  `VR_GetVRProjection(eye, ...)`, `TBXR_prepareEyeBuffer(eye)` (binds the
+  eye's framebuffer), the engine's draw of the scene, and
+  `TBXR_finishEyeBuffer(eye)`; then `TBXR_submitFrame`. The head's pose
+  goes into the engine's camera (`VR_SetHMDOrientation`,
+  `VR_SetHMDPosition`); the controllers become key presses (each button
+  has a second meaning with the grip held) and a weapon pose for aiming.
+  Menus and cinematics are drawn on a flat "screen layer" in front of the
+  player. For this game: the scene drawn twice into two render targets,
+  each with its eye's projection; the game's camera from the head; the
+  gun from the right controller.
+* **PC VR first.** JKXR has the same layer twice, `android/` (GLES) and
+  `windows/` (desktop GL), and ships PC VR builds too. Here: the Linux
+  build with OpenXR (SteamVR or Monado, the Quest through Link) lets the
+  VR work be done and tested on a PC before the Quest.
+* **Packaging:** a `NativeActivity` with the game as a `.so`, the Android
+  NDK, the OpenXR loader as a prebuilt library; the manifest has the
+  category `com.oculus.intent.category.VR`, `com.oculus.supportedDevices`
+  and needs GLES 3.1. No game data is shipped: the player copies their own
+  files to a folder of the headset, as this project's install already
+  asks.
+* **Licence:** Team Beef's code is GPL (QuestZDoom GPL-3, JKXR GPL-2). Their
+  layer can be read for guidance, but code copied from it would bring the
+  GPL into this repository, whose code has no declared licence. Decide
+  that before copying any.
 
 ## Notes
 
