@@ -310,7 +310,8 @@ found:
         v.z = m->camera.target[2] - m->camera.eye[2];
         s = 1.0f / D3DXVec3Length(&v);
         dir = s * v;
-        D3DXVec3Cross(&v, &D3DXVECTOR3(0.0f, 1.0f, 0.0f), &dir);
+        D3DXVECTOR3 yaxis(0.0f, 1.0f, 0.0f);
+        D3DXVec3Cross(&v, &yaxis, &dir);
         D3DXVec3Cross(&up, &dir, &v);
         view._11 = v.x;
         view._12 = v.y;

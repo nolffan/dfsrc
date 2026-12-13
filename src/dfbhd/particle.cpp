@@ -2358,7 +2358,8 @@ void _ParticleEffect::SetVel(D3DXVECTOR3 *vel)
 
     D3DXMatrixIdentity(&m);
     D3DXVec3Normalize(&dir, &dir);
-    if ((float)fabs(D3DXVec3Dot(&dir, &D3DXVECTOR3(0.0f, 1.0f, 0.0f))) != 1.0f) {
+    D3DXVECTOR3 yaxis(0.0f, 1.0f, 0.0f);
+    if ((float)fabs(D3DXVec3Dot(&dir, &yaxis)) != 1.0f) {
         fwd = dir;
         up.x = 0.0f;
         up.y = 0.0f;

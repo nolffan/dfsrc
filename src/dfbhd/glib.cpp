@@ -826,7 +826,11 @@ int Ghw_DrawIndexed(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned nverts,
     if (type == D3DPT_TRIANGLESTRIP)
         return g_Ghw.m_pDevice->DrawIndexedPrimitiveUP(D3DPT_TRIANGLESTRIP, 0, nverts, nidx - 2,
                                                        idx, D3DFMT_INDEX16, v, sizeof(GVERTEX));
+#ifdef DFSRC_MODERN
+    return 0;       // another type (retail: hr has no value)
+#else
     return hr;
+#endif
 }
 
 // 0x5aa550. pos and uv are left, top, right, bottom. When the vertex

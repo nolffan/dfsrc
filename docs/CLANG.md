@@ -47,7 +47,23 @@ libraries' names have it) and `-fdelayed-template-parsing`, and:
   violation (VC6's `catch (...)` catches structured exceptions): with
   `DFSRC_CLANG` it is `__try`/`__except`.
 * **No `/GS`**: VC6 has no security cookie.
-* Warnings are off (`-Wno-everything`) for now.
+* **The optimizations that assume no undefined behaviour are off.** The
+  code is decompiled to do what retail's machine code does, which cl 12.00
+  compiled without them: signed overflow wraps (`-fwrapv`), pointers of any
+  type alias (`-fno-strict-aliasing`), and a test of a null pointer stays
+  (`-fno-delete-null-pointer-checks`; `score.cpp` tests a null `this`).
+* **Only the warnings that can show a bug** (`WARN` in `build.sh`):
+  uninitialized variables, the address of a temporary, array bounds,
+  return values and the like. Every warning (`WARN=-Weverything
+  build/clang/build.sh`) is about 97,000, nearly all of them of the style
+  of decompiled code (old-style casts, buffer use, alignment of casts). The
+  warnings of operator precedence are off too: the decompiled expressions
+  give retail's order (`a + b >> 1` is retail's average). Three remain,
+  known:
+  * `score.cpp`: `if (this && ...)`, kept by `-fno-delete-null-pointer-checks`;
+  * `dlgitems.cpp` (`angle` when the distance is 0) and `ocean.cpp` (`t`
+    when the ray is level): retail reads the variable without a value
+    there too.
 
 The C++ library headers of VC6 (1998) do not compile with clang as they
 are. `build/clang/stlfix.sh` writes edited copies into
@@ -89,10 +105,16 @@ Each one also compiles with cl 12.00 and gives the same code there:
 * `airweapons.cpp`, `glass.cpp`: a second declaration of a global without
   `extern "C"`, after the header's with it, removed.
 * `aitask.cpp`: `__try`/`__except` with `DFSRC_CLANG` (above).
+* `menuctrl.cpp`, `particle.cpp`, `ptlfiles.cpp`: a named `D3DXVECTOR3` in
+  place of the address of a temporary one (an extension of cl).
+* Two more retail returns of a variable without a value, fixed in the
+  modern build as upstream fixes the others (`docs/RETAIL_BUGS.md`):
+  `LoadAnimSeq` with an empty name (`animmap.c`, the second return)
+  returns 0, and the draw function of `glib.cpp` with a type it does not
+  draw returns 0.
 
 ## Next
 
 * Run the image under Wine with the game data; compare with the modern
   build of Visual C++.
-* Turn the warnings on and work through them; then compile as plain C and
-  C++ (not clang-cl): the start of step 2.
+* Compile as plain C and C++ for Linux (not clang-cl): the start of step 2.

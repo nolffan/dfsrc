@@ -32,10 +32,26 @@ LLD=$(find_tool lld-link lld-link-18 lld-link-19 lld-link-17)
 # one try/catch (aitask.cpp), which catches an access violation: with
 # DFSRC_CLANG it is __try/__except. No /GS: VC6 has no security cookie.
 # The warnings that old code gives by the thousand are off; real errors stay.
+# The code is decompiled to do what the retail machine code does, which
+# cl 12.00 compiled without the optimizations that assume no undefined
+# behaviour: signed overflow wraps (-fwrapv), pointers of any type alias
+# (-fno-strict-aliasing), and a test of a null pointer, or of a null
+# "this" (score.cpp), stays (-fno-delete-null-pointer-checks).
+#
+# The warnings: only those that can show a bug (docs/CLANG.md). Every
+# warning: WARN=-Weverything build/clang/build.sh (about 97,000).
+if [ -n "${WARN:-}" ]; then read -ra WARN <<< "$WARN"; else
+WARN=(-Wuninitialized -Wsometimes-uninitialized -Waddress-of-temporary
+  -Wtautological-compare -Warray-bounds -Wreturn-type
+  -Wundefined-bool-conversion -Wsizeof-array-argument -Wsizeof-pointer-memaccess
+  -Wunsequenced -Wdangling -Wreturn-stack-address)
+fi
 CFLAGS=(--target=i686-pc-windows-msvc -fms-compatibility-version=12.00 -fms-extensions
   /nologo /MT /O2 /GS- /EHs-c- /Zc:wchar_t- /D WIN32 /D NDEBUG /D _WINDOWS /D _MBCS /D DFSRC_MODERN /D DFSRC_CLANG
   -imsvc "$OUT/include" -imsvc "$DX/include" -imsvc "$VC/INCLUDE" -I src/dfsrc
-  -fdelayed-template-parsing -Wno-everything)
+  -fdelayed-template-parsing
+  -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks
+  -Wno-everything ${WARN[@]})
 # the sources of dfbhd.dsp; the modern build has no assembly mixer
 sources() { tr -d '\r' < $SRC/dfbhd.dsp | sed -n 's/^SOURCE=\.\\//p' | grep -iE '\.(c|cpp)$'; }
 
@@ -55,7 +71,7 @@ compile() {
     || { cat "$OUT/log/shim.cpp.log"; return 1; }
   n=$(wc -l < "$OUT/sources.txt")
   fail=$(for f in $(cat "$OUT/sources.txt"); do [ -f "$OUT/obj/${f%.*}.obj" ] || echo x; done | wc -l)
-  echo "compile: $((n-fail)) / $n objects"
+  echo "compile: $((n-fail)) / $n objects, $(cat "$OUT"/log/*.log | grep -c 'warning:') warning(s) (out/clang/log/)"
   [ "$fail" = 0 ]
 }
 

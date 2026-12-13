@@ -528,7 +528,8 @@ moved1:
                 D3DXMatrixRotationQuaternion(&mr, &q);
                 D3DXMatrixTranslation(&mt, rel.x, rel.y, rel.z);
                 D3DXMatrixMultiply(&mt, &mt, &mr);
-                D3DXVec3TransformCoord(&PF(p, D3DXVECTOR3, 0x18), &D3DXVECTOR3(0.0f, 0.0f, 0.0f), &mt);
+                D3DXVECTOR3 origin(0.0f, 0.0f, 0.0f);
+                D3DXVec3TransformCoord(&PF(p, D3DXVECTOR3, 0x18), &origin, &mt);
                 D3DXVec3TransformNormal(&PF(p, D3DXVECTOR3, 0x24), &PF(p, D3DXVECTOR3, 0x24), &mr);
                 PF(p, D3DXVECTOR3, 0x18) += *(D3DXVECTOR3 *)&pos;
             }

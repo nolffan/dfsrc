@@ -1001,7 +1001,11 @@ ANIMSEQ *LoadAnimSeq(char *name)
 #endif
     }
     if (!path[0])
+#ifdef DFSRC_MODERN
+        return 0;   /* retail: seq has no value (RETAIL_BUGS.md) */
+#else
         return seq;
+#endif
     data = LoadBonesFile(path);
     if (data)
         return NewSeq(path, data);
