@@ -51,6 +51,9 @@ unsigned int g_WaterBits;                                    // 0xc5179c
 // The dot product (16.16) of a and b with a 64-bit sum.
 inline int WeatherDot(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -68,6 +71,7 @@ inline int WeatherDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 #pragma warning(default: 4035)
@@ -128,11 +132,15 @@ inline int WeatherDot3(int x, int y, int z)
 // The integer square root, rounded by the FPU (objtype.h's ISqrt).
 inline int WeatherSqrt(int n)
 {
+#ifdef DFSRC_NOASM
+    n = dfsrc_isqrt(n);
+#else
     __asm {
         fild n
         fsqrt
         fistp n
     }
+#endif
     return n;
 }
 

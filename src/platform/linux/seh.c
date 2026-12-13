@@ -194,7 +194,7 @@ static void handler(int sig, siginfo_t *si, void *ucv)
 
 void w32_seh_install(void)
 {
-    static const int sigs[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL };
+    static const int sigs[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP };
     static char altstack[256 * 1024];
     stack_t ss;
     struct sigaction sa;

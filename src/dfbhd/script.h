@@ -79,6 +79,9 @@ struct VEHMSG {
 // The length of a vector (fild, fsqrt, fistp in the FPU).
 inline int Length3(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -91,6 +94,7 @@ inline int Length3(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 

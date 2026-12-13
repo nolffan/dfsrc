@@ -735,6 +735,9 @@ int ClymFn(OBJECT *obj, int event, int arg)
 #pragma warning(disable: 4035)
 inline int FixedDot(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -752,6 +755,7 @@ inline int FixedDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 // Message 86 of the server (dcb.cpp's table): a round that the weapon of

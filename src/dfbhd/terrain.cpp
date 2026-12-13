@@ -1027,11 +1027,15 @@ inline int FixedLength2(int x, int y)
 {
     int l = FixedMul(x, x) + FixedMul(y, y);
 
+#ifdef DFSRC_NOASM
+    l = dfsrc_isqrt(l);
+#else
     __asm {
         fild l
         fsqrt
         fistp l
     }
+#endif
     return l;
 }
 

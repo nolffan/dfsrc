@@ -70,6 +70,9 @@ extern int __mb_cur_max;                /* 1: no multibyte locale */
 #if !defined(DFSRC_NOASM) && !defined(__i386__)
 #define DFSRC_NOASM 1
 #endif
+#ifdef DFSRC_NOASM
+#include "../../../dfsrc/dfsrc_noasm.h"
+#endif
 
 /* Structured exceptions (src/platform/linux/seh.c, on signals).
  *

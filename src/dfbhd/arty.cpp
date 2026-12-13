@@ -88,6 +88,9 @@ extern "C" void UseControl(OBJECT *obj, OBJECT *veh, int kind, char seat); // 0x
 // The length of (x, y, z) (script.h).
 inline int Length3(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -100,6 +103,7 @@ inline int Length3(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 extern "C" {

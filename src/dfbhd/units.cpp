@@ -818,9 +818,17 @@ void SetPlayerState(SVRPLAYER *pl, int s)
         pl->status.SetState(4);
         break;
     default:
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     }
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop;
+#endif
 }
 
 extern OBJECT *g_ObjectsB;                                   // 0x715904, 1200 static things

@@ -2065,7 +2065,11 @@ void FreeObject(OBJECT *obj)
     if (obj->flags & 1)
         ClearMark(obj);
     if (obj->info && obj->info->brain)
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;                              // a breakpoint of the debug build
+#endif
     RemoveBrain(obj);
     if (obj->info)
         memset(obj->info, 0, sizeof(OBJINFO));

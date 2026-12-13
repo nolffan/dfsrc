@@ -685,11 +685,15 @@ void DrawViewTextA(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fo
 // The integer square root, rounded by the FPU (objtype.h's ISqrt).
 inline int ViewSqrt(int n)
 {
+#ifdef DFSRC_NOASM
+    n = dfsrc_isqrt(n);
+#else
     __asm {
         fild n
         fsqrt
         fistp n
     }
+#endif
     return n;
 }
 

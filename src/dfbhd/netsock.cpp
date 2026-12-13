@@ -829,7 +829,11 @@ void netsock_Echo(NETECHO *msg)
 // 0x5beac0
 void netsock_Nop(void *msg)
 {
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop
+#endif
 }
 
 // 0x5bead0: the loss of packets for a test (LOSEPCKT.NFO: a mask of

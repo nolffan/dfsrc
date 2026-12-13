@@ -329,7 +329,11 @@ void MsgPlayerState(int from, char *msg)
     int t;
     OBJECT *obj;
 
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop;                  // retail: the registers saved first, then a nop
+#endif
     p = msg;
     g_ClientCounts.a = MSGREAD(p, int);
     g_ClientCounts.b = MSGREAD(p, int);

@@ -87,11 +87,15 @@ struct GROUPSTATE {
 // The integer square root, rounded by the FPU.
 inline int ISqrt(int n)
 {
+#ifdef DFSRC_NOASM
+    n = dfsrc_isqrt(n);
+#else
     __asm {
         fild n
         fsqrt
         fistp n
     }
+#endif
     return n;
 }
 

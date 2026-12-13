@@ -929,11 +929,15 @@ int FarpDistance(OBJECT *obj)
             v.x >>= 8;
             v.y >>= 8;
             len = FixedMul(v.x, v.x) + FixedMul(v.y, v.y);
+#ifdef DFSRC_NOASM
+            len = dfsrc_isqrt(len);
+#else
             __asm {
                 fild len
                 fsqrt
                 fistp len
             }
+#endif
             len <<= 16;
             if ((unsigned int)len <= min) {
                 min = len;

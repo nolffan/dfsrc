@@ -195,11 +195,15 @@ static void EndRound(OBJECT *r)
 inline int FixedLength(int z, int y, int x)
 {
     x = FixedMul(x, x) + FixedMul(y, y) + FixedMul(z, z);
+#ifdef DFSRC_NOASM
+    x = dfsrc_isqrt(x);
+#else
     __asm {
         fild x
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 
@@ -585,6 +589,9 @@ extern SERVER *g_Server;                                     // 0x9ed600 (server
 #pragma warning(disable: 4035)
 inline int FloatLength(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -597,6 +604,7 @@ inline int FloatLength(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 
@@ -1199,6 +1207,9 @@ inline int FixedSquare(int x, int y, int z)
 // (rounded), with a 64-bit sum.
 inline int RowDot22(int *p, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(p[0], v->x, p[1], v->y, p[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, p
         mov edi, v
@@ -1218,6 +1229,7 @@ inline int RowDot22(int *p, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -1357,11 +1369,15 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
             dir.y = p.y - b->pos.y;
             dir.z = p.z - b->pos.z;
             len = FixedSquare(dir.x, dir.y, dir.z);
+#ifdef DFSRC_NOASM
+            len = dfsrc_isqrt(len);
+#else
             __asm {
                 fild len
                 fsqrt
                 fistp len
             }
+#endif
             len <<= 8;
             if (!len)
                 len = 1;

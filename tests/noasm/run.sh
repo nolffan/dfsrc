@@ -26,6 +26,13 @@ for n in "${names[@]}"; do
   t=tests/noasm/test_$n.cpp
   file=$(sed -n 's#^// noasm-file: *##p' "$t")
   rename=$(sed -n 's#^// noasm-names: *##p' "$t")
+  if [ -z "$file" ]; then   # (a test of the helpers alone: dfsrc_noasm.h)
+    clang++ -x c++ "${FLAGS[@]}" -I src/dfbhd -I src/dfsrc -c "$t" -o "$OUT/test_$n.o"
+    clang++ -m32 -no-pie "$OUT/test_$n.o" -lm -o "$OUT/test_$n"
+    echo "== $n"
+    "$OUT/test_$n" || rc=1
+    continue
+  fi
   case "$file" in *.c) lang=c ;; *) lang=c++ ;; esac
   defs=()
   for r in $rename; do defs+=("-D$r=noasm_$r"); done

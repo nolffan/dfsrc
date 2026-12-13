@@ -126,7 +126,11 @@ struct SVRSTATUS {
         text[0] = 0;
         unknown44 = 0;
         unknown48 = 0;
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;                              // the breakpoint of a debug build
+#endif
     }
     void SetState(int s);
 };

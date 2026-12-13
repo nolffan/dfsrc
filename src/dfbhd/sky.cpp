@@ -714,11 +714,15 @@ nofog:
 // a * b / c with a 64-bit product.
 inline int SkyMulDiv(int a, int b, int c)
 {
+#ifdef DFSRC_NOASM
+    return (int)((__int64)a * b / c);
+#else
     __asm {
         mov eax, a
         imul b
         idiv c
     }
+#endif
 }
 #pragma warning(default: 4035)
 

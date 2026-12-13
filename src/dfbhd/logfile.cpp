@@ -41,6 +41,9 @@ void DrawFrameBox(float x1, float y1, float x2, float y2, int width, unsigned ch
 // The length of a vector (fild, fsqrt, fistp in the FPU; script.h's Length3).
 inline int HudLength3(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -53,6 +56,7 @@ inline int HudLength3(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 

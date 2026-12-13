@@ -680,6 +680,9 @@ void Hook468480(int a, int b)
 // The dot product of two fixed point vectors (16.16).
 inline int DotFixed(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -697,11 +700,15 @@ inline int DotFixed(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 // The dot product of a row of a matrix (2.30) and a vector, rounded.
 inline int DotRow(int *row, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(row[0], v->x, row[1], v->y, row[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, row
         mov edi, v
@@ -721,16 +728,21 @@ inline int DotRow(int *row, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 
 // a * b / c with a 64-bit product.
 inline int RayMulDiv(int a, int b, int c)
 {
+#ifdef DFSRC_NOASM
+    return (int)((__int64)a * b / c);
+#else
     __asm {
         mov eax, a
         imul b
         idiv c
     }
+#endif
 }
 
 // The length of (x, y, z).

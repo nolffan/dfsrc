@@ -354,6 +354,9 @@ struct PARTHULL {
 #pragma warning(disable: 4035)
 inline int RowDot22(int *p, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(p[0], v->x, p[1], v->y, p[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, p
         mov edi, v
@@ -373,6 +376,7 @@ inline int RowDot22(int *p, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -1284,6 +1288,9 @@ typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
 // The dot product of a and b (16.16, in 64 bits).
 inline int FixedDot(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -1301,6 +1308,7 @@ inline int FixedDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 // 0x472ab0: the update of the objects in a frame (frame: its number):
@@ -1671,6 +1679,9 @@ inline int SpheresNear(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
 #pragma warning(disable: 4035)
 inline int FixedDot11(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 11, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -1688,6 +1699,7 @@ inline int FixedDot11(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 11
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -5108,11 +5120,23 @@ void PlayerSoldierUpdate(OBJECT *obj)
         }
     }
     if (obj == g_PlayerState.player)
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     else if (g_IsHost)
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     else
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     if (obj == g_PlayerState.player && (frame & 1)) {
         PlayerTurnKeys();
         BobView();
@@ -5749,7 +5773,11 @@ void PlayerSoldierUpdate(OBJECT *obj)
             PS_NEXTANIM(obj) = 0;
         }
     } else if (!g_IsHost)
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     if ((obj->flags & 0x20000) && !(obj->flags & 4)) {
         if (move)
             switch (dir) {
@@ -6615,11 +6643,15 @@ MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
 // The square root of v (rounded as the FPU rounds).
 inline int IntSqrt(int v)
 {
+#ifdef DFSRC_NOASM
+    v = dfsrc_isqrt(v);
+#else
     __asm {
         fild v
         fsqrt
         fistp v
     }
+#endif
     return v;
 }
 

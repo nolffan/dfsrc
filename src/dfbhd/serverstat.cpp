@@ -1122,7 +1122,11 @@ void ServerSendEvents(SVRPLAYER *pl)
             if (!r->obj || &g_Objects[r->obj - 1] != pl->obj)
                 ((SORTLIST *)g_9ed5fc)->Add(EventPriority(r, pl), (int)r, 0, 0);
         } else
+#ifdef DFSRC_NOASM
+            ;
+#else
             __asm nop;
+#endif
     ((SORTLIST *)g_9ed5fc)->SortDown();
     if (((SORTLIST *)g_9ed5fc)->count > 0)
         for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {

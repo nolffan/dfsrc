@@ -2059,11 +2059,15 @@ void RenderFrame(void)
 // The integer square root, rounded by the FPU (objtype.h's ISqrt).
 inline int RenderSqrt(int n)
 {
+#ifdef DFSRC_NOASM
+    n = dfsrc_isqrt(n);
+#else
     __asm {
         fild n
         fsqrt
         fistp n
     }
+#endif
     return n;
 }
 

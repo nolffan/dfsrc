@@ -562,6 +562,9 @@ void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name)
 // The dot product (16.16) of a and b with a 64-bit sum.
 inline int ScarDot(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -579,6 +582,7 @@ inline int ScarDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 #pragma warning(default: 4035)
 

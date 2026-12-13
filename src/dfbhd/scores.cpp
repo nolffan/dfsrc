@@ -73,11 +73,15 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 // The integer square root, rounded by the FPU (objtype.h's ISqrt).
 inline int ScoreSqrt(int n)
 {
+#ifdef DFSRC_NOASM
+    n = dfsrc_isqrt(n);
+#else
     __asm {
         fild n
         fsqrt
         fistp n
     }
+#endif
     return n;
 }
 
@@ -727,7 +731,11 @@ void DrawTeamLine(int team, int y, int color)
 // 0x51a2b0: the pages of the list of the players.
 void InitScoreScroll(void)
 {
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop
+#endif
     if (g_GameType != 1 && g_GameType != 3 && g_GameType != 7 && g_GameType != 5
         && g_GameType != 6 && g_GameType != 8) {
         g_ScrollPos = 0;

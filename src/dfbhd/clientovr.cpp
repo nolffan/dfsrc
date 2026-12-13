@@ -430,7 +430,11 @@ void SendQueued(void)
     if (g_7f2c28) {
         GetTickCount();
         g_7f2c28 = 0;
+#ifdef DFSRC_NOASM
+        ;
+#else
         __asm nop;
+#endif
     }
     g_71f4ed = 0;
     g_71f4ee = 0;

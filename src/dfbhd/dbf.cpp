@@ -798,6 +798,9 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (netico
 // The length of (x, y, z), rounded by the FPU.
 inline int DbfLength(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -810,6 +813,7 @@ inline int DbfLength(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 

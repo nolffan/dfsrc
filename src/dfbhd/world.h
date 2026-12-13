@@ -83,6 +83,9 @@ struct NAMELIST {
 // The length of (x, y, z), rounded by the FPU (as script.h's Length3).
 inline int VecLength(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, z);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -95,6 +98,7 @@ inline int VecLength(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 

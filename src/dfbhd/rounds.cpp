@@ -549,6 +549,9 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
 // The dot product of a and b (16.16, in 64 bits).
 inline int FixedDot(VECTOR *a, VECTOR *b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a->x, b->x, a->y, b->y, a->z, b->z, 16, 0);
+#else
     __asm {
         mov esi, a
         mov edi, b
@@ -566,6 +569,7 @@ inline int FixedDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
@@ -652,6 +656,9 @@ void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
 #pragma warning(disable: 4035)
 inline int RowDot22(int *p, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(p[0], v->x, p[1], v->y, p[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, p
         mov edi, v
@@ -671,6 +678,7 @@ inline int RowDot22(int *p, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -839,6 +847,9 @@ static void EndRound(OBJECT *r)
 #pragma warning(disable: 4035)
 inline int ShortDot14(short *n, VECTOR *p)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(n[0], p->x, n[1], p->y, n[2], p->z, 14, 0);
+#else
     __asm {
         mov esi, n
         mov edi, p
@@ -856,16 +867,21 @@ inline int ShortDot14(short *n, VECTOR *p)
         adc edx, ecx
         shrd eax, edx, 14
     }
+#endif
 }
 
 // a * b / c with a 64-bit product.
 inline int MulDiv64(int a, int b, int c)
 {
+#ifdef DFSRC_NOASM
+    return (int)((__int64)a * b / c);
+#else
     __asm {
         mov eax, a
         imul b
         idiv c
     }
+#endif
 }
 #pragma warning(default: 4035)
 

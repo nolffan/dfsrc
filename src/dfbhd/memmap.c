@@ -54,7 +54,11 @@ int mm_Init(HEAP *heap, int size, int id, char *name)
 {
     MEMBLOCK *b;
 
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop;
+#endif
     if (g_mmFirst) {
         g_mmFirst = 0;
         DeleteFile("_fastmem.txt");

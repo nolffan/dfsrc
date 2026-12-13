@@ -1028,6 +1028,9 @@ struct HALOVTX {
 // translation.
 inline int HaloDepth(int *m, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(m[0], v->x, m[1], v->y, m[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, m
         mov edi, v
@@ -1047,6 +1050,7 @@ inline int HaloDepth(int *m, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 
 // The distance (16.16) from the eye.
@@ -1071,19 +1075,27 @@ inline int HaloDist(int x, int y, int z)
         mov d, eax
     }
     if (d > 0x800000) {
+#ifdef DFSRC_NOASM
+        d = dfsrc_isqrt(d);
+#else
         __asm {
             fild d
             fsqrt
             fistp d
         }
+#endif
         return d << 8;
     }
     d <<= 8;
+#ifdef DFSRC_NOASM
+    d = dfsrc_isqrt(d);
+#else
     __asm {
         fild d
         fsqrt
         fistp d
     }
+#endif
     return d << 4;
 }
 #pragma warning(default: 4035)

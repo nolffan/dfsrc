@@ -393,7 +393,11 @@ void LoadNwConfig(void)
             file_RawLoadBlockEx("gt.ssc", buf, 0, n);
             buf[n] = 0;
             if (DecodeBlock(buf, out, 0x7ff, &len, "bhd:6:spike") < 0)
+#ifdef DFSRC_NOASM
+                ;
+#else
                 __asm nop;
+#endif
             else {
                 out[len] = 0;
                 StrCopy(g_NwCfgKey, out, 0x20);

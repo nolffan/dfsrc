@@ -2445,7 +2445,11 @@ void Msg4229e0(int from, short *msg)
     g_7c7246 = MSGREAD(p, short);
     MSGTRACE(p);
     g_7c7248 = 0;
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm nop;
+#endif
 }
 
 // 0x422a10: the server measures the time of the client.
@@ -3386,7 +3390,11 @@ void Unknown4240c0(void)
         if (g_Msg.len > 0)
             g_Net.Send(0xa, 4, 0, g_Msg.data, g_Msg.len);
         if (!g_ClientUnknown6239e0)
+#ifdef DFSRC_NOASM
+            ;
+#else
             __asm nop;              // a breakpoint of the debug build
+#endif
         if (!g_7c7264) {
             g_7c7268 = GetTickCount();
             g_7c7264 = GetTickCount();

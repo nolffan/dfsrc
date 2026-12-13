@@ -1556,6 +1556,9 @@ VECTOR g_HudEye;                                             // 0xbf57b0, the ey
 #pragma warning(disable: 4035)
 inline int PlaneDot22(int *p, VECTOR *v)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(p[0], v->x, p[1], v->y, p[2], v->z, 22, 0x200000);
+#else
     __asm {
         mov esi, p
         mov edi, v
@@ -1575,16 +1578,21 @@ inline int PlaneDot22(int *p, VECTOR *v)
         adc edx, 0
         shrd eax, edx, 22
     }
+#endif
 }
 
 // a * b / c with a 64-bit product.
 inline int HudMulDiv(int a, int b, int c)
 {
+#ifdef DFSRC_NOASM
+    return (int)((__int64)a * b / c);
+#else
     __asm {
         mov eax, a
         imul b
         idiv c
     }
+#endif
 }
 #pragma warning(default: 4035)
 

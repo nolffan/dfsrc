@@ -4301,7 +4301,11 @@ void ServerInit(void)
         g_MaxPlayers = n;
         g_Server = ServerNew(n);
         if (!g_Server)
+#ifdef DFSRC_NOASM
+            ;
+#else
             __asm nop;
+#endif
     }
     g_ReplayQueue.Reset();
     memset(g_Punts, 0, sizeof(g_Punts));
@@ -4337,7 +4341,11 @@ void ServerInit(void)
             g_7c7244 = host->frames;
             g_7c7246 = host->movetime;
             g_7c7248 = 0;
+#ifdef DFSRC_NOASM
+            ;
+#else
             __asm nop;
+#endif
         }
     }
     g_9dda28 = 300;

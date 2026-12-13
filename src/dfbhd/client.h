@@ -360,11 +360,15 @@ struct RAY {
 #ifndef OBJTYPE_H
 inline int ISqrt(int v)
 {
+#ifdef DFSRC_NOASM
+    v = dfsrc_isqrt(v);
+#else
     __asm {
         fild v
         fsqrt
         fistp v
     }
+#endif
     return v;
 }
 #endif
