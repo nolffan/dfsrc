@@ -36,6 +36,32 @@ The Rich header shows two compilers:
 The xn library is a static library. The project file is
 `src/IBGL/xn/xn.dsp`. The DLL project is `src/IBGL/IBGL.dsp`.
 
+### 2.1 Source forms that the near functions showed
+
+- Retail has a lone `nop` in some functions: `xnet_Idle` is `nop; ret`,
+  and `IBGlPing::Stop` (inline in `IBGlPing::Thread` and
+  `IBGlPing::RemoveAll`) has `nop` before its first `return 0`. `__asm
+  nop` gives this code with both compilers. A function with `__asm` is
+  not put inline: thus `IBGlPing_Destroy` calls `IBGlPing::Thread`, as
+  in retail. The original form is not known (possibly a macro).
+- xn (cl 8799): `while (1) { if (a) break; ... }` keeps the loop test at
+  the top, as retail; `for (;;)` and `while (a && b)` rotate the loop
+  (`xnstr_GetLine`, `xnstr_FindLastNoCase`).
+- xn: a block local `int n = strlen(s) + 1;` before a call lets VC6 push
+  the zero of the `repnz scasb` (`push %eax`) for a constant 0 argument
+  (`xnmem_SetString`).
+- xn: `g_xnet = &s_xnet; memset(g_xnet, 0, ...)` (not `memset(&s_xnet,
+  ...)`) gives retail's stores through `%eax` (`xnet_Init`).
+- In `IBGl::FilterGames` and `IBGl::FilterPlayers` (ibgldll.cpp),
+  retail has `ibgl_RemoveGames` and `ibgl_RemovePlayers` inline. These
+  are in ibgl.cpp. When the two files are compiled as one translation
+  unit, `FilterPlayers` has the retail size, but `DllMain` then puts
+  `IBGlDll_Destroy` inline (retail does not). `ibgl_AddGame` multiplies
+  by 0x204 with `shl`/`add`/`lea`; cl 13.10 gives `imul` for each
+  source form and flag that we tried, except `/G7` (which changes other
+  code: `sub $1` for `dec`). A link-time code generation (`/GL`) test
+  also gives `imul`.
+
 ## 3. The export: ibdll_MsgHandler
 
 ```c

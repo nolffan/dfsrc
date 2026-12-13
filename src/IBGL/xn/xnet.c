@@ -31,8 +31,8 @@ int xnet_Init(void)
         xnmutex_Destroy(mutex);
         return -1;
     }
-    memset(&s_xnet, 0, sizeof(s_xnet));
     g_xnet = &s_xnet;
+    memset(g_xnet, 0, sizeof(*g_xnet));
     g_xnet->mutex = mutex;
     g_xnet->pool = pool;
     return 0;
@@ -62,7 +62,11 @@ XNTABLE *xnet_Lookup(XNTABLE *table, int key)
     return NULL;
 }
 
-/* 0x1000da90 */
+/* 0x1000da90: retail is "nop; ret". An empty body gives only "ret";
+ * an __asm nop gives retail's code (a probe of cl 8799 /O2). The
+ * original body is not known: possibly a macro that expands to __asm
+ * nop, or a hook point. */
 void xnet_Idle(void)
 {
+    __asm nop
 }

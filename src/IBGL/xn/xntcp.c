@@ -140,7 +140,8 @@ int xntcp_Recv(XNTCP *t, char *buf, int *len)
     if (!t->connected)
         return -1;
     WSASetLastError(0);
-    n = recv(t->sock, buf, *len, 0);
+    n = *len;
+    n = recv(t->sock, buf, n, 0);
     if (n == SOCKET_ERROR) {
         if (WSAGetLastError() != WSAEWOULDBLOCK) {
             xntcp_SetError();

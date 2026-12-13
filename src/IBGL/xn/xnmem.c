@@ -210,7 +210,9 @@ int xnmem_SetString(XNMEMPOOL *pool, char **pstr, const char *desc, const char *
         return 0;
     }
     if (s != NULL) {
-        p = (char *)xnmem_Allocate(pool, strlen(s) + 1, 0, desc);
+        int n = strlen(s) + 1;
+
+        p = (char *)xnmem_Allocate(pool, n, 0, desc);
         if (p == NULL)
             return -1;
         strcpy(p, s);
@@ -240,10 +242,13 @@ void xnmem_Reverse(char *s, int n)
 
     if (s == NULL || n < 1)
         return;
+    i = n >> 1;
     e = s + n - 1;
-    for (i = n >> 1; i > 0; i--) {
+    for (; i > 0; i--) {
         c = *s;
-        *s++ = *e;
-        *e-- = c;
+        *s = *e;
+        *e = c;
+        s++;
+        e--;
     }
 }

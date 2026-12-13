@@ -172,16 +172,15 @@ int xnfile_Read(XNFILE *f, void *buf, int n)
     if (!(f->flags & XNF_OPEN))
         return -1;
     if (f->flags & XNF_MEMORY) {
-        if (f->buf == NULL)
-            n = 0;
-        else {
+        if (f->buf != NULL) {
             if (f->pos + n > f->alloc)
                 n = f->alloc - f->pos;
             if (n > 0)
                 memcpy(buf, f->buf + f->pos, n);
             else
                 n = 0;
-        }
+        } else
+            n = 0;
     } else {
         n = _hread(f->handle, buf, n);
         if (n == HFILE_ERROR)
