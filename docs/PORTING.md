@@ -150,10 +150,16 @@ Read in December 2026 (QuestZDoom `e7c9489`, JKXR `9c0967a`):
   and needs GLES 3.1. No game data is shipped: the player copies their own
   files to a folder of the headset, as this project's install already
   asks.
-* **Licence:** Team Beef's code is GPL (QuestZDoom GPL-3, JKXR GPL-2). Their
-  layer can be read for guidance, but code copied from it would bring the
-  GPL into this repository, whose code has no declared licence. Decide
-  that before copying any.
+* **Licence: their code is read, not copied.** Team Beef's code is GPL
+  (QuestZDoom GPL-3, JKXR GPL-2). GPL code linked into one program with
+  this game's code could not be distributed: the GPL would ask for the
+  whole program under the GPL, and this fork cannot license upstream's
+  code, nor NovaLogic's resources, under it. Their engines are GPL
+  themselves (id Tech, OpenJK); this one is not. The VR layer is therefore
+  our own, on Khronos' `hello_xr` sample (OpenXR-SDK-Source,
+  Apache-2.0: Android, OpenGL ES, Vulkan and Linux desktop paths, and an
+  `AndroidManifest.xml`), which can be used here with its licence notice
+  kept. Team Beef's design (above) guides it.
 
 ## Notes
 
