@@ -785,13 +785,15 @@ extern float g_FogEnd;                                       // 0xb7fe58 (texcac
 
 // 0x4fedc0: the constants of the vertex shaders (the direction of the sun,
 // the place of the camera, the fog) and of the pixel shaders. near: the
-// schedule of the pushes around the fog and the last difference (x87
-// instructions between the pushes). Tried without result: fog.z before
-// fog.w.
+// schedule of the pushes around the last difference (x87 instructions
+// between the pushes). The far value in a local (zf) gives retail's
+// schedule of the fog (the permuter farm found it with a local for _43).
+// Tried without result: fog.z before fog.w; the operand orders of the
+// products of the fog.
 void Unknown4fedc0(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
-    float zn;
+    float zn, zf;
     D3DXVECTOR4 c10(0.0f, 0.5f, 1.0f, 0.25f);
     D3DXVECTOR4 c13(10.0f, 0.5f, 0.0f, 0.0f);
     D3DXVECTOR3 dir(0.15f, -1.0f, 1.2f);
@@ -825,7 +827,8 @@ void Unknown4fedc0(void)
     exp.x = (float)(1.0 / log(2.0)) * (float)(log(64.0) / g_FogEnd);
     dev->SetVertexShaderConstant(19, &exp, 1);
     fog.x = zn = g_FogStart * g_Unknownb79eb8._33 + g_Unknownb79eb8._43;
-    fog.y = 1.0f / (g_FogEnd * g_Unknownb79eb8._33 + g_Unknownb79eb8._43 - zn);
+    zf = g_FogEnd * g_Unknownb79eb8._33 + g_Unknownb79eb8._43;
+    fog.y = 1.0f / (zf - zn);
     fog.w = fog.y * 1.1f;
     fog.z = 1.0f;
     dev->SetVertexShaderConstant(20, &fog, 1);
