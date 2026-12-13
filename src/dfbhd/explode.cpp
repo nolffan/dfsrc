@@ -1359,6 +1359,9 @@ void MoveDebris(DEBRIS *d)
 // The length of a vector (16.16): the sum of the 64-bit squares.
 inline int VecLength(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    z = dfsrc_isqrt(dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0));
+#else
     __asm {
         mov eax, x
         imul x
@@ -1378,6 +1381,7 @@ inline int VecLength(int x, int y, int z)
         fsqrt
         fistp z
     }
+#endif
     return z;
 }
 

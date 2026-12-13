@@ -785,6 +785,13 @@ unsigned int net_RandomSeed(void)
 
     phi = &hi;
     plo = &lo;
+#ifdef DFSRC_NOASM
+    {
+        uint64_t t = dfsrc_rdtsc();
+        *phi = (unsigned int)(t >> 32);
+        *plo = (unsigned int)t;
+    }
+#else
     __asm {
         push eax
         push edx
@@ -799,5 +806,6 @@ unsigned int net_RandomSeed(void)
         pop edx
         pop eax
     }
+#endif
     return GetTickCount() + lo + hi;
 }

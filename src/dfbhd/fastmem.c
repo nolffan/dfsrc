@@ -12,7 +12,11 @@
 #include "nlib.h"
 
 /* A failed allocation: the debug build stops here. */
+#ifdef DFSRC_NOASM
+#define MEMBREAK() ((void)0)
+#else
 #define MEMBREAK() __asm nop
+#endif
 
 HEAP *g_CurHeap = &g_MainHeap;                                     /* 0x655a7c */
 HEAP g_SysHeap;

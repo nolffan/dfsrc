@@ -206,7 +206,11 @@ int StartPlayer(void)
             flags[i] = g_Objects[i].flags;
             ids[i] = FIELD(&g_Objects[i], 0x48, int);
         }
+#ifdef DFSRC_NOASM
+        DFSRC_INT3();
+#else
         __asm int 3;
+#endif
         return 0;
     }
     g_PlayerState.player = &g_Objects[i];

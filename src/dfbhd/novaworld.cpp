@@ -761,6 +761,13 @@ static void ReadTsc(unsigned int *hi, unsigned int *lo)
         hi = &h;
     if (!lo)
         lo = &l;
+#ifdef DFSRC_NOASM
+    {
+        uint64_t t = dfsrc_rdtsc();
+        *hi = (unsigned int)(t >> 32);
+        *lo = (unsigned int)t;
+    }
+#else
     __asm {
         push eax
         push edx
@@ -774,6 +781,7 @@ static void ReadTsc(unsigned int *hi, unsigned int *lo)
         pop edx
         pop eax
     }
+#endif
 }
 
 // Subtracts the next numbers of r from the n bytes of p.

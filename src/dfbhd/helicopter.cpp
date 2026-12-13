@@ -1290,6 +1290,9 @@ inline int HeliMulDiv(int a, int b, int c)
 // (a * b) >> 16 rounded.
 inline int FixedMulRound(int a, int b)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(a, b, 0, 0, 0, 0, 16, 0x8000);
+#else
     __asm {
         mov eax, a
         imul b
@@ -1297,6 +1300,7 @@ inline int FixedMulRound(int a, int b)
         adc edx, 0
         shrd eax, edx, 16
     }
+#endif
 }
 #pragma warning(default: 4035)
 

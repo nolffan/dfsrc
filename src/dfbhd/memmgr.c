@@ -7,7 +7,11 @@
 
 #include "nlib.h"
 
+#ifdef DFSRC_NOASM
+#define MEMBREAK() ((void)0)
+#else
 #define MEMBREAK() __asm nop
+#endif
 
 int g_MemDebug = 0;                                                /* 0xe93708, the log of file.c */
 

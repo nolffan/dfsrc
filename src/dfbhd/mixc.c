@@ -1392,6 +1392,12 @@ void mixc_Fill(short *out, int frames)
 /* The other exports of mixer.asm */
 
 /* the end of a sound (_TEXT): the callback, all the registers kept */
+#ifdef DFSRC_NOASM
+/* (nothing calls it here: this mixer's wav_Data keeps no callback) */
+void SoundDoneThunk(void)
+{
+}
+#else
 __declspec(naked) void SoundDoneThunk(void)
 {
     __asm {
@@ -1403,6 +1409,7 @@ __declspec(naked) void SoundDoneThunk(void)
         ret
     }
 }
+#endif
 
 /* the game is active again */
 void dsnd_Restore(void)

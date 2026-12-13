@@ -2075,6 +2075,9 @@ inline int RenderSqrt(int n)
 #pragma warning(disable: 4035)
 inline int RenderLenSq(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -2090,6 +2093,7 @@ inline int RenderLenSq(int x, int y, int z)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 #pragma warning(default: 4035)
 

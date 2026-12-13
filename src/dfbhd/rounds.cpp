@@ -805,6 +805,9 @@ int RayWorld(HITRAY2 *ray, int size)
 // The sum of the squares of x, y and z (16.16), in 64 bits.
 inline int FixedSquare3(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -820,6 +823,7 @@ inline int FixedSquare3(int x, int y, int z)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 // The round r is no longer in flight: its effect, its track, its light.

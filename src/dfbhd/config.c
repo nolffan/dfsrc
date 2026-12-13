@@ -418,6 +418,18 @@ int cfg_ParseText(CFGFILE *f)
 static __inline void cfg_Decode(char *p, int len, DWORD *key)
 {
     if (p && len) {
+#ifdef DFSRC_NOASM
+        {
+            DWORD k = *key;
+            int i;
+
+            for (i = 0; i < len; i++) {
+                k = dfsrc_rol(k, 7);
+                p[i] ^= (char)k;
+            }
+            *key = k;
+        }
+#else
         __asm {
             push esi
             xor eax, eax
@@ -434,6 +446,7 @@ static __inline void cfg_Decode(char *p, int len, DWORD *key)
             mov [eax], ebx
             pop esi
         }
+#endif
     }
 }
 

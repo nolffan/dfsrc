@@ -1058,6 +1058,9 @@ inline int HaloDist(int x, int y, int z)
 {
     int d;
 
+#ifdef DFSRC_NOASM
+    d = dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -1074,6 +1077,7 @@ inline int HaloDist(int x, int y, int z)
         shrd eax, edx, 16
         mov d, eax
     }
+#endif
     if (d > 0x800000) {
 #ifdef DFSRC_NOASM
         d = dfsrc_isqrt(d);

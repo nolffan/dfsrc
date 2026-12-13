@@ -282,6 +282,23 @@ int HexValue(char *s)
 inline void DecodeData(char *data, int count, int key)
 {
     if (data && count) {
+#ifdef DFSRC_NOASM
+        {
+            char *a = data, *b = data + count - 1;
+            unsigned int k = (unsigned int)key;
+            int i;
+
+            for (i = 0; i < count >> 1; i++, a++, b--) {
+                char t = *a;
+                *a = *b;
+                *b = t;
+            }
+            for (i = 0; i < count; i++) {
+                k = dfsrc_rol(dfsrc_rol(k, 11) + k, 4) ^ 1;
+                data[i] ^= (char)k;
+            }
+        }
+#else
         __asm {
             mov ecx, count
             sar ecx, 1
@@ -315,6 +332,7 @@ inline void DecodeData(char *data, int count, int key)
             dec ecx
             jnz code
         }
+#endif
     }
 }
 

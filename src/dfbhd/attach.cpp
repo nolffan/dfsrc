@@ -1893,6 +1893,9 @@ void VehicleMode10c(OBJECT *obj)
 // The speed of an object on the ground plane (fild, fsqrt, fistp).
 inline int GroundSpeed(int x, int y)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, 0);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -1902,6 +1905,7 @@ inline int GroundSpeed(int x, int y)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 
