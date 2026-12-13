@@ -90,6 +90,21 @@ DFSRC_INLINE uint64_t dfsrc_rdtsc(void)
 #endif
 }
 
+/* cpuid: eax, ebx, ecx, edx of the leaf; all 0 where there is no cpuid
+ * (the game then knows no vendor) */
+#if defined(__i386__) || defined(__x86_64__)
+#include <cpuid.h>
+#endif
+DFSRC_INLINE void dfsrc_cpuid(unsigned int leaf, unsigned int r[4])
+{
+#if defined(__i386__) || defined(__x86_64__)
+    __cpuid(leaf, r[0], r[1], r[2], r[3]);
+#else
+    (void)leaf;
+    r[0] = r[1] = r[2] = r[3] = 0;
+#endif
+}
+
 /* int 3: the breakpoint (seh.c gives the crash report) */
 #define DFSRC_INT3() raise(SIGTRAP)
 

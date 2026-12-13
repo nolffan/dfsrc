@@ -11,7 +11,9 @@ version (docs/PORTING.md). System headers (/usr/...) are left out.
 import re
 import sys
 
-ASM = re.compile(r'(?<![A-Za-z0-9_])_?_asm(?![A-Za-z0-9_])')
+# MSVC's forms: __asm { ... } and __asm <instruction> (GCC's __asm(...),
+# __asm volatile, __asm__ are other things: <cpuid.h>'s, for one)
+ASM = re.compile(r'(?<![A-Za-z0-9_])_?_asm(?![A-Za-z0-9_])\s*(\{|(?!volatile\b|goto\b|inline\b)[a-z])')
 MARK = re.compile(r'^# (\d+) "([^"]*)"')
 
 found = {}

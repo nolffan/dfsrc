@@ -128,6 +128,17 @@ void GetSysInfo(CPUSYSINFO *info)
 
     dst = (int)info;
     memset(info, 0, sizeof(*info));
+#ifdef DFSRC_NOASM
+    {
+        unsigned int r[4];
+
+        dfsrc_cpuid(0, r);
+        a = r[0];
+        memcpy((char *)info, &r[1], 4);
+        memcpy((char *)info + 4, &r[3], 4);
+        memcpy((char *)info + 8, &r[2], 4);
+    }
+#else
     __asm {
         pushad
         mov edi, dst
@@ -139,9 +150,19 @@ void GetSysInfo(CPUSYSINFO *info)
         mov [edi+4], edx
         popad
     }
+#endif
     max = a;
     if (!strcmp(info->vendor, "GenuineIntel")) {
 
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(1, r);
+            a = r[0];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 1
@@ -150,6 +171,7 @@ void GetSysInfo(CPUSYSINFO *info)
             mov d, edx
             popad
         }
+#endif
         info->type = (a >> 12) & 3;
         info->family = (a >> 8) & 0xf;
         info->model = (a >> 4) & 0xf;
@@ -160,6 +182,17 @@ void GetSysInfo(CPUSYSINFO *info)
         info->unknown4c = (d >> 18) & 1;
         if ((unsigned int)max >= 2) {
             info->cache = 1;
+#ifdef DFSRC_NOASM
+            {
+                unsigned int r[4];
+
+                dfsrc_cpuid(2, r);
+                a = r[0];
+                b = r[1];
+                c = r[2];
+                d = r[3];
+            }
+#else
             __asm {
                 pushad
                 mov eax, 2
@@ -170,7 +203,19 @@ void GetSysInfo(CPUSYSINFO *info)
                 mov d, edx
                 popad
             }
+#endif
             for (n = a & 0xff; n > 0; n--) {
+#ifdef DFSRC_NOASM
+                {
+                    unsigned int r[4];
+
+                    dfsrc_cpuid(2, r);
+                    a = r[0];
+                    b = r[1];
+                    c = r[2];
+                    d = r[3];
+                }
+#else
                 __asm {
                     pushad
                     mov eax, 2
@@ -181,6 +226,7 @@ void GetSysInfo(CPUSYSINFO *info)
                     mov d, edx
                     popad
                 }
+#endif
                 a &= 0xffffff00;
                 CacheDescriptors(info, a);
                 CacheDescriptors(info, b);
@@ -189,6 +235,15 @@ void GetSysInfo(CPUSYSINFO *info)
             }
         }
     } else if (!strcmp(info->vendor, "AuthenticAMD")) {
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(1, r);
+            a = r[0];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 1
@@ -197,6 +252,7 @@ void GetSysInfo(CPUSYSINFO *info)
             mov d, edx
             popad
         }
+#endif
         info->type = (a >> 12) & 3;
         info->family = (a >> 8) & 0xf;
         info->model = (a >> 4) & 0xf;
@@ -204,6 +260,14 @@ void GetSysInfo(CPUSYSINFO *info)
         info->mmx = (d >> 23) & 1;
         info->simd = (d >> 25) & 1;
         info->unknown4c = (d >> 18) & 1;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(0x80000001, r);
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 0x80000001
@@ -211,8 +275,18 @@ void GetSysInfo(CPUSYSINFO *info)
             mov d, edx
             popad
         }
+#endif
         info->amd3dnow = d >> 31;
         info->cache = 1;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(0x80000005, r);
+            c = r[2];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 0x80000005
@@ -221,8 +295,21 @@ void GetSysInfo(CPUSYSINFO *info)
             mov d, edx
             popad
         }
+#endif
         info->l1code = c >> 24;
         info->l1data = d >> 24;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            c = 0;
+            dfsrc_cpuid(0x80000001, r);
+            if ((int)(r[0] & 0xffff) >= 6) {
+                dfsrc_cpuid(0x80000006, r);
+                c = r[2];
+            }
+        }
+#else
         __asm {
             pushad
             mov c, 0
@@ -237,6 +324,7 @@ void GetSysInfo(CPUSYSINFO *info)
         nol2:
             popad
         }
+#endif
         info->l2 = c >> 16;
     }
     memset(&si, 0, sizeof(si));
@@ -264,6 +352,23 @@ void GetSysInfo(CPUSYSINFO *info)
 void Decode(char *p, int n, unsigned int key)
 {
     if (p && n) {
+#ifdef DFSRC_NOASM
+        {
+            char *a = p, *b = p + n - 1;
+            unsigned int k = key;
+            int i;
+
+            for (i = 0; i < n >> 1; i++, a++, b--) {
+                char t = *a;
+                *a = *b;
+                *b = t;
+            }
+            for (i = 0; i < n; i++) {
+                k = dfsrc_rol(dfsrc_rol(k, 11) + k, 4) ^ 1;
+                p[i] ^= (char)k;
+            }
+        }
+#else
         __asm {
             mov ecx, n
             sar ecx, 1
@@ -297,6 +402,7 @@ void Decode(char *p, int n, unsigned int key)
             dec ecx
             jnz next
         }
+#endif
     }
 }
 

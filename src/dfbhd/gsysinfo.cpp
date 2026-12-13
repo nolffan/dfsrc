@@ -48,6 +48,9 @@ unsigned GetCpuSpeed()
         stamp0.QuadPart = 0;
         stamp1.QuadPart = 0;
         t1.QuadPart = 0;
+#ifdef DFSRC_NOASM
+        p->QuadPart = (__int64)dfsrc_rdtsc();
+#else
         __asm {
             cpuid
             rdtsc
@@ -55,6 +58,7 @@ unsigned GetCpuSpeed()
             mov [ebx], eax
             mov [ebx+4], edx
         }
+#endif
         QueryPerformanceCounter(&t0);
         {
             __int64 end = t0.QuadPart + ticks;
@@ -66,6 +70,9 @@ unsigned GetCpuSpeed()
             while (end > cur.QuadPart);
             QueryPerformanceCounter(&t1);
             q = &stamp1;
+#ifdef DFSRC_NOASM
+            q->QuadPart = (__int64)dfsrc_rdtsc();
+#else
             __asm {
                 cpuid
                 rdtsc
@@ -73,6 +80,7 @@ unsigned GetCpuSpeed()
                 mov [ebx], eax
                 mov [ebx+4], edx
             }
+#endif
             if (cur.QuadPart - end < 100)
                 break;
         }
@@ -89,6 +97,9 @@ unsigned GetCpuSpeed()
         q0 = &o0;
         q1 = &o1;
         for (i = 50; i; i--) {
+#ifdef DFSRC_NOASM
+            q0->QuadPart = (__int64)dfsrc_rdtsc();
+#else
             __asm {
                 cpuid
                 rdtsc
@@ -96,6 +107,10 @@ unsigned GetCpuSpeed()
                 mov [ebx], eax
                 mov [ebx+4], edx
             }
+#endif
+#ifdef DFSRC_NOASM
+            q1->QuadPart = (__int64)dfsrc_rdtsc();
+#else
             __asm {
                 cpuid
                 rdtsc
@@ -103,6 +118,7 @@ unsigned GetCpuSpeed()
                 mov [ebx], eax
                 mov [ebx+4], edx
             }
+#endif
             d = o1.LowPart - o0.LowPart;
             if (g_RdtscOverhead >= d)
                 g_RdtscOverhead = d;
@@ -182,6 +198,17 @@ void GHW::LogSysInfo(FILE *f)
 
     n = (DWORD)&info;
     memset(&info, 0, sizeof(info));
+#ifdef DFSRC_NOASM
+    {
+        unsigned int r[4];
+
+        dfsrc_cpuid(0, r);
+        a = r[0];
+        memcpy((char *)&info, &r[1], 4);
+        memcpy((char *)&info + 4, &r[3], 4);
+        memcpy((char *)&info + 8, &r[2], 4);
+    }
+#else
     __asm {
         pushad
         mov edi, n
@@ -193,8 +220,18 @@ void GHW::LogSysInfo(FILE *f)
         mov [edi+4], edx
         popad
     }
+#endif
     n = a;
     if (!strcmp(info.vendor, "GenuineIntel")) {
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(1, r);
+            a = r[0];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 1
@@ -203,6 +240,7 @@ void GHW::LogSysInfo(FILE *f)
             mov d, edx
             popad
         }
+#endif
         info.amd3dnow = 0;
         info.type = (a >> 12) & 3;
         info.family = (a >> 8) & 0xf;
@@ -213,6 +251,17 @@ void GHW::LogSysInfo(FILE *f)
         info.serial = (d >> 18) & 1;
         if (n >= 2) {
             info.cacheKnown = 1;
+#ifdef DFSRC_NOASM
+            {
+                unsigned int r[4];
+
+                dfsrc_cpuid(2, r);
+                a = r[0];
+                b = r[1];
+                c = r[2];
+                d = r[3];
+            }
+#else
             __asm {
                 pushad
                 mov eax, 2
@@ -223,8 +272,20 @@ void GHW::LogSysInfo(FILE *f)
                 mov d, edx
                 popad
             }
+#endif
             n = a & 0xff;
             for (i = 0; i < (int)n; i++) {
+#ifdef DFSRC_NOASM
+                {
+                    unsigned int r[4];
+
+                    dfsrc_cpuid(2, r);
+                    a = r[0];
+                    b = r[1];
+                    c = r[2];
+                    d = r[3];
+                }
+#else
                 __asm {
                     pushad
                     mov eax, 2
@@ -235,6 +296,7 @@ void GHW::LogSysInfo(FILE *f)
                     mov d, edx
                     popad
                 }
+#endif
                 a &= 0xffffff00;
                 CACHEDESC(a)
                 CACHEDESC(b)
@@ -243,6 +305,15 @@ void GHW::LogSysInfo(FILE *f)
             }
         }
     } else if (!strcmp(info.vendor, "AuthenticAMD")) {
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(1, r);
+            a = r[0];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 1
@@ -251,6 +322,7 @@ void GHW::LogSysInfo(FILE *f)
             mov d, edx
             popad
         }
+#endif
         info.type = (a >> 12) & 3;
         info.family = (a >> 8) & 0xf;
         info.model = (a >> 4) & 0xf;
@@ -258,6 +330,14 @@ void GHW::LogSysInfo(FILE *f)
         info.mmx = (d >> 23) & 1;
         info.sse = (d >> 25) & 1;
         info.serial = (d >> 18) & 1;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(0x80000001, r);
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 0x80000001
@@ -265,8 +345,18 @@ void GHW::LogSysInfo(FILE *f)
             mov d, edx
             popad
         }
+#endif
         info.cacheKnown = 1;
         info.amd3dnow = d >> 31;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            dfsrc_cpuid(0x80000005, r);
+            c = r[2];
+            d = r[3];
+        }
+#else
         __asm {
             pushad
             mov eax, 0x80000005
@@ -275,8 +365,21 @@ void GHW::LogSysInfo(FILE *f)
             mov d, edx
             popad
         }
+#endif
         info.dataCache = c >> 24;
         info.codeCache = d >> 24;
+#ifdef DFSRC_NOASM
+        {
+            unsigned int r[4];
+
+            c = 0;
+            dfsrc_cpuid(0x80000001, r);
+            if ((int)(r[0] & 0xffff) >= 6) {
+                dfsrc_cpuid(0x80000006, r);
+                c = r[2];
+            }
+        }
+#else
         __asm {
             pushad
             mov c, 0
@@ -291,6 +394,7 @@ void GHW::LogSysInfo(FILE *f)
         noL2:
             popad
         }
+#endif
         info.l2Cache = c >> 16;
     }
     memset(&si, 0, sizeof(si));
