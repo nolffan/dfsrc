@@ -27,6 +27,36 @@ SETPLAY g_SetPlay[8];                                              /* 0xf65880 *
 unsigned int g_SetSeed = 0x2b0749c1;                               /* 0x655a04 */
 
 /* r = a random number 0..n-1 (n < 256): the next value of g_SetSeed. */
+#ifdef DFSRC_NOASM
+/* (the C version: seed = rol(rol(seed, 11) + seed, 3); r = the low byte of
+ * the seed times n, >> 8, in 32 bits) */
+#define RANDOM(n, r) do { \
+    unsigned int rnd_s = dfsrc_rol(dfsrc_rol((unsigned int)g_SetSeed, 11) + (unsigned int)g_SetSeed, 3); \
+    g_SetSeed = rnd_s; \
+    (r) = ((rnd_s & 0xff) * (unsigned int)(n)) >> 8; \
+} while (0)
+
+/* Attenuate and SoundVolume's C version: 0 when x >= y; else f = 0xffff -
+ * (x << 16) / y, the level ((f * f) * level) >> 32 and the pan
+ * (f * max) >> 15, each at most max; 0 when the level is 0. */
+static unsigned int dfsrc_attenuate(int x, int y, unsigned int level, unsigned int max)
+{
+    unsigned int f, lv, pn;
+
+    if (x >= y)
+        return 0;
+    f = (unsigned int)(((uint64_t)((int64_t)x * 65536)) / (unsigned int)y) ^ 0xffff;
+    lv = (unsigned int)(((uint64_t)(f * f) * level) >> 32);
+    pn = (f * max) >> 15;
+    if (lv >= max)
+        lv = max;
+    if (!lv)
+        return 0;
+    if (pn >= max)
+        pn = max;
+    return (lv << 8) | pn;
+}
+#else
 #define RANDOM(n, r) \
     __asm mov eax, g_SetSeed \
     __asm rol eax, 11 \
@@ -37,6 +67,7 @@ unsigned int g_SetSeed = 0x2b0749c1;                               /* 0x655a04 *
     __asm imul eax, n \
     __asm shr eax, 8 \
     __asm mov r, eax
+#endif
 
 /* 0x5625a0: loads the header, the sounds, the triggers and the sets of a
  * bank (once). */
@@ -318,6 +349,9 @@ void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
             range = m->volumeRange;
             RANDOM(range, r);
             vol = m->volume + r;
+#ifdef DFSRC_NOASM
+            *volume = (int)(unsigned int)(((int64_t)pitch * vol) >> 16);
+#else
             __asm {
                 push edx
                 mov eax, pitch
@@ -327,6 +361,7 @@ void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
                 mov [edx], eax
                 pop edx
             }
+#endif
             *params = m->params;
             *pan = l->pan << 16;
             return data;
@@ -344,6 +379,9 @@ typedef int (*SNDPLAYFN)(void *snd, int a, int b, int c, int d);
  * and (1 - x / y) * max in bits 0..7; 0 out of the range. */
 __inline unsigned int Attenuate(int x, int y, unsigned int level, unsigned int max)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_attenuate(x, y, level, max);
+#else
     __asm {
         push ecx
         push edx
@@ -385,6 +423,7 @@ a_done: pop esi
         pop edx
         pop ecx
     }
+#endif
 }
 
 /* 0x562cf0: plays a member of each layer of a set that g_SoundOption
@@ -473,6 +512,13 @@ int PlayBankSound(SNDSET *set, int *params, SNDBANK *bank)
         t = params[0];
         if (!t)
             t = 0x10000;
+#ifdef DFSRC_NOASM
+        {
+            int v = (int)(unsigned int)(((int64_t)pitch * vol) >> 16);
+
+            res = (int)(unsigned int)(((int64_t)v * t) >> 16);
+        }
+#else
         __asm {
             push edx
             mov eax, pitch
@@ -487,6 +533,7 @@ int PlayBankSound(SNDSET *set, int *params, SNDBANK *bank)
             mov res, eax
             pop edx
         }
+#endif
         p->volume = res;
         t = (unsigned int)((params[2] + 1) * m->params) >> 8;
         if (l->falloff && ((unsigned int)params[4] >> 16) < l->falloff)
@@ -720,6 +767,9 @@ void UnloadSoundSets(SNDBANK *bank)
 #pragma warning(disable: 4035)
 int SoundVolume(int dist, int range, int vol, int max)
 {
+#ifdef DFSRC_NOASM
+    return (int)dfsrc_attenuate(dist, range, (unsigned int)vol, (unsigned int)max);
+#else
     __asm {
         push ecx
         push edx
@@ -765,5 +815,6 @@ int SoundVolume(int dist, int range, int vol, int max)
         pop edx
         pop ecx
     }
+#endif
 }
 #pragma warning(default: 4035)
