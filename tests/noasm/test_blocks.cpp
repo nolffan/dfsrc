@@ -432,6 +432,72 @@ static void c_timeradd(void)
     t[1] = (unsigned int)v;
 }
 
+// models.cpp: the sun's direction made 1.0 long (copies)
+struct SUNV { int x, y, z; };
+static void asm_sun(SUNV &sun, int *plen, int *pn)
+{
+    int len, n;
+        __asm {
+            mov eax, sun.x
+            imul sun.x
+            mov ebx, eax
+            mov ecx, edx
+            mov eax, sun.y
+            imul sun.y
+            add ebx, eax
+            adc ecx, edx
+            mov eax, sun.z
+            imul sun.z
+            add eax, ebx
+            adc edx, ecx
+            shrd eax, edx, 16
+            mov len, eax
+            fild len
+            fsqrt
+            fistp len
+        }
+    n = len << 8;
+    if (n) {
+            __asm {
+                mov eax, 0x10000
+                mov ecx, n
+                cdq
+                shld edx, eax, 16
+                shl eax, 16
+                idiv ecx
+                mov n, eax
+                mov eax, sun.x
+                imul n
+                shrd eax, edx, 16
+                mov sun.x, eax
+                mov eax, sun.y
+                imul n
+                shrd eax, edx, 16
+                mov sun.y, eax
+                mov eax, sun.z
+                imul n
+                shrd eax, edx, 16
+                mov sun.z, eax
+            }
+    }
+    *plen = len;
+    *pn = n;
+}
+static void c_sun(SUNV &sun, int *plen, int *pn)
+{
+    int len, n;
+    len = dfsrc_isqrt(dfsrc_dot3_shr(sun.x, sun.x, sun.y, sun.y, sun.z, sun.z, 16, 0));
+    n = len << 8;
+    if (n) {
+            n = (int)(((int64_t)1 << 32) / n);
+            sun.x = (int)(unsigned int)(((int64_t)sun.x * n) >> 16);
+            sun.y = (int)(unsigned int)(((int64_t)sun.y * n) >> 16);
+            sun.z = (int)(unsigned int)(((int64_t)sun.z * n) >> 16);
+    }
+    *plen = len;
+    *pn = n;
+}
+
 int main(void)
 {
     static char a[4096], b[4096];
@@ -462,6 +528,15 @@ int main(void)
             asm_timeradd(); b = g_T; g_T = a; c_timeradd();
             CHECK(!memcmp(&g_T, &b, sizeof(b)));
         }
+    }
+    for (g_Input = 0; g_Input < 500000; g_Input++) {
+        int sc = rnd_in(4, 23);
+        SUNV a = { (int)rnd() >> sc, (int)rnd() >> sc, (int)rnd() >> sc }, b = a;
+        int l1, n1, l2, n2;
+        if (!(a.x | a.y | a.z)) continue;
+        asm_sun(a, &l1, &n1);
+        c_sun(b, &l2, &n2);
+        CHECK(l1 == l2 && n1 == n2 && !memcmp(&a, &b, sizeof(a)));
     }
     for (int i = 0; i < 256; i++) {
         g_Pal16[i] = (unsigned short)rnd();

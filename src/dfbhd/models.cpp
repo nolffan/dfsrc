@@ -95,6 +95,14 @@ inline int WeatherRand(void)
 {
     int r;
 
+#ifdef DFSRC_NOASM
+    {
+        unsigned int ws = dfsrc_rol(dfsrc_rol((unsigned int)g_WeatherSeed, 11) + (unsigned int)g_WeatherSeed, 4) ^ 1;
+
+        g_WeatherSeed = ws;
+        r = (int)(ws & 0xffff);
+    }
+#else
     __asm {
         mov eax, g_WeatherSeed
         rol eax, 11
@@ -105,6 +113,7 @@ inline int WeatherRand(void)
         and eax, 0xffff
         mov r, eax
     }
+#endif
     return r;
 }
 
@@ -613,6 +622,9 @@ void DrawRainSplashes(void)
     {
         int len;
 
+#ifdef DFSRC_NOASM
+        len = dfsrc_isqrt(dfsrc_dot3_shr(sun.x, sun.x, sun.y, sun.y, sun.z, sun.z, 16, 0));
+#else
         __asm {
             mov eax, sun.x
             imul sun.x
@@ -632,10 +644,17 @@ void DrawRainSplashes(void)
             fsqrt
             fistp len
         }
+#endif
         int n;
 
         n = len << 8;
         if (n) {
+#ifdef DFSRC_NOASM
+            n = (int)(((int64_t)1 << 32) / n);
+            sun.x = (int)(unsigned int)(((int64_t)sun.x * n) >> 16);
+            sun.y = (int)(unsigned int)(((int64_t)sun.y * n) >> 16);
+            sun.z = (int)(unsigned int)(((int64_t)sun.z * n) >> 16);
+#else
             __asm {
                 mov eax, 0x10000
                 mov ecx, n
@@ -657,6 +676,7 @@ void DrawRainSplashes(void)
                 shrd eax, edx, 16
                 mov sun.z, eax
             }
+#endif
         }
     }
     {
@@ -671,6 +691,14 @@ void DrawRainSplashes(void)
                 p.pos.x = g_EyePos.x + s->pos.x;
                 p.pos.y = g_EyePos.y + s->pos.y;
                 p.pos.z = g_EyePos.z + s->pos.z;
+#ifdef DFSRC_NOASM
+                {
+                    unsigned int ws = dfsrc_rol(dfsrc_rol((unsigned int)g_WeatherSeed, 11) + (unsigned int)g_WeatherSeed, 4) ^ 1;
+
+                    g_WeatherSeed = ws;
+                    r = (int)(ws & 0xffff);
+                }
+#else
                 __asm {
                     mov eax, g_WeatherSeed
                     rol eax, 11
@@ -681,6 +709,7 @@ void DrawRainSplashes(void)
                     and eax, 0xffff
                     mov r, eax
                 }
+#endif
                 s->value = ((s->mask & r) + s->base + s->value) >> 1;
                 FPlaceMatrixEx(&m, &p, s->scale);
                 m = *FMulMatrix(&g_ViewFMatrix, &m);

@@ -546,9 +546,17 @@ void GEnvCube::Fill()
                       D3DPOOL_SYSTEMMEM, &tex);
     tex->GetSurfaceLevel(0, &surf);
     buf = new DWORD[m_Size * m_Size];
+#ifdef DFSRC_NOASM
+    oldcw = 0;  /* (no x87 here: its precision control has nothing to set) */
+#else
     __asm fstcw word ptr oldcw
+#endif
     newcw = oldcw | 0x300;
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm fldcw word ptr newcw
+#endif
     for (f = 0; f < 6; f++) {
         m_pCube->GetCubeMapSurface((D3DCUBEMAP_FACES)f, 0, &face);
         if (!face)
@@ -604,7 +612,11 @@ void GEnvCube::Fill()
         g_Ghw.m_pDevice->CopyRects(surf, 0, 0, face, 0);
         face->Release();
     }
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm fldcw word ptr oldcw
+#endif
     delete buf;
     surf->Release();
     tex->Release();
@@ -651,9 +663,17 @@ void GEnvCube::FillLights(void *lights, int n, int unused)
                       D3DPOOL_SYSTEMMEM, &tex);
     tex->GetSurfaceLevel(0, &surf);
     buf = new DWORD[m_Size * m_Size];
+#ifdef DFSRC_NOASM
+    oldcw = 0;  /* (no x87 here: its precision control has nothing to set) */
+#else
     __asm fstcw word ptr oldcw
+#endif
     newcw = oldcw | 0x300;
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm fldcw word ptr newcw
+#endif
     for (f = 0; f < 6; f++) {
         m_pCube->GetCubeMapSurface((D3DCUBEMAP_FACES)f, 0, &face);
         if (!face)
@@ -729,7 +749,11 @@ void GEnvCube::FillLights(void *lights, int n, int unused)
         g_Ghw.m_pDevice->CopyRects(surf, 0, 0, face, 0);
         face->Release();
     }
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm fldcw word ptr oldcw
+#endif
     delete buf;
     surf->Release();
     tex->Release();

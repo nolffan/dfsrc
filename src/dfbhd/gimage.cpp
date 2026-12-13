@@ -472,11 +472,17 @@ int GImage::DrawScaled(int *rect, GColor color, int frame)
 // Keep the caller's return address and the image (the first argument)
 // for the error report ("Call stack:"); the __asm gives these functions a
 // frame pointer.
+#ifdef DFSRC_NOASM
+// (the caller only: the first argument has no place of its own here; both
+// are for the messages of errors)
+#define GIMAGE_ENTER() (g_ImageCaller = __builtin_return_address(0))
+#else
 #define GIMAGE_ENTER() \
     __asm { mov eax, [ebp + 4] } \
     __asm { mov g_ImageCaller, eax } \
     __asm { mov eax, [ebp + 8] } \
     __asm { mov g_CurImage, eax }
+#endif
 
 // 0x5acd30
 GImage *GImage_New(void)
