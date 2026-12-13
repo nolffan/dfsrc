@@ -1,4 +1,40 @@
-# dfsrc
+# dfsrc-lin
+
+A fork of [nolffan/dfsrc](https://github.com/nolffan/dfsrc) that takes
+the rebuilt source of *Delta Force: Black Hawk Down* off Windows: a native
+Linux build first, then other platforms (Android/ARM64, aiming at
+standalone VR headsets such as the Meta Quest 3).
+
+Upstream's goal is a byte-exact rebuild of the retail binaries. This fork
+does not keep that goal: its code may change freely, and its build will
+not match retail. All the reconstruction work is upstream's; everything
+below the line describes upstream's project as it was when this fork was
+made, and stays here as the reference for it.
+
+## Direction
+
+1. **Build with a modern toolchain.** Compile the game with GCC or Clang
+   on Linux (x86-64), in place of Visual C++ 6 under Wine.
+2. **Take out Windows.** Replace the Win32, Direct3D 8, DirectInput,
+   DirectSound, DirectPlay and Winsock code with portable layers (SDL2,
+   OpenGL or Vulkan, BSD sockets). The modern build's SDL2 sound and C
+   mixer are the start.
+3. **64-bit and portable C.** Remove the inline x86 assembly, and the
+   assumptions of a 32-bit pointer and of retail's memory layout.
+4. **Android and ARM64.** Cross-compile for Android; then VR through
+   OpenXR.
+
+Work happens on branches; `master` holds this README and upstream's tree.
+
+## Game data
+
+As upstream: this repository holds no data of the game. You need your own
+copy of *Delta Force: Black Hawk Down* and *Team Sabre*
+([`docs/LICENSE_NOTES.md`](docs/LICENSE_NOTES.md)).
+
+---
+
+# dfsrc (upstream)
 
 Delta Force: Black Hawk Down (NovaLogic, 2003) and its expansion Team
 Sabre (2004), rebuilt from source, for preservation. The legacy build is
