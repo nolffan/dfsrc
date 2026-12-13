@@ -39,6 +39,18 @@ FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -fms-extensions -fasm-blocks -f
 
 # the sources: dfbhd.dsp's, with the replacements of build/linux/replaced.txt
 grep -v '^#' build/linux/replaced.txt | awk 'NF == 2' > "$OUT/replaced.txt"
+# SDL2's headers (the platform's user32 and gdi32). The 32-bit build takes
+# the headers of the machine's own SDL2 when no 32-bit ones are installed
+# (its SDL_config.h follows the pointer size); the library is the 32-bit one.
+SDL_CFLAGS=$(pkg-config --cflags sdl2 2>/dev/null || echo "-I/usr/include/SDL2 -D_REENTRANT")
+for d in /usr/include/x86_64-linux-gnu /usr/include/aarch64-linux-gnu; do
+  [ -f "$d/SDL2/_real_SDL_config.h" ] && SDL_CFLAGS="$SDL_CFLAGS -idirafter $d"
+done
+SDL_LIB=""
+for l in /usr/lib/i386-linux-gnu/libSDL2-2.0.so.0 /usr/lib32/libSDL2-2.0.so.0 /usr/lib/libSDL2-2.0.so.0; do
+  [ -f "$l" ] && { SDL_LIB=$l; break; }
+done
+
 tr -d '\r' < $SRC/dfbhd.dsp | sed -n 's/^SOURCE=\.\\//p' | grep -iE '\.(c|cpp)$' \
   | while read -r f; do
       r=$(awk -v f="$f" '$1 == f { print $2 }' "$OUT/replaced.txt")
@@ -72,7 +84,7 @@ if [ -n "$LINK" ]; then
     | grep -vxFf <(awk '{print $2}' "$OUT/replaced.txt") > "$OUT/platform.txt" || true
   while read -r f; do
     b=$(basename "$f"); case "$f" in *.c) lang=c ;; *) lang=c++ ;; esac
-    clang++ -x $lang "${FLAGS[@]}" -I src/dfbhd -c "$f" -o "$OUT/obj/$b.o" > "$OUT/log/$b.log" 2>&1 \
+    clang++ -x $lang "${FLAGS[@]}" $SDL_CFLAGS -I src/dfbhd -c "$f" -o "$OUT/obj/$b.o" > "$OUT/log/$b.log" 2>&1 \
       || { echo "platform: $f does not compile ($OUT/log/$b.log)"; }
   done < "$OUT/platform.txt"
   # the C library's file functions through w32_path (src/platform/linux/path.c)
@@ -81,12 +93,12 @@ if [ -n "$LINK" ]; then
   LDFLAGS=(-m32 -no-pie -fuse-ld=lld -Wl,--error-limit=0 "${WRAP[@]}")
   # the globals that no file of upstream defines yet get space, as in the
   # Windows builds (build/clang/mkstubs.py); then the link again
-  clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o -lm -lpthread -ldl -o "$OUT/dfbhd" > "$OUT/link1.log" 2>&1
+  clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" > "$OUT/link1.log" 2>&1
   grep -oE "undefined symbol: .*" "$OUT/link1.log" | sed 's/undefined symbol: //' | sort -u \
     | grep '^g_' > "$OUT/datastubs.txt" || true
   python3 build/clang/mkstubs.py --elf "$OUT/datastubs.txt" "$OUT/datastubs.s" > /dev/null
   clang -m32 -c "$OUT/datastubs.s" -o "$OUT/datastubs.o"
-  clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o "$OUT/datastubs.o" -lm -lpthread -ldl -o "$OUT/dfbhd" \
+  clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o "$OUT/datastubs.o" $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" \
     > "$OUT/link.log" 2>&1
   grep -oE "undefined symbol: .*" "$OUT/link.log" | sed 's/undefined symbol: //' | sort -u > "$OUT/undefined.txt"
   echo

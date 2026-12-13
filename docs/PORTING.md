@@ -78,15 +78,35 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
 * **All 194 files compile for 32-bit Linux** (`build/linux/probe.sh`), at
   `-O2` as the real build will (at `-O0` clang has too few free registers
   for some of the inline assembly).
-* **The link** (`build/linux/probe.sh --link`) has **104 symbols left**
-  that nothing defines (`out/linux-probe/undefined.txt`): the window, its
-  messages and the GDI text (user32, gdi32: on SDL2, next), Direct3D 8
+* **The link** (`build/linux/probe.sh --link`) has **40 symbols left**
+  that nothing defines (`out/linux-probe/undefined.txt`): Direct3D 8
   (DXVK), D3DX's textures and shader assembler, DirectInput, Bink, and the
   in-game browser (IBrowse) and Zboard (APIClient) DLLs. The 79 globals
   that upstream defines nowhere yet get space, as in the Windows builds.
-* **The Win32 layer, without the window: done and tested**
-  (`src/platform/linux/`, `tests/win32/run.sh`: 154 checks, 32- and
-  64-bit). kernel32's files (CreateFile, the `_lopen` family, OpenFile,
+* **The window: done and tested on SDL2** (`user32.c`, `keymap.c`,
+  `tests/win32/run.sh`: `test_user32`, on SDL's dummy video driver). The
+  HWND is the `SDL_Window`, as DXVK Native wants it for Direct3D. SDL's
+  events become the messages of the game's window procedure: keys with
+  Windows' virtual keys and the scan codes of a PC keyboard in `lParam`
+  (by the key's position, as the game's bindings), `WM_SYSKEY*` with Alt,
+  `WM_CHAR` in the 1252 code page from SDL's text, the mouse and its
+  wheel, `WM_INPUT` for `rawmouse.c` (its `RegisterRawInputDevices` and
+  `GetRawInputData`, found by `GetProcAddress`), focus and activation
+  (sent from within `PeekMessage`, as Windows sends them), and closing
+  (`SC_CLOSE`, `WM_CLOSE`, `WM_DESTROY`, `WM_QUIT`). The window's size is
+  its client area; the frame that Windows would add is added around it
+  for `GetWindowRect`, so the game's arithmetic of frames holds. The
+  dialogs (the video test, the cinematic editor) do not open.
+* **GDI's text: done and tested** (`gdi32.c`): the game draws its fonts'
+  glyphs with GDI into a DIB section (`gfont.cpp`). Here a face name is
+  found by fontconfig (Arial: Liberation Sans, metrically the same; or
+  `$DFSRC_FONT`, one file for all), and drawn by stb_truetype
+  (`src/platform/third_party/stb_truetype.h`, public domain or MIT), with
+  GDI's metrics (the OS/2 table's win ascent and descent, the em's size for
+  a negative height, white on black, the 1252 code page).
+* **The rest of the Win32 layer: done and tested**
+  (`src/platform/linux/`, `tests/win32/run.sh`: `test_win32`, 154 checks;
+  both tests 32- and 64-bit). kernel32's files (CreateFile, the `_lopen` family, OpenFile,
   FindFirstFile, mappings), time, threads, mutexes, critical sections,
   memory, modules (`LoadLibrary` on `dlopen`: `SDL2.dll` is
   `libSDL2-2.0.so.0`), the profile (.ini) files and the system; winmm's
@@ -140,20 +160,16 @@ How the last files were done:
 
 ## Next, in order
 
-1. user32 and gdi32 on SDL2: the window, the message loop (SDL's events
-   as `WM_` messages to the game's window procedure), the cursor, the
-   keyboard state; GDI's text into a DIB section (the game draws its
-   font this way) with a TrueType renderer; the two dialogs (the video
-   test, the cinematic editor) as no-ops at first.
-2. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
+1. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
    in its source, so each can be checked against the SDK's assembler's
    output) and the textures (image decoding, mipmaps).
-3. DirectInput 8 on SDL2 (the joystick, force feedback on SDL's haptics).
-4. Bink (the modern build's FFmpeg player, built for Linux), IBrowse and
-   APIClient as "not there".
-5. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
-   binary. Then run it with the game data.
-6. A crash report on signals, and the protection of `aitask.cpp`'s
+2. DirectInput 8 on SDL2 (the joystick, force feedback on SDL's haptics).
+3. Bink (the modern build's FFmpeg player, built for Linux), IBrowse and
+   APIClient as "not there"; `CMPRSSH1.DLL` (multiplayer compression,
+   `socket.cpp` loads it) from its source in `src/CMPRSSH1`.
+4. Link with DXVK Native's `libdxvk_d3d8.so`: the first Linux binary.
+   Then run it with the game data.
+5. A crash report on signals, and the protection of `aitask.cpp`'s
    access violation.
 
 ## What Team Beef's Quest ports show

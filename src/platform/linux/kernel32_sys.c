@@ -657,12 +657,31 @@ DWORD GetModuleFileNameA(HMODULE m, LPSTR name, DWORD size)
     return (DWORD)strlen(name);
 }
 
+/* the DLLs of Windows that this layer is: kernel32, user32, ... */
+static int is_system_dll(const char *name)
+{
+    static const char *const dlls[] = { "kernel32", "user32", "gdi32", "advapi32", "winmm",
+                                        "shlwapi", "ole32", "wsock32", "ws2_32", NULL };
+    const char *b = strrchr(name, '\\');
+    int i;
+    b = b ? b + 1 : name;
+    for (i = 0; dlls[i]; i++) {
+        size_t n = strlen(dlls[i]);
+        if (!strncasecmp(b, dlls[i], n) && (!b[n] || !strcasecmp(b + n, ".dll")))
+            return 1;
+    }
+    return 0;
+}
+
 HMODULE GetModuleHandleA(LPCSTR name)
 {
-    if (!name)
+    if (!name || is_system_dll(name))
         return W32_MAIN_MODULE;
-    return (HMODULE)dlopen(NULL, RTLD_NOW);
+    w32_set_error(ERROR_MOD_NOT_FOUND);
+    return NULL;
 }
+
+static BOOL IsDebuggerPresent_(void) { return FALSE; }
 
 /* A DLL's name to the Linux libraries to try, in turn: the known ones,
  * then lib<name>.so and <name>.so beside the game and in the system. */
@@ -677,6 +696,8 @@ HMODULE LoadLibraryA(LPCSTR name)
     void *h;
     size_t i;
 
+    if (is_system_dll(name))
+        return W32_MAIN_MODULE;
     slash = strrchr(name, '\\');
     if (!slash)
         slash = strrchr(name, '/');
@@ -703,12 +724,21 @@ HMODULE LoadLibraryA(LPCSTR name)
     return NULL;
 }
 
+FARPROC w32_builtin_proc(const char *name);    /* user32.c */
+
 FARPROC GetProcAddress(HMODULE m, LPCSTR name)
 {
     void *p;
     if (!m || (uintptr_t)name < 0x10000) {     /* (an ordinal: none here) */
         w32_set_error(ERROR_PROC_NOT_FOUND);
         return NULL;
+    }
+    /* the functions of the system's DLLs that the game finds by name */
+    if (m == W32_MAIN_MODULE) {
+        if (!strcmp(name, "IsDebuggerPresent"))
+            return (FARPROC)IsDebuggerPresent_;
+        if ((p = (void *)w32_builtin_proc(name)) != NULL)
+            return (FARPROC)p;
     }
     p = dlsym(m == W32_MAIN_MODULE ? RTLD_DEFAULT : (void *)m, name);
     if (!p)
