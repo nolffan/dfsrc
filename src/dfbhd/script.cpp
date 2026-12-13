@@ -2301,7 +2301,7 @@ int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *te
     unsigned int *out;
     char *p;
     int nargs;
-    char not;
+    char negate;
     int depth;
     int cond;
     char comb;
@@ -2323,7 +2323,7 @@ int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *te
     line = 1;
     cond = 0;
     comb = 0;
-    not = 0;
+    negate = 0;
     depth = 0;
     nargs = 0;
     for (p = text; p < end; ) {
@@ -2484,7 +2484,7 @@ int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *te
                         depth++;
                         break;
                     case 'AND-':
-                        if (comb || not) {
+                        if (comb || negate) {
                             SCRIPTERROR("Unexpected AND");
                             break;
                         }
@@ -2509,43 +2509,43 @@ int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *te
                             SCRIPTERROR("Out of IF space");
                         break;
                     case 'NOT-':
-                        if (not) {
+                        if (negate) {
                             SCRIPTERROR("Unexpected NOT");
                             break;
                         }
-                        not = (char)0x80;
+                        negate = (char)0x80;
                         break;
                     default:
                         for (j = 0; j < (unsigned int)g_NumScriptConds; j++)
                             if (!_stricmp(g_ScriptConds[j].name, buf)) {
                                 strcpy(cmd, buf);
                                 nargs = g_ScriptConds[j].nargs;
-                                *out++ = ((((comb + (unsigned char)not) << 8) + nargs) << 16) + j;
+                                *out++ = ((((comb + (unsigned char)negate) << 8) + nargs) << 16) + j;
                                 comb = 0;
-                                not = 0;
+                                negate = 0;
                                 goto next;
                             }
                         for (j = 0; j < (unsigned int)g_NumScriptCmds; j++)
                             if (!_stricmp(g_ScriptCmds[j].name, buf)) {
                                 strcpy(cmd, buf);
                                 nargs = g_ScriptCmds[j].nargs;
-                                *out++ = ((((comb + (unsigned char)not) << 8) + nargs) << 16) + j + 0x8000;
+                                *out++ = ((((comb + (unsigned char)negate) << 8) + nargs) << 16) + j + 0x8000;
                                 comb = 0;
-                                not = 0;
+                                negate = 0;
                                 goto next;
                             }
                         sprintf(msg, "Unknown '%s'", buf);
                         SCRIPTERROR(msg);
                         break;
                     case 'XOR-':
-                        if (comb || not) {
+                        if (comb || negate) {
                             SCRIPTERROR("Unexpected XOR");
                             break;
                         }
                         comb = 'X';
                         break;
                     case 'THEN':
-                        if (!cond || not) {
+                        if (!cond || negate) {
                             SCRIPTERROR("THEN without IF");
                             break;
                         }
@@ -2556,7 +2556,7 @@ int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *te
                         cond = 0;
                         break;
                     case 'OR--':
-                        if (comb || not) {
+                        if (comb || negate) {
                             SCRIPTERROR("Unexpected OR");
                             break;
                         }

@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x537450..0x538260).
 
 #include <string.h>
+#include "dfsrc_compat.h"
 #include "render.h"
 
 extern "C" {
@@ -87,7 +88,7 @@ struct RKEYS {
     char texture[0x218 - 0x10c];                // +0x10c
 };
 
-RSTREAM CStreamPool<RSTREAM>::s_Items[4];                    // 0xe19df8
+DFSRC_SPEC RSTREAM CStreamPool<RSTREAM>::s_Items[4] DFSRC_SPEC_INIT;                    // 0xe19df8
 #define g_StreamPool CStreamPool<RSTREAM>::s_Items
 D3DXMATRIX g_StreamMatrix;                                   // (an empty constructor, 0x5374b0)
 RKEYS g_StreamKeys[4];                                       // 0xe3b730

@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x533d20..0x536af0).
 
 #include <math.h>
+#include "dfsrc_compat.h"
 #include <stdio.h>
 #include <string.h>
 #include "render.h"
@@ -68,7 +69,7 @@ public:
     static T s_Items[256];
 };
 
-SHADOW CShadowPool<SHADOW>::s_Items[256];                    // 0xe0d3c8
+DFSRC_SPEC SHADOW CShadowPool<SHADOW>::s_Items[256] DFSRC_SPEC_INIT;                    // 0xe0d3c8
 #define g_Shadows CShadowPool<SHADOW>::s_Items
 
 D3DXMATRIX g_ShadowMatrix;                                   // (an empty constructor, 0x533d80)

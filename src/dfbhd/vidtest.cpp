@@ -240,7 +240,7 @@ int VideoResTest(void)
     int shaders;
     VIDEOCAPS *caps;
     char *res640, *res800, *res1024, *res1280;
-    char *s1, *s2, *s3, *s4, *s5, *s6, *s7, *s8, *s9, *s10, *s11, *s12, *s13, *s14;
+    const char *s1, *s2, *s3, *s4, *s5, *s6, *s7, *s8, *s9, *s10, *s11, *s12, *s13, *s14;
     WIN32_FIND_DATA fd2;
     WIN32_FIND_DATA fd;
 

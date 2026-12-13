@@ -1,0 +1,7 @@
+; build/clang/shlwapi.def -- the functions of shlwapi.dll that the game
+; imports (llvm-dlltool -k: the import names without "@n")
+LIBRARY SHLWAPI.dll
+EXPORTS
+    PathAddExtensionA@8
+    PathRemoveExtensionA@4
+    PathStripPathA@4

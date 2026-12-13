@@ -804,7 +804,6 @@ int CinemaCameraOn(void);                                    // 0x4ef0b0 (cinema
 void DrawHelicopter(void *model, int unused, OBJECT *obj, int lod); // 0x457a70 (explode.cpp)
 }
 extern "C++" FMATRIX g_DrawMatrices[50];                     // 0x96d208 (effects.cpp)
-extern int g_AnimRegs[16];                                   // 0xbe8b70 (mdtcache.cpp)
 #define g_b5bba8 (g_CtrlRegs[45])                            // 0xb5bba8
 extern "C++" OBJDEF *g_ObjDefs;                              // 0x87a7c8 (itemdefs.cpp)
 extern "C++" struct AMMODEF *g_AmmoDefs;                           // 0x683ee8 (ammodef.cpp)

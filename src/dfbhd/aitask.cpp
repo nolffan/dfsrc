@@ -1321,7 +1321,11 @@ int _AITeamTaskAutoAttackRoom::Update()
         unknown58 = 2;
         break;
     case 2:
+#ifdef DFSRC_CLANG
+        __try {
+#else
         try {
+#endif
             t = brain->task;
             if (t && !_stricmp(t->GetName(), "_AITaskThrowGrenade"))
                 return 0;
@@ -1340,7 +1344,11 @@ int _AITeamTaskAutoAttackRoom::Update()
                 brain->ClearTask();
                 return 0;
             }
+#ifdef DFSRC_CLANG
+        } __except (1 /* EXCEPTION_EXECUTE_HANDLER */) {
+#else
         } catch (...) {
+#endif
             // The task of the thrower is not valid: wait as above.
             if (!unknownb0.v[0])
                 unknownb0.v[0] = g_Frame + 0x136;

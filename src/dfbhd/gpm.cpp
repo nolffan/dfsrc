@@ -6,6 +6,7 @@
 
 #pragma warning(disable: 4786)
 #include <math.h>
+#include "dfsrc_compat.h"
 #include <stdio.h>
 #include <string.h>
 #include <deque>
@@ -25,18 +26,18 @@ public:
     static std::deque<T *> s_Vid;
 };
 
-std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Sys;       // 0xd06198
-std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Sys;       // 0xd06220
-std::deque<CSegTangent *> CModelList<CSegTangent>::s_Sys;       // 0xd06030
-std::deque<CSkinned *> CModelList<CSkinned>::s_Sys;             // 0xc517f0
-std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Sys;     // 0xd06250
-std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Sys;       // 0xc51858
-std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Vid;       // 0xd061c8
-std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Vid;       // 0xc51fe0
-std::deque<CSegTangent *> CModelList<CSegTangent>::s_Vid;       // 0xc51828
-std::deque<CSkinned *> CModelList<CSkinned>::s_Vid;             // 0xc517b8
-std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Vid;     // 0xc51fb0
-std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Vid;       // 0xd06068
+DFSRC_SPEC std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Sys DFSRC_SPEC_INIT;       // 0xd06198
+DFSRC_SPEC std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Sys DFSRC_SPEC_INIT;       // 0xd06220
+DFSRC_SPEC std::deque<CSegTangent *> CModelList<CSegTangent>::s_Sys DFSRC_SPEC_INIT;       // 0xd06030
+DFSRC_SPEC std::deque<CSkinned *> CModelList<CSkinned>::s_Sys DFSRC_SPEC_INIT;             // 0xc517f0
+DFSRC_SPEC std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Sys DFSRC_SPEC_INIT;     // 0xd06250
+DFSRC_SPEC std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Sys DFSRC_SPEC_INIT;       // 0xc51858
+DFSRC_SPEC std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Vid DFSRC_SPEC_INIT;       // 0xd061c8
+DFSRC_SPEC std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Vid DFSRC_SPEC_INIT;       // 0xc51fe0
+DFSRC_SPEC std::deque<CSegTangent *> CModelList<CSegTangent>::s_Vid DFSRC_SPEC_INIT;       // 0xc51828
+DFSRC_SPEC std::deque<CSkinned *> CModelList<CSkinned>::s_Vid DFSRC_SPEC_INIT;             // 0xc517b8
+DFSRC_SPEC std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Vid DFSRC_SPEC_INIT;     // 0xc51fb0
+DFSRC_SPEC std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Vid DFSRC_SPEC_INIT;       // 0xd06068
 
 // The vertex and index buffers of the models in video memory: static
 // members of a template too (their destructors are guarded).
@@ -46,8 +47,8 @@ public:
     static GIndexBuffer s_IB;
 };
 
-GVertexBuffer CModelBuffers<CModel>::s_VB;                   // 0xc51f88
-GIndexBuffer CModelBuffers<CModel>::s_IB;                    // 0xc51910
+DFSRC_SPEC GVertexBuffer CModelBuffers<CModel>::s_VB DFSRC_SPEC_INIT;                   // 0xc51f88
+DFSRC_SPEC GIndexBuffer CModelBuffers<CModel>::s_IB DFSRC_SPEC_INIT;                    // 0xc51910
 #define g_ModelVB CModelBuffers<CModel>::s_VB
 #define g_ModelIB CModelBuffers<CModel>::s_IB
 

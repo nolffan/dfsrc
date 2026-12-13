@@ -1479,7 +1479,7 @@ void MakeLoadScreen(void)
     GFont *font2;
     void *data1;
     void *data2;
-    char *name;
+    const char *name;
     char *colors[2];
     char orange[] = "<cFC8932>";
     char grey[] = "<cE0E0E0>\t";

@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x538260..0x538900).
 
 #include <string.h>
+#include "dfsrc_compat.h"
 #include "render.h"
 
 // The storage of a level of detail of the terrain (polytrn.cpp, package
@@ -82,7 +83,7 @@ public:
     static T s_Items[8];
 };
 
-LODSTREAM CLodPool<LODSTREAM>::s_Items[8];                   // 0xe3bfa0
+DFSRC_SPEC LODSTREAM CLodPool<LODSTREAM>::s_Items[8] DFSRC_SPEC_INIT;                   // 0xe3bfa0
 #define g_LodPool CLodPool<LODSTREAM>::s_Items
 
 float g_LodDetail;                                           // 0xe5372c

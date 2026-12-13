@@ -14,7 +14,9 @@ made, and stays here as the reference for it.
 ## Direction
 
 1. **Build with a modern toolchain.** Compile the game with GCC or Clang
-   on Linux (x86-64), in place of Visual C++ 6 under Wine.
+   on Linux (x86-64), in place of Visual C++ 6 under Wine. Under way:
+   `build/clang/build.sh` compiles and links the game with clang-cl and
+   lld-link, still for 32-bit Windows ([`docs/CLANG.md`](docs/CLANG.md)).
 2. **Take out Windows.** Replace the Win32, Direct3D 8, DirectInput,
    DirectSound, DirectPlay and Winsock code with portable layers (SDL2,
    OpenGL or Vulkan, BSD sockets). The modern build's SDL2 sound and C
