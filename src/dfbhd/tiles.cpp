@@ -820,8 +820,12 @@ static inline int TgaFileSize(char *file)
     if (!g)
         return -1;
     fseek(g, 0, SEEK_END);
+#ifdef DFSRC_LINUX
+    n = (int)ftell(g);        /* (fpos_t is a structure in glibc) */
+#else
     fgetpos(g, &pos);
     n = (int)pos;
+#endif
     fclose(g);
     return n;
 }

@@ -75,43 +75,56 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
 
 ## Status
 
-* **174 of 194 files compile** for Linux (`build/linux/probe.sh`). The
-  headers declare what the game uses of Win32, Winsock, winmm and D3DX.
+* **All 194 files compile for 32-bit Linux** (`build/linux/probe.sh`), at
+  `-O2` as the real build will (at `-O0` clang has too few free registers
+  for some of the inline assembly). Nothing links yet: the functions
+  declared by the headers are not implemented.
 * **D3DX 8 math: done and tested** (`src/platform/d3dx8/math.c`,
   `tests/d3dx8/run.sh`: 43 checks against the documentation's formulas
   and identities, 32- and 64-bit).
-* Nothing is implemented yet of Win32, the shader assembler, the textures
-  or the input. Nothing links yet.
+* The headers declare what the game uses of Win32, Winsock, winmm, MSVC's
+  C library, D3DX and DirectInput 8 (`dinput.h`: the joystick and force
+  feedback of `joystick.c` and `reverb.c`, written from the DirectX
+  documentation). `dsound.h` is empty: the modern build plays its sound
+  through SDL2, which `dsound.c` loads at run time (`LoadLibrary`).
 
-The 20 files that do not compile yet:
+How the last files were done:
 
-* `dplay.cpp`, `dsound.c`, `joystick.c`, `keyboard.c`, `reverb.c` (and a
-  few that include them): the headers of DirectPlay, DirectSound and
-  DirectInput (`dplay.h`, `dsound.h`, `dinput.h`), to write.
-* `aitask.cpp`, `sysmgr.c`: `__try`/`__except` (structured exceptions),
-  which clang has only on Windows. On Linux: signal handlers
-  (`sigsetjmp`) for the cases that catch an access violation.
-* `models.cpp`: inline assembly that needs more registers than clang has
-  free.
-* `airweapons.cpp`, `bms.cpp`, `credits.cpp`, `mnumain.cpp`, `neticon.cpp`,
-  `netsock.cpp`, `particle.cpp`, `ptlfiles.cpp`, `que.cpp`, `socket.cpp`,
-  `sysinfo.cpp`, `tiles.cpp`: one or two errors each (types that differ
-  between glibc and MSVC's library, an `abs` of a type C++ cannot choose,
-  a cast of a member function to `void *`).
+* **DirectPlay**: `dplay.cpp` is replaced on Linux by
+  `src/platform/linux/dplay_none.cpp` (`build/linux/replaced.txt` lists
+  the replacements): its driver's `Init` fails, as when DirectPlay does
+  not start, so NetAPI uses the game's own socket driver.
+* **Structured exceptions** (`__try`/`__except`/`__finally`, Windows only):
+  in C (`sysmgr.c`, the crash report) `dfsrc_crt.h` makes the protected
+  block run unprotected and the handler never run; Linux needs its own
+  crash report (signals) later. In C++ libstdc++ has its own `__try`, so
+  `aitask.cpp`, which catches an access violation, has a `DFSRC_LINUX`
+  branch without protection: where Windows went on, Linux crashes.
+* **Small differences of the libraries**, in the game's source, each one
+  giving the same code with cl: function pointers passed as `void *` cast
+  (`airweapons.cpp`, `ptlfiles.cpp`, `credits.cpp`); `abs` of an unsigned
+  value cast to `int` (`bms.cpp`); `fpos_t`, a structure in glibc, with
+  `fseek`/`ftell` under `DFSRC_LINUX` (`mnumain.cpp`, `tiles.cpp`); VC6's
+  `vector::_Ucopy` (byte-exact build only) and a second `GetTickCount`
+  declaration left out on Linux (`particle.cpp`, `neticon.cpp`).
+* **In the headers**: `struct _iobuf` (MSVC's `FILE`) is glibc's
+  `_IO_FILE`; Winsock's `int *` lengths get overloads for `socklen_t`;
+  `_pctype` and `__mb_cur_max` are variables (the game declares them).
 
 ## Next, in order
 
-1. The last 20 files: the three DirectX headers, the structured
-   exceptions, the small errors.
-2. The Win32 layer (`src/platform/linux/`): files, time, threads, the
-   window and messages on SDL2, the profile files; with tests where it can
-   be tested without the game.
-3. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
+1. The Win32 layer (`src/platform/linux/`): files, time, threads, the
+   window and messages on SDL2, the profile files, `LoadLibrary` on
+   `dlopen` (SDL2 for the sound); with tests where it can be tested
+   without the game.
+2. D3DX: the shader assembler (vs.1.1, ps.1.1-1.4: the game's shaders are
    in its source, so each can be checked against the SDK's assembler's
    output) and the textures (image decoding, mipmaps).
-4. DirectInput on SDL2; DirectPlay as "no sessions".
-5. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
+3. DirectInput 8 on SDL2 (the joystick, force feedback on SDL's haptics).
+4. Link with DXVK Native's `libdxvk_d3d8.so` and SDL2: the first Linux
    binary. Then run it with the game data.
+5. A crash report on signals, and the protection of `aitask.cpp`'s
+   access violation.
 
 ## What Team Beef's Quest ports show
 

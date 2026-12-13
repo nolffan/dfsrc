@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # build/linux/probe.sh -- how far the game is from compiling for Linux.
 #
-# Compiles each C and C++ file of dfbhd.dsp for 32-bit Linux (ELF, i686),
+# Compiles each C and C++ file of dfbhd.dsp for 32-bit Linux (ELF, i686)
+# (or its replacement on Linux: build/linux/replaced.txt),
 # with the Win32 headers of src/platform/linux/include/ and DXVK Native's
 # (ext/dxvk), and links nothing. It prints how many files compile, the
 # headers that are missing, and the names that no header declares yet,
@@ -23,17 +24,24 @@ DXVK=ext/dxvk/include/native
 rm -rf "$OUT"; mkdir -p "$OUT/log"
 
 # MS extensions (__int64, __declspec, ...) and the inline assembly of MSVC
-# (-fasm-blocks): still 32-bit x86. -fpermissive: errors of old C++ that
+# (-fasm-blocks): still 32-bit x86. -O2 as the real build: at -O0 clang
+# has too few registers for some of the inline assembly (models.cpp). -fpermissive: errors of old C++ that
 # GCC and clang accept with it.
-FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -fms-extensions -fasm-blocks -fdelayed-template-parsing
+FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -fms-extensions -fasm-blocks -fdelayed-template-parsing
   -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wno-everything
   -D DFSRC_MODERN -D DFSRC_CLANG -D DFSRC_LINUX -include dfsrc_crt.h
   -I src/platform/linux/include -I src/platform/d3dx8 -I "$DXVK/windows" -I "$DXVK/directx" -I src/dfsrc)
 
-tr -d '\r' < $SRC/dfbhd.dsp | sed -n 's/^SOURCE=\.\\//p' | grep -iE '\.(c|cpp)$' > "$OUT/sources.txt"
+# the sources: dfbhd.dsp's, with the replacements of build/linux/replaced.txt
+grep -v '^#' build/linux/replaced.txt | awk 'NF == 2' > "$OUT/replaced.txt"
+tr -d '\r' < $SRC/dfbhd.dsp | sed -n 's/^SOURCE=\.\\//p' | grep -iE '\.(c|cpp)$' \
+  | while read -r f; do
+      r=$(awk -v f="$f" '$1 == f { print $2 }' "$OUT/replaced.txt")
+      if [ -n "$r" ]; then echo "$r"; else echo "$SRC/$f"; fi
+    done > "$OUT/sources.txt"
 xargs -P"$(nproc)" -I{} bash -c '
-  f={}; case "$f" in *.c) lang=c ;; *) lang=c++ ;; esac
-  if clang++ -x $lang "${@}" -ferror-limit=0 -c "'"$SRC"'/$f" -o /dev/null > "'"$OUT"'/log/$f.log" 2>&1
+  f={}; b=$(basename "$f"); case "$f" in *.c) lang=c ;; *) lang=c++ ;; esac
+  if clang++ -x $lang "${@}" -I src/dfbhd -ferror-limit=0 -c "$f" -o /dev/null > "'"$OUT"'/log/$b.log" 2>&1
   then echo "$f" >> "'"$OUT"'/ok.txt"; fi' _ "${FLAGS[@]}" < "$OUT/sources.txt"
 touch "$OUT/ok.txt"
 

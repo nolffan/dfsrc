@@ -39,6 +39,7 @@ typedef const char *LPCTSTR;
 typedef void *HGDIOBJ, *HICON, *HCURSOR, *HBRUSH, *HMENU, *HFONT, *HBITMAP, *HGLOBAL, *HRSRC;
 typedef void *LPSECURITY_ATTRIBUTES;
 typedef ULONG_PTR DWORD_PTR;
+typedef GUID *LPGUID;
 
 typedef LRESULT (*WNDPROC)(HWND, UINT, WPARAM, LPARAM);
 typedef INT_PTR (*DLGPROC)(HWND, UINT, WPARAM, LPARAM);
@@ -630,7 +631,7 @@ BOOL ClipCursor(const RECT *r);
 HWND SetCapture(HWND w);
 BOOL GetKeyboardState(BYTE *keys);
 UINT MapVirtualKeyA(UINT code, UINT type);
-UINT SendInput(UINT n, void *inputs, int size);
+/* SendInput: keyboard.c declares its own (VC6 has none) */
 BOOL SetRect(RECT *r, int l, int t, int rr, int b);
 BOOL PtInRect(const RECT *r, POINT p);
 INT_PTR DialogBoxParamA(HINSTANCE inst, LPCSTR tmpl, HWND parent, DLGPROC proc, LPARAM lp);

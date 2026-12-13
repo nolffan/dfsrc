@@ -49,7 +49,7 @@ int WSACleanup(void);
 int WSAGetLastError(void);
 void WSASetLastError(int e);
 int closesocket(SOCKET s);
-int ioctlsocket(SOCKET s, long cmd, u_long *arg);
+int ioctlsocket(SOCKET s, long cmd, unsigned long *arg);   /* (u_long) */
 
 /* the Winsock error codes (WSABASEERR 10000 + the BSD errno) */
 #define WSABASEERR 10000
@@ -108,6 +108,16 @@ int ioctlsocket(SOCKET s, long cmd, u_long *arg);
 
 #ifdef __cplusplus
 }
+
+/* Winsock's lengths are int, POSIX's socklen_t */
+inline int getsockopt(SOCKET s, int level, int name, char *val, int *len)
+{ return ::getsockopt(s, level, name, val, (socklen_t *)len); }
+inline int recvfrom(SOCKET s, char *buf, int n, int flags, struct sockaddr *from, int *len)
+{ return (int)::recvfrom(s, buf, n, flags, from, (socklen_t *)len); }
+inline int getsockname(SOCKET s, struct sockaddr *a, int *len)
+{ return ::getsockname(s, a, (socklen_t *)len); }
+inline SOCKET accept(SOCKET s, struct sockaddr *a, int *len)
+{ return ::accept(s, a, (socklen_t *)len); }
 #endif
 
 #endif /* DFSRC_LINUX_WINSOCK_H */

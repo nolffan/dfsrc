@@ -1282,14 +1282,20 @@ void starthosting(BUTTONPRIM *b, int state)
 // a replay, the list of the names of the saved games. 1 then.
 int Unknown4de010(char *name)
 {
+#ifndef DFSRC_LINUX
     fpos_t pos = 15;
+#endif
     FILE *f;
     int i;
 
     f = fopen(name, "rb");
     if (!f)
         return 0;
+#ifdef DFSRC_LINUX
+    fseek(f, 15, SEEK_SET);   /* (fpos_t is a structure in glibc) */
+#else
     fsetpos(f, &pos);
+#endif
     g_NumSaves = _getw(f);
     fread(g_PlayerName, 1, 0x1334, f);
     fread(&g_Options, 1, sizeof(g_Options), f);

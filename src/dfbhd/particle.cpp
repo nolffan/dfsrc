@@ -77,12 +77,14 @@ void PdefCopyString(std::string *d, const std::string &s)
 // (0x558410): ParseDefs 0x54ee50 calls it for the copy of the groups.
 // _Ucopy is protected: a static member of a derived structure can take
 // its address, and this pointer emits it.
+#ifndef DFSRC_LINUX   /* (_Ucopy is VC6's; glibc++'s vector has none) */
 struct PDEFGROUPS : std::vector<PDEFGROUP> {
     typedef PDEFGROUP *(std::vector<PDEFGROUP>::*UCOPY)(const PDEFGROUP *, const PDEFGROUP *,
         PDEFGROUP *);
     static UCOPY ucopy;
 };
 PDEFGROUPS::UCOPY PDEFGROUPS::ucopy = &PDEFGROUPS::_Ucopy;
+#endif
 
 extern "C" int mem_InitHeap(HEAP *heap, int align, int size, char *name); // 0x563de0
 extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00

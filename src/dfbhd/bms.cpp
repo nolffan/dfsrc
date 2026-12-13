@@ -4419,7 +4419,7 @@ void SoldierUpdate2(OBJECT *obj)
                     }
                     if (o == g_PlayerState.player)
                         score += 2;
-                    if ((unsigned int)adz < 0x20000 && abs(ANGLE2(dy, dx) - o->yaw - 0x80000000) < 0x18e38e20) {
+                    if ((unsigned int)adz < 0x20000 && abs((int)(ANGLE2(dy, dx) - o->yaw - 0x80000000)) < 0x18e38e20) {
                         score += 4;
                         FIELD(obj, 0x1e8, int) = 0;
                     }
@@ -4484,7 +4484,7 @@ void SoldierUpdate2(OBJECT *obj)
                         else if (a < (int)0xeaaaaac0)
                             a = 0xeaaaaac0;
                         FIELD(obj, 0x18c, int) = a;
-                        if ((unsigned int)td < 0x20000 && abs(yaw - o->yaw - 0x80000000) < 0x11c71c60
+                        if ((unsigned int)td < 0x20000 && abs((int)(yaw - o->yaw - 0x80000000)) < 0x11c71c60
                             && FIELD(obj, 0x15c, unsigned short)) {
                             if (k == 0x100)
                                 GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 5;

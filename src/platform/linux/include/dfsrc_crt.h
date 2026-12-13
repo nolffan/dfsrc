@@ -23,6 +23,8 @@ extern "C" {
 #define _snprintf snprintf
 #define _vsnprintf vsnprintf
 #define _MAX_PATH 260
+/* MSVC's FILE is struct _iobuf: the game names it so (netsock.cpp) */
+#define _iobuf _IO_FILE
 char *_strupr(char *s);
 char *_strlwr(char *s);
 char *_itoa(int value, char *buf, int radix);
@@ -39,8 +41,9 @@ int _putw(int w, FILE *stream);
 #define _BLANK 0x40
 #define _HEX 0x80
 int _isctype(int c, int mask);
-extern const unsigned short *_pctype;   /* the table of the classes, for c < 256 */
-#define __mb_cur_max 1
+/* the game declares these two of MSVC's library itself (sysinfo.cpp) */
+extern unsigned short *_pctype;         /* the table of the classes, for c < 256 */
+extern int __mb_cur_max;                /* 1: no multibyte locale */
 
 /* min and max: macros of MSVC's <stdlib.h> (C) and <windows.h> (C and
  * C++). In C++ they are functions here, so as not to break the C++
@@ -53,6 +56,21 @@ extern const unsigned short *_pctype;   /* the table of the classes, for c < 256
 #endif
 #define __min(a, b) (((a) < (b)) ? (a) : (b))
 #define __max(a, b) (((a) > (b)) ? (a) : (b))
+
+/* Structured exceptions (__try, __except, __finally) exist on Windows
+ * only. On Linux the protected block runs unprotected, a __finally block
+ * runs after it, and an __except block never runs (its filter is not
+ * evaluated). The game uses them in C in its crash report (sysmgr.c), which
+ * Linux replaces with its own (to do), and once in aitask.cpp to survive
+ * an access violation: there the Linux build crashes where Windows went
+ * on (docs/PORTING.md). */
+#ifndef __cplusplus  /* (C++: libstdc++ has its own __try; aitask.cpp tests DFSRC_LINUX) */
+#define __try if (1)
+#define __except(...) else if (0)
+#define __finally
+#define GetExceptionInformation() ((struct _EXCEPTION_POINTERS *)0)
+#define GetExceptionCode() 0
+#endif
 
 #ifdef __cplusplus
 }

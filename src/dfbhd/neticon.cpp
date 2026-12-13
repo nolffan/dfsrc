@@ -64,7 +64,9 @@ public:
     int blinkon;                                // +0x18
 };
 
+#ifndef DFSRC_LINUX
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+#endif
 
 class GImage;
 

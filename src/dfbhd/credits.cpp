@@ -152,7 +152,7 @@ void PlayBink(char *path)
     IDirect3DDevice8 *dev;
 
     memset(&g_VideoState, 0, sizeof(g_VideoState));
-    BinkSetSoundSystem(BinkOpenDirectSound, 0);
+    BinkSetSoundSystem((void *)BinkOpenDirectSound, 0);
     if (!Ghw_BeginScene()) {
         Ghw_SetClearColor(0);
         Ghw_SetClearZ(0.99996948f);

@@ -1711,7 +1711,7 @@ void HeliInit(OBJECT *obj)
         if (*g_MapLoadout) {
             strcpy(name, g_MapLoadout);
             strcat(name, ".ldo");
-            if (ParseFile(name, LoadoutLine, 0x2a5a8ead))
+            if (ParseFile(name, (void *)LoadoutLine, 0x2a5a8ead))
                 DefaultLoadout(obj, 0);
         } else
             DefaultLoadout(obj, 0);

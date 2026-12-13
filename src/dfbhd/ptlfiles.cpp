@@ -212,7 +212,7 @@ void PtlTrace(unsigned int v);          // never defined: no call is emitted
 #pragma auto_inline(off)
 void RegisterEmitterA(_ParticleManager *pm)
 {
-    pm->AddHandler(CreateEmitterA, 0, 0x7ffedf7, 7, 0);
+    pm->AddHandler((void *)CreateEmitterA, 0, 0x7ffedf7, 7, 0);
 }
 #pragma auto_inline(on)
 
@@ -814,7 +814,7 @@ _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a)
 #pragma auto_inline(off)
 void RegisterEmitterB(_ParticleManager *pm)
 {
-    pm->AddHandler(CreateEmitterB, (int)EmitterBFlag, 0x7ffedff, 7, 0);
+    pm->AddHandler((void *)CreateEmitterB, (int)EmitterBFlag, 0x7ffedff, 7, 0);
 }
 #pragma auto_inline(on)
 

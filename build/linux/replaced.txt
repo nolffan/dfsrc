@@ -1,0 +1,4 @@
+# build/linux/replaced.txt -- the files of src/dfbhd/dfbhd.dsp that the
+# Linux build replaces, each with its replacement (docs/PORTING.md).
+# <file of dfbhd.dsp> <its replacement>
+dplay.cpp src/platform/linux/dplay_none.cpp
