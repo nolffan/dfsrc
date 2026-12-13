@@ -496,6 +496,7 @@ IBrowse.dll	sub_10018b20
 IBrowse.dll	sub_1001aec0
 IBrowse.dll	sub_1001aee0
 IBrowse.dll	sub_1001af00
+IBrowse.dll	sub_1001af50
 IBrowse.dll	sub_1001b0a0
 IBrowse.dll	sub_1001b0c0
 IBrowse.dll	sub_1001b280
@@ -503,6 +504,7 @@ IBrowse.dll	sub_1001b2b0
 IBrowse.dll	sub_1001b2e0
 IBrowse.dll	sub_1001b300
 IBrowse.dll	sub_1001b480
+IBrowse.dll	sub_1001c5b0
 IBrowse.dll	sub_1001c650
 IBrowse.dll	sub_1001c6e0
 IBrowse.dll	sub_1001cbd0
@@ -9788,6 +9790,7 @@ dfbhdmed.exe	sub_421e30
 dfbhdmed.exe	sub_421e70
 dfbhdmed.exe	sub_421f50
 dfbhdmed.exe	sub_421fa0
+dfbhdmed.exe	sub_422660
 dfbhdmed.exe	sub_422720
 dfbhdmed.exe	sub_422760
 dfbhdmed.exe	sub_422790

@@ -16,9 +16,9 @@
   },
   "IBrowse.dll": {
    "cmd": "79a189b2c76aca67bf387a5830044b47bce97b06ef620a03932aa58df5dc17c1",
-   "image": "5892bfa4697f071f01345f723539a324d367f5cc8bde57a158e60ff4d1bccb68",
+   "image": "991cd4c8727bc9b5e9f021cd5f58ebb667778612beae1d99f0e02af3795ec77f",
    "link_command": "cd src/IBrowse && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'shell32.lib' 'wsock32.lib' '/nologo' '/dll' '/machine:I386' '/OPT:ICF' '/out:..\\built\\Release\\IBrowse\\IBrowse.dll' '/def:.\\IBrowse.def' '/map:s:\\built\\Release\\IBrowse\\IBrowse.map' '..\\built\\Release\\IBrowse\\browser.obj' '..\\built\\Release\\IBrowse\\control.obj' '..\\built\\Release\\IBrowse\\fonts.obj' '..\\built\\Release\\IBrowse\\view.obj' '..\\built\\Release\\IBrowse\\layout.obj' '..\\built\\Release\\IBrowse\\parse.obj' '..\\built\\Release\\IBrowse\\image.obj' '..\\built\\Release\\IBrowse\\object.obj' '..\\built\\Release\\IBrowse\\http.obj' '..\\built\\Release\\IBrowse\\socket.obj' '..\\built\\Release\\IBrowse\\table.obj' '..\\built\\Release\\IBrowse\\textrun.obj' '..\\built\\Release\\IBrowse\\draw.obj' '..\\built\\Release\\IBrowse\\cookie.obj' '..\\built\\Release\\IBrowse\\cache.obj' '..\\built\\Release\\IBrowse\\timer.obj' '..\\built\\Release\\IBrowse\\ibrowse.obj' '..\\built\\Release\\IBrowse\\errlog.obj' '..\\built\\Release\\IBrowse\\ibcrypt.obj' '..\\built\\Release\\IBrowse\\novax.obj' '..\\built\\Release\\IBrowse\\pcx.obj' '..\\built\\Release\\IBrowse\\quant.obj' '..\\built\\Release\\IBrowse\\ibwake.obj' '..\\built\\Release\\IBrowse\\sysdump.obj' '..\\built\\Release\\IBrowse\\ibutil.obj' '..\\built\\Release\\IBrowse\\ibcfg.obj' '..\\built\\Release\\IBrowse\\url.obj' '..\\built\\Release\\IBrowse\\ibdll.obj' '..\\built\\Release\\IBrowse\\libpng\\libpng.lib' '..\\built\\Release\\IBrowse\\zlib\\zlib.lib' > /repo/src/built/Release/IBrowse/IBrowse.dll.rsp; } && WINEPREFIX=/repo/.wine/drives WINEPATH='t:\\msvc-7.10-3077\\bin' INCLUDE='t:\\dxsdk-8.1\\include;t:\\msvc-7.10-3077\\include;t:\\msvc-7.10-3077\\atlmfc\\include;t:\\msvc-7.10-3077\\PlatformSDK\\include;s:\\dfsrc' LIB='t:\\dxsdk-8.1\\lib;t:\\msvc-7.10-3077\\lib;t:\\msvc-7.10-3077\\atlmfc\\lib;t:\\msvc-7.10-3077\\PlatformSDK\\lib' wine /repo/ext/toolchains/msvc-7.10-3077/bin/link.exe '@s:\\built\\Release\\IBrowse\\IBrowse.dll.rsp'",
-   "map": "2f89dbababc4457512ea6273e4dd3292ee108fdb3aa2ffbb362e92e3b14e9884",
+   "map": "79dae6ac595fc520136b56a5e7ecec2474216b8e4cb98df25ddf49e5b0a3edb4",
    "rsp": "e551b2caa3df19d3d95e6aa38c6512c9d90a9bf67f9868d42ce2e62e5bd239ea"
   },
   "REVUPDAT.EXE": {
@@ -50,23 +50,23 @@
    "rsp": "00a40775516d8a59a4426f74b2fc65baa09c649a435950110a78de4d967cc63c"
   },
   "df4oed.exe": {
-   "image": "0a4349955a245a90e3a187fc616ea0426bf6352b4d723f0a45323ab9b8579a6f",
-   "map": "428f1d62ede7eae4e8a15090145fad036fbd5d178a54ac929444d1f200ad5dc5",
+   "image": "bf3f47e0d20798c975fc423769b45d2e5a06f9b4a03543424c4664588ed0affd",
+   "map": "14691bce43268f64d6e4b1f0c828d67511886aa770fb6f99983b7cdc6a5b8c23",
    "rsp": "9b30d1f66e4ed85eba4b5a97ce1f52fe6763dd4bbac2301f433caf0f7aae7dec"
   },
   "dfbhd.exe": {
-   "image": "f4ba84c7c4a899247e7cbe184f60a51250f2a8ed8695cf396c5b3b3f06559c66",
-   "map": "d8cdf6c65a1cd6f44d9635aae0f76268b85bb028c65c940a05831c8624721bd6",
+   "image": "07b12f70e88d6d3db5845016d84fd3b4ca15644682df30d55276091af5300108",
+   "map": "b0ff9d4a2986fb7d98f5b74f91ef50b316bbd5f2be4b4025e37439096c0e78e5",
    "rsp": "046d99b72c9ab67c47b9e832e576cdd1a4dfa9c0f45b84370fe353a46c94a820"
   },
   "dfbhdlc.exe": {
-   "image": "039b4ac48edbeaa71055f64263675fa2535d56400848bc9554dae7b1afe6512b",
-   "map": "a3de01df8c4b75a74030d006d288492b4c613b04e7a9018b5c925e4e1c35b2b8",
+   "image": "43a7fb2f702793dc486c06f091d3e274ff6858ebe5387d0b1384dfd5791d9e73",
+   "map": "4832281c7e4bd883c53c26f65a80f6a7bc1997e826d92c3b951242373a3aab66",
    "rsp": "87c851e5c8b892d4338216a8349c1636b6d794d40a745f224a635d4f2975954e"
   },
   "dfbhdmed.exe": {
-   "image": "83d523ea40a9b8ff75b5345683fa67d512dfe028222093da441c26ac878ac53b",
-   "map": "b4f8833765ce8f6be8a9dc8133a3d8a16f98cf5899e924253c8f138f460578e8",
+   "image": "e37ecf482d371463b7d2f28d2e82736624ed1a75030ef30b4c484db91dd647c4",
+   "map": "5a78d422065ec963d72278aee485f7d2731f2af505e7a43af46e942c4b9c2eee",
    "rsp": "2e656a4bf79c59fb42558bae21c3d15e44d4e63a650da4ba52691fc4d7d5debc"
   },
   "nlascexp.dle": {
@@ -116,8 +116,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "acfa383c5d10a75b3291de3f0fef940a08858ab65cd903adb97eff42dfa255f7",
-  "out/progress/summary.json": "6907f913294207c59e702aa5ae34d5c6bf07a45efa8e421b82810a1f26c6443b"
+  "out/progress/functions.csv": "5f225d38f918bbb24e23d1afadeb345af8fdb285788fd795ad295411c98e146e",
+  "out/progress/summary.json": "7f33feadb529e09ebc0d6995031c18aebb5bbea3cde83cc804f6d1446940de55"
  },
  "source": {
   "revision": null

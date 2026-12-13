@@ -175,7 +175,7 @@ registry.
 ## 10. Status
 
 Every function of IBrowse.dll is written, and the DLL links without
-unresolved symbols, with the retail options (`/OPT:REF /OPT:ICF`). 506
+unresolved symbols, with the retail options (`/OPT:REF /OPT:ICF`). 508
 of the 632 functions are byte-identical. The functions are in these
 files:
 

@@ -29,15 +29,17 @@ int ib_StrDup(const char *s, char **out)
 /* 0x1001af50: UTF-8 to UTF-16 (1 to 3 bytes a character); 0 on bad text */
 int ib_Utf8ToWide(const unsigned char *src, int srclen, unsigned short *dst, int dstlen)
 {
+    const unsigned char *p = src;
+    unsigned short *d = dst;
     int n = srclen < dstlen ? srclen : dstlen;
     const unsigned char *end = src + n;
-    while (src < end)
+    while (p < end)
     {
-        unsigned short c = *src;
+        unsigned short c = *p;
         if (c < 0x80)
         {
-            src++;
-            *dst = c;
+            p++;
+            *d = c;
         }
         else
         {
@@ -45,27 +47,27 @@ int ib_Utf8ToWide(const unsigned char *src, int srclen, unsigned short *dst, int
                 return 0;
             if ((c & 0xf0) == 0xe0)
             {
-                unsigned short c1 = src[1];
-                unsigned short c2 = src[2];
+                unsigned short c1 = p[1];
+                unsigned short c2 = p[2];
                 if ((c1 & 0xc0) != 0x80)
                     return 0;
                 if ((c2 & 0xc0) != 0x80)
                     return 0;
-                *dst = (((c << 6) | (c1 & 0x3f)) << 6) | (c2 & 0x3f);
-                src += 3;
+                *d = (((c << 6) | (c1 & 0x3f)) << 6) | (c2 & 0x3f);
+                p += 3;
             }
             else
             {
                 if ((c & 0xe0) != 0xc0)
                     return 0;
-                unsigned short c1 = src[1];
+                unsigned short c1 = p[1];
                 if ((c1 & 0xc0) != 0x80)
                     return 0;
-                src += 2;
-                *dst = ((c & 0x1f) << 6) | (c1 & 0x3f);
+                *d = ((c & 0x1f) << 6) | (c1 & 0x3f);
+                p += 2;
             }
         }
-        dst++;
+        d++;
     }
     return n;
 }

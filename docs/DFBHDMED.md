@@ -211,3 +211,15 @@ and the retail image give the same result:
 * File > Save As writes a `.mis` that is the same as retail's, but for the
   time in its first line. Export Binary Mission writes a `.bms` that is
   the same as retail's, byte for byte.
+
+## The near functions: compiler options
+
+A sweep compiled each file of the near functions with other options:
+compiler 12.00.8168 in place of 8966, `/Ob2` on and off, `/G6` on and
+off. No file got more identical functions. The options of the project are
+thus correct. The near functions need changes to the source.
+
+A run of the permuter farm (15 minutes, 75 near functions) found one
+identical form: `CreateVertexShaderMed` (vshader.cpp). It improved
+`SetMapPoint`, `pff_RawLoader` and `GMaterial_ResetStates`, but did not
+make them identical.
