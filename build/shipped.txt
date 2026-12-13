@@ -6,8 +6,7 @@
 # <the file, relative to src/built/Release/>  <its place in the game directory>
 #
 # The mod tools go in modtools/, as on the retail disc. A binary goes in
-# this list only when its link has no function stubs (build/mkstubs.py):
-# df4oed.exe is not here yet, its link still has some.
+# this list only when its link has no function stubs (build/mkstubs.py).
 dfbhdlc-link/dfbhdlc.exe        dfbhdlc.exe
 dfbhdlc-link/dfbhdlc.map        dfbhdlc.map
 dfbhdmed-link/dfbhdmed.exe      dfbhdmed.exe
@@ -20,3 +19,5 @@ pack/pack.exe                   modtools/pack.exe
 TrnGen/TrnGen.exe               modtools/TrnGen.exe
 TextTool/TextTool.exe           modtools/TextTool.exe
 nlascexp/nlascexp.dle           modtools/nlascexp.dle
+df4oed-link/df4oed.exe          modtools/df4oed.exe
+df4oed-link/df4oed.map          modtools/df4oed.map

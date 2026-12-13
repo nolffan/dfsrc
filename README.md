@@ -24,10 +24,10 @@ two discs (`docs/BUILDING.md`).
 * The release archives also hold our builds of the LAN client
   (`dfbhdlc.exe`), the mission editor (`dfbhdmed.exe`), the in-game
   browser (`IBrowse.dll`, `IBGL.dll`, `CMPRSSH1.DLL`) and the mod tools
-  (`pack.exe`, `TrnGen.exe`, `TextTool.exe`, `nlascexp.dle`), in the place
-  of the retail files (`build/shipped.txt`). `build/medrun.sh` and
-  `build/tooltest.sh` compare the editor and the tools with retail. The
-  object editor (`df4oed.exe`) is not finished: its link still has stubs.
+  (`pack.exe`, `TrnGen.exe`, `TextTool.exe`, `nlascexp.dle`) and the
+  object editor (`df4oed.exe`), in the place of the retail files
+  (`build/shipped.txt`). `build/medrun.sh`, `build/oedrun.sh` and
+  `build/tooltest.sh` compare the editors and the tools with retail.
 
 ## Play
 

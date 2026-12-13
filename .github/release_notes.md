@@ -28,8 +28,9 @@ The full guide is [INSTALL.md](https://github.com/{{REPO}}/blob/{{TAG}}/docs/INS
 | `IBrowse.dll`, `IBGL.dll`, `CMPRSSH1.DLL` | the in-game browser, its game list and its compression library |
 | `pack.exe` | the tool for PFF resource files (also in `modtools/`) |
 | `modtools/TrnGen.exe`, `modtools/TextTool.exe`, `modtools/nlascexp.dle` | the terrain generator, the text tool and the 3ds Max export plugin of the *Team Sabre* mod tools |
+| `modtools/df4oed.exe` | the object editor of the mod tools (it reads `.ASE` and `.3da` models and exports `.3DI` models) |
 
-The install scripts copy only the data and two third-party DLLs (`APIClient.dll`, `MSVCRT.DLL`) from your copy of the game. The object editor of the mod tools (`df4oed.exe`) is not in the archive yet.
+The install scripts copy only the data and two third-party DLLs (`APIClient.dll`, `MSVCRT.DLL`) from your copy of the game.
 
 **Each release is the full game, not a patch.** For a first install, unpack it into a new, empty directory and run the install script. To upgrade, copy the files of the new archive over the installed game (on Linux: `tar xzf <archive> --strip-components=1 -C <game directory>`). Do not run the install script again: the data from your discs, your settings and your saved games stay.
 
