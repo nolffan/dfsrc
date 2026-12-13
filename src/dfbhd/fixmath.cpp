@@ -1160,22 +1160,21 @@ void OrthoMatrix(MATRIX *mat)
 }
 
 // 0x55fe00: turns m by the angles x, y and z (0x100000000 is a turn):
-// the rotation about z, then about y, then about x, times m.
-// near: retail keeps 0 in edi for the tests of the angles and the zero
-// stores; this tests each angle with test.
+// the rotation about z, then about y, then about x, times m. As
+// PlaceMatrix: the swap sets other first; the locals in retail's order.
 void RotateMatrix(MATRIX *m, int x, int y, int z)
 {
     MATRIX a;
     MATRIX b;
-    MATRIX *cur;
-    MATRIX *other;
-    MATRIX *t;
     int s;
     int c;
+    MATRIX *t;
+    MATRIX *cur;
+    MATRIX *other;
 
-    memset(&a, 0, sizeof(a));
     cur = &a;
     other = &b;
+    memset(&a, 0, sizeof(a));
     if (z) {
         SinCos2(z, &s, &c);
         cur->m[0] = 0x400000;
@@ -1200,9 +1199,9 @@ void RotateMatrix(MATRIX *m, int x, int y, int z)
         other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
         other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
         other->m[11] = 0;
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     if (x) {
         SinCos2(x, &s, &c);
@@ -1218,9 +1217,9 @@ void RotateMatrix(MATRIX *m, int x, int y, int z)
         other->m[9] = cur->m[9];
         other->m[10] = cur->m[10];
         other->m[11] = cur->m[11];
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     MulMatrix(m, cur, m);
 }
