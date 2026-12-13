@@ -21,7 +21,7 @@ inline VEC3 operator+(VEC3 a, VEC3 b) { VEC3 r; r.x = a.x + b.x; r.y = a.y + b.y
 inline VEC3 operator-(VEC3 a, VEC3 b) { VEC3 r; r.x = a.x - b.x; r.y = a.y - b.y; r.z = a.z - b.z; return r; }
 inline VEC3 operator-(VEC3 a) { VEC3 r; r.x = -a.x; r.y = -a.y; r.z = -a.z; return r; }
 inline VEC3 operator*(VEC3 a, float s) { VEC3 r; r.x = a.x * s; r.y = a.y * s; r.z = a.z * s; return r; }
-inline float vmag(VEC3 v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+inline float vmag(VEC3 v) { return (float)sqrt(v.z * v.z + v.y * v.y + v.x * v.x); }
 
 #pragma auto_inline(off)
 #pragma optimize("p", on)       // as /Op
@@ -48,20 +48,8 @@ typedef struct CADVIEW {
 } CADVIEW;
 
 CADVIEW g_View;                                 // 0x4de240
-int g_Printing;                                 // 0x14d5ccc
-extern int g_RenderMode;                        // 0x14d5cd0 (oedrender.cpp)
-DWORD g_ViewFlags;                              // 0x14d57b0
-float g_ViewYaw;                                // 0x14d57bc
-float g_ViewPitch;                              // 0x14d57c0
-float g_Render14d57c4;                          // 0x14d57c4
-float g_Render14d57c8;                          // 0x14d57c8
-float g_ViewZoom;                               // 0x14d57cc
-int g_ViewMode;                                 // 0x14d57f4
-int g_InsertMode;                               // 0x14d57f8
-int g_RenderStyle;                              // 0x14d5800
-int g_LightStyle;                               // 0x14d5804
-int g_ShowNormals;                              // 0x14d5808, also the grid
-int g_GridSize;                                 // 0x14d5810
+OEDSTATE g_Oed;                                 // 0x14d57b0
+MODEL g_Models[4];                              // 0x14d5cd8, the levels of detail H, M, L and T
 
 #define CLIPMAX 2000            // the clip of the lines in pixels
 
@@ -631,7 +619,7 @@ void DrawCoords(HWND hwnd, HDC hdc, int x, int y)
 #define VF_SELONLY      0x400   // only the selected triangles
 
 // 0x40e840: draws the edges of the triangles of an object (the selected
-// ones in white).
+// ones in magenta).
 void DrawObjectEdges(OEDOBJECT *o, HDC hdc)
 {
     HGDIOBJ old;
@@ -647,7 +635,7 @@ void DrawObjectEdges(OEDOBJECT *o, HDC hdc)
             continue;
         if ((g_ViewFlags & VF_SELONLY) && !p->selected)
             continue;
-        c = p->selected ? RGB(255, 255, 255) : RGB(200, 200, 200);
+        c = p->selected ? RGB(255, 100, 255) : RGB(200, 200, 200);
         if (c != color) {
             DeleteObject(SelectObject(hdc, old));
             old = SelectObject(hdc, CreatePen(PS_SOLID, 1, c));
@@ -852,10 +840,11 @@ void DrawPart(OEDPART *pt, HDC hdc)
 #define VF_UPS          0x08000
 #define VF_NAMES        0x10000
 
-// The unit vector of an axis (halved first).
+// Half the unit vector of an axis: the length of the axis that is not
+// halved divides the halved axis (retail).
 #define UNITAXIS(u, a) \
     t = (a) * 0.5f; \
-    l = 1.0f / (float)sqrt(t.z * t.z + t.x * t.x + t.y * t.y); \
+    l = 1.0f / (float)sqrt((a).x * (a).x + (a).y * (a).y + (a).z * (a).z); \
     u = t * l
 
 // 0x40f850: draws the model m in the CAD view rc (mode: VIEW_*): the grid,

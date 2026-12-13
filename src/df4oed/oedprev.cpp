@@ -137,9 +137,9 @@ void PreviewSetMaterial(MATERIAL *mat)
     MaterialWaves(m);
 }
 
-float *WaveMatrix(unsigned time, WAVE *u, WAVE *v);    // 0x42c850, the matrix of the texture
+D3DMATRIX *TexWaveMatrix(int t, unsigned char *u, unsigned char *v); // 0x42c850 (gpm.cpp), the matrix of the texture
 DWORD FlickerRgb(COLORWAVE *w);                         // 0x417700 (texcache.cpp)
-float CtrlValueNow(struct CTRLSPEC *c);                 // 0x4179a0 (texcache.cpp)
+extern "C" float CtrlValueNow(struct CTRLSPEC *c);      // 0x4179a0 (texcache.cpp)
 extern int g_Unknownb807bc;                             // 0x4e6c74 (texcache.cpp), the time of the frame
 
 // 0x4082f0: draws the preview of the material in the window (a square of
@@ -217,8 +217,10 @@ void PreviewDraw(HWND hwnd)
     v[3].specular = v[2].specular = v[1].specular = v[0].specular = 0xff000000;
     v[3].rhw = v[2].rhw = v[1].rhw = v[0].rhw = 1.0f;
     g_Unknownb807bc = timeGetTime();
-    memcpy(m1, WaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, &g_MatWaves.u, &g_MatWaves.v), sizeof(m1));
-    memcpy(m2, WaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, &g_MatWaves.u2, &g_MatWaves.v2), sizeof(m2));
+    memcpy(m1, TexWaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, (unsigned char *)&g_MatWaves.u,
+                              (unsigned char *)&g_MatWaves.v), sizeof(m1));
+    memcpy(m2, TexWaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, (unsigned char *)&g_MatWaves.u2,
+                              (unsigned char *)&g_MatWaves.v2), sizeof(m2));
     p = v;
     for (i = 4; i; i--) {
         u = p->u0;

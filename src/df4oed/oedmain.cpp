@@ -38,15 +38,7 @@ void RenderFrame(HWND hwnd);                    // 0x413e00
 extern HMENU g_hMainMenu;                       // 0x10fe30c
 extern HMENU g_hViewMenu;                       // 0x10fe310
 extern HMENU g_hRenderMenu;                     // 0x10fe314
-extern int g_InsertMode;                        // 0x14d57f8
-extern int g_ShowNormals;                       // 0x14d5808
-extern DWORD g_ViewFlags;                       // 0x14d57b0
-extern int g_RenderStyle;                       // 0x14d5800
-extern int g_LightStyle;                        // 0x14d5804
 void DrawPage(RECT rc, HDC hdc, MODEL *m, int mode);            // 0x40f850
-extern int g_ViewMode;                          // 0x14d57f4
-extern int g_Printing;                          // 0x14d5ccc
-extern int g_RenderMode;                        // 0x14d5cd0 (oedrender.cpp)
 
 // A file of the list of the recent files.
 typedef struct RECENTFILE {
@@ -55,6 +47,19 @@ typedef struct RECENTFILE {
 } RECENTFILE;                   // 0x10c bytes
 
 #define NUM_RECENT 4
+HMENU g_hMainMenu;                              // 0x10fe30c
+HMENU g_hViewMenu;                              // 0x10fe310
+HMENU g_hRenderMenu;                            // 0x10fe314
+HMENU g_hRegMenu;                               // 0x10fe318
+HACCEL g_hAccel;                                // 0x10fe31c
+int g_Indent;                                   // 0x10fe320, the indent of the lists
+int g_LineHeight;                               // 0x10fe324
+float g_Scale;                                  // 0x10fe7e4, the scale of the .3da files
+int g_HardwareDevice;                           // 0x10fe7e8
+class GTarget;
+GTarget *g_CubeTarget;                          // 0x10fe7ec
+int g_GSysMode;                                 // 0x10fe7f0, 1: no features of the card, 2, 3: all
+char g_ExportDir[MAX_PATH];                     // 0x10fec28
 RECENTFILE g_Recent[NUM_RECENT];                // 0x10fe7f8
 
 int g_BgColor[3];                               // 0x4bef10
@@ -605,11 +610,6 @@ void Shutdown(void)
 #define ID_DEVICE_DX8   40085
 extern "C" double __cdecl sin(double) throw();
 extern "C" double __cdecl cos(double) throw();
-extern float g_ViewYaw;                         // 0x14d57bc (oedcad.cpp)
-extern float g_ViewPitch;                       // 0x14d57c0 (oedcad.cpp)
-extern float g_ViewZoom;                        // 0x14d57cc (oedcad.cpp)
-extern int g_GridSize;                          // 0x14d5810 (oedcad.cpp)
-extern float g_Center[3];                       // 0x14d57d0 (oeddlg.cpp)
 extern int g_GSysMode;                          // 0x10fe7f0
 extern int g_RenderValuesRedo;                  // 0x4bf05c (oedmatdlg.cpp)
 extern HWND g_hItemInfo;                        // 0x10fe2f4 (oedstart.cpp)
@@ -630,13 +630,6 @@ HWND g_hRenderBtn[3];                    // 0x10fe38c: Wire, Render, Render All
 HWND g_hLodBtn[4];                       // 0x10fe398: H, M, L, T
 HWND g_hUnitBtn;                         // 0x10fe3a8: "1unit = 1m"
 HWND g_hRenderCtrls;                     // 0x10fe3ac: "Update Textures"
-float g_Render14d57b4;                   // 0x14d57b4
-float g_Render14d57b8;                   // 0x14d57b8
-int g_14d580c;                           // 0x14d580c
-int g_LightVec[3];                       // 0x14d57dc, the direction of the light
-int g_LightYaw;                          // 0x14d57e8
-int g_LightPitch;                        // 0x14d57ec
-int g_LightRoll;                         // 0x14d57f0
 void ImportPcxDlg(HWND hwnd);                   // 0x411530 (oedfile.cpp)
 BOOL ExportPcxDlg(HWND hwnd);                   // 0x4111c0 (oedfile.cpp)
 void SetUnknown4b819c(int v);                   // 0x417500 (texcache.cpp)
@@ -652,7 +645,7 @@ void OpenAseDlg(HWND hwnd, MODEL *m);           // 0x410db0 (oedfile.cpp)
 BOOL Export3diDlg(HWND hwnd);                   // 0x410e30 (oedfile.cpp)
 BOOL Save3daDlg(HWND hwnd, MODEL *m);           // 0x410f20 (oedfile.cpp)
 BOOL SaveAllDlg(HWND hwnd);                     // 0x410fc0 (oedfile.cpp)
-void Toggle64b504(void);                        // 0x4193c0 (mdtcache.cpp)
+extern "C" void Toggle64b504(void);             // 0x4193c0 (mdtcache.cpp)
 void OpenPresetsDlg(void);                      // 0x437f20 (oedfuncs.cpp)
 int ReloadMesh(MODEL *m, float scale);          // 0x4278f0 (oedase.cpp)
 BOOL CALLBACK OptionsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);          // 0x434580

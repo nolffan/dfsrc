@@ -378,11 +378,11 @@ void MatrixRow0(MATRIX *m, VECTOR *v)
     v->z = m->m[2];
 }
 
-// 0x41d480
 // The sine and the cosine of an angle (0x100000000 is a turn),
 // interpolated between the 1024 steps of the table. MatrixToPlace
-// (0x55e450) has it inline; SinCos2 is its copy that is not inlined.
-inline void SinCosLerp(int angle, int *sin, int *cos)
+// has it inline; SinCos2 (0x41d480) is its copy that is not inlined.
+// cl 13 puts a function with __asm inline only with __forceinline.
+__forceinline void SinCosLerp(int angle, int *sin, int *cos)
 {
     unsigned int i = (unsigned int)angle >> 22;
     int frac = angle & 0x3fffff;
@@ -657,3 +657,13 @@ void InitSinTable(void)
         a += 2.0 * 3.141592653589793 / 1024.0;
     }
 }
+
+// 0x41d480 (after InitSinTable, as in the game)
+// dfbhd.exe 0x55e6e0: SinCosLerp, not inline. FPlaceMatrix and
+// PlaceMatrix call it: auto_inline(off) keeps it out of them.
+#pragma auto_inline(off)
+void SinCos2(int angle, int *sin, int *cos)
+{
+    SinCosLerp(angle, sin, cos);
+}
+#pragma auto_inline(on)

@@ -15,7 +15,6 @@
 #define IDC_CENTER_Z            2902
 #define IDC_STATUS_TEXT         3700
 
-float g_Center[3];                              // 0x14d57d0
 
 // 0x4023a0
 BOOL CALLBACK GetCenterDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)

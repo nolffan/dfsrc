@@ -17,7 +17,9 @@ int g_RegClipSize;                       // 0x4bef08
 int g_RegClipType;                       // 0x4bef0c
 void *g_RegClip;                         // 0x4bf060
 int g_RegCount;                                 // 0x4bf294
+int g_CtrlRegCount;                             // 0x4bf298
 REGCTRL g_Regs[MAX_REGS];                       // 0x4bf2a8
+char g_CtrlRegList[256][256];                   // 0x4c03a8, the names of the registers in use
 
 // 0x401de0
 void RegFreeAll(void)

@@ -1854,6 +1854,13 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
   memory of one picture.
 
 
+### The pictures (`dxt.cpp`)
+
+* `LoadDxtPicture` (0x415e50) calls two functions of GLib2 through the
+  table at 0x25559a0 (`g_OedGhw`). No code of the editor fills this
+  table (there is no call of `Ghw_GetInterface`). Thus a `.dxt` picture
+  makes the editor call address 0, and the editor stops.
+
 ### The material dialog (`oedmatdlg.cpp`)
 
 * `MaterialPreview` (0x403750) makes the path of the texture with

@@ -227,6 +227,15 @@ static inline int RestoreDevice()
     return -1;
 }
 
+// 0x47b990: the first function of GLib2 in the editor. The page window
+// (PageWndProc, oedinfo.cpp) calls it for WM_PAINT when the rendered view
+// is on. It does nothing and returns 0. The game has no such function.
+// The name is ours.
+LRESULT RenderPaint(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    return 0;
+}
+
 // 0x47b9a0
 // dfbhd.exe 0x5a9210
 void Ghw_GetDeviceCaps(GHWCAPS *caps)

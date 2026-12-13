@@ -16,29 +16,14 @@
 #define ID_CENTER_PICK  115                     // WM_COMMAND to the frame
 #define ID_ITEM_PICK    170
 
-extern float g_Center[3];                       // 0x14d57d0 (oeddlg.cpp)
 extern int g_Indent;                            // 0x10fe320, the indent of the lists
 extern int g_LineHeight;                        // 0x10fe324, the height of a line of text
 
-extern int g_ViewMode;                          // 0x14d57f4
-extern int g_InsertMode;                        // 0x14d57f8
-extern int g_RenderMode;                        // 0x14d5cd0 (oedrender.cpp)
 void DrawPage(RECT rc, HDC hdc, MODEL *m, int mode);            // 0x40f850
 void PageMouse(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x412970
 LRESULT RenderPaint(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x47b990
 void DrawPageOverlay(HDC hdc);                  // 0x411c20 (oeddlg.cpp)
 
-extern float g_ViewYaw;                         // 0x14d57bc (oedcad.cpp)
-extern float g_ViewPitch;                       // 0x14d57c0 (oedcad.cpp)
-extern float g_Render14d57c4;                   // 0x14d57c4 (oedcad.cpp)
-extern float g_Render14d57c8;                   // 0x14d57c8 (oedcad.cpp)
-extern float g_ViewZoom;                        // 0x14d57cc (oedcad.cpp)
-extern int g_LightStyle;                        // 0x14d5804 (oedcad.cpp)
-extern float g_Render14d57b4;                   // 0x14d57b4 (oedmain.cpp)
-extern float g_Render14d57b8;                   // 0x14d57b8 (oedmain.cpp)
-extern int g_LightVec[3];                       // 0x14d57dc (oedmain.cpp), a PLACE with the next three
-extern int g_LightYaw;                          // 0x14d57e8 (oedmain.cpp)
-extern int g_LightPitch;                        // 0x14d57ec (oedmain.cpp)
 extern int g_10fe1e8;                           // 0x10fe1e8 (oedstart.cpp)
 extern HMENU g_hViewMenu;                       // 0x10fe310 (oedstart.cpp)
 extern HMENU g_hRenderMenu;                     // 0x10fe314 (oedstart.cpp)

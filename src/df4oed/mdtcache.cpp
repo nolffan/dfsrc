@@ -261,6 +261,14 @@ void SetUnknownb7a03c(int v)
     Ghw_SetE9e6b4(v);
 }
 
+// 0x418fe0
+// dfbhd.exe 0x4fedb0 (SetUnknownb7fefc, with an int): the w of the
+// constant 18 of the vertex shaders (the alpha of the materials).
+void SetUnknown4e6e2c(float v)
+{
+    *(float *)&g_Unknownb7fefc = v;
+}
+
 // The colours (0xb807c0: 0, 1 of gsys.cpp, 2, 3 of the material, 4 the
 // flicker) and the alphas (0xb79ffc: 0, 1 of gsys.cpp, 2 of the material,
 // 3 its control value) that the stages of a material name by index.
@@ -573,6 +581,25 @@ int MatHidden(MDTMAT *mat)
     if (g_GState->flags & mat->allflags)
         return -1;
     return (g_GState->unknown04 & mat->allflags) != g_GState->unknown04 ? -1 : 0;
+}
+#pragma auto_inline(on)
+
+// 0x418ff0: the constants of the vertex shader of the world matrix m: m
+// times the view and the projection (transposed), m (transposed), and the
+// inverse of m. In the game the callers have this code.
+#pragma auto_inline(off)
+void SetWorldShaderMatrices(D3DXMATRIX *m)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DXMATRIX t;
+
+    D3DXMatrixMultiply(&t, m, &g_Unknownbea700);
+    D3DXMatrixTranspose(&t, &t);
+    dev->SetVertexShaderConstant(0, &t, 4);
+    D3DXMatrixTranspose(&t, m);
+    dev->SetVertexShaderConstant(4, &t, 4);
+    D3DXMatrixInverse(&t, 0, m);
+    dev->SetVertexShaderConstant(0x28, &t, 4);
 }
 #pragma auto_inline(on)
 
@@ -1409,7 +1436,6 @@ void Unknown4fe810(void)
     MDTQBUFS *b;
     MDTQMESH *q;
     MDTSTAGE *st;
-    D3DXMATRIX m;
     IDirect3DIndexBuffer8 *ib;
     DWORD vs;
     int i, j, k, pass, shader, blend;
@@ -1453,14 +1479,7 @@ void Unknown4fe810(void)
         dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, blend);
         g_SoftwareBlend = blend != 0;
         if (shader) {
-            IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-            D3DXMatrixMultiply(&m, (D3DXMATRIX *)&d->matrix, &g_Unknownbea700);
-            D3DXMatrixTranspose(&m, &m);
-            dev2->SetVertexShaderConstant(0, &m, 4);
-            D3DXMatrixTranspose(&m, (D3DXMATRIX *)&d->matrix);
-            dev2->SetVertexShaderConstant(4, &m, 4);
-            D3DXMatrixInverse(&m, 0, (D3DXMATRIX *)&d->matrix);
-            dev2->SetVertexShaderConstant(0x28, &m, 4);
+            SetWorldShaderMatrices((D3DXMATRIX *)&d->matrix);
             Ghw_Set83c(PackColor(g_Unknownb80a14[0], g_Unknownb80a14[1], g_Unknownb80a14[2]));
         } else
             dev->SetTransform(D3DTS_WORLD, &d->matrix);
@@ -1538,7 +1557,7 @@ struct GHWCAPS;
 extern "C++" GHWCAPS g_GSysCaps;
 #define g_Unknownb80768 (*(int *)((char *)&g_GSysCaps + 0x48)) // g_GSysCaps+0x48; 0xb80768 (texcache.cpp's .bss)
 extern "C" {
-void SetLightView2(int owner, int owner2);                   // 0x50d210 (render.h)
+void SetLightView(int owner, int owner2);                    // 0x41d770 (lights.cpp; the game calls SetLightView2, 0x50d210)
 int EnableFoundLights(void);                                 // 0x50d6c0 (render.h)
 void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist); // 0x4fe6e0
 }
@@ -1574,7 +1593,6 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
     int any, i, j, k, n, pass, blend;
     float depth;
     float pos[4], color[4], atten[4];
-    D3DXMATRIX m1;
 
     dev = Ghw_GetDevice();
     lastvb = 0;
@@ -1592,20 +1610,13 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
         part = &m->parts[i];
         qm = part->qmesh;
         lists = part->lists;
-        SetLightView2(0, i);
+        SetLightView(0, i);
         EnableFoundLights();
         if (part->flags) {
             blend = qm->shader.blend;
             dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, blend);
             g_SoftwareBlend = blend != 0;
-            IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-            D3DXMatrixMultiply(&m1, (D3DXMATRIX *)&pm[i], &g_Unknownbea700);
-            D3DXMatrixTranspose(&m1, &m1);
-            dev2->SetVertexShaderConstant(0, &m1, 4);
-            D3DXMatrixTranspose(&m1, (D3DXMATRIX *)&pm[i]);
-            dev2->SetVertexShaderConstant(4, &m1, 4);
-            D3DXMatrixInverse(&m1, 0, (D3DXMATRIX *)&pm[i]);
-            dev2->SetVertexShaderConstant(0x28, &m1, 4);
+            SetWorldShaderMatrices((D3DXMATRIX *)&pm[i]);
             Ghw_Set83c(g_Unknownb80714);
         }
         if (part->world || g_GState->unknown24) {
@@ -1704,14 +1715,7 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
                 }
             } else {
                 if (part->flags) {
-                    IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-                    D3DXMatrixMultiply(&m1, (D3DXMATRIX *)&pm[i], &g_Unknownbea700);
-                    D3DXMatrixTranspose(&m1, &m1);
-                    dev2->SetVertexShaderConstant(0, &m1, 4);
-                    D3DXMatrixTranspose(&m1, (D3DXMATRIX *)&pm[i]);
-                    dev2->SetVertexShaderConstant(4, &m1, 4);
-                    D3DXMatrixInverse(&m1, 0, (D3DXMATRIX *)&pm[i]);
-                    dev2->SetVertexShaderConstant(0x28, &m1, 4);
+                    SetWorldShaderMatrices((D3DXMATRIX *)&pm[i]);
                 }
                 if (part->world)
                     dev->SetTransform(D3DTS_WORLD, (D3DMATRIX *)&pm[i]);

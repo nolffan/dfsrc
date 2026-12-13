@@ -244,6 +244,10 @@ public:
 };
 extern "C" int file_Exists(char *name);                      // 0x486e20 (file.c)
 GEnvCube *g_EnvCube1;                                        // 0x4e6b98
+// The render targets of the models (the game makes them; no code of the
+// editor sets them, thus the stages use the textures 1 and 3).
+GTarget *g_ModelTarget;                                      // 0x4e6c70 (dfbhd.exe 0xbea74c)
+GTarget *g_ModelTarget2;                                     // 0x4e6ae0 (dfbhd.exe 0xb79ff8)
 
 // 0x417400: the first cube from a file, if the file is there.
 void LoadCubeMap(char *name)
@@ -255,7 +259,7 @@ void LoadCubeMap(char *name)
 GEnvCube *g_EnvCube2;                                        // 0x4e6b94
 GEnvCube *g_EnvCube3;                                        // 0x4e5ac4
 int g_Unknown64b4fc = 2;                                     // 0x4b81a0, the detail of the cubes
-void SinCos2(int angle, int *sin, int *cos);                 // 0x41d480 (fixmath.cpp)
+extern "C" void SinCos2(int angle, int *sin, int *cos);      // 0x41d480 (fixmath.cpp)
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x419650
 
 // A light of an environment cube (0x18 bytes).

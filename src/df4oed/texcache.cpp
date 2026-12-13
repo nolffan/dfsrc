@@ -419,12 +419,12 @@ void SetGameFog(float start, float end, int mode)
     Ghw_SetBlendMode(-1);
 }
 
-int g_Unknown4b819c;                                         // 0x4b819c
+int g_Unknown64b4f8 = 3;                                     // 0x4b819c (dfbhd.exe 0x64b4f8, gsys.cpp), the passes of the textures
 
 // 0x417500
 void SetUnknown4b819c(int v)
 {
-    g_Unknown4b819c = v;
+    g_Unknown64b4f8 = v;
 }
 
 int g_Unknownb807bc;                                         // 0xb807bc, the time of the frame (timeGetTime)
@@ -476,10 +476,24 @@ D3DCOLORVALUE FlickerColorAt(FLICKER *f, unsigned time)
 }
 
 // 0x4176b0
-// dfbhd.exe 0x4fc2c0
+// dfbhd.exe 0x4fc2c0. Workaround: auto_inline(off) keeps it out of
+// FlickerRgb (retail calls it).
+#pragma auto_inline(off)
 D3DCOLORVALUE FlickerColor(int flicker)
 {
     return FlickerColorAt((FLICKER *)flicker, ((unsigned)g_Unknownb807bc << 8) / 1000);
+}
+#pragma auto_inline(on)
+
+// 0x417700: the colour of a flicker now as a 32-bit colour (the alpha is
+// 0). Not in dfbhd.exe: the preview of a material (0x4082f0, oedprev.cpp)
+// calls it. The colour is that of PackColor, inline.
+struct COLORWAVE;
+DWORD FlickerRgb(COLORWAVE *w)
+{
+    D3DCOLORVALUE c = FlickerColor((int)w);
+
+    return (int)(c.b * 255.0f) - ((((int)(c.r * -255.0f) << 8) + (int)(c.g * -255.0f)) << 8);
 }
 
 // 0x417770
@@ -511,13 +525,15 @@ D3DXCOLOR ColorOfDwordU(DWORD c)
 
 
 
-// The wave of a control at the time.
-inline int CtrlWave(CTRLSPEC *c, int time)
+// The wave of a control at the time. Retail has the three helpers below
+// inline in CtrlValue and CtrlValueNow; cl 13 puts them inline only with
+// __forceinline.
+__forceinline int CtrlWave(CTRLSPEC *c, int time)
 {
     return g_WaveTables.Value(c->kind, (c->rate * time & 0xffff) + (c->reg << 8));
 }
 
-inline int CtrlInt(CTRLSPEC *c, int time)
+__forceinline int CtrlInt(CTRLSPEC *c, int time)
 {
     int v, range;
 
@@ -531,8 +547,21 @@ inline int CtrlInt(CTRLSPEC *c, int time)
     return v;
 }
 
+// 0x417900
+// dfbhd.exe 0x4fc350: the value at the time, of 255 (1.0 without a kind).
+// /Op: retail stores the float results in the frame.
+#pragma optimize("p", on)
+float CtrlValue(CTRLSPEC *c, int time)
+{
+    float r = 1.0f;
+
+    if (c->kind & 0xf0)
+        r = CtrlInt(c, time) * (1.0f / 255.0f);
+    return r;
+}
+
 // The value now, << 8, of a control with a kind.
-inline float CtrlIntNow(CTRLSPEC *c)
+__forceinline float CtrlIntNow(CTRLSPEC *c)
 {
     int lo, range;
     int t;
@@ -560,6 +589,7 @@ float CtrlValueNow(CTRLSPEC *c)
         return 0.0f;
     return CtrlIntNow(c);
 }
+#pragma optimize("", on)
 
 // The lights of the scene (0x60 bytes, copied in as one block).
 struct SCENELIGHTS {
@@ -739,43 +769,9 @@ D3DXMATRIX *FMatrixFromDir(D3DVECTOR *dir);                  // 0x55dfe0 (fixmat
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
 }
 
-// The matrix of the direction dir, scaled by s, that moves pos to 0 (in
-// the view of the shadows when inv).
-static inline void ShadowTexMatrix(D3DXMATRIX *m, D3DVECTOR *dir, float s, float *pos, int inv)
-{
-    *m = *FMatrixFromDir(dir);
-    m->_11 *= s;
-    m->_12 *= s;
-    m->_13 *= s;
-    m->_21 *= s;
-    m->_22 *= s;
-    m->_23 *= s;
-    m->_31 *= s;
-    m->_32 *= s;
-    m->_33 *= s;
-    m->_41 = -(m->_11 * pos[0] + m->_21 * pos[1] + m->_31 * pos[2]);
-    m->_42 = -(m->_12 * pos[0] + m->_22 * pos[1] + m->_32 * pos[2]);
-    m->_43 = -(m->_13 * pos[0] + m->_23 * pos[1] + m->_33 * pos[2]);
-    if (inv)
-        *m = *FMulMatrix(&g_b808c8, m);
-}
-
-// 0x418ff0
-// dfbhd.exe 0x4fb7e0: the matrices of the view to the vertex shader constants 0x20
-// and 0x24 (ShadowTexMatrices makes them; with 1 first, kept in the
-// globals).
-void SetShaderMatrices(D3DVECTOR *dir, float size, float *pos, D3DVECTOR *dir2)
-{
-    IDirect3DDevice8 *dev = Ghw_GetDevice();
-    D3DMATRIX m1, m2;
-
-    ShadowTexMatrices(&m1, &m2, dir, size, pos, dir2, 1);
-    g_StageMatrix[10] = m1;
-    g_StageMatrix[11] = m2;
-    ShadowTexMatrices(&m1, &m2, dir, size, pos, dir2, 0);
-    dev->SetVertexShaderConstant(0x20, &m1, 4);
-    dev->SetVertexShaderConstant(0x24, &m2, 4);
-}
+// The editor has no SetShaderMatrices of the game (dfbhd.exe 0x4fb7e0,
+// the matrices of the shadows): the function at its place in the editor
+// is SetWorldShaderMatrices (mdtcache.cpp).
 
 int g_Unknownb7fe60[0x22e];                                  // 0xb7fe60, up to g_GSysCaps
 
@@ -783,7 +779,7 @@ int g_Unknownb7fe60[0x22e];                                  // 0xb7fe60, up to 
 extern D3DXMATRIX g_Unknownbea768;                           // 0xbea768, the view
 D3DXMATRIX g_b808c8;                                         // 0xb808c8, its inverse
 #define g_Unknownbea7a0 (g_Unknownbea768._43)                // 0xbea7a0, _43 of the view
-extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
+D3DXMATRIX g_Unknownb79eb8;                                  // 0xb79eb8, the projection
 extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection
 extern D3DMATRIX g_Unknownbe8a70[4];                         // 0xbe8a70 (mdtcache.cpp)
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)

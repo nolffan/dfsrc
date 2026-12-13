@@ -220,13 +220,13 @@ void LoadH3da(HWND hwnd, char *path, char *title)
     te = name + strlen(name) - 5;
     LOAD_LOD('h', 0, "Error parsing 'h' file, line %i", "Unable to open 'h' file",
         "Unexpeded EOF in 'h' file", "Error loading 'h' 3da file, h");
-    ChangeExt(file, "3da");
+    SetExtension(file, "3da");
     LOAD_LOD('m', 1, "Error parsing 'm' file, line %i", "Unable to open 'm' file",
         "Unexpeded EOF in 'm' file", "Error loading 'm' 3da file");
-    ChangeExt(file, "3da");
+    SetExtension(file, "3da");
     LOAD_LOD('l', 2, "Error parsing 'l' file, line %i", "Unable to open 'l' file",
         "Unexpeded EOF in 'l' file", "Error loading 'l' 3da file");
-    ChangeExt(file, "3da");
+    SetExtension(file, "3da");
     LOAD_LOD('t', 3, "Error parsing 't' file, line %i", "Unable to open 't' file",
         "Unexpeded EOF in 't' file", "Error loading 't' 3da file");
     if (g_Scale == 1.0)

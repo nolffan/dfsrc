@@ -37,11 +37,11 @@ the part of the code of each binary, by size, that those functions make.
 | `UPDATE.EXE` | the online updater | 78 / 83 | 24,770 / 27,677 bytes | `█████████████████░░░` 89.4% | 0 | 0 |
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
 | `pack.exe` | the PFF archive packer | 65 / 71 | 9,253 / 11,480 bytes | `████████████████░░░░` 80.6% | 0 | 0 |
-| `df4oed.exe` | the object editor (mod tool) | 517 / 784 | 84,677 / 353,168 bytes | `████░░░░░░░░░░░░░░░░` 23.9% | 3 | 0 |
+| `df4oed.exe` | the object editor (mod tool) | 542 / 783 | 88,525 / 353,674 bytes | `█████░░░░░░░░░░░░░░░` 25.0% | 0 | 0 |
 | `TrnGen.exe` | the terrain generator (mod tool) | 136 / 188 | 25,029 / 37,448 bytes | `█████████████░░░░░░░` 66.8% | 0 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 88 | 11,503 / 22,238 bytes | `██████████░░░░░░░░░░` 51.7% | 0 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 151 / 161 | 44,939 / 53,183 bytes | `████████████████░░░░` 84.4% | 0 | 0 |
-| **All** | | **10,509 / 12,746** | **2,184,190 / 4,298,176 bytes** | `██████████░░░░░░░░░░` **50.8%** | **3** | **12** |
+| **All** | | **10,534 / 12,745** | **2,188,038 / 4,298,682 bytes** | `██████████░░░░░░░░░░` **50.9%** | **0** | **12** |
 <!-- progress:end -->
 
 ## What is scored

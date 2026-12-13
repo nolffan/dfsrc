@@ -34,9 +34,8 @@ libraries (`LICENSE_NOTES.md`). The programs are the game (`dfbhd.exe`),
 the LAN client (`dfbhdlc.exe`), the mission editor (`dfbhdmed.exe`), the
 in-game browser (`IBrowse.dll`, `IBGL.dll`, `CMPRSSH1.DLL`), `pack.exe`,
 and the mod tools in `modtools/` (`TrnGen.exe`, `TextTool.exe`,
-`nlascexp.dle`, `pack.exe`). The install scripts do not copy the retail
-files of these names. The object editor (`df4oed.exe`) is not in the
-archive yet.
+`nlascexp.dle`, `pack.exe`, the object editor `df4oed.exe`). The
+install scripts do not copy the retail files of these names.
 
 ## What you need
 

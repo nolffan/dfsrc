@@ -63,6 +63,48 @@ void GTexture::DestroyAll()
     g_TexMem = 0;
 }
 
+char g_ImageLine[512];              // 0x2554858: the report (dfbhd.exe 0xe96854)
+GImage *g_ImageList;                // 0x2554c60 (dfbhd.exe 0xe96c5c)
+
+// 0x4867f0
+// dfbhd.exe 0x5abd10 (gimage.cpp): writes the images that are left to the
+// log. The editor makes no GImage, thus the list is empty.
+void GImage_Report()
+{
+    GImage *img;
+
+    for (img = g_ImageList; img; img = img->m_pNext) {
+        sprintf(g_ImageLine, "GImage:  %08x   %ldx%ld  %ld  %s\n", img,
+                img->m_Width, img->m_Height, img->m_FrameHeight, img->m_Name);
+        Ghw_Log(g_ImageLine);
+    }
+}
+
+// The setter of the flags. Its code is that of GMaterial::SetMode
+// (0x485bf0, gpermute.cpp); the retail link keeps one copy (/OPT:ICF).
+// No address comment: the address is that of SetMode.
+void GTexture::SetFlags(DWORD flags)
+{
+    m_Flags = flags;
+}
+
+// Empty functions of GLib2. The retail link folds them into the empty
+// function at 0x411c20 (oeddlg.cpp). They are not in glib.cpp, gpm.cpp or
+// oedgame.cpp, because cl removes a call to an empty function of the
+// same file (the destructors of the globals of these files call them).
+GVertexBuffer::~GVertexBuffer()
+{
+}
+
+GIndexBuffer::~GIndexBuffer()
+{
+}
+
+// Ghw_Startup (0x47c410) calls it.
+void Ghw_Idle()
+{
+}
+
 // 0x485c00
 // dfbhd.exe 0x5b7a00
 void GTexture::SetLimits(int width, int height)
@@ -262,8 +304,9 @@ void GTexture::Create(int width, int height, void *data, DWORD flags)
 
 // The format of the textures that are made smaller: 32 bits, or 16 bits
 // when the device asks for them (flag 0x100000: A4R4G4B4; 0x200000:
-// A1R5G5B5; else R5G6B5).
-inline D3DFORMAT SmallFormat(DWORD flags)
+// A1R5G5B5; else R5G6B5). Retail has it inline in InitFromMemory; cl 13
+// puts it inline only with __forceinline.
+__forceinline D3DFORMAT SmallFormat(DWORD flags)
 {
     if (!g_Ghw.m_b16Bit)
         return D3DFMT_A8R8G8B8;

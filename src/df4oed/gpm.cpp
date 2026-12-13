@@ -66,7 +66,6 @@ public:
     CModel(char *name);                                         // 0x42aed0
     ~CModel();                                                  // 0x510c90
     int Load(char *file);                                       // 0x510e10, 0: loaded
-    void CountRecords(int *a, int *b);                          // 0x511b10
     unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
     GMaterial *MakeSurfBuffers(struct GPMSURFDESC *s);          // 0x5164b0, the last material
@@ -85,6 +84,7 @@ public:
 
 
 void ExpLog(char *msg);                                      // 0x42ada0 (oed3di.cpp)
+int ExpFileExists(char *name);                               // 0x42ad90 (oed3di.cpp)
 
 extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags); // 0x4f9f30 (render1.h)
 
@@ -312,22 +312,25 @@ int CModel::Load(char *file)
     char *g;
     char *r;
     struct GPMRECLIST *rl;
-    int dummy1, dummy2;
     int kind;
     GPMHEADER hdr;
+    char *msg;
 
     sprintf(g_ModelText, "Loading '%s'\n", file);
-    if (!file_ExistsEx(file))
+    ExpLog(g_ModelText);
+    if (!ExpFileExists(file) || !file_ExistsEx(file)) {
+        ExpLog("Error:  file does not exist\n");
         return -1;
-    if (!file_ExistsEx(file))
-        return -1;
+    }
     file_OpenEx(file);
     file_ReadEx(&hdr, 0xec);
     if (hdr.version != 2) {
         file_CloseEx();
+        ExpLog("Error:  incorrect version number\n");
         return -1;
     }
     if (hdr.size > 0x103) {
+        ExpLog("Error:  revision number newer than exe - update game GET\n");
         file_CloseEx();
         return -1;
     }
@@ -342,7 +345,9 @@ int CModel::Load(char *file)
     }
     unknownfc = kind;
     if (!kind) {
+        msg = "Error:  unknown mesh type\n";
 fail:
+        ExpLog(msg);
         file_CloseEx();
         return -1;
     }
@@ -436,8 +441,10 @@ fail:
         }
         for (i = 0; i < numverts; i++) {
             b = (unsigned char *)verts + i * 0x38 + 0x18;
-            if (b[0] > 15 || b[1] > 15 || b[2] > 15 || b[3] > 15)
+            if (b[0] > 15 || b[1] > 15 || b[2] > 15 || b[3] > 15) {
+                msg = "Error:  bad bone index in skinned mesh\n";
                 goto fail;
+            }
         }
         unknownf8 = 1;
     }
@@ -599,7 +606,6 @@ fail:
                 OBJI(o, 0x74) = 1;
         }
     }
-    CountRecords(&dummy1, &dummy2);
     if (unknownfc == 3) {
         animid[0] = 2;
         animid[1] = 2;
@@ -637,57 +643,9 @@ fail:
     return 0;
 }
 
-// dfbhd.exe 0x511b10 (near: registers; retail keeps a in ecx, this in eax and its
-// spill at -0xc, i at -0x10; ours this at -0x10. Other names of i do not
-// change the slots): the counts of the
-// records of the surfaces of the objects
-// that have indices: with the flag +0x0c not set in *a, set in *b.
-void CModel::CountRecords(int *a, int *b)
-{
-    GPMOBJ *o;
-    int i, j, k;
-    GPMRECLIST *l;
-    char *r;
-
-    *a = 0;
-    *b = 0;
-    for (i = 0; i < numobjs; i++) {
-        o = objs[i];
-        if (!o)
-            continue;
-        if (unknownf8) {
-            if (unknownfc != 3)
-                continue;
-            l = *o->reclist;
-            r = l->a;
-            for (k = 0; k < l->numa; k++) {
-                if (GPMREC_COUNT(r)) {
-                    if (!GPMREC_FLAG(r))
-                        (*a)++;
-                    else
-                        (*b)++;
-                }
-                r += 0x30 + GPMREC_COUNT(r) * 2;
-            }
-        } else {
-            for (j = 0; j < o->numgroups; j++) {
-                l = *(GPMRECLIST **)(o->groups + j * 0x48);
-                r = l->a;
-                for (k = 0; k < l->numa; k++) {
-                    if (GPMREC_COUNT(r))
-                        (*(GPMREC_FLAG(r) ? b : a))++;
-                    r += 0x28 + GPMREC_COUNT(r) * 2;
-                }
-                r = l->b;
-                for (k = 0; k < l->numb; k++) {
-                    if (GPMREC_COUNT(r))
-                        (*(GPMREC_FLAG(r) ? b : a))++;
-                    r += 0x28 + GPMREC_COUNT(r) * 2;
-                }
-            }
-        }
-    }
-}
+// The game's CModel::CountRecords (dfbhd.exe 0x511b10) is not in the
+// editor: the game's Load calls it and does not use the counts; the
+// editor's Load (0x42ed40) does not call it.
 
 // 0x42f890
 // dfbhd.exe 0x511c50 (near: the volatile store of mat keeps it before the load of
@@ -823,10 +781,14 @@ void ReportModels(void)
     int i, j;
     int n;
 
+    ExpLog("\nFinal Stats for 3DI Objects\n");
     for (m = g_ModelList; m; m = m->next) {
-        if (!m->mesh->bounds)
+        if (!m->mesh->bounds) {
             sprintf(g_ModelText, "'%s' has no bounding data\n", m->name);
+            ExpLog(g_ModelText);
+        }
     }
+    ExpLog("\nObjects with ladder volumes\n");
     for (m = g_ModelList; m; m = m->next) {
         if (*(volatile int *)&m->mesh->numparts) {
             part = m->mesh->parts;
@@ -838,8 +800,10 @@ void ReportModels(void)
                         n++;
                 }
             }
-            if (n)
+            if (n) {
                 sprintf(g_ModelText, "'%s' has %d ladder volume(s)\n", m->name, n);
+                ExpLog(g_ModelText);
+            }
         }
     }
 }
@@ -851,6 +815,7 @@ void MakeModelIds(void)
     CModel *m;
     int n = 0;
     int i;
+    int sum;
 
     for (m = g_ModelList; m; m = m->next) {
         if (!m->copy)
@@ -860,10 +825,17 @@ void MakeModelIds(void)
     g_ModelMemUsed = n;
     g_ModelIds = (int *)fmem_Alloc(n * 4, 16, 0);
     memset(g_ModelIds, 0, g_ModelMemUsed * 4);
+    ExpLog("----------------------------------------------------------------\n");
+    ExpLog("CHECKSUM DATA FOLLOWS...\n");
+    ExpLog("----------------------------------------------------------------\n");
     i = 0;
     for (m = g_ModelList; m; m = m->next) {
-        if (!m->copy)
-            g_ModelIds[i++] = m->id[0] + m->id[1];
+        if (!m->copy) {
+            sum = m->id[0] + m->id[1];
+            g_ModelIds[i++] = sum;
+            sprintf(g_ModelText, "'%s' : %08x\n", m->name, sum);
+            ExpLog(g_ModelText);
+        }
     }
 }
 
@@ -924,17 +896,29 @@ extern "C" void ReportModelCount(void)
         }
     }
     sprintf(g_ModelText, "Model Count - Vid Segmented1:  %ld\n", CModelList<CSegmented1>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Vid Segmented2:  %ld\n", CModelList<CSegmented2>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Vid SegTangent:  %ld\n", CModelList<CSegTangent>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Vid Skinned:     %ld\n", CModelList<CSkinned>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Vid SkinTangent: %ld\n", CModelList<CSkinTangent>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Vid Skinned Old: %ld\n", CModelList<CSkinnedOld>::s_Vid.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys Segmented1:  %ld\n", CModelList<CSegmented1>::s_Sys.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys Segmented2:  %ld\n", CModelList<CSegmented2>::s_Sys.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys SegTangent:  %ld\n", CModelList<CSegTangent>::s_Sys.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys Skinned:     %ld\n", CModelList<CSkinned>::s_Sys.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys SkinTangent: %ld\n", CModelList<CSkinTangent>::s_Sys.size());
+    ExpLog(g_ModelText);
     sprintf(g_ModelText, "Model Count - Sys Skinned Old: %ld\n", CModelList<CSkinnedOld>::s_Sys.size());
+    ExpLog(g_ModelText);
 }
 
 // 0x4323d0
@@ -962,6 +946,7 @@ void PrintVBStats(void)
     for (i = 0; i < g_NumVB; i++)
         total += g_VBs[i].size;
     sprintf(g_ModelText, "Total VB Usage: %3.2fMb\n", total * (1.0f / 1048576.0f));
+    ExpLog(g_ModelText);
 }
 
 // The vertex of a model in its file (0x28 bytes) and its tangent
@@ -1054,6 +1039,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *lis
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - SegTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 64) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1158,6 +1144,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *lis
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Segmented1: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 32) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1252,6 +1239,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *lis
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Segmented2: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 40) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1340,6 +1328,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *lis
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Skinned OLD: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 44) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1428,6 +1417,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 56) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1519,6 +1509,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *li
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
                     batch.size(), (unsigned)(nverts * 80) >> 10, nverts, ninds);
+                ExpLog(g_ModelText);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {

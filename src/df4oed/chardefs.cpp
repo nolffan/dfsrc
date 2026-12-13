@@ -160,6 +160,10 @@ void SetCamera(VIEW *v, VIEWSPEC *c)
     VIEWF(v, FMATRIX, 0x14c) = *FMulMatrix(&VIEWF(v, FMATRIX, 0x14c), &ry);
 }
 
+// The far distance of the view (16.16): 2000. The game uses the end of
+// the fog of the sky (g_Sky.fogdist); the editor has no sky.
+int g_FogDist = 0x7d00000;                                   // 0x4b78ac
+
 // 0x414950
 // dfbhd.exe 0x4187e0: the clip flags of a sphere against the planes of the
 // view (1: outside); a sphere that is not outside is projected to the
@@ -182,7 +186,7 @@ int ClipSphere(VIEW *v, VECTOR *p, int r)
     d = FixedMul22(x, v->planes[0].x) - v->planes[0].d;
     if (d < -r)
         return 1;
-    if (d - r > g_Sky.fogdist)
+    if (d - r > g_FogDist)
         return 1;
     n = FixedMul(r, 0x12000);
     if (d <= n)

@@ -960,15 +960,21 @@ void SmoothExpCorners(MODEL *m, int obj)
                     }
                 }
             } else {
-                s[0].x += polys[i].normal.x;
-                s[0].y += polys[i].normal.y;
-                s[0].z += polys[i].normal.z;
-                s[1].x += polys[i].uaxis.x;
-                s[1].y += polys[i].uaxis.y;
-                s[1].z += polys[i].uaxis.z;
-                s[2].x += polys[i].vaxis.x;
-                s[2].y += polys[i].vaxis.y;
-                s[2].z += polys[i].vaxis.z;
+                // Retail copies the x values (a -0 stays -0) and adds the
+                // y and z values to 0 (a -0 becomes 0). cl 13 makes copies
+                // of all the adds to 0, thus ZADD gives the result of the
+                // add.
+#define ZADD(v) ((v) == 0.0f ? 0.0f : (v))
+                s[0].x = polys[i].normal.x;
+                s[0].y = ZADD(polys[i].normal.y);
+                s[0].z = ZADD(polys[i].normal.z);
+                s[1].x = polys[i].uaxis.x;
+                s[1].y = ZADD(polys[i].uaxis.y);
+                s[1].z = ZADD(polys[i].uaxis.z);
+                s[2].x = polys[i].vaxis.x;
+                s[2].y = ZADD(polys[i].vaxis.y);
+                s[2].z = ZADD(polys[i].vaxis.z);
+#undef ZADD
             }
             s[0].Normalize();
             g_ExpCorners[i][k].n = s[0];
@@ -991,8 +997,8 @@ void SmoothExpCorners(MODEL *m, int obj)
 // The header of the collision data in the 3DI file (0x88 bytes).
 struct EXPCOLHDR {
     int flags;                  // +0x00, 1: attribute 4 of the model
-    int unknown04;
-    int size;                   // +0x08, the bytes after the header
+    int size;                   // +0x04, the bytes after the header
+    int unknown08;
     int radius;                 // +0x0c
     int radius2d;               // +0x10
     int height;                 // +0x14
@@ -1030,14 +1036,8 @@ struct EXPCOLNORM {
 // A triangle of the collision data (0x2c bytes).
 struct EXPCOLPOLY {
     short v[3];                 // +0x00
-    short unknown06;
-    union {
-        int d;                  // +0x08, the distance of the plane
-        struct {
-            short unknown08;
-            short normal;       // +0x0a
-        } n;
-    } u;
+    short normal;               // +0x06, the index of the normal
+    int d;                      // +0x08, the distance of the plane
     int xmin, xmax;             // +0x0c
     int ymin, ymax;             // +0x14
     int zmin, zmax;             // +0x1c
@@ -1084,9 +1084,9 @@ struct EXPCOLPART {
     int xmin, xmax;             // +0x30
     int ymin, ymax;             // +0x38
     int zmin, zmax;             // +0x40
-    int unknown48[2];
-    int nplanes;                // +0x50
-    int unknown54[3];
+    int nplanes;                // +0x48
+    int unknown4c;
+    int unknown50[4];
 };
 
 // 0x443980: writes the collision data of the model m to f: the header,
@@ -1121,7 +1121,7 @@ int ExpCollision(MODEL *m, FILE *f, int shift, MODEL *h)
     for (i = 0; i < m->nobjects; i++) {
         SmoothExpCorners(m, i);
         m->objects[i].firstpoint = g_NumExpPoints;
-        hdr.npoints = hdr.npolys + g_NumExpPoints;
+        hdr.npoints += g_NumExpPoints;
     }
     hdr.nattach = m->nattach;
     hdr.nobjects = m->nobjects;
@@ -1189,13 +1189,12 @@ int ExpCollision(MODEL *m, FILE *f, int shift, MODEL *h)
             cp.v[0] = (short)m->objects[i].polys[j].v[0];
             cp.v[1] = (short)m->objects[i].polys[j].v[1];
             cp.v[2] = (short)m->objects[i].polys[j].v[2];
-            cp.u.n.normal = FindExpPoint(&m->objects[i].polys[j].normal);
-            k = cp.u.n.normal;
+            cp.normal = FindExpPoint(&m->objects[i].polys[j].normal);
+            k = cp.normal;
             v = &m->objects[i].verts[m->objects[i].polys[j].v[0]];
             t = -(g_ExpPoints[k].x * v->pos.x) - g_ExpPoints[k].y * v->pos.y
                 - g_ExpPoints[k].z * v->pos.z;
-            // the distance replaces the index of the normal (retail)
-            cp.u.d = (int)(s * t);
+            cp.d = (int)(s * t);
             v = &m->objects[i].verts[m->objects[i].polys[j].v[0]];
             cp.xmin = cp.xmax = (int)(s * v->pos.x);
             cp.ymin = cp.ymax = (int)(s * v->pos.y);
@@ -1449,7 +1448,7 @@ int ExpCollision(MODEL *m, FILE *f, int shift, MODEL *h)
         cpart.zmin = (int)(s * p->zmin);
         cpart.zmax = (int)(s * p->zmax);
         cpart.nplanes = p->nplanes;
-        cpart.unknown54[0] = 0;
+        cpart.unknown4c = 0;
         fwrite(&cpart, sizeof(cpart), 1, f);
         sprintf(buf, "BBPart %02ld     bbmin (%3ld,%3ld,%3ld)   bbmax (%3ld,%3ld,%3ld)\n",
                 h->parts[i].object, cpart.xmin >> 16, cpart.ymin >> 16, cpart.zmin >> 16,

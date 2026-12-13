@@ -70,18 +70,20 @@ fi
 LINK="$TREE/src/built/Release/dfbhd-link"
 
 # The other binaries of the release (build/shipped.txt): the LAN client
-# with the flags of the variant; the mission editor, the DLLs and the mod
-# tools as the scored build makes them (they have no modern code).
-TOOLS="CMPRSSH1 IBGL IBrowse pack TrnGen TextTool nlascexp dfbhdmed"
+# with the flags of the variant; the mission editor, the object editor,
+# the DLLs and the mod tools as the scored build makes them (they have no modern code).
+TOOLS="CMPRSSH1 IBGL IBrowse pack TrnGen TextTool nlascexp dfbhdmed df4oed"
 if [ "$VARIANT" = release ]; then
     bash build/compile.sh dfbhdlc $TOOLS
     bash build/link.sh dfbhdlc
     bash build/medlink.sh
+    bash build/oedlink.sh
 else
     DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/compile.sh" dfbhdlc
     DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/link.sh" dfbhdlc
     DFSRC_CFLAGS= DFSRC_LDFLAGS= bash "$TREE/build/compile.sh" $TOOLS
     DFSRC_CFLAGS= DFSRC_LDFLAGS= bash "$TREE/build/medlink.sh"
+    DFSRC_CFLAGS= DFSRC_LDFLAGS= bash "$TREE/build/oedlink.sh"
 fi
 BUILT="$TREE/src/built/Release"
 
@@ -134,7 +136,7 @@ cp "$LINK/dfbhd.exe" "$LINK/dfbhd.map" "$GAME/"
 python3 -I - "$BUILT" <<'PY'
 import os, re, sys
 built = sys.argv[1]
-for d in ("dfbhdlc-link", "dfbhdmed-link"):
+for d in ("dfbhdlc-link", "dfbhdmed-link", "df4oed-link"):
     for s in open(os.path.join(built, d, "stubs.txt")):
         s = s.split()[0] if s.split() else ""
         if s and not (s.startswith("_g_") or (s.startswith("?") and re.search(r"@@[0-9]", s))):
