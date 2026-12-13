@@ -20,7 +20,9 @@ made, and stays here as the reference for it.
 2. **Take out Windows.** Replace the Win32, Direct3D 8, DirectInput,
    DirectSound, DirectPlay and Winsock code with portable layers (SDL2,
    OpenGL or Vulkan, BSD sockets). The modern build's SDL2 sound and C
-   mixer are the start.
+   mixer are the start. Under way: Direct3D 8 through DXVK Native, a Win32
+   layer on SDL2 and POSIX, our own D3DX
+   ([`docs/PORTING.md`](docs/PORTING.md)).
 3. **64-bit and portable C.** Remove the inline x86 assembly, and the
    assumptions of a 32-bit pointer and of retail's memory layout.
 4. **Android and ARM64.** Cross-compile for Android; then VR through

@@ -4,3 +4,7 @@
 [submodule "ext/toolchains"]
 	path = ext/toolchains
 	url = https://github.com/nolffan/toolchains.git
+[submodule "ext/dxvk"]
+	path = ext/dxvk
+	url = https://github.com/doitsujin/dxvk
+	shallow = true
