@@ -329,6 +329,7 @@ public:
     IBNode<T> *m_head;
     IBNode<T> *m_tail;
 
+    void Init() { m_head = 0; m_tail = 0; }
     __declspec(noinline) IBNode<T> *Add(IBNode<T> *after, T *v);
     __declspec(noinline) void Clear();
     __declspec(noinline) IBNode<T> *Remove(IBNode<T> *n);

@@ -275,8 +275,9 @@ done:
 /* 0x1000f8d0 */
 CIbHttp *CIbHttp::Init()
 {
-    m_conns.m_head = 0;
-    m_conns.m_tail = 0;
+    /* an inline call: two stores in the source give another order of
+     * the stores and the push of 0x102 (cl 13.10) */
+    m_conns.Init();
     m_wsaOk = 0;
     int e = WSAStartup(0x102, &m_wsa);
     if (!e)

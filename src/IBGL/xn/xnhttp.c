@@ -160,13 +160,12 @@ int xnhttp_Send(XNHTTP *h, const char *req)
     const char *p;
     XNTHREAD *t;
 
+    p = req;
     left = strlen(req);
     t = h->thread;
     sent = 0;
     p = req;
-    if (t->stop)
-        return -1;
-    for (;;) {
+    while (!t->stop) {
         if (left <= 0) {
             if (sent == 1)
                 sprintf(msg, "Send %s byte.",
@@ -181,8 +180,14 @@ int xnhttp_Send(XNHTTP *h, const char *req)
         if (n > 512)
             n = 512;
         r = xntcp_Send(h->tcp, p, n);
-        if (r < 0)
-            break;
+        if (r < 0) {
+            h->state = -1;
+            t->stop = 1;
+            sprintf(msg, "send() returned \"%s\".", g_xnError);
+            xnhttp_SetMessage(h, msg);
+            h->error = 1;
+            return -1;
+        }
         if (r > 0)
             Sleep(1);
         else {
@@ -191,14 +196,7 @@ int xnhttp_Send(XNHTTP *h, const char *req)
             sent += n;
             h->state = 2;
         }
-        if (t->stop)
-            return -1;
     }
-    h->state = -1;
-    t->stop = 1;
-    sprintf(msg, "send() returned \"%s\".", g_xnError);
-    xnhttp_SetMessage(h, msg);
-    h->error = 1;
     return -1;
 }
 
@@ -418,7 +416,7 @@ void xnhttp_GetAsset(XNHTTP *h, char *buf, int size)
         p = buf;
         if (t->stop)
             return;
-        for (;;) {
+        while (1) {
             if (left == 0)
                 break;
             size = left;
@@ -490,7 +488,7 @@ void xnhttp_GetAsset(XNHTTP *h, char *buf, int size)
         xnhttp_SetMessage(h, msg);
         if (t->stop)
             return;
-        for (;;) {
+        while (1) {
             r = xntcp_Connect(h->tcp, addr, 80);
             if (r < 0) {
                 h->state = -1;
@@ -1138,7 +1136,12 @@ void xnhttp_Destroy(XNHTTP *h)
     xnmutex_Destroy(mutex);
 }
 
-/* 0x100108e0 */
+/* 0x100108e0
+ * NEAR (292 vs 296 bytes, same instructions): VC6 merges the four
+ * xnmem_SetString calls into one tail; retail puts that tail in the last
+ * case (XNHTTP_PARAM), ours in the first. The check after the switch
+ * (`if (r < 0) return -1; return 0;`) gives a setge form; `return 0` in
+ * each case and a ?: argument are larger. */
 int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
 {
     int r;
@@ -1158,6 +1161,8 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
                                 (const char *)value);
         else
             r = xnmem_SetString(g_xnet->pool, &h->url, "_XNHTTP url", g_xnEmpty);
+        if (r < 0)
+            return -1;
         break;
     case XNHTTP_SITE:
         if (value != NULL)
@@ -1165,6 +1170,8 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
                                 (const char *)value);
         else
             r = xnmem_SetString(g_xnet->pool, &h->site, "_XNHTTP site", g_xnEmpty);
+        if (r < 0)
+            return -1;
         break;
     case XNHTTP_FILE:
         if (value != NULL)
@@ -1172,6 +1179,8 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
                                 (const char *)value);
         else
             r = xnmem_SetString(g_xnet->pool, &h->file, "_XNHTTP filename", g_xnEmpty);
+        if (r < 0)
+            return -1;
         break;
     case XNHTTP_PARAM:
         if (value != NULL)
@@ -1179,13 +1188,15 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
                                 (const char *)value);
         else
             r = xnmem_SetString(g_xnet->pool, &h->param, "_XNHTTP paramstring", g_xnEmpty);
+        if (r < 0)
+            return -1;
         break;
     case 7:
         h->cookies = (XNCOOKIEJAR *)value;
-        return 0;
+        break;
     case 8:
         h->log = (XNLOG *)value;
-        return 0;
+        break;
     case 9:
         /* (retail: it stores the value but returns -1) */
         h->cache = (int)value;
@@ -1193,8 +1204,6 @@ int xnhttp_SetOption(XNHTTP *h, int type, const void *value)
     default:
         return -1;
     }
-    if (r < 0)
-        return -1;
     return 0;
 }
 

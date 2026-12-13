@@ -55,6 +55,10 @@ IBEXPORT int ibrowse_InitEx(HWND hwnd, int width, int height, int flags)
         return 0;
     if (height <= 0)
         return 0;
+    s.bmask = 0xff;
+    s.gmask = 0xff00;
+    s.rmask = 0xff0000;
+    s.unknown10 = 0;
     s.height = height;
     s.width = width;
     if (flags & 2)
@@ -67,10 +71,6 @@ IBEXPORT int ibrowse_InitEx(HWND hwnd, int width, int height, int flags)
         s.bits = 32;
         s.pitch = width * 4;
     }
-    s.unknown10 = 0;
-    s.rmask = 0xff0000;
-    s.gmask = 0xff00;
-    s.bmask = 0xff;
     if (g_FirstInit)
     {
         ibcache_Init();
@@ -99,10 +99,13 @@ IBEXPORT int ibrowse_InitEx2(int width, int height, int flags)
 {
     IBSURFACE s;
 
-    s.height = height;
-    s.width = width;
-    s.pitch = width * 4;
     s.bits = 32;
+
+    s.width = width;
+
+    s.height = height;
+
+    s.pitch = width * 4;
     s.unknown10 = 0;
     s.rmask = 0xff0000;
     s.gmask = 0xff00;
@@ -179,10 +182,10 @@ IBEXPORT void ibrowse_SetSize(int width, int height)
 
     if (g_Browser)
     {
-        s.height = height;
-        s.width = width;
-        s.pitch = width * 4;
         s.bits = 32;
+        s.width = width;
+        s.height = height;
+        s.pitch = width * 4;
         s.unknown10 = 0;
         s.rmask = 0xff0000;
         s.gmask = 0xff00;

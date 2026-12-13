@@ -22,7 +22,11 @@ typedef struct IBPCX
     unsigned char filler[54];
 } IBPCX;
 
-/* 0x10017410 */
+/* 0x10017410
+ * NEAR (145 of 145 bytes): retail loads ymax before ymin and computes
+ * next after the test of h (ours before it). Tried: the declarations in
+ * other orders, next from bits, while (h), h != 0. The x++ in the copy
+ * loop (not x += n) gives retail's inner loop. */
 int ib_PcxDecode(const unsigned char *data, void *bits, int pitch)
 {
     const IBPCX *hdr = (const IBPCX *)data;
@@ -44,9 +48,10 @@ int ib_PcxDecode(const unsigned char *data, void *bits, int pitch)
                 src++;
             } else
                 n = 1;
-            x += n;
-            for (unsigned i = 0; i < n; i++)
+            for (unsigned i = 0; i < n; i++) {
                 *dst++ = *src;
+                x++;
+            }
             src++;
         }
         dst = next;

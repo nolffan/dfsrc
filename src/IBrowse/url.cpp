@@ -342,26 +342,27 @@ void ib_StrSplice(char **str, int pos, int n)
  * same case finds a start (docs/RETAIL_BUGS.md). */
 const char *ib_StrIStr(const char *s, const char *pat)
 {
+    const char *p = s;
     int n = ibs_Len(pat);
     for (;;)
     {
-        while (*s)
+        while (*p)
         {
-            int d = *s - *pat;
+            int d = *p - *pat;
             if (d < 0)
                 d = -d;
-            if (isalpha((unsigned char)*s))
+            if (isalpha((unsigned char)*p))
             {
                 if (d == 0 || d == -32)
                     break;
             }
             else if (d == 0)
                 break;
-            s++;
+            p++;
         }
-        if (pat && !_mbsnbicmp((const unsigned char *)s, (const unsigned char *)pat, n))
-            return s;
-        if (!*s || !*++s)
+        if (pat && !_mbsnbicmp((const unsigned char *)p, (const unsigned char *)pat, n))
+            return p;
+        if (!*p || !*++p)
             return 0;
     }
 }

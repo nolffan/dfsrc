@@ -70,9 +70,8 @@ char *g_VsText =                        // 0x4a9714
 
 DWORD g_VsHandle;                       // 0x567a4c
 
-// 0x422660: 1 if the shader is made. near: retail keeps func in ebx and
-// usage in ebp, ours the reverse. Tried: the order of the declarations and
-// of the assignments, other names.
+// 0x422660: 1 if the shader is made. func = NULL just before code = NULL
+// gives retail's registers (func in ebx, usage in ebp); the permuter found it.
 int CreateVertexShaderMed()
 {
 	IDirect3DDevice8 *dev;
@@ -83,11 +82,11 @@ int CreateVertexShaderMed()
 
 	dev = Ghw_GetDevice();
 	usage = 0;
-	func = NULL;
 	if (!g_4c5b5c) {
 		dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, TRUE);
 		usage = D3DUSAGE_SOFTWAREPROCESSING;
 	}
+	func = NULL;
 	code = NULL;
 	if (SUCCEEDED(D3DXAssembleShader(g_VsText, strlen(g_VsText), D3DXASM_DEBUG, NULL, &code, NULL)))
 		func = (DWORD *)code->GetBufferPointer();

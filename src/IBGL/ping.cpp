@@ -286,8 +286,15 @@ __forceinline int IBGlPing::Stop()
 {
     int i;
 
-    if (!running)
+    if (!running) {
+        /* retail has a "nop" here, in each copy of this function
+         * (IBGlPing::Thread, IBGlPing::RemoveAll): __asm nop gives it,
+         * and also stops the inlining of Thread into IBGlPing_Destroy
+         * (as in retail). The original form is not known; possibly a
+         * macro (xnet_Idle in the xn library is also "nop; ret"). */
+        __asm nop
         return 0;
+    }
     stop = 1;
     i = 0;
     Sleep(6);
@@ -298,12 +305,14 @@ __forceinline int IBGlPing::Stop()
 }
 
 /* 0x1000c7c0 */
+#pragma auto_inline(off)
 int IBGlPing::Thread(int start)
 {
     if (start)
         return Start();
     return Stop();
 }
+#pragma auto_inline(on)
 
 /* 0x1000c840: starts the thread again when there is work */
 void IBGlPing::Update()
@@ -395,12 +404,17 @@ __forceinline void IBGlPingEntry::Remove()
     free(this);
 }
 
-/* 0x1000c9f0 */
+/* 0x1000c9f0
+ * NEAR (211 vs 211 bytes): retail keeps this in edi (spilled) and the
+ * entry in ebx; ours the other way. A for loop, a local in the loop body
+ * and `e = head` before the loop do not change it. */
 void IBGlPing::RemoveAll()
 {
+    IBGlPingEntry *e;
+
     Stop();
-    while (head != NULL)
-        head->Remove();
+    while ((e = head) != NULL)
+        e->Remove();
 }
 
 /* 0x1000cad0 */

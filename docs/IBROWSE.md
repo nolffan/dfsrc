@@ -175,7 +175,7 @@ registry.
 ## 10. Status
 
 Every function of IBrowse.dll is written, and the DLL links without
-unresolved symbols, with the retail options (`/OPT:REF /OPT:ICF`). 499
+unresolved symbols, with the retail options (`/OPT:REF /OPT:ICF`). 508
 of the 632 functions are byte-identical. The functions are in these
 files:
 
@@ -219,5 +219,26 @@ These functions are written but they are not byte-identical:
   in our build, thus it has no place in the retail image. Until the
   slots agree, the source calls `operator new` and the constructor
   separately (no unwind block).
+
+Source forms that made near functions identical (cl 13.10, `/O2`):
+
+* cl 13.10 keeps the source order of most stores. When the stores of
+  a struct are in another order in retail, change the order of the
+  statements: `ibrowse_SetSize`, `ibrowse_InitEx` and `ibrowse_InitEx2`
+  (the `IBSURFACE` fields), `ibc_Scramble` (`state[1]` before
+  `state[0]`).
+* Two separate guards (`if (!msg) return -1; if (!d->fn) return -1;`)
+  put the second failure return before the body; one `||` guard puts
+  it at the end (`ibdll_Send`).
+* A value that is stored and then used is a local in the source: the
+  compiler then does not load it again (`ibc_AddLcg`).
+* `m_conns.Init()`, an inline member of `IBList` that clears the head
+  and the tail, gives the order of the stores and the `push $0x102` of
+  `CIbHttp::Init`; two stores in the source do not.
+
+Tried with no result: other options for `draw.cpp` (`/G5`, `/G7`,
+`/Ox`, `/O1`, `/Ob1`, `/Oy-`, without `/GX`); the guard forms of
+`CIbRsa::EncryptWithKey` (retail keeps the first failure return inline
+and jumps back to it); the order of the colour locals of `ibq_Palette`.
 
 The retail bugs are in docs/RETAIL_BUGS.md.

@@ -25,6 +25,11 @@ void xnstr_Copy(char *dst, const char *src, int size)
 }
 
 /* 0x1000cb50: appends src; 1 if all of src fits */
+/* NEAR (94 vs 92 bytes): in retail the else arm loads s from the stack
+ * slot of the dst parameter (the original dst), and the walk uses dst's
+ * register. A separate walker (d = dst, also as an initializer or a for
+ * loop), s = src before the if, `s = dst` as an initializer, and
+ * `return (src == NULL || *s == 0)` do not give it (cl 8799 probes). */
 int xnstr_Cat(char *dst, const char *src, int size)
 {
     const char *s;
@@ -184,14 +189,16 @@ int xnstr_GetLine(const char *src, const char **next, char *dst, int size)
         return -1;
     if (size < 1)
         return -1;
-    if (*src == 0) {
+    p = src;
+    if (*p == 0) {
         if (next != NULL)
             *next = src;
         return -1;
     }
     n = 0;
-    p = src;
-    while (size > 1 && *p && *p != '\n') {
+    while (1) {
+        if (size <= 1 || *p == 0 || *p == '\n')
+            break;
         if (*p == '\r') {
             if (p[1] == '\n')
                 n++;
@@ -202,8 +209,12 @@ int xnstr_GetLine(const char *src, const char **next, char *dst, int size)
         size--;
     }
     *dst = 0;
-    if (next != NULL)
-        *next = *p ? src + n + 1 : src + n;
+    if (next != NULL) {
+        if (*p == 0)
+            *next = src + n;
+        else
+            *next = src + n + 1;
+    }
     return n;
 }
 
@@ -245,7 +256,7 @@ char *xnstr_FindLastNoCase(const char *s, const char *sub)
     p = xnstr_FindNoCase(s, sub);
     if (p == NULL)
         return NULL;
-    for (;;) {
+    while (1) {
         q = xnstr_FindNoCase(p + 1, sub);
         if (q == NULL)
             break;
