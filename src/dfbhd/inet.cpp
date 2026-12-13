@@ -362,10 +362,9 @@ extern "C" int inet_Zero(void)
     return 0;
 }
 
-// 0x5bd0c0 (near: retail pushes edi at the start and keeps m in ecx;
-// ours pushes edi only in the case 0x1050; the returns after the calls
-// are as in retail):
-// a message of the socket layer to the application.
+// 0x5bd0c0: a message of the socket layer to the application. The store
+// of g_NetFromId comes first in the case 0x1050 (found by the permuter
+// farm): then edi is pushed at the start and m stays in ecx, as in retail.
 extern "C" void inet_SysMessage(NETSYSMSG *m)
 {
     NETPLAYERINFO info;
@@ -373,10 +372,10 @@ extern "C" void inet_SysMessage(NETSYSMSG *m)
     g_NetSysMsgs++;
     switch (m->type) {
     case 0x1050:
+        g_NetFromId = m->id;
         g_NetPlayers++;
         g_NetAPI.joins++;
         memset(&info, 0, sizeof(info));
-        g_NetFromId = m->id;
         netsock_GetPlayerInfo(g_NetFromId, &info);
         g_NetJoinUserData = info.userbuffer;
         g_NetJoinUserSize = info.usersize;

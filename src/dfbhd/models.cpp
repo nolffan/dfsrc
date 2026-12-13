@@ -237,7 +237,9 @@ void DrawRain(void)
     }
 }
 
-// 0x50eb00 (near: the schedule of the first computations): the glare of the sun (the model g_Snow) in its direction
+// 0x50eb00 (near: the order of the stores of eye.y and end.x before the
+// call of TerrainFn543330; the permuter farm found the branch polarity of
+// the MakeRay test and the order of eye.x and eye.z): the glare of the sun (the model g_Snow) in its direction
 // from the eye. Each frame a ray to the sun from a point of four tests
 // the terrain and the objects: g_SunBits keeps the last four results.
 // The nearcheck STRING findings of DrawSun, DrawSunReflection and
@@ -258,15 +260,15 @@ void DrawSun(void)
     m._41 = -((d.y << 6) + g_EyePos.y) * (1.0f / 65536.0f);
     x = (d.x << 6) + g_EyePos.x;
     m._42 = ((d.z << 6) + g_EyePos.z) * (1.0f / 65536.0f);
-    end.y = (d.y << 10) + g_EyePos.y;
     m._43 = x * (1.0f / 65536.0f);
+    end.y = (d.y << 10) + g_EyePos.y;
     end.x = (d.x << 10) + g_EyePos.x;
     end.z = (d.z << 10) + g_EyePos.z;
     g_SunFrame++;
-    eye.z = ((g_SunFrame & 3) + 2) * 0x8000 + g_EyePos.z;
     eye.x = g_EyePos.x;
-    g_SunBits >>= 1;
+    eye.z = ((g_SunFrame & 3) + 2) * 0x8000 + g_EyePos.z;
     eye.y = g_EyePos.y;
+    g_SunBits >>= 1;
     if (TerrainFn543330((int)&eye, (int)&end)) {
         eye.z = g_EyePos.z;
         if (g_SunFrame & 1)
@@ -277,13 +279,14 @@ void DrawSun(void)
             end.z += 0x20000;
         else
             end.z -= 0x20000;
-        if (!MakeRay(&ray, &eye, &end, 0)) {
+        if (MakeRay(&ray, &eye, &end, 0))
+            g_SunBits |= 8;
+        else {
             ray.from = g_PlayerState.player;
             if (RayObjectParts(g_Objects2, g_NumObjects2, &ray) && RayObjectParts(g_ObjectsB, g_NumObjectsB, &ray)
                 && RayObjectParts(g_Objects, g_NumObjects, &ray))
                 g_SunBits |= 8;
-        } else
-            g_SunBits |= 8;
+        }
     }
     n = 0;
     if (g_SunBits & 1)
@@ -357,7 +360,9 @@ int SunOnWater(int depth, VECTOR *out)
     return 0;
 }
 
-// 0x50ee90 (near: as DrawSun): the glare of the reflection of the sun on
+// 0x50ee90 (near: retail computes x with m._41 and keeps it in its
+// slot; ours computes it later, one byte more. The branch polarity of
+// the MakeRay test is retail's, as in DrawSun): the glare of the reflection of the sun on
 // the water (the model g_Snow, mirrored), with the tests of DrawSun from
 // the point where the sun meets the water to the eye.
 void DrawSunReflection(void)
@@ -382,9 +387,9 @@ void DrawSunReflection(void)
     x = (d.x << 7) + g_EyePos.x;
     m._41 = -((d.y << 7) + g_EyePos.y) * (1.0f / 65536.0f);
     z = g_EyePos.z - (d.z << 7);
-    g_WaterBits >>= 1;
-    g_WaterFrame++;
     m._42 = z * (1.0f / 65536.0f);
+    g_WaterFrame++;
+    g_WaterBits >>= 1;
     m._43 = x * (1.0f / 65536.0f);
     if (SunOnWater((g_WaterFrame & 3) << 14, &w) && TerrainFn543330((int)&w, (int)&far_)) {
         if (g_WaterFrame & 1)
@@ -395,13 +400,14 @@ void DrawSunReflection(void)
             w.z += 0x20000;
         else
             w.z -= 0x20000;
-        if (!MakeRay(&ray, &eye, &w, 0)) {
+        if (MakeRay(&ray, &eye, &w, 0))
+            g_WaterBits |= 8;
+        else {
             ray.from = g_PlayerState.player;
             if (RayObjectParts(g_Objects2, g_NumObjects2, &ray) && RayObjectParts(g_ObjectsB, g_NumObjectsB, &ray)
                 && RayObjectParts(g_Objects, g_NumObjects, &ray))
                 g_WaterBits |= 8;
-        } else
-            g_WaterBits |= 8;
+        }
     }
     n = 0;
     if (g_WaterBits & 1)

@@ -615,8 +615,10 @@ int g_BlendModeAsked;                                        // 0xbea808
 
 // 0x4ffbe0: the blend of the vertices by their bones (0: none; 1: indexed
 // in hardware, in software when the card cannot; 2: as 0; 3: three
-// weights; 4: one weight). near: retail keeps the mode in ebx and the
-// cases 0 and 4 share their tail; ours keeps it in edi.
+// weights; 4: one weight). Each case ends with break: VC6 copies the
+// tail (g_BlendMode = mode and the epilogue) into the cases 1 and 3, and
+// stores mode from ebx there (with a return in the case it stores the
+// constant).
 void SetVertexBlend(int mode)
 {
     IDirect3DDevice8 *dev;
@@ -641,10 +643,9 @@ void SetVertexBlend(int mode)
             int sw = !GSYSCAP(0x4c);
 
             dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
-            g_BlendMode = mode;
             g_SoftwareBlend = sw != 0;
-            return;
         }
+        break;
     case 3:
         dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_3WEIGHTS);
         dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, TRUE);
@@ -652,10 +653,9 @@ void SetVertexBlend(int mode)
             int sw = !GSYSCAP(0x54);
 
             dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
-            g_BlendMode = mode;
             g_SoftwareBlend = sw != 0;
-            return;
         }
+        break;
     case 4:
         dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_1WEIGHTS);
         dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
@@ -785,13 +785,15 @@ extern float g_FogEnd;                                       // 0xb7fe58 (texcac
 
 // 0x4fedc0: the constants of the vertex shaders (the direction of the sun,
 // the place of the camera, the fog) and of the pixel shaders. near: the
-// schedule of the pushes around the fog and the last difference (x87
-// instructions between the pushes). Tried without result: fog.z before
-// fog.w.
+// schedule of the pushes around the last difference (x87 instructions
+// between the pushes). The far value in a local (zf) gives retail's
+// schedule of the fog (the permuter farm found it with a local for _43).
+// Tried without result: fog.z before fog.w; the operand orders of the
+// products of the fog.
 void Unknown4fedc0(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
-    float zn;
+    float zn, zf;
     D3DXVECTOR4 c10(0.0f, 0.5f, 1.0f, 0.25f);
     D3DXVECTOR4 c13(10.0f, 0.5f, 0.0f, 0.0f);
     D3DXVECTOR3 dir(0.15f, -1.0f, 1.2f);
@@ -825,7 +827,8 @@ void Unknown4fedc0(void)
     exp.x = (float)(1.0 / log(2.0)) * (float)(log(64.0) / g_FogEnd);
     dev->SetVertexShaderConstant(19, &exp, 1);
     fog.x = zn = g_FogStart * g_Unknownb79eb8._33 + g_Unknownb79eb8._43;
-    fog.y = 1.0f / (g_FogEnd * g_Unknownb79eb8._33 + g_Unknownb79eb8._43 - zn);
+    zf = g_FogEnd * g_Unknownb79eb8._33 + g_Unknownb79eb8._43;
+    fog.y = 1.0f / (zf - zn);
     fog.w = fog.y * 1.1f;
     fog.z = 1.0f;
     dev->SetVertexShaderConstant(20, &fog, 1);

@@ -1628,7 +1628,7 @@ C	dfbhd.exe	0040ea50	368	aiteam.obj:_TeamEvent	52+4,96+4,103+4,240+4,252+28	66d8
 C	dfbhd.exe	0040ebc0	155	aiteam.obj:?AttackPendingRoom@@YAXXZ	2+4,16+4,21+4,66+4,79+4,93+4,126+4,142+4	5a65820f6efa578cd95df2dd6bc0dc170b0ff1e992691e3f6608f21d4ad36726
 C	dfbhd.exe	0040ec60	127	aiteam.obj:?PlayerTeamFollows@@YAHXZ	3+4,16+4,21+4,66+4,79+4,102+4,110+4	8c87946b047c694cb5cbd92bc05cab7f686e37218d201cafdc5c4aaf2738f7ee
 C	dfbhd.exe	0040ece0	134	aiteam.obj:?ClearPlayerTeamTask@@YAXXZ	2+4,16+4,21+4,66+4,79+4,117+4	1c1a7e9ad5b13a1677627b6f9d83e4b72ef2bf0b1a5eb30bb83717bbac27b2ac
-C	dfbhd.exe	0040ee50	213	aiteam.obj:?LoadTeams@@YAIPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
+C	dfbhd.exe	0040ee50	213	aiteam.obj:?LoadTeams@@YAXPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
 C	dfbhd.exe	0040ef30	230	aiteam.obj:_CompactTeams	7+4,27+4,33+4,87+4,102+4,110+4,137+4	11af94a4cfad2d1c35cc9dfcd6b33f4318f1f87f839092c8d8dc9dedfe8090b6
 C	dfbhd.exe	0040f020	38	aiteam.obj:??1?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAE@XZ	15+4	97955e1e31632b6f3ef2f679d3086335b31a85b7ed06aa608e93c79a144683f1
 C	dfbhd.exe	0040f050	521	aiteam.obj:?insert@?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAEXPAPAVCAIBrain@@IABQAV3@@Z	89+4,211+4	71ddf2cc630811f8317930ff180c8ac87c2c58b46ad0ad2923d0ebaef4062a28
@@ -3750,6 +3750,7 @@ C	dfbhd.exe	004fe810	1429	mdtcache.obj:_Unknown4fe810	10+4,26+4,32+4,53+4,69+4,1
 C	dfbhd.exe	004fedb0	13	mdtcache.obj:_SetUnknownb7fefc	7+4	853614f932b92aabfabcaf30e3e552135a7bbe6d37eee2bd04b87b7e40630daa
 C	dfbhd.exe	004ffb20	123	mdtcache.obj:_DrawModels	6+4,13+4,22+4,60+4,70+4,82+4,90+4,95+4	06c5f4856fbd85a7cac8797ca9e99a6d47eab617f53dc986e2f5d576565d4d42
 C	dfbhd.exe	004ffba0	50	mdtcache.obj:_DrawModels2	4+4,14+4,24+4,36+4,44+4	02192c401059907c44fa350c9eb2ecc56424514061a54845af9eb5ed0e888607
+C	dfbhd.exe	004ffbe0	372	mdtcache.obj:_SetVertexBlend	12+4,22+4,35+4,53+4,144+4,183+4,190+4,230+4,269+4,275+4,331+4,342+4,352+20	fbb6844a061fbfe275f53e2ee7e5624e0a2f59c55c6be480138c92ed9aeb40d6
 C	dfbhd.exe	004ffd60	142	mdtcache.obj:_Unknown4ffd60	6+4,61+4,89+4,105+4,131+4	a124ceb636494319f90450057a1674cd63f96325372bd067b5317d632e33d8a1
 C	dfbhd.exe	004ffdf0	376	mdtcache.obj:_ShaderSkinPart	10+4,33+4,99+4,122+4,130+4,142+4,159+4,171+4,191+4,212+4,238+4,252+4,294+4,308+4	512fe642e542a584119144c2afcec5fe4a7665eebb378351096196892714204f
 C	dfbhd.exe	004fff70	223	mdtcache.obj:_SkinPart	12+4,98+4,103+4,146+4,158+4,163+4,168+4	ffb4fd9aa91eb416f60b864b7e9b9acb2f38560252340c70983e67b2335872d7
@@ -4597,6 +4598,9 @@ C	dfbhd.exe	0055ea30	52	fixmath.obj:_TranslationMatrix	-	17daeca856413671981f29c
 C	dfbhd.exe	0055ea70	767	fixmath.obj:_MulMatrix	-	87fb21b1b6695c3de338b1ca9c1b97aa5289a9a1eab18eb6f8b3d82c52196834
 C	dfbhd.exe	0055ed70	262	fixmath.obj:_InvertScaledMatrix	-	86d0c1cd69a2cb2e8032d40724716c1aaeb43ef81108ac064dd7ef461bdd4fdd
 C	dfbhd.exe	0055ee80	87	fixmath.obj:_InvertMatrix	-	f6c32ea1ac7e139bcca66bf6c18121b594f258f08171b2fd908efbd8eae1366a
+C	dfbhd.exe	0055eee0	882	fixmath.obj:_PlaceMatrix	50+4,126+4,462+4	a571961b093f40f8861a4dd3fa15f3dd63d9f7cb550584305528103b4dae37b7
+C	dfbhd.exe	0055f260	926	fixmath.obj:_PlaceMatrixEx	50+4,172+4,506+4	abb356c7c8a8e153275f5a97b0f812c4f29244db6723ddecc0972c9d849fdc30
+C	dfbhd.exe	0055fe00	851	fixmath.obj:_RotateMatrix	52+4,125+4,456+4,837+4	c640716384068e2281d61eab7fd1d4c888bc0e28d7f4575ca639fdd8f49cc5d0
 C	dfbhd.exe	00560160	213	fixmath.obj:_TransformPoint	-	2123539b97889e9105293424c86194ec48facca0b7117bc94600311499cbd969
 C	dfbhd.exe	00560240	195	fixmath.obj:_TransformDir	-	b5a03fc1fea0f08b583bebf521a789ee34f423f37c0a1f20cecd4662309ca16f
 C	dfbhd.exe	00560310	36	fixmath.obj:_MatrixColumn0	-	3e571a164b0d5638355fa3d08c1e41d53f60cb8f1fe652bba1b6a9bcc3dab274
@@ -5449,6 +5453,7 @@ C	dfbhd.exe	005bce90	312	inet.obj:_inet_Host	1+4,185+4,190+4,284+4,293+4	9fc0f2a
 C	dfbhd.exe	005bcfd0	5	inet.obj:_inet_Leave	1+4	e8ebd827d1f36d7cfa5e5220610aa6370284d1589989363f48ac40166362d449
 C	dfbhd.exe	005bcfe0	185	inet.obj:_inet_CreatePlayer	1+4,127+4,132+4,165+4,171+4	5115417fb2e4606708b157e7f5a0a3b39df61d712407d443d3bd34beaeacde70
 C	dfbhd.exe	005bd0a0	26	inet.obj:_inet_DestroyPlayer	1+4,10+4,16+4	5f90f0ca0389a01117396a793561b5988bb204b3ddcb71c9bff0114c7d642213
+C	dfbhd.exe	005bd0c0	268	inet.obj:_inet_SysMessage	15+4,22+4,46+4,51+4,57+4,67+4,73+4,96+4,103+4,108+4,133+4,139+4,156+4,169+4,174+4,179+4,188+4,205+4,224+4,252+16	701c65db9ce9e5c60e45d29842fece0f4a86d44215b9f4fc113fbeb4c44fe353
 C	dfbhd.exe	005bd270	105	inet.obj:_inet_Send	1+4,26+4,37+4,51+4,56+4,65+4,75+4	d8ccb43f52f146da5b55398432e80802ad4be716d8ce26c28a2a6273421f5515
 C	dfbhd.exe	005bd2e0	114	inet.obj:_inet_SendTo	1+4,32+4,44+4,58+4,63+4,72+4,82+4	7c3200800283038c6236b803a798d04b3a84b07050c36c0989b877badb96ff97
 C	dfbhd.exe	005bd360	99	inet.obj:_inet_GetPlayerName	1+4,29+4,56+4,65+4	70f8abe951cf3850c41c32322ac430034d3e505bc085f7b81af48f06265c2a25
@@ -5805,7 +5810,7 @@ C	dfbhdlc.exe	0040ea60	368	aiteam.obj:_TeamEvent	52+4,96+4,103+4,240+4,252+28	66
 C	dfbhdlc.exe	0040ebd0	155	aiteam.obj:?AttackPendingRoom@@YAXXZ	2+4,16+4,21+4,66+4,79+4,93+4,126+4,142+4	5a65820f6efa578cd95df2dd6bc0dc170b0ff1e992691e3f6608f21d4ad36726
 C	dfbhdlc.exe	0040ec70	127	aiteam.obj:?PlayerTeamFollows@@YAHXZ	3+4,16+4,21+4,66+4,79+4,102+4,110+4	8c87946b047c694cb5cbd92bc05cab7f686e37218d201cafdc5c4aaf2738f7ee
 C	dfbhdlc.exe	0040ecf0	134	aiteam.obj:?ClearPlayerTeamTask@@YAXXZ	2+4,16+4,21+4,66+4,79+4,117+4	1c1a7e9ad5b13a1677627b6f9d83e4b72ef2bf0b1a5eb30bb83717bbac27b2ac
-C	dfbhdlc.exe	0040ee60	213	aiteam.obj:?LoadTeams@@YAIPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
+C	dfbhdlc.exe	0040ee60	213	aiteam.obj:?LoadTeams@@YAXPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
 C	dfbhdlc.exe	0040ef40	230	aiteam.obj:_CompactTeams	7+4,27+4,33+4,87+4,102+4,110+4,137+4	11af94a4cfad2d1c35cc9dfcd6b33f4318f1f87f839092c8d8dc9dedfe8090b6
 C	dfbhdlc.exe	0040f030	38	aiteam.obj:??1?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAE@XZ	15+4	97955e1e31632b6f3ef2f679d3086335b31a85b7ed06aa608e93c79a144683f1
 C	dfbhdlc.exe	0040f060	521	aiteam.obj:?insert@?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAEXPAPAVCAIBrain@@IABQAV3@@Z	89+4,211+4	71ddf2cc630811f8317930ff180c8ac87c2c58b46ad0ad2923d0ebaef4062a28
@@ -7887,6 +7892,7 @@ C	dfbhdlc.exe	004fa930	1429	mdtcache.obj:_Unknown4fe810	10+4,26+4,32+4,53+4,69+4
 C	dfbhdlc.exe	004faed0	13	mdtcache.obj:_SetUnknownb7fefc	7+4	853614f932b92aabfabcaf30e3e552135a7bbe6d37eee2bd04b87b7e40630daa
 C	dfbhdlc.exe	004fbc40	123	mdtcache.obj:_DrawModels	6+4,13+4,22+4,60+4,70+4,82+4,90+4,95+4	06c5f4856fbd85a7cac8797ca9e99a6d47eab617f53dc986e2f5d576565d4d42
 C	dfbhdlc.exe	004fbcc0	50	mdtcache.obj:_DrawModels2	4+4,14+4,24+4,36+4,44+4	02192c401059907c44fa350c9eb2ecc56424514061a54845af9eb5ed0e888607
+C	dfbhdlc.exe	004fbd00	372	mdtcache.obj:_SetVertexBlend	12+4,22+4,35+4,53+4,144+4,183+4,190+4,230+4,269+4,275+4,331+4,342+4,352+20	fbb6844a061fbfe275f53e2ee7e5624e0a2f59c55c6be480138c92ed9aeb40d6
 C	dfbhdlc.exe	004fbe80	142	mdtcache.obj:_Unknown4ffd60	6+4,61+4,89+4,105+4,131+4	a124ceb636494319f90450057a1674cd63f96325372bd067b5317d632e33d8a1
 C	dfbhdlc.exe	004fbf10	376	mdtcache.obj:_ShaderSkinPart	10+4,33+4,99+4,122+4,130+4,142+4,159+4,171+4,191+4,212+4,238+4,252+4,294+4,308+4	512fe642e542a584119144c2afcec5fe4a7665eebb378351096196892714204f
 C	dfbhdlc.exe	004fc090	223	mdtcache.obj:_SkinPart	12+4,98+4,103+4,146+4,158+4,163+4,168+4	ffb4fd9aa91eb416f60b864b7e9b9acb2f38560252340c70983e67b2335872d7
@@ -8732,6 +8738,9 @@ C	dfbhdlc.exe	0055ab10	52	fixmath.obj:_TranslationMatrix	-	17daeca856413671981f2
 C	dfbhdlc.exe	0055ab50	767	fixmath.obj:_MulMatrix	-	87fb21b1b6695c3de338b1ca9c1b97aa5289a9a1eab18eb6f8b3d82c52196834
 C	dfbhdlc.exe	0055ae50	262	fixmath.obj:_InvertScaledMatrix	-	86d0c1cd69a2cb2e8032d40724716c1aaeb43ef81108ac064dd7ef461bdd4fdd
 C	dfbhdlc.exe	0055af60	87	fixmath.obj:_InvertMatrix	-	f6c32ea1ac7e139bcca66bf6c18121b594f258f08171b2fd908efbd8eae1366a
+C	dfbhdlc.exe	0055afc0	882	fixmath.obj:_PlaceMatrix	50+4,126+4,462+4	a571961b093f40f8861a4dd3fa15f3dd63d9f7cb550584305528103b4dae37b7
+C	dfbhdlc.exe	0055b340	926	fixmath.obj:_PlaceMatrixEx	50+4,172+4,506+4	abb356c7c8a8e153275f5a97b0f812c4f29244db6723ddecc0972c9d849fdc30
+C	dfbhdlc.exe	0055bee0	851	fixmath.obj:_RotateMatrix	52+4,125+4,456+4,837+4	c640716384068e2281d61eab7fd1d4c888bc0e28d7f4575ca639fdd8f49cc5d0
 C	dfbhdlc.exe	0055c240	213	fixmath.obj:_TransformPoint	-	2123539b97889e9105293424c86194ec48facca0b7117bc94600311499cbd969
 C	dfbhdlc.exe	0055c320	195	fixmath.obj:_TransformDir	-	b5a03fc1fea0f08b583bebf521a789ee34f423f37c0a1f20cecd4662309ca16f
 C	dfbhdlc.exe	0055c3f0	36	fixmath.obj:_MatrixColumn0	-	3e571a164b0d5638355fa3d08c1e41d53f60cb8f1fe652bba1b6a9bcc3dab274
@@ -9533,6 +9542,7 @@ C	dfbhdlc.exe	005b6f90	312	inet.obj:_inet_Host	1+4,185+4,190+4,284+4,293+4	9fc0f
 C	dfbhdlc.exe	005b70d0	5	inet.obj:_inet_Leave	1+4	e8ebd827d1f36d7cfa5e5220610aa6370284d1589989363f48ac40166362d449
 C	dfbhdlc.exe	005b70e0	185	inet.obj:_inet_CreatePlayer	1+4,127+4,132+4,165+4,171+4	5115417fb2e4606708b157e7f5a0a3b39df61d712407d443d3bd34beaeacde70
 C	dfbhdlc.exe	005b71a0	26	inet.obj:_inet_DestroyPlayer	1+4,10+4,16+4	5f90f0ca0389a01117396a793561b5988bb204b3ddcb71c9bff0114c7d642213
+C	dfbhdlc.exe	005b71c0	268	inet.obj:_inet_SysMessage	15+4,22+4,46+4,51+4,57+4,67+4,73+4,96+4,103+4,108+4,133+4,139+4,156+4,169+4,174+4,179+4,188+4,205+4,224+4,252+16	701c65db9ce9e5c60e45d29842fece0f4a86d44215b9f4fc113fbeb4c44fe353
 C	dfbhdlc.exe	005b7370	105	inet.obj:_inet_Send	1+4,26+4,37+4,51+4,56+4,65+4,75+4	d8ccb43f52f146da5b55398432e80802ad4be716d8ce26c28a2a6273421f5515
 C	dfbhdlc.exe	005b73e0	114	inet.obj:_inet_SendTo	1+4,32+4,44+4,58+4,63+4,72+4,82+4	7c3200800283038c6236b803a798d04b3a84b07050c36c0989b877badb96ff97
 C	dfbhdlc.exe	005b7460	99	inet.obj:_inet_GetPlayerName	1+4,29+4,56+4,65+4	70f8abe951cf3850c41c32322ac430034d3e505bc085f7b81af48f06265c2a25

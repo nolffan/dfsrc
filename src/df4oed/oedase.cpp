@@ -867,7 +867,8 @@ int AseReadLine(TOKENS *tk)
 // 0x42a910: reads the .ase file into the scene s: a first pass counts the
 // objects and the lights, a second pass reads them; then the materials
 // that the faces use are put in the list of the scene. Returns 3 when the
-// file has no objects.
+// file has no objects, else 0 (retail: xor eax,eax before the ret; our
+// source had no return at the end, so the result was what eax held).
 int ReadAse(ASESCENE *s, char *file)
 {
     char buf[256];
@@ -959,4 +960,5 @@ int ReadAse(ASESCENE *s, char *file)
     }
     ProgPump();
     s->unknown4c |= 1;
+    return 0;
 }
