@@ -358,6 +358,22 @@ file.
 
 * `x -= k` gives `sub $k`; a new local `n = x - k` gives `add $-k`
   (`connect_HandleJoinReply`, 0x5c0a70).
+* A function with a result type and no `return` at its end is a bug of
+  our source. VC6 warns C4715 ("not all control paths return a value")
+  or C4716 ("must return a value"); in C also C4033 (`return;` in an
+  `int` function). The result is the value that `eax` holds, and VC6 can
+  drop the epilogue, so that the end falls into the code after it
+  (`keyremap.cpp` `pumpctrlremap` 0x4e2a40 hung the game). A check of
+  all the builds (a full build of all the projects, `dfbhdlc.exe` with
+  `/D DFSRC_LC`, and `dfbhd.exe` with `/D DFSRC_MODERN`; each file is
+  compiled with `/W3`) found two more functions. `df4oed` `ReadAse`
+  0x42a910 had no `return` at its end; retail returns 0 there (`xor
+  %eax,%eax`), and the callers test the result: fixed. `aiteam.cpp`
+  `LoadTeams` 0x40ee50 hid C4716 with a `#pragma warning`; retail sets no
+  result and the caller does not use it, thus it is now `void` (still
+  identical). After these fixes, no build gives C4715, C4716 or C4033.
+  C4035 ("no return value") is for the functions of inline assembly that
+  return their result in `eax`: those are correct.
 * A dead use of the ADDRESS of a local (`{ int t = 0; if (t) f(&ret); }`,
   f not defined) keeps the local in its stack slot, as an address-taken
   local (`CAIBrain::Think`, 0x409900: a bool that retail loads with

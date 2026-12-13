@@ -1628,7 +1628,7 @@ C	dfbhd.exe	0040ea50	368	aiteam.obj:_TeamEvent	52+4,96+4,103+4,240+4,252+28	66d8
 C	dfbhd.exe	0040ebc0	155	aiteam.obj:?AttackPendingRoom@@YAXXZ	2+4,16+4,21+4,66+4,79+4,93+4,126+4,142+4	5a65820f6efa578cd95df2dd6bc0dc170b0ff1e992691e3f6608f21d4ad36726
 C	dfbhd.exe	0040ec60	127	aiteam.obj:?PlayerTeamFollows@@YAHXZ	3+4,16+4,21+4,66+4,79+4,102+4,110+4	8c87946b047c694cb5cbd92bc05cab7f686e37218d201cafdc5c4aaf2738f7ee
 C	dfbhd.exe	0040ece0	134	aiteam.obj:?ClearPlayerTeamTask@@YAXXZ	2+4,16+4,21+4,66+4,79+4,117+4	1c1a7e9ad5b13a1677627b6f9d83e4b72ef2bf0b1a5eb30bb83717bbac27b2ac
-C	dfbhd.exe	0040ee50	213	aiteam.obj:?LoadTeams@@YAIPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
+C	dfbhd.exe	0040ee50	213	aiteam.obj:?LoadTeams@@YAXPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
 C	dfbhd.exe	0040ef30	230	aiteam.obj:_CompactTeams	7+4,27+4,33+4,87+4,102+4,110+4,137+4	11af94a4cfad2d1c35cc9dfcd6b33f4318f1f87f839092c8d8dc9dedfe8090b6
 C	dfbhd.exe	0040f020	38	aiteam.obj:??1?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAE@XZ	15+4	97955e1e31632b6f3ef2f679d3086335b31a85b7ed06aa608e93c79a144683f1
 C	dfbhd.exe	0040f050	521	aiteam.obj:?insert@?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAEXPAPAVCAIBrain@@IABQAV3@@Z	89+4,211+4	71ddf2cc630811f8317930ff180c8ac87c2c58b46ad0ad2923d0ebaef4062a28
@@ -5803,7 +5803,7 @@ C	dfbhdlc.exe	0040ea60	368	aiteam.obj:_TeamEvent	52+4,96+4,103+4,240+4,252+28	66
 C	dfbhdlc.exe	0040ebd0	155	aiteam.obj:?AttackPendingRoom@@YAXXZ	2+4,16+4,21+4,66+4,79+4,93+4,126+4,142+4	5a65820f6efa578cd95df2dd6bc0dc170b0ff1e992691e3f6608f21d4ad36726
 C	dfbhdlc.exe	0040ec70	127	aiteam.obj:?PlayerTeamFollows@@YAHXZ	3+4,16+4,21+4,66+4,79+4,102+4,110+4	8c87946b047c694cb5cbd92bc05cab7f686e37218d201cafdc5c4aaf2738f7ee
 C	dfbhdlc.exe	0040ecf0	134	aiteam.obj:?ClearPlayerTeamTask@@YAXXZ	2+4,16+4,21+4,66+4,79+4,117+4	1c1a7e9ad5b13a1677627b6f9d83e4b72ef2bf0b1a5eb30bb83717bbac27b2ac
-C	dfbhdlc.exe	0040ee60	213	aiteam.obj:?LoadTeams@@YAIPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
+C	dfbhdlc.exe	0040ee60	213	aiteam.obj:?LoadTeams@@YAXPAUTEAMSAVE@@I@Z	36+4,54+4,90+4,95+4,125+4,189+4	7e06ab5ad6df82ea33fbb288a30f06f78a2eba47c9ab2ef9abc59aee1b58c640
 C	dfbhdlc.exe	0040ef40	230	aiteam.obj:_CompactTeams	7+4,27+4,33+4,87+4,102+4,110+4,137+4	11af94a4cfad2d1c35cc9dfcd6b33f4318f1f87f839092c8d8dc9dedfe8090b6
 C	dfbhdlc.exe	0040f030	38	aiteam.obj:??1?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAE@XZ	15+4	97955e1e31632b6f3ef2f679d3086335b31a85b7ed06aa608e93c79a144683f1
 C	dfbhdlc.exe	0040f060	521	aiteam.obj:?insert@?$vector@PAVCAIBrain@@V?$allocator@PAVCAIBrain@@@std@@@std@@QAEXPAPAVCAIBrain@@IABQAV3@@Z	89+4,211+4	71ddf2cc630811f8317930ff180c8ac87c2c58b46ad0ad2923d0ebaef4062a28

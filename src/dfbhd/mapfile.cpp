@@ -17,7 +17,7 @@
 struct TEAMSAVE;
 struct BRAINSAVE;
 
-unsigned int LoadTeams(TEAMSAVE *s, unsigned int size);      // 0x40ee50 (aiteam.cpp)
+void LoadTeams(TEAMSAVE *s, unsigned int size);              // 0x40ee50 (aiteam.cpp)
 void LoadBrains(BRAINSAVE *s, unsigned int size);            // 0x409d30 (aibrain.cpp)
 
 struct TRIGGER;

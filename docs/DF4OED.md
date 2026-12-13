@@ -141,3 +141,8 @@ identical. The functions that are near are older versions of the
 functions of the game (for example `GFont::Create`, `GFont::Draw`,
 `MakeAlphaPermutation`, `GHW::Init`); their comments tell the
 difference.
+
+`ReadAse` (0x42a910, `oedase.cpp`) had no `return` at its end (warning
+C4715). Thus our build returned the value in `eax`, not 0, and the
+callers test the result. Retail returns 0 (`xor %eax,%eax` before the
+`ret`). Our source now returns 0. The function is still near.

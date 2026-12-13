@@ -778,10 +778,9 @@ int SaveTeams(TEAMSAVE *s)
     return n * sizeof(TEAMSAVE);
 }
 
-// The function has no return statement (retail returns what is in eax).
-#pragma warning(disable: 4716)
-// 0x40ee50
-unsigned int LoadTeams(TEAMSAVE *s, unsigned int size)
+// 0x40ee50: retail sets no result (eax holds what the code left in it,
+// and the caller in mapfile.cpp does not use it), thus void.
+void LoadTeams(TEAMSAVE *s, unsigned int size)
 {
     int n;
     int i;
@@ -807,7 +806,6 @@ unsigned int LoadTeams(TEAMSAVE *s, unsigned int size)
         }
     }
 }
-#pragma warning(default: 4716)
 
 // 0x40ef30: removes the teams with no members. Retail moves the list with
 // memcpy on overlapping memory; the inline copy goes forward, thus it
