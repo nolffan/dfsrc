@@ -90,7 +90,9 @@ int ibdll_Send(IBDLL *d, void *msg)
     if (!d)
         return -1;
     IBDLLMGR *m = d->mgr;
-    if (!msg || !d->fn)
+    if (!msg)
+        return -1;
+    if (!d->fn)
         return -1;
     WaitForSingleObject(m->mutex, INFINITE);
     d->fn(msg);

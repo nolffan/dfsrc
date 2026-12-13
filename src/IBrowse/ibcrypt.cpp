@@ -54,9 +54,10 @@ void ibc_AddLcg(unsigned char *buf, int len, int *state)
         return;
     for (int i = len; i > 0; i--)
     {
-        state[0] = (state[0] * state[1] + 1) & 0xffff;
+        int v = (state[0] * state[1] + 1) & 0xffff;
+        state[0] = v;
         state[2]++;
-        *buf++ += (unsigned char)state[0];
+        *buf++ += (unsigned char)v;
     }
 }
 
@@ -239,8 +240,8 @@ void ibc_Scramble(unsigned char *buf, int len, const char *key)
     h = (h * 0x5731 + 1) & 0xffff;
     unsigned char step = (unsigned char)h;
     h = (h * 0x5731 + 1) & 0xffff;
-    state[0] = h;
     state[1] = 0x4b05731;
+    state[0] = h;
     state[2] = 3;
     ibc_AddKey(buf, len, key);
     if (h & 1)

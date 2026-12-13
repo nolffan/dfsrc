@@ -376,6 +376,7 @@ IBrowse.dll	sub_1000f100
 IBrowse.dll	sub_1000f610
 IBrowse.dll	sub_1000f840
 IBrowse.dll	sub_1000f870
+IBrowse.dll	sub_1000f8d0
 IBrowse.dll	sub_1000f920
 IBrowse.dll	sub_100103b0
 IBrowse.dll	sub_100103f0
@@ -425,12 +426,16 @@ IBrowse.dll	sub_100158e0
 IBrowse.dll	sub_10015920
 IBrowse.dll	sub_100159a0
 IBrowse.dll	sub_100159d0
+IBrowse.dll	sub_10015a20
 IBrowse.dll	sub_10015a70
 IBrowse.dll	sub_10015ac0
 IBrowse.dll	sub_10015c50
 IBrowse.dll	sub_10015ca0
+IBrowse.dll	sub_10015cf0
+IBrowse.dll	sub_10015e30
 IBrowse.dll	sub_10015f30
 IBrowse.dll	sub_10015f60
+IBrowse.dll	sub_10016020
 IBrowse.dll	sub_10016090
 IBrowse.dll	sub_100160a0
 IBrowse.dll	sub_100160b0
@@ -473,9 +478,11 @@ IBrowse.dll	sub_10016640
 IBrowse.dll	sub_10016670
 IBrowse.dll	sub_100166a0
 IBrowse.dll	sub_100166e0
+IBrowse.dll	sub_10016730
 IBrowse.dll	sub_10016770
 IBrowse.dll	sub_100168c0
 IBrowse.dll	sub_10016ba0
+IBrowse.dll	sub_10016bb0
 IBrowse.dll	sub_10016e80
 IBrowse.dll	sub_10016f70
 IBrowse.dll	sub_10016fb0
