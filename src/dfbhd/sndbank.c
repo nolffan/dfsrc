@@ -367,6 +367,53 @@ void GFB(int *sp)
     g_SongLeft = 0;
 }
 
+#ifdef DFSRC_NOASM
+/* The natives in C (the assembly below): sp is the top of the stack, the
+ * first argument below it. The flags' address is a word of the machine
+ * (VmPtr). */
+static void *VmPtr(int w);
+
+/* 0x561250: GGRnd(lo, hi) gives a random number lo..hi. */
+int GGRnd(int *sp)
+{
+    int lo = sp[-1], range = (int)((unsigned int)sp[0] - (unsigned int)lo + 1);
+    unsigned int s = dfsrc_rol(dfsrc_rol(g_RandSeed, 11) + g_RandSeed, 2);
+
+    g_RandSeed = s;
+    if (!range)
+        return lo;
+    return (int)((unsigned int)lo + (unsigned int)((int)(s & 0xffff) % range));
+}
+
+/* 0x561290: FSet(flags, mask) */
+int FSet(int *sp)
+{
+    int *f = (int *)VmPtr(sp[0]);
+
+    return *f |= sp[-1];
+}
+
+/* 0x5612b0: FClear(flags, mask) */
+int FClear(int *sp)
+{
+    int *f = (int *)VmPtr(sp[0]);
+
+    return *f &= ~sp[-1];
+}
+
+/* 0x5612d0: FIsSet(flags, mask) */
+int FIsSet(int *sp)
+{
+    return (*(int *)VmPtr(sp[0]) & sp[-1]) == sp[-1] ? -1 : 0;
+}
+
+/* 0x5612f0: FIsClear(flags, mask) */
+int FIsClear(int *sp)
+{
+    return (*(int *)VmPtr(sp[0]) & sp[-1]) == 0 ? -1 : 0;
+}
+
+#else
 /* 0x561250: GGRnd(lo, hi) gives a random number lo..hi. */
 __declspec(naked) int GGRnd(int *sp)
 {
@@ -468,6 +515,8 @@ __declspec(naked) int FIsClear(int *sp)
         ret
     }
 }
+
+#endif
 
 /* 0x561310 */
 NATIVEFUNC FindNative(char *name)
@@ -712,59 +761,65 @@ void SetNatives(NATIVE *natives, int count)
  * top of the stack (one past the last value), edi the call stack. The
  * carry flag ends the step. */
 
-void op_Nop(void);
-void op_PushByte(void);
-void op_PushInt(void);
-void op_PushLocal(void);
-void op_PushGlobal(void);
-void op_PushLocalAddr(void);
-void op_PushGlobalAddr(void);
-void op_PushTable(void);
-void op_PopLocal(void);
-void op_PopGlobal(void);
-void op_PopLocalBlock(void);
-void op_PopGlobalBlock(void);
-void op_PushVm(void);
-void op_Clear(void);
-void op_Add(void);
-void op_Sub(void);
-void op_Mul(void);
-void op_Div(void);
-void op_Mod(void);
-void op_LogAnd(void);
-void op_LogOr(void);
-void op_And(void);
-void op_Or(void);
-void op_Xor(void);
-void op_Neg(void);
-void op_Not(void);
-void op_Shl(void);
-void op_Shr(void);
-void op_LogNot(void);
-void op_Eq(void);
-void op_Ne(void);
-void op_Ge(void);
-void op_Le(void);
-void op_Gt(void);
-void op_Lt(void);
-void op_IncLocal(void);
-void op_DecLocal(void);
-void op_IncGlobal(void);
-void op_DecGlobal(void);
-void op_Jump(void);
-void op_JumpFalse(void);
-void op_JumpTrue(void);
-void op_CallFunc(void);
-void op_Call(void);
-void op_Switch(void);
-void op_PopArgs(void);
-void op_Return(void);
-void op_End(void);
-void op_Goto(void);
-void op_PlaySongW(void);
-void op_PlaySongB(void);
-void op_Restart(void);
-void op_Native(void);
+/* (VM_OP: void; in the C version, static: the opcodes are this file's) */
+#ifdef DFSRC_NOASM
+#define VM_OP static void
+#else
+#define VM_OP void
+#endif
+VM_OP op_Nop(void);
+VM_OP op_PushByte(void);
+VM_OP op_PushInt(void);
+VM_OP op_PushLocal(void);
+VM_OP op_PushGlobal(void);
+VM_OP op_PushLocalAddr(void);
+VM_OP op_PushGlobalAddr(void);
+VM_OP op_PushTable(void);
+VM_OP op_PopLocal(void);
+VM_OP op_PopGlobal(void);
+VM_OP op_PopLocalBlock(void);
+VM_OP op_PopGlobalBlock(void);
+VM_OP op_PushVm(void);
+VM_OP op_Clear(void);
+VM_OP op_Add(void);
+VM_OP op_Sub(void);
+VM_OP op_Mul(void);
+VM_OP op_Div(void);
+VM_OP op_Mod(void);
+VM_OP op_LogAnd(void);
+VM_OP op_LogOr(void);
+VM_OP op_And(void);
+VM_OP op_Or(void);
+VM_OP op_Xor(void);
+VM_OP op_Neg(void);
+VM_OP op_Not(void);
+VM_OP op_Shl(void);
+VM_OP op_Shr(void);
+VM_OP op_LogNot(void);
+VM_OP op_Eq(void);
+VM_OP op_Ne(void);
+VM_OP op_Ge(void);
+VM_OP op_Le(void);
+VM_OP op_Gt(void);
+VM_OP op_Lt(void);
+VM_OP op_IncLocal(void);
+VM_OP op_DecLocal(void);
+VM_OP op_IncGlobal(void);
+VM_OP op_DecGlobal(void);
+VM_OP op_Jump(void);
+VM_OP op_JumpFalse(void);
+VM_OP op_JumpTrue(void);
+VM_OP op_CallFunc(void);
+VM_OP op_Call(void);
+VM_OP op_Switch(void);
+VM_OP op_PopArgs(void);
+VM_OP op_Return(void);
+VM_OP op_End(void);
+VM_OP op_Goto(void);
+VM_OP op_PlaySongW(void);
+VM_OP op_PlaySongB(void);
+VM_OP op_Restart(void);
+VM_OP op_Native(void);
 
 void (*g_Ops[65])(void) = {                                       /* 0x65585c */
     op_Nop, op_PushByte, op_PushInt, op_PushLocal,
@@ -804,7 +859,14 @@ unsigned char *g_VmStartPc;                                        /* 0xee22a4 *
 int g_VmSteps;                                                     /* 0xee22a8 */
 PROGRAM *g_VmProg;                                                 /* 0xee22ac */
 
-void RunSteps(void);
+VM_OP RunSteps(void);
+#ifdef DFSRC_NOASM
+/* (the registers of the machine: below) */
+static unsigned char *s_Pc;
+static int *s_Sp;
+static unsigned char **s_Cs;
+static int s_Cf;
+#endif
 
 /* 0x561830: runs the script until it ends a step (32 opcodes at most). A
  * pending event pushes the event and calls the event code of the
@@ -816,6 +878,29 @@ void RunScript(VM *vm)
     g_VmGlobals = vm->globals;
     g_VmProg = vm->prog;
     g_VmStartPc = vm->pc;
+#ifdef DFSRC_NOASM
+    {
+        unsigned char *pc = vm->pc;
+
+        s_Cs = g_VmCallBase;
+        s_Sp = g_VmStackBase;
+        if (vm->event) {
+            /* the event: the pc on the call stack, the event and 0 on the
+             * stack, then the event's code (retail, without one, read the
+             * pc from address 0x18: here the pc) */
+            *s_Cs++ = vm->pc;
+            s_Sp[0] = vm->event;
+            s_Sp[1] = 0;
+            s_Sp += 2;
+            vm->event = 0;
+            if (g_VmProg->event)
+                pc = g_VmProg->event;
+        }
+        s_Pc = pc;
+        RunSteps();
+        g_CurVm->pc = s_Pc;
+    }
+#else
     __asm {
         pushad
         mov esi, g_CurVm
@@ -844,8 +929,291 @@ void RunScript(VM *vm)
         mov [eax+18h], esi
         popad
     }
+#endif
 }
 
+/* The C version of the machine (the assembly below keeps the pc in esi,
+ * the stack in ebp, the call stack in edi, and ends a step with the carry
+ * flag): s_Pc, s_Sp, s_Cs and s_Cf. The stack's words are ints; an address
+ * on it (PushLocalAddr, PushGlobalAddr, PushVm) is the address where it
+ * fits in an int, else (64 bits) its offset in the VM's data block, tagged. */
+#ifdef DFSRC_NOASM
+
+#if UINTPTR_MAX > 0xffffffffu
+#define VM_ADDR_TAG 0x40000000
+static int VmWord(void *p)
+{
+    return VM_ADDR_TAG + (int)((char *)p - g_CurVm->data);
+}
+static void *VmPtr(int w)
+{
+    return g_CurVm->data + (w - VM_ADDR_TAG);
+}
+#else
+static int VmWord(void *p)
+{
+    return (int)(uintptr_t)p;
+}
+static void *VmPtr(int w)
+{
+    return (void *)(uintptr_t)(unsigned int)w;
+}
+#endif
+
+static int VmRead(const void *p)
+{
+    int v;
+
+    memcpy(&v, p, 4);
+    return v;
+}
+
+/* 0x5618c0 */
+static void RunSteps(void)
+{
+    g_VmSteps = 32;
+    for (;;) {
+        unsigned char op;
+
+        g_VmPc = s_Pc;
+        if (g_VmTrace)
+            ScriptTrace(s_Pc, g_CurVm);
+        op = *s_Pc++;
+        s_Cf = 0;
+        g_Ops[op]();
+        if (s_Cf)
+            return;
+        if (--g_VmSteps > 0)
+            continue;
+        if (s_Sp != g_VmStackBase)
+            continue;
+        return;
+    }
+}
+
+static void op_Nop(void) { }
+static void op_PushByte(void) { *s_Sp++ = *s_Pc++; }
+static void op_PushInt(void) { *s_Sp++ = VmRead(s_Pc); s_Pc += 4; }
+static void op_PushLocal(void) { *s_Sp++ = VmRead((char *)g_VmLocals + *s_Pc++); }
+static void op_PushGlobal(void) { *s_Sp++ = VmRead(g_VmGlobals + *s_Pc++); }
+/* (the operand has two bytes; only the first one is used) */
+static void op_PushLocalAddr(void) { *s_Sp++ = VmWord((char *)g_VmLocals + *s_Pc); s_Pc += 2; }
+static void op_PushGlobalAddr(void) { *s_Sp++ = VmWord(g_VmGlobals + *s_Pc); s_Pc += 2; }
+static void op_PushTable(void) { *s_Sp++ = g_VmProg->table[*s_Pc++]; }
+
+static void op_PopLocal(void)
+{
+    int v = s_Sp[-1];
+
+    memcpy((char *)g_VmLocals + *s_Pc++, &v, 4);
+    s_Sp--;
+    g_VmLocalsChanged = 1;
+}
+
+static void op_PopGlobal(void)
+{
+    int v = s_Sp[-1];
+
+    memcpy(g_VmGlobals + *s_Pc++, &v, 4);
+    s_Sp--;
+}
+
+/* a block of s_Pc[1] bytes from the address on the stack, by words from its
+ * end (one word also when the size is 0) */
+static void VmCopyBlock(char *dst)
+{
+    char *src = (char *)VmPtr(*--s_Sp);
+    int n = s_Pc[1];
+
+    s_Pc += 2;
+    do {
+        memcpy(dst + n - 4, src + n - 4, 4);
+        n -= 4;
+    } while (n > 0);
+}
+static void op_PopLocalBlock(void) { VmCopyBlock((char *)g_VmLocals + s_Pc[0]); g_VmLocalsChanged = 1; }
+static void op_PopGlobalBlock(void) { VmCopyBlock(g_VmGlobals + s_Pc[0]); }
+static void op_PushVm(void) { *s_Sp++ = VmWord(g_CurVm); }
+static void op_Clear(void) { s_Sp = g_VmStackBase; }
+
+/* two operands to one (32-bit sums and products that wrap) */
+#define VM_BINARY(name, expr) static void name(void) { \
+    int a = s_Sp[-2], b = s_Sp[-1]; \
+    (void)a; (void)b; \
+    s_Sp[-2] = (expr); \
+    s_Sp--; \
+}
+VM_BINARY(op_Add, (int)((unsigned int)a + (unsigned int)b))
+VM_BINARY(op_Sub, (int)((unsigned int)a - (unsigned int)b))
+VM_BINARY(op_Mul, (int)((unsigned int)a * (unsigned int)b))
+VM_BINARY(op_Div, a / b)
+VM_BINARY(op_Mod, a % b)
+#ifdef DFSRC_MODERN
+VM_BINARY(op_LogAnd, (a && b) ? -1 : 0)      /* (the truth values: RETAIL_BUGS.md) */
+VM_BINARY(op_LogOr, (a || b) ? -1 : 0)
+#else
+VM_BINARY(op_LogAnd, a & b)
+VM_BINARY(op_LogOr, a | b)
+#endif
+VM_BINARY(op_And, a & b)
+VM_BINARY(op_Or, a | b)
+VM_BINARY(op_Xor, a ^ b)
+VM_BINARY(op_Shl, (int)((unsigned int)a << (b & 31)))
+VM_BINARY(op_Shr, a >> (b & 31))
+VM_BINARY(op_Eq, a == b ? -1 : 0)
+VM_BINARY(op_Ne, a != b ? -1 : 0)
+VM_BINARY(op_Ge, a >= b ? -1 : 0)
+VM_BINARY(op_Le, a <= b ? -1 : 0)
+VM_BINARY(op_Gt, a > b ? -1 : 0)
+VM_BINARY(op_Lt, a < b ? -1 : 0)
+static void op_Neg(void) { s_Sp[-1] = (int)(0u - (unsigned int)s_Sp[-1]); }
+static void op_Not(void) { s_Sp[-1] = ~s_Sp[-1]; }
+static void op_LogNot(void) { s_Sp[-1] = s_Sp[-1] ? 0 : -1; }
+
+/* (the increments change one byte) */
+static void op_IncLocal(void) { ((unsigned char *)g_VmLocals)[*s_Pc++]++; }
+static void op_DecLocal(void) { ((unsigned char *)g_VmLocals)[*s_Pc++]--; }
+static void op_IncGlobal(void) { ((unsigned char *)g_VmGlobals)[*s_Pc++]++; }
+static void op_DecGlobal(void) { ((unsigned char *)g_VmGlobals)[*s_Pc++]--; }
+
+static void op_Jump(void) { s_Pc = g_VmProg->code + VmRead(s_Pc); }
+
+static void op_JumpFalse(void)
+{
+    int v = *--s_Sp;
+
+    s_Pc += 4;
+    if (!v)
+        s_Pc = g_VmProg->code + VmRead(s_Pc - 4);
+}
+
+static void op_JumpTrue(void)
+{
+    int v = *--s_Sp;
+
+    s_Pc += 4;
+    if (v)
+        s_Pc = g_VmProg->code + VmRead(s_Pc - 4);
+}
+
+static void op_CallFunc(void)
+{
+    int (*f)(void) = g_ScriptFuncs[*s_Pc++];
+
+    *s_Sp++ = f ? f() : 0;
+}
+
+/* (the return address is put on the call stack, but the stack moves, not
+ * the call stack: docs/RETAIL_BUGS.md) */
+static void op_Call(void)
+{
+    int off = VmRead(s_Pc);
+
+    s_Pc += 4;
+    *s_Cs = s_Pc;
+    s_Sp++;
+    s_Pc = (unsigned char *)g_VmProg + off;
+}
+
+/* a switch: [count, -, size, skip] then count cases of size bytes, the
+ * first byte of a case is its opcode (0: no case). After the opcode of a
+ * case, the step ends as retail's comparison of the pc with the end of the
+ * case gives it (a jump back ends it). */
+static void op_Switch(void)
+{
+    int v;
+    unsigned int count, size;
+    unsigned char op;
+
+    g_SwitchPc = s_Pc;
+    v = *--s_Sp;
+    count = s_Pc[0];
+    if (!((unsigned int)v < count)) {
+        s_Pc += s_Pc[3] - 1;
+        return;
+    }
+    size = s_Pc[2];
+    s_Pc += 4 + size * (unsigned int)(v % (int)count);
+    g_CaseEnd = s_Pc + size;
+    op = *s_Pc;
+    if (!op) {
+        s_Pc = g_SwitchPc + g_SwitchPc[3] - 1;
+        return;
+    }
+    s_Pc++;
+    g_Ops[op]();
+    if (s_Pc == g_CaseEnd) {
+        s_Pc = g_SwitchPc + g_SwitchPc[3] - 1;
+        s_Cf = 0;
+        return;
+    }
+    s_Cf = (uintptr_t)s_Pc < (uintptr_t)g_CaseEnd;
+}
+
+/* the arguments of a call to the globals (one word also when there are none) */
+static void op_PopArgs(void)
+{
+    int n = *s_Pc++ * 4;
+    char *dst = g_VmGlobals + g_VmProg->unknown3c;
+
+    s_Sp = (int *)((char *)s_Sp - n);
+    do {
+        memcpy(dst + n - 4, (char *)s_Sp + n - 4, 4);
+        n -= 4;
+    } while (n > 0);
+}
+
+/* (the end of the step when the return address is not above 0; with
+ * nothing on the call stack, 0) */
+static void op_Return(void)
+{
+    s_Pc = s_Cs > g_VmCallBase ? *--s_Cs : 0;
+    s_Cf = !((intptr_t)s_Pc > 0);
+}
+
+static void op_End(void) { s_Cf = 1; }
+
+static void op_Goto(void)
+{
+    int e = *s_Pc;
+
+    g_CurVm->entry = e;
+    s_Pc = g_VmProg->entries[e];
+    s_Cf = 1;
+}
+
+static void op_PlaySongW(void)
+{
+    int song = s_Pc[0] | s_Pc[1] << 8;
+
+    s_Pc += 2;
+    PlaySong(song);
+    s_Cf = 1;
+}
+
+static void op_PlaySongB(void)
+{
+    PlaySong(*s_Pc++);
+    s_Cf = 1;
+}
+
+static void op_Restart(void)
+{
+    int e = g_VmProg->start;
+
+    g_CurVm->entry = e;
+    s_Pc = g_VmProg->entries[e];
+    s_Cf = 1;
+}
+
+static void op_Native(void)
+{
+    NATIVEFUNC f = g_CurVm->natives[*s_Pc++];
+    int r = f ? f(s_Sp - 1) : 0;
+
+    *s_Sp++ = r;
+}
+#else
 /* 0x5618c0 */
 __declspec(naked) void RunSteps(void)
 {
@@ -1743,3 +2111,4 @@ __declspec(naked) void op_Native(void)
         ret
     }
 }
+#endif
