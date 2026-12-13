@@ -353,28 +353,24 @@ int PageFileUsed(void)
 }
 
 #pragma auto_inline(off)
-// near: retail pushes the saved registers late (shrink-wrapping): only
-// edi before the test of t, with a copy of the epilogue for !t, and esi
-// after it; it also computes sym with a lea. Tried: if (t) { ... },
-// a result local set in each branch (r = 0; ... return r;), without the
-// inner return, if (t && g_MapCount), return (int)t, two early returns.
+// Identical: the body after the test of t is an inline function (VC6 then
+// saves esi after the test: shrink-wrapping), and each access to the
+// current symbol is an index into the array (a MAPSYMBOL pointer gives
+// another address computation).
 // 0x4c6fa0: the parser of the second pass of the map file: the address
 // of the current symbol, then its size (to the last "ret" before the next
 // symbol).
-int MapSymbolLine(TOKENS *t, int line)
+static inline int MapSymbolBody(TOKENS *t)
 {
-    MAPSYMBOL *sym;
     char *p;
     char *q;
     char *start;
 
-    if (!t)
-        return 0;
     if (g_MapCount) {
-        sym = &g_MapSymbols[g_NumMapSymbols];
-        if (!sym->addr || !sym->size) {
+        if (!g_MapSymbols[g_NumMapSymbols].addr ||
+            !g_MapSymbols[g_NumMapSymbols].size) {
             if (!g_MapInSymbol) {
-                if (!strcmp(sym->name, t->token[1])) {
+                if (!strcmp(g_MapSymbols[g_NumMapSymbols].name, t->token[1])) {
                     g_MapSymbols[g_NumMapSymbols].addr = (char *)HexNumber(t->token[2]);
                     g_MapInSymbol = 1;
                     return 0;
@@ -398,6 +394,13 @@ int MapSymbolLine(TOKENS *t, int line)
         }
     }
     return 0;
+}
+
+int MapSymbolLine(TOKENS *t, int line)
+{
+    if (!t)
+        return 0;
+    return MapSymbolBody(t);
 }
 
 // 0x4c70d0: the parser of the first pass of the map file: it counts the

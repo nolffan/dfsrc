@@ -3120,6 +3120,7 @@ dfbhd.exe	sub_4c6dc0
 dfbhd.exe	sub_4c6e20
 dfbhd.exe	sub_4c6f20
 dfbhd.exe	sub_4c6f90
+dfbhd.exe	sub_4c6fa0
 dfbhd.exe	sub_4c70d0
 dfbhd.exe	sub_4c79f0
 dfbhd.exe	sub_4c7a40
@@ -4373,6 +4374,7 @@ dfbhd.exe	sub_54c5d0
 dfbhd.exe	sub_54c5f0
 dfbhd.exe	sub_54c650
 dfbhd.exe	sub_54ea40
+dfbhd.exe	sub_54ec60
 dfbhd.exe	sub_54ec80
 dfbhd.exe	sub_54ed60
 dfbhd.exe	sub_54f620
@@ -7286,6 +7288,7 @@ dfbhdlc.exe	sub_4c6150
 dfbhdlc.exe	sub_4c61b0
 dfbhdlc.exe	sub_4c62b0
 dfbhdlc.exe	sub_4c6320
+dfbhdlc.exe	sub_4c6330
 dfbhdlc.exe	sub_4c6460
 dfbhdlc.exe	sub_4c6d80
 dfbhdlc.exe	sub_4c6dd0
@@ -8509,6 +8512,7 @@ dfbhdlc.exe	sub_5486e0
 dfbhdlc.exe	sub_548700
 dfbhdlc.exe	sub_548760
 dfbhdlc.exe	sub_54ab50
+dfbhdlc.exe	sub_54ad70
 dfbhdlc.exe	sub_54ad90
 dfbhdlc.exe	sub_54ae70
 dfbhdlc.exe	sub_54b730
@@ -10303,6 +10307,7 @@ nlascexp.dle	sub_1000b760
 nlascexp.dle	sub_1000b7a0
 nlascexp.dle	sub_1000b7b0
 nlascexp.dle	sub_1000b7e0
+nlascexp.dle	sub_1000b800
 nlascexp.dle	sub_1000b810
 nlascexp.dle	sub_1000b830
 nlascexp.dle	sub_1000b840
