@@ -4591,6 +4591,8 @@ dfbhd.exe	sub_55ea30
 dfbhd.exe	sub_55ea70
 dfbhd.exe	sub_55ed70
 dfbhd.exe	sub_55ee80
+dfbhd.exe	sub_55eee0
+dfbhd.exe	sub_55f260
 dfbhd.exe	sub_560160
 dfbhd.exe	sub_560240
 dfbhd.exe	sub_560310
@@ -8725,6 +8727,8 @@ dfbhdlc.exe	sub_55ab10
 dfbhdlc.exe	sub_55ab50
 dfbhdlc.exe	sub_55ae50
 dfbhdlc.exe	sub_55af60
+dfbhdlc.exe	sub_55afc0
+dfbhdlc.exe	sub_55b340
 dfbhdlc.exe	sub_55c240
 dfbhdlc.exe	sub_55c320
 dfbhdlc.exe	sub_55c3f0

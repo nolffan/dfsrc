@@ -898,21 +898,20 @@ void InvertMatrix(MATRIX *m, MATRIX *out)
 
 // 0x55eee0: the matrix of a place: the rotation about x (the roll, angle
 // z), then about y (angle y), then about z (the yaw, angle x), and the
-// position.
-// near: retail keeps other in a stack slot (registers, the order of the
-// first stores).
+// position. The swap of cur and other sets other first; cur and other
+// are declared last (then other is in a stack slot, as in retail).
 void PlaceMatrix(MATRIX *m, PLACE *p)
 {
     MATRIX r;
-    MATRIX *cur;
-    MATRIX *other;
-    MATRIX *t;
     int s;
     int c;
+    MATRIX *t;
+    MATRIX *cur;
+    MATRIX *other;
 
-    memset(&r, 0, sizeof(r));
     cur = &r;
     other = m;
+    memset(&r, 0, sizeof(r));
     if (p->angle.z) {
         SinCos2(p->angle.z, &s, &c);
         cur->m[0] = 0x400000;
@@ -937,9 +936,9 @@ void PlaceMatrix(MATRIX *m, PLACE *p)
         other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
         other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
         other->m[11] = 0;
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     if (p->angle.x) {
         SinCos2(p->angle.x, &s, &c);
@@ -955,9 +954,9 @@ void PlaceMatrix(MATRIX *m, PLACE *p)
         other->m[9] = cur->m[9];
         other->m[10] = cur->m[10];
         other->m[11] = cur->m[11];
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     cur->m[3] = p->pos.x;
     cur->m[7] = p->pos.y;
@@ -966,20 +965,20 @@ void PlaceMatrix(MATRIX *m, PLACE *p)
         memcpy(m, &r, 12 * sizeof(int));
 }
 
-// 0x55f260: the same with a uniform scale (16.16).
-// near: as PlaceMatrix.
+// 0x55f260: the same with a uniform scale (16.16). r is a MATRIX (the
+// frame of retail), of which the first 12 values are used.
 void PlaceMatrixEx(MATRIX *m, PLACE *p, int scale)
 {
-    int r[12];
+    MATRIX r;
+    int c;
+    int s;
+    MATRIX *t;
     MATRIX *cur;
     MATRIX *other;
-    MATRIX *t;
-    int s;
-    int c;
 
-    memset(r, 0, sizeof(r));
-    cur = (MATRIX *)r;
+    cur = &r;
     other = m;
+    memset(&r, 0, 12 * sizeof(int));
     if (p->angle.z) {
         SinCos2(p->angle.z, &s, &c);
         scale <<= 6;
@@ -1005,9 +1004,9 @@ void PlaceMatrixEx(MATRIX *m, PLACE *p, int scale)
         other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
         other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
         other->m[11] = 0;
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     if (p->angle.x) {
         SinCos2(p->angle.x, &s, &c);
@@ -1023,30 +1022,33 @@ void PlaceMatrixEx(MATRIX *m, PLACE *p, int scale)
         other->m[9] = cur->m[9];
         other->m[10] = cur->m[10];
         other->m[11] = cur->m[11];
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     cur->m[3] = p->pos.x;
     cur->m[7] = p->pos.y;
     cur->m[11] = p->pos.z;
     if (cur != m)
-        memcpy(m, r, sizeof(r));
+        memcpy(m, &r, 12 * sizeof(int));
 }
 
 // 0x55f600: the matrix of a place about its position: the position, then
-// the rotations about x (angle z), y (angle y) and z (angle x).
-// near: as PlaceMatrix (registers and stack slots).
+// the rotations about x (angle z), y (angle y) and z (angle x). At the
+// end retail sets the position again: the rotations do not move it (our
+// source rotated it before). near: the order of the first stores (retail
+// loads p first and stores the diagonal from m[0]; the forms of the
+// assignments and their order do not give it).
 void PlaceMatrix2(MATRIX *m, PLACE *p)
 {
-    int r[12];
-    MATRIX *cur;
-    MATRIX *other;
-    MATRIX *t;
+    MATRIX r;
     int s;
     int c;
+    MATRIX *t;
+    MATRIX *cur;
+    MATRIX *other;
 
-    cur = (MATRIX *)r;
+    cur = &r;
     other = m;
     cur->m[0] = cur->m[5] = cur->m[10] = 0x400000;
     cur->m[3] = p->pos.x;
@@ -1067,9 +1069,9 @@ void PlaceMatrix2(MATRIX *m, PLACE *p)
         other->m[9] = FixedMul22(s, cur->m[5]) + FixedMul22(c, cur->m[9]);
         other->m[10] = FixedMul22(s, cur->m[6]) + FixedMul22(c, cur->m[10]);
         other->m[11] = FixedMul22(s, cur->m[7]) + FixedMul22(c, cur->m[11]);
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     if (p->angle.y) {
         SinCos2(p->angle.y, &s, &c);
@@ -1085,9 +1087,9 @@ void PlaceMatrix2(MATRIX *m, PLACE *p)
         other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
         other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
         other->m[11] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[11]);
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
     if (p->angle.x) {
         SinCos2(p->angle.x, &s, &c);
@@ -1103,12 +1105,15 @@ void PlaceMatrix2(MATRIX *m, PLACE *p)
         other->m[9] = cur->m[9];
         other->m[10] = cur->m[10];
         other->m[11] = cur->m[11];
-        t = cur;
-        cur = other;
-        other = t;
+        t = other;
+        other = cur;
+        cur = t;
     }
+    cur->m[3] = p->pos.x;
+    cur->m[7] = p->pos.y;
+    cur->m[11] = p->pos.z;
     if (cur != m)
-        memcpy(m, r, sizeof(r));
+        memcpy(m, &r, 12 * sizeof(int));
 }
 
 // 0x55fb10: makes the rotation of a matrix orthonormal again: each axis
