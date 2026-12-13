@@ -86,6 +86,9 @@ MDTMATRIX *FMulMatrix(MDTMATRIX *a, MDTMATRIX *b);                 // 0x55d780 (
 MDTMATRIX *FMatrixInvert(MDTMATRIX *m);                          // 0x55d920 (fixmath.cpp)
 }
 
+D3DXCOLOR ColorOfDword(DWORD c);                             // 0x4177b0 (texcache.cpp)
+D3DXCOLOR ColorOfDwordU(DWORD c);                            // 0x417840 (texcache.cpp)
+
 // g_Material (0xb80830): the colours 7..10 of g_MatColorBlock (matcolor.h).
 DWORD g_Emissive = 0xffffff;                                 // 0x64b500
 
@@ -103,9 +106,7 @@ void SetEmissive(DWORD color)
     if (((unsigned char *)&color)[0] < 0x40)
         ((unsigned char *)&c)[0] = ((unsigned char *)&color)[0] << 2;
     g_Emissive = c;
-    g_Material.Emissive = D3DXCOLOR(((unsigned char *)&c)[2] * (1.0f / 255),
-                                    ((unsigned char *)&c)[1] * (1.0f / 255),
-                                    (int)(c & 0xff) * (1.0f / 255), 0.0f);
+    g_Material.Emissive = ColorOfDword(c);
 }
 
 static const D3DMATRIX s_Identity = {
@@ -120,6 +121,15 @@ struct SCENELIGHTS;
 extern SCENELIGHTS g_SceneLights;                            // 0xb80a10 (texcache.cpp)
 #define g_AmbientColor (*(D3DCOLORVALUE *)((char *)&g_SceneLights + 0x28)) // 0xb80a38
 
+// 0x417ec0: the identity matrix of the texture stage n. In the game the
+// callers call Ghw_Draw2D themselves; the device is not used.
+#pragma auto_inline(off)
+void ResetStageMatrix(IDirect3DDevice8 *dev, int n)
+{
+    Ghw_Draw2D(n, 1, (int)&s_Identity);
+}
+#pragma auto_inline(on)
+
 // 0x417ee0
 // dfbhd.exe 0x4fd330: the states after the draw of the models: the texture stages,
 // the sources of the material colours, the light and a white material
@@ -129,11 +139,11 @@ void Unknown4fd330(void)
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     D3DMATERIAL8 mat;
 
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
-    Ghw_Draw2D(1, 1, (int)&s_Identity);
+    ResetStageMatrix(dev, 0);
+    ResetStageMatrix(dev, 1);
     if (GSYSCAP(0x50)) {
-        Ghw_Draw2D(2, 1, (int)&s_Identity);
-        Ghw_Draw2D(3, 1, (int)&s_Identity);
+        ResetStageMatrix(dev, 2);
+        ResetStageMatrix(dev, 3);
     }
     dev->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
     dev->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_MATERIAL);
@@ -285,17 +295,12 @@ void SetStageLight(MDTMAT *mat, MDTSTAGE *s)
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     MDTLIGHT l;
     D3DXCOLOR *c;
-    DWORD color;
     int r, g, b, a;
 
     memset(&l, 0, sizeof(l));
     g_Unknownb7a004 = mat->alpha * (1.0f / 255);
-    color = mat->color18;
-    g_Unknownb807e0 = D3DXCOLOR(((color >> 16) & 0xff) * (1.0f / 255), ((color >> 8) & 0xff) * (1.0f / 255),
-                                (color & 0xff) * (1.0f / 255), 0.0f);
-    color = mat->color2c;
-    g_Unknownb807f0 = D3DXCOLOR(((color >> 16) & 0xff) * (1.0f / 255), ((color >> 8) & 0xff) * (1.0f / 255),
-                                (color & 0xff) * (1.0f / 255), 0.0f);
+    g_Unknownb807e0 = ColorOfDwordU(mat->color18);
+    g_Unknownb807f0 = ColorOfDwordU(mat->color2c);
     if (g_Unknownb80a6c) {
         l.unknown44 = 0;
         l.ambientsrc = 0;
@@ -552,19 +557,48 @@ struct MDTMESH {
     int type;                                   // +0x70, 2 or 3
 };
 extern "C" {
-void Unknown500050(MDTMESH *m, int a, int b, int c, int mode); // 0x500050
-void Unknown500750(MDTMESH *m, int a, int b, int c);         // 0x500750
+void Unknown500050(MDTMESH *m, int a, int b, int c, int mode); // dfbhd.exe 0x500050
+void Unknown500750(MDTMESH *m, int a, int b, int c);         // dfbhd.exe 0x500750
 }
 
 int g_SoftwareBlend;                                         // 0xb80718
+void SetSoftwareVertexProcessing(IDirect3DDevice8 *dev, int sw); // 0x416f80 (gsys.cpp)
 int g_BlendMode;                                             // 0xbea804
 int g_BlendModeAsked;                                        // 0xbea808
+
+// 0x418000: not 0 when the flags of the state hide the material.
+#pragma auto_inline(off)
+int MatHidden(MDTMAT *mat)
+{
+    if (g_GState->flags & mat->allflags)
+        return -1;
+    return (g_GState->unknown04 & mat->allflags) != g_GState->unknown04 ? -1 : 0;
+}
+#pragma auto_inline(on)
+
+// 0x419080: the constants of the vertex shader of a model matrix: the
+// matrix times the matrix of the pass n and the matrix (transposed), and
+// the inverse of the matrix. In the game the callers have this code.
+#pragma auto_inline(off)
+void SetModelShaderMatrices(D3DXMATRIX *m, int n)
+{
+    D3DMATRIX ms[2];
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    D3DXMatrixMultiply((D3DXMATRIX *)&ms[0], m, (D3DXMATRIX *)&g_Unknownbe8a70[n]);
+    D3DXMatrixTranspose((D3DXMATRIX *)&ms[0], (D3DXMATRIX *)&ms[0]);
+    D3DXMatrixTranspose((D3DXMATRIX *)&ms[1], m);
+    dev->SetVertexShaderConstant(0, ms, 8);
+    D3DXMatrixInverse((D3DXMATRIX *)&ms[0], 0, m);
+    dev->SetVertexShaderConstant(0x28, ms, 4);
+}
+#pragma auto_inline(on)
 
 // 0x419110
 // dfbhd.exe 0x4ffbe0: the blend of the vertices by their bones (0: none; 1: indexed
 // in hardware, in software when the card cannot; 2: as 0; 3: three
-// weights; 4: one weight). near: retail keeps the mode in ebx and the
-// cases 0 and 4 share their tail; ours keeps it in edi.
+// weights; 4: one weight). The editor's version calls
+// SetSoftwareVertexProcessing (0x416f80) in the cases 1 and 3.
 void SetVertexBlend(int mode)
 {
     IDirect3DDevice8 *dev;
@@ -585,25 +619,13 @@ void SetVertexBlend(int mode)
     case 1:
         dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_DISABLE);
         dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
-        {
-            int sw = !GSYSCAP(0x4c);
-
-            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
-            g_BlendMode = mode;
-            g_SoftwareBlend = sw != 0;
-            return;
-        }
+        SetSoftwareVertexProcessing(dev, !GSYSCAP(0x4c));
+        break;
     case 3:
         dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_3WEIGHTS);
         dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, TRUE);
-        {
-            int sw = !GSYSCAP(0x54);
-
-            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
-            g_BlendMode = mode;
-            g_SoftwareBlend = sw != 0;
-            return;
-        }
+        SetSoftwareVertexProcessing(dev, !GSYSCAP(0x54));
+        break;
     case 4:
         dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_1WEIGHTS);
         dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
@@ -690,8 +712,8 @@ void SkinPart(MDTSKIN *s, D3DMATRIX *mats, int a, IDirect3DIndexBuffer8 *ib, int
 // first.
 #define g_ShaderBones ((D3DMATRIX *)&g_Unknownb7fe60[0x2c])  // 0xb7ff10, 32 matrices
 extern "C" {
-void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
-void Unknown4fedc0(void);                                    // 0x4fedc0
+void SinCos2(int angle, int *sin, int *cos);                 // dfbhd.exe 0x55e6e0 (fixmath.cpp)
+void Unknown4fedc0(void);                                    // dfbhd.exe 0x4fedc0
 }
 
 // A stream of vertices of the model draw.
@@ -706,27 +728,7 @@ struct MDTSTREAM {
     MDTVERT *verts;                             // +0x34, the vertices for the blend in software
 };
 
-// The direction of the sun, as gsys.cpp's SunDir and SunDirF (they are
-// inlined here).
-static void SunDirFixed(VECTOR *v)
-{
-    int s, c;
-
-    SinCos2(0x9ffff600, &s, &c);
-    v->x = FixedMul(0xfc1c, s >> 6);
-    v->y = 0x2c74;
-    v->z = FixedMul(0xfc1c, -c >> 6);
-}
-
-static void SunDirInline(float *v)
-{
-    VECTOR d;
-
-    SunDirFixed(&d);
-    *(DWORD *)&v[0] = 0xbe31d000;
-    v[1] = d.z * (1.0f / 65536);
-    v[2] = d.x * (1.0f / 65536);
-}
+void SunDirF(float *v);                                      // 0x41b4d0 (texcache.cpp)
 
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcache.cpp), the projection
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse view
@@ -754,7 +756,7 @@ void Unknown4fedc0(void)
     D3DXVECTOR4 exp;
 
     dev->SetVertexShaderConstant(10, &c10, 1);
-    SunDirInline((float *)&dir);
+    SunDirF((float *)&dir);
     D3DXVec3Normalize(&dir, &dir);
     sun.x = -dir.x;
     sun.y = -dir.y;
@@ -799,7 +801,7 @@ void ShaderSkinPart(MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, ID
     int i;
 
     dev = Ghw_GetDevice();
-    SunDirInline((float *)&dir);
+    SunDirF((float *)&dir);
     D3DXVec3Normalize(&dir, &dir);
     dir.x *= -1.0f;
     dir.y *= -1.0f;
@@ -842,6 +844,22 @@ struct MDTANIM {
 };
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse view
 #define g_PartMats ((MDTMATRIX *)g_Unknownbe96e0)            // 0xbe96e0
+
+// 0x418030: the point v (a pivot of a part) by the matrix m. In the game
+// AnimateParts has this code inline; the editor's AnimateParts (0x4180b0)
+// calls this function five times. The calls are not in AnimateParts
+// here yet (it is the game's version).
+#pragma auto_inline(off)
+void TransformPivot(MDTMATRIX *m, D3DVECTOR *v, D3DVECTOR *out)
+{
+    D3DVECTOR r;
+
+    r.x = m->m[8] * v->z + m->m[4] * v->y + m->m[0] * v->x + m->m[12];
+    r.y = m->m[9] * v->z + m->m[1] * v->x + m->m[5] * v->y + m->m[13];
+    r.z = m->m[10] * v->z + m->m[2] * v->x + m->m[6] * v->y + m->m[14];
+    *out = r;
+}
+#pragma auto_inline(on)
 
 // 0x4180b0
 // dfbhd.exe 0x4fd850: the matrices of the parts of a mesh (g_PartMats) from the
@@ -1120,9 +1138,12 @@ int LightVisible(int id);                                    // 0x50d230 (render
 int GetLightConsts(int id, float *pos, float *color, float *atten); // 0x50d2a0 (render.h)
 }
 
+// 0x419330
 // A skinned part with the blend of the card: the matrices of its bones
-// as the world matrices, and its stream.
-static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, MDTSTREAM *st, DWORD shader)
+// as the world matrices, and its stream. In dfbhd.exe 0x500050 has it
+// inline.
+#pragma auto_inline(off)
+void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, MDTSTREAM *st, DWORD shader)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     int i;
@@ -1133,6 +1154,7 @@ static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer
     dev->SetIndices(ib, s->first + st->base);
     dev->SetVertexShader(shader);
 }
+#pragma auto_inline(on)
 
 // 0x41c880
 // dfbhd.exe 0x500050: a skinned mesh (type 3) in the mode of SetVertexBlend (1: the
@@ -1289,7 +1311,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
         }
     }
     SetVertexBlend(0);
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    ResetStageMatrix(dev, 0);
 }
 
 // 0x41b020
@@ -1345,7 +1367,7 @@ void Unknown500750(MDTMESH *m, int a, int b, int c)
         }
     }
     SetVertexBlend(0);
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    ResetStageMatrix(dev, 0);
 }
 
 // The buffers of a queued mesh (MDTDRAW +0x44): those of the fixed
@@ -1454,25 +1476,7 @@ void Unknown4fe810(void)
                 else
                     dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
                 if (g_GSysCaps.m_6c) {
-                    if (g_GState->unknown28) {
-                        D3DXMATRIX ms[2];
-                        IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-                        D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&d->matrix, (D3DXMATRIX *)&g_Unknownbe8a70[3]);
-                        D3DXMatrixTranspose(&ms[0], &ms[0]);
-                        D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&d->matrix);
-                        dev2->SetVertexShaderConstant(0, ms, 8);
-                        D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&d->matrix);
-                        dev2->SetVertexShaderConstant(0x28, ms, 4);
-                    } else {
-                        D3DXMATRIX ms[2];
-                        IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-                        D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&d->matrix, (D3DXMATRIX *)&g_Unknownbe8a70[pass]);
-                        D3DXMatrixTranspose(&ms[0], &ms[0]);
-                        D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&d->matrix);
-                        dev2->SetVertexShaderConstant(0, ms, 8);
-                        D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&d->matrix);
-                        dev2->SetVertexShaderConstant(0x28, ms, 4);
-                    }
+                    SetModelShaderMatrices((D3DXMATRIX *)&d->matrix, g_GState->unknown28 ? 3 : pass);
                 }
             }
             g_Unknownb7a008 = d->alpha;
@@ -1496,7 +1500,7 @@ void Unknown4fe810(void)
     }
     if (g_GState > g_GStates)
         g_GState--;
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    ResetStageMatrix(dev, 0);
     free(list);
     g_Unknownb7a040 = 0;
     dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, 0);
@@ -1630,25 +1634,10 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
                     else
                         dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
                     if (g_GSysCaps.m_6c) {
-                        if (g_GState->unknown28) {
-                            D3DXMATRIX ms[2];
-                            IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-                            D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&pm[i], (D3DXMATRIX *)&g_Unknownbe8a70[3]);
-                            D3DXMatrixTranspose(&ms[0], &ms[0]);
-                            D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&pm[i]);
-                            dev2->SetVertexShaderConstant(0, ms, 8);
-                            D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&pm[i]);
-                            dev2->SetVertexShaderConstant(0x28, ms, 4);
-                        } else {
-                            D3DXMATRIX ms[2];
-                            IDirect3DDevice8 *dev2 = Ghw_GetDevice();
-                            D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&pm[i], (D3DXMATRIX *)&g_Unknownbe8a70[pass]);
-                            D3DXMatrixTranspose(&ms[0], &ms[0]);
-                            D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&pm[i]);
-                            dev2->SetVertexShaderConstant(0, ms, 8);
-                            D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&pm[i]);
-                            dev2->SetVertexShaderConstant(0x28, ms, 4);
-                        }
+                        if (g_GState->unknown28)
+                            SetModelShaderMatrices((D3DXMATRIX *)&pm[i], 3);
+                        else
+                            SetModelShaderMatrices((D3DXMATRIX *)&pm[i], pass);
                     }
                 } else {
                     vs = ((MDTQMESH *)bufs)->fvf;
@@ -1710,8 +1699,7 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
                 depth = g_Unknownbea768._23 * pm[i].m[13] + g_Unknownbea768._13 * pm[i].m[12]
                         + g_Unknownbea768._33 * pm[i].m[14] + g_Unknownbea7a0;
                 for (j = 0; j < lists->n1; j++, prim = NEXTGPRIM(prim)) {
-                    if (!(prim->mat->allflags & g_GState->flags)
-                        && (g_GState->unknown04 & prim->mat->allflags) == g_GState->unknown04)
+                    if (!MatHidden(prim->mat))
                         QueueDraw((int)part, (D3DMATRIX *)&pm[i], (int)qm, (MDTMAT **)prim, depth - j * 1e-05f);
                 }
             } else {

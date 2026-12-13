@@ -27,7 +27,7 @@ extern "C" void SetGSysFlags(int flags);        // 0x417080 (gsys.cpp)
 void InitGSysTextures(void);                    // 0x417110 (gsys.cpp)
 void CreateEnvCubes(void);                      // 0x41b250 (gsys.cpp)
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x419650 (gsys.cpp)
-void FreeEnvCubes(void);                        // 0x419580 (gsys.cpp)
+extern "C" void FreeEnvCubes(void);             // 0x419580 (gsys.cpp)
 void LoadCubeMap(char *name);                   // 0x417400
 extern "C" float SetFloat64b4f0(float v);       // 0x417480 (texcache.cpp)
 extern "C" void SetGameFog(float start, float end, int mode); // 0x4174a0 (texcache.cpp)

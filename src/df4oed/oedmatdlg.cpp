@@ -604,7 +604,7 @@ void FreePicture(PICTURE *pic);                 // 0x414b80 (dxt.cpp)
 void FreeImage(IMAGEFILE *img);                 // 0x414ba0 (dxt.cpp)
 void AllocPicture(PICTURE *pic, int width, int height); // 0x414bc0 (dxt.cpp)
 int LoadPcxAlpha(PICTURE *pic, char *name);     // 0x415600 (dxt.cpp)
-int LoadPicture(IMAGEFILE *img, char *name);    // 0x415820 (dxt.cpp)
+int LoadPictureStdio(IMAGEFILE *img, char *name); // 0x415820 (dxt.cpp)
 int LoadTGA(IMAGEFILE *img, char *name);        // 0x415f30 (dxt.cpp)
 void InitPicture(PICTURE *pic);                 // 0x416700 (dxt.cpp)
 
@@ -670,7 +670,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
             if (strstr(alpha, ".TGA"))
                 LoadTGA(img, alpha);
             else
-                LoadPicture(img, alpha);
+                LoadPictureStdio(img, alpha);
             if (!img->data)
                 sprintf(text, "Error: unable to load %s!", alpha);
             else
@@ -689,7 +689,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
         if (strstr(color, ".TGA"))
             LoadTGA(img, color);
         else
-            LoadPicture(img, color);
+            LoadPictureStdio(img, color);
         if (!img->data)
             sprintf(text, "Error: unable to load %s!", color);
         else
@@ -706,7 +706,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
         if (strstr(color, ".TGA"))
             LoadTGA(img, color);
         else
-            LoadPicture(img, color);
+            LoadPictureStdio(img, color);
         if (!img->data)
             sprintf(text, "Error: unable to load %s!", color);
         else
@@ -717,7 +717,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
         if (strstr(alpha, ".TGA"))
             LoadTGA(img, alpha);
         else
-            LoadPicture(img, alpha);
+            LoadPictureStdio(img, alpha);
         if (!img->data) {
             sprintf(text, "Error: unable to load %s!", alpha);
         } else {
@@ -769,7 +769,7 @@ void MaterialPreview(HWND hDlg, IMAGEFILE *img, MATERIAL *sel)
                 pic.data[i] = img->data[i * 4 + 3];
         } else {
             LoadPcxAlpha(&pic, alpha);
-            LoadPicture(img, color);
+            LoadPictureStdio(img, color);
         }
         if (!img->data) {
             sprintf(text, "Error: unable to load %s!", color);

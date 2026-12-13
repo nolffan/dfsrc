@@ -43,6 +43,12 @@ GRMMESH::GRMMESH()
     buf[2].unknown08 = 0;
 }
 
+// (0x411c20: the retail link folds this empty function with the empty
+// functions of oeddlg.cpp.)
+GRMMESH::~GRMMESH()
+{
+}
+
 // 0x4279e0
 // dfbhd.exe 0x4f84a0
 void GRMMESH::FreeBufs()

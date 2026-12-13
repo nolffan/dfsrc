@@ -640,9 +640,9 @@ extern int g_FogEnable;                         // 0x4bef54 (oedmain.cpp)
 extern int g_LoadTime;                          // 0x1cc3bfc (oedgame.cpp), here the texture memory
 extern BITMAPINFOHEADER g_DibInfo;              // 0x10fe3bc (oedstart.cpp)
 extern RGBQUAD g_DibColors[256];                // 0x10fe3e4 (oedstart.cpp)
-int CamSetView(RCAMERA *c, RVIEW *v);           // 0x414500
-int CamClip(RCAMERA *c, VECTOR *p, int radius); // 0x414950
-void PlaceToMatrix(MATRIX *m, PLACE *p);        // 0x416d90
+extern "C" void SetCamera(RCAMERA *c, RVIEW *v);                 // 0x414500 (chardefs.cpp)
+extern "C" int ClipSphere(RCAMERA *c, VECTOR *p, int radius);     // 0x414950 (chardefs.cpp)
+extern "C" void FPlaceMatrix(MATRIX *m, PLACE *p);  // 0x416d90 (fixmath.cpp; an FMATRIX)
 void DrawModelLod(void *lod, MATRIX *m);        // 0x412020 (oedrender.cpp)
 void SetRenderLights(void);                     // 0x411eb0 (oedrender.cpp)
 void RenderText(int x, int y, const char *text);        // 0x4120c0 (oedrender.cpp)
@@ -662,12 +662,12 @@ int Ghw_BeginScene();                           // 0x47c690 (glib.cpp)
 int Ghw_EndScene();                             // 0x47baa0 (glib.cpp)
 int Ghw_Present();                              // 0x47c6e0 (glib.cpp)
 extern "C" {
+void SetViewMatrix(void *m, float fov);                            // 0x41a9c0 (texcache.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);           // 0x41f900 (fixmath.cpp)
 void SetGameFog(float start, float end, int mode);                 // 0x4174a0 (texcache.cpp)
 void ResetBlendMode(void);                                         // 0x417360 (gsys.cpp)
 void Unknown4fd330(void);                                          // 0x417ee0 (mdtcache.cpp)
 void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);            // 0x417420 (texcache.cpp)
-void SetViewMatrix(void *m, float fov);                            // 0x41a9c0 (texcache.cpp)
 void SetAllLights(void);                                           // 0x41e180 (lights.cpp)
 void SetBoxLights(VECTOR *min, VECTOR *max);                       // 0x41e1d0 (lights.cpp)
 void SetUnknownb7a03c(int v);                                      // 0x417fe0 (mdtcache.cpp)
@@ -686,7 +686,11 @@ int g_RenderNoStats;                            // 0x4df74c, 1: no counts in the
 
 // 0x413e00: draws the rendered view: the camera from the angles and the
 // zoom of the view (or the light), the level of detail of the size on
-// the screen, the floor, the model, and the counts.
+// the screen, the floor, the model, and the counts. near (size-exact):
+// the stack slots of fx and fy, and of polys, verts and strips, are in a
+// different order. The block of lo and hi gives retail's frame (0x12c):
+// their slots are shared with v. Tried: the floats and the counts in
+// blocks, other orders and names of the declarations.
 void RenderFrame(HWND hwnd)
 {
     static SUNDIR s_Sun(-0.7071068f, -0.7071068f, -0.7071068f);
@@ -694,7 +698,7 @@ void RenderFrame(HWND hwnd)
         float floor[6];         // the plane of the floor (not used)
         RVIEW view;
     } v;
-    VECTOR p, lo, hi;
+    VECTOR p;
     MATRIX m;
     union {
         DWORD d;
@@ -704,7 +708,7 @@ void RenderFrame(HWND hwnd)
     ROBJ3DI *obj;
     void *lod;
     float dist, fx, fy, fz;
-    int polys, verts, strips;
+    int a, b, c;
     DWORD t;
 
     g_RenderFrames++;
@@ -743,7 +747,7 @@ void RenderFrame(HWND hwnd)
     v.view.x1 = v.view.width - 16;
     v.view.y1 = v.view.height - 16;
     v.view.fov = 90 << 16;
-    CamSetView(&g_RenderCam, &v.view);
+    SetCamera(&g_RenderCam, &v.view);
     g_RenderSpin += 0.002f;
     s_Sun.x = (float)sin(g_RenderSpin);
     s_Sun.z = (float)cos(g_RenderSpin);
@@ -755,7 +759,7 @@ void RenderFrame(HWND hwnd)
     g_RenderPlace.angle.z = 0;
     g_RenderPlaceObj = g_RenderObj;
     TransformPoint(&g_RenderCam.world, &g_RenderPlace.pos, &p);
-    CamClip(&g_RenderCam, &p, ((ROBJ3DI *)g_RenderObj)->radius);
+    ClipSphere(&g_RenderCam, &p, ((ROBJ3DI *)g_RenderObj)->radius);
     obj = (ROBJ3DI *)g_RenderObj;
     if (g_RenderCam.size > obj->loddist[0])
         lod = obj->lods[0];
@@ -788,13 +792,17 @@ void RenderFrame(HWND hwnd)
     SetViewMatrix(g_RenderCam.view, 65.0f);
     SetRenderLights();
     SetAllLights();
-    lo.x = lo.y = lo.z = -100 << 16;
-    hi.x = hi.y = hi.z = 100 << 16;
-    SetBoxLights(&lo, &hi);
+    {
+        VECTOR lo, hi;
+
+        lo.z = lo.y = lo.x = -100 << 16;
+        hi.z = hi.y = hi.x = 100 << 16;
+        SetBoxLights(&lo, &hi);
+    }
     SetViewMatrix(g_RenderCam.view, 65.0f);
     SetUnknownb7a03c(0);
     SetRenderLights();
-    PlaceToMatrix(&m, &g_RenderPlace);
+    FPlaceMatrix(&m, &g_RenderPlace);
     RenderHookA();
     DrawModelLod(lod, &m);
     RenderHookB();
@@ -805,12 +813,12 @@ void RenderFrame(HWND hwnd)
         sprintf(text, "Texture Mem: %ld k", g_LoadTime >> 10);
         sprintf(text, "Size: %i", ((short *)&g_RenderCam.size)[1]);
         RenderText(0x20, 0x30, text);
-        GetGClip(&polys, &verts, &strips);
-        sprintf(text, "Polys: %i", polys);
+        GetGClip(&a, &b, &c);
+        sprintf(text, "Polys: %i", a);
         RenderText(0x20, 0x40, text);
-        sprintf(text, "Verts: %i", verts);
+        sprintf(text, "Verts: %i", b);
         RenderText(0x20, 0x50, text);
-        sprintf(text, "Strips: %i", strips);
+        sprintf(text, "Strips: %i", c);
         RenderText(0x20, 0x60, text);
     }
     sprintf(text, "FPS: %i", g_RenderFps);

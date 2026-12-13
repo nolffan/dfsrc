@@ -155,12 +155,128 @@ struct PCXHEAD1 {
     short palinfo;
 };
 
+extern "C" int SavePcx8(PICTURE *pic, char *name, DWORD *pal);
+// 0x414c40: the editor's own function (not in dfbhd.exe): the 8-bit
+// picture as a .pcx file of one plane, RLE coded, and its palette: pal
+// (32-bit colours) or else the bytes of pic->pal (as blue). 1: the file
+// cannot be made; 2: no picture.
+int SavePcx8(PICTURE *pic, char *name, DWORD *pal)
+{
+    unsigned char c;
+    unsigned char code;
+    int bpl;
+    unsigned char *line;
+    unsigned char *p;
+    int y, i, k;
+    unsigned char cnt;
+    FILE *f;
+    PCXHEAD1 h1;
+    unsigned char hpal[48];
+    unsigned char filler[58];
+
+    bpl = pic->width;
+    if (bpl & 1)
+        bpl++;
+    if (!pic->data)
+        return 2;
+    f = fopen(name, "wb");
+    if (!f)
+        return 1;
+    h1.manufacturer = 10;
+    h1.version = 5;
+    h1.encoding = 1;
+    h1.bits = 8;
+    h1.xmin = 0;
+    h1.ymin = 0;
+    h1.xmax = pic->width - 1;
+    h1.ymax = pic->height - 1;
+    h1.hdpi = 75;
+    h1.vdpi = 75;
+    h1.reserved = 0;
+    h1.planes = 1;
+    h1.bpl = bpl;
+    h1.palinfo = 1;
+    memset(hpal, 0, sizeof(hpal));
+    memset(filler, 0, sizeof(filler));
+    fwrite(&h1.manufacturer, 1, 1, f);
+    fwrite(&h1.version, 1, 1, f);
+    fwrite(&h1.encoding, 1, 1, f);
+    fwrite(&h1.bits, 1, 1, f);
+    fwrite(&h1.xmin, 2, 1, f);
+    fwrite(&h1.ymin, 2, 1, f);
+    fwrite(&h1.xmax, 2, 1, f);
+    fwrite(&h1.ymax, 2, 1, f);
+    fwrite(&h1.hdpi, 2, 1, f);
+    fwrite(&h1.vdpi, 2, 1, f);
+    fwrite(hpal, 0x30, 1, f);
+    fwrite(&h1.reserved, 1, 1, f);
+    fwrite(&h1.planes, 1, 1, f);
+    fwrite(&h1.bpl, 2, 1, f);
+    fwrite(&h1.palinfo, 2, 1, f);
+    fwrite(filler, 0x3a, 1, f);
+    for (y = 0; y < pic->height; y++) {
+        line = pic->data + pic->width * y;
+        for (i = 0; i < bpl; i += cnt) {
+            c = line[i];
+            cnt = 1;
+            do {
+                if (i + cnt >= bpl)
+                    break;
+                if (line[i + cnt] != c)
+                    break;
+                cnt++;
+            } while (cnt < 0x3f);
+            if (i + cnt > bpl)
+                cnt = bpl - i;
+            if (cnt == 1) {
+                if ((c & 0xc0) == 0xc0) {
+                    code = 0xc1;
+                    fwrite(&code, 1, 1, f);
+                    fwrite(&c, 1, 1, f);
+                } else {
+                    fwrite(&c, 1, 1, f);
+                }
+            } else {
+                code = cnt | 0xc0;
+                fwrite(&code, 1, 1, f);
+                fwrite(&c, 1, 1, f);
+            }
+        }
+    }
+    if (pal) {
+        c = 12;
+        fwrite(&c, 1, 1, f);
+        p = (unsigned char *)pal;
+        for (k = 0; k < 256; k++, p += 4) {
+            c = p[2];
+            fwrite(&c, 1, 1, f);
+            c = p[1];
+            fwrite(&c, 1, 1, f);
+            c = p[0];
+            fwrite(&c, 1, 1, f);
+        }
+    } else if (pic->pal) {
+        c = 12;
+        fwrite(&c, 1, 1, f);
+        for (k = 0; k < 256; k++) {
+            c = 0;
+            fwrite(&c, 1, 1, f);
+            c = 0;
+            fwrite(&c, 1, 1, f);
+            c = pic->pal[k];
+            fwrite(&c, 1, 1, f);
+        }
+    }
+    fclose(f);
+    return 0;
+}
+
 // 0x4ec4a0: the 32-bit picture as a .pcx file of three planes (red,
 // green, blue), RLE coded. 1: the file cannot be made; 2: no picture; 3:
 // no memory. A retail bug: the planes of a line are w bytes apart, but the
 // coder reads 3 * bpl bytes (one more of each plane when w is odd).
 extern "C" int SaveImage(IMAGEFILE *img, char *name);        // (polytrn2.cpp declares it void)
-// 0x414c40
+// 0x415040
 int SaveImage(IMAGEFILE *img, char *name)
 {
     unsigned char c;
@@ -232,13 +348,11 @@ int SaveImage(IMAGEFILE *img, char *name)
         for (i = 0; i < bpl * 3; i += cnt) {
             c = buf[i];
             cnt = 1;
-            while (1) {
+            do {
                 if (buf[i + cnt] != c)
                     break;
                 cnt++;
-                if (cnt >= 0x3f)
-                    break;
-            }
+            } while (cnt < 0x3f);
             if (i + cnt > bpl * 3)
                 cnt = bpl * 3 - i;
             if (cnt == 1) {
@@ -341,6 +455,160 @@ void SetImageInfo(IMAGEFILE *img, char *path)
     img->hmask = 0;
     for (i = 0; i < img->hbits; i++)
         img->hmask |= 1 << i;
+}
+
+extern "C" int LoadPcx8(PICTURE *pic, char *name);
+// 0x415600: the editor's own function (not in dfbhd.exe): LoadPcxPicture
+// (0x415b90) through the stdio functions. 1: there is no file; 2: no
+// memory; 3: not 8 bits. Retail bug: the returns 2 and 3 do not close the
+// file.
+int LoadPcx8(PICTURE *pic, char *name)
+{
+    FILE *f;
+    unsigned char n;
+    unsigned char c;
+    unsigned char g;
+    char mark;
+    PCXHEAD h;
+    unsigned char *line;
+    unsigned char r, b;
+    int x, y, i, j;
+
+    f = fopen(name, "rb");
+    if (!f)
+        return 1;
+    fread(&h, sizeof(h), 1, f);
+    if (pic->data) {
+        fmem_Free(pic->data);
+        pic->data = 0;
+    }
+    if (h.bits != 8)
+        return 3;
+    pic->width = h.xmax - h.xmin + 1;
+    pic->height = h.ymax - h.ymin + 1;
+    pic->size = pic->width * pic->height;
+    pic->flags = 0;
+    pic->data = (unsigned char *)fmem_Alloc(pic->size + 0x400, 0x10, 0);
+    if (!pic->data)
+        return 2;
+    pic->pal = pic->data + pic->size;
+    fseek(f, -0x301, 2);
+    fread(&mark, 1, 1, f);
+    fread(pic->pal, 1, 0x300, f);
+    for (j = 0x3fc, i = 0x2fd; i >= 0; i -= 3, j -= 4) {
+        r = pic->pal[i];
+        g = pic->pal[i + 1];
+        b = pic->pal[i + 2];
+        pic->pal[j] = b;
+        pic->pal[j + 1] = g;
+        pic->pal[j + 2] = r;
+        pic->pal[j + 3] = 0;
+    }
+    fseek(f, 0x80, 0);
+    for (y = 0; y < pic->height; y++) {
+        line = pic->data + pic->width * y;
+        for (x = 0; x < h.bpl; ) {
+            fread(&n, 1, 1, f);
+            if ((n & 0xc0) == 0xc0) {
+                n &= 0x3f;
+                fread(&c, 1, 1, f);
+                for (i = 0; i < n; i++)
+                    line[x++] = c;
+            } else {
+                line[x++] = n;
+            }
+        }
+    }
+    fclose(f);
+    SetPictureInfo(pic, name);
+    return 0;
+}
+
+// 0x415820: the editor's own function (not in dfbhd.exe): LoadPicture
+// (0x4163b0) through the stdio functions; the palette has no alpha. 1:
+// there is no file; 2: no memory; 3: not 8 bits. Retail bug: the returns
+// 2 and 3 do not close the file.
+int LoadPictureStdio(IMAGEFILE *img, char *name)
+{
+    FILE *f;
+    unsigned char c;
+    char v;
+    int y;
+    int x;
+    int i, n;
+    DWORD *row;
+    PCXHEAD h;
+    DWORD pal[256];
+    unsigned char line[0x1800];
+
+    f = fopen(name, "rb");
+    if (!f)
+        return 1;
+    fread(&h, sizeof(h), 1, f);
+    if (img->data) {
+        fmem_Free(img->data);
+        img->data = 0;
+    }
+    if (h.bits != 8)
+        return 3;
+    img->width = h.xmax - h.xmin + 1;
+    img->height = h.ymax - h.ymin + 1;
+    img->size = img->width * img->height;
+    img->flags = 0;
+    img->data = fmem_Alloc(img->size * 4, 0x20, 0);
+    if (!img->data)
+        return 2;
+    if (h.planes == 3) {
+        fseek(f, 0x80, 0);
+        for (y = 0; y < img->height; y++) {
+            for (x = 0; x < h.bpl * 3; ) {
+                fread(&c, 1, 1, f);
+                if ((c & 0xc0) == 0xc0) {
+                    c &= 0x3f;
+                    fread(&v, 1, 1, f);
+                    n = c;
+                    if (n > 0) {
+                        unsigned char *d = line + x;
+                        char t = v;
+                        int k;
+
+                        for (k = n; k; k--)
+                            *d++ = t;
+                        x += n;
+                    }
+                } else {
+                    line[x++] = c;
+                }
+            }
+            row = (DWORD *)img->data + img->width * y;
+            for (x = 0; x < img->width; x++)
+                row[x] = ((((line[x] + 0xff00) * 256) + line[img->width + x]) * 256) + line[img->width * 2 + x];
+        }
+    } else {
+        fseek(f, -0x301, 2);
+        fread(&c, 1, 1, f);
+        fread(line, 1, 0x300, f);
+        for (i = 255; i >= 0; i--)
+            pal[i] = ((line[i * 3] << 8) + line[i * 3 + 1] << 8) + line[i * 3 + 2];
+        fseek(f, 0x80, 0);
+        for (y = 0; y < img->height; y++) {
+            row = (DWORD *)img->data + img->width * y;
+            for (x = 0; x < h.bpl; ) {
+                fread(&c, 1, 1, f);
+                if ((c & 0xc0) == 0xc0) {
+                    c &= 0x3f;
+                    fread(&v, 1, 1, f);
+                    for (i = 0; i < c; i++)
+                        row[x++] = pal[(unsigned char)v];
+                } else {
+                    row[x++] = pal[c];
+                }
+            }
+        }
+    }
+    fclose(f);
+    SetImageInfo(img, name);
+    return 0;
 }
 
 // 0x415b90
@@ -679,10 +947,12 @@ int LoadTGA(IMAGEFILE *img, char *name)
     return 0;
 }
 
-// 0x415820
+// 0x4163b0
 // dfbhd.exe 0x4ed1c0: a .pcx file of 8-bit pixels (with its palette) or of three
 // planes, as 32-bit pixels. 1: there is no file; 2: no memory; 3: not 8
-// bits.
+// bits. An older version than the game's: the returns 2 and 3 do not
+// close the file (a retail bug), and the 8-bit data is in fmem_Alloc
+// memory that is not tested.
 int LoadPicture(IMAGEFILE *img, char *name)
 {
     unsigned char c;
@@ -707,19 +977,15 @@ int LoadPicture(IMAGEFILE *img, char *name)
         fmem_Free(img->data);
         img->data = 0;
     }
-    if (h.bits != 8) {
-        file_CloseEx();
+    if (h.bits != 8)
         return 3;
-    }
     img->width = h.xmax - h.xmin + 1;
     img->height = h.ymax - h.ymin + 1;
     img->size = img->width * img->height;
     img->flags = 0;
     img->data = fmem_Alloc(img->size * 4, 0x20, 0);
-    if (!img->data) {
-        file_CloseEx();
+    if (!img->data)
         return 2;
-    }
     if (h.planes == 3) {
         file_SeekEx(0x80, 0);
         for (y = 0; y < img->height; y++) {
@@ -746,18 +1012,14 @@ int LoadPicture(IMAGEFILE *img, char *name)
             }
             row = (DWORD *)img->data + img->width * y;
             for (x = 0; x < img->width; x++)
-                *row++ = ((((line[x] + 0xff00) << 8) + line[img->width + x]) << 8) + line[img->width * 2 + x];
+                row[x] = ((((line[x] + 0xff00) * 256) + line[img->width + x]) * 256) + line[img->width * 2 + x];
         }
     } else {
         file_SeekEx(-0x300, 2);
         file_ReadEx(line, 0x300);
         for (i = 255; i >= 0; i--)
-            pal[i] = ((((line[i * 3] + 0xff00) << 8) + line[i * 3 + 1]) << 8) + line[i * 3 + 2];
-        buf = (unsigned char *)fmem_TempAlloc(size - 0x380);
-        if (!buf) {
-            file_CloseEx();
-            return 2;
-        }
+            pal[i] = ((((line[i * 3] + 0xff00) * 256) + line[i * 3 + 1]) * 256) + line[i * 3 + 2];
+        buf = (unsigned char *)fmem_Alloc(size - 0x380, 0x10, 0);
         p = buf;
         file_SeekEx(0x80, 0);
         file_ReadEx(buf, size - 0x380);
@@ -775,7 +1037,7 @@ int LoadPicture(IMAGEFILE *img, char *name)
                 }
             }
         }
-        fmem_TempFree(buf);
+        fmem_Free(buf);
     }
     file_CloseEx();
     SetImageInfo(img, name);

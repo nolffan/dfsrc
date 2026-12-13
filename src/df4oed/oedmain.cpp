@@ -8,6 +8,7 @@
 #include <string.h>
 #include <windows.h>
 #include <shlwapi.h>
+#include <shlobj.h>
 #include "oed.h"
 
 #pragma auto_inline(off)
@@ -28,7 +29,7 @@ typedef struct LINEWORDS {
     int count;
     char *word[30];
 } LINEWORDS;
-int ReadIni(char *file, int (*line)(LINEWORDS *w, int n));       // 0x4403f0
+extern "C" int ParseTextFile(char *file, int (*line)(LINEWORDS *w, int n)); // 0x4403f0 (tokfile.cpp)
 void SetTexturePath(char *path);                // 0x416fb0
 extern HGDIOBJ g_hFont;                         // 0x10fe3b4
 extern int g_10fe1e8;                           // 0x10fe1e8
@@ -384,7 +385,7 @@ void LoadSettings(void)
     g_Dir2Color[1] = 192;
     g_Dir2Color[2] = 255;
     g_HardwareDevice = 0;
-    ReadIni(g_IniFile, IniLine);
+    ParseTextFile(g_IniFile, IniLine);
     key = OpenSettingsKey();
     if (key) {
         RegGetValue(key, "ExportPath", g_ExportDir);
@@ -503,6 +504,89 @@ void SetTitle(char *name)
     else
         sprintf(g_Title, "Df4OED v%s.%02d%s - %s", "1.05", 2, "e", name);
     SendMessage(g_hFrameWnd, WM_SETTEXT, 0, (LPARAM)g_Title);
+}
+
+char g_BrowsePath[MAX_PATH];                            // 0x1c82948
+BROWSEINFO g_BrowseInfo;                                // 0x1c82a4c
+
+// 0x434450: the folder dialog starts in the current directory and shows
+// the path of the selected folder.
+int CALLBACK BrowseCallbackProc(HWND hwnd, UINT msg, LPARAM lParam, LPARAM lpData)
+{
+    char path[MAX_PATH];
+
+    switch (msg) {
+    case BFFM_INITIALIZED:
+        if (GetCurrentDirectory(MAX_PATH, path))
+            SendMessage(hwnd, BFFM_SETSELECTION, TRUE, (LPARAM)path);
+        break;
+    case BFFM_SELCHANGED:
+        if (SHGetPathFromIDList((LPITEMIDLIST)lParam, path))
+            SendMessage(hwnd, BFFM_SETSTATUSTEXT, 0, (LPARAM)path);
+        break;
+    }
+    return 0;
+}
+
+// 0x4344c0: a folder from the folder dialog, copied to path (path is not
+// changed when no folder is selected).
+void BrowseForFolder(HWND hwnd, char *path)
+{
+    LPMALLOC m;
+    LPITEMIDLIST pidl;
+
+    if (SUCCEEDED(SHGetMalloc(&m))) {
+        g_BrowseInfo.hwndOwner = hwnd;
+        g_BrowseInfo.pidlRoot = NULL;
+        g_BrowseInfo.pszDisplayName = g_BrowsePath;
+        g_BrowseInfo.lpszTitle = "Select Folder";
+        g_BrowseInfo.ulFlags = BIF_RETURNONLYFSDIRS | BIF_DONTGOBELOWDOMAIN | BIF_STATUSTEXT;
+        g_BrowseInfo.lpfn = BrowseCallbackProc;
+        g_BrowseInfo.lParam = 0;
+        g_BrowseInfo.iImage = 0;
+        pidl = SHBrowseForFolder(&g_BrowseInfo);
+        if (pidl) {
+            if (SHGetPathFromIDList(pidl, g_BrowsePath))
+                strcpy(path, g_BrowsePath);
+            m->Free(pidl);
+            m->Release();
+        }
+    }
+}
+
+// 0x434580: the "Options" dialog: the export path and the texture path.
+BOOL CALLBACK OptionsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    char path[0x200];
+
+    switch (msg) {
+    case WM_INITDIALOG:
+        SetDlgItemText(hDlg, 0x4ad, g_ExportDir);
+        SetDlgItemText(hDlg, 0x4ab, g_EdTexturePath);
+        return TRUE;
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+            GetDlgItemText(hDlg, 0x4ad, g_ExportDir, MAX_PATH);
+            GetDlgItemText(hDlg, 0x4ab, g_EdTexturePath, MAX_PATH);
+            SetTexturePath(g_EdTexturePath);
+            EndDialog(hDlg, 1);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(hDlg, 0);
+            return TRUE;
+        case 0x4ac:
+            BrowseForFolder(hDlg, path);
+            SetDlgItemText(hDlg, 0x4ab, path);
+            return TRUE;
+        case 0x4ae:
+            BrowseForFolder(hDlg, path);
+            SetDlgItemText(hDlg, 0x4ad, path);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
 }
 
 // 0x4346f0

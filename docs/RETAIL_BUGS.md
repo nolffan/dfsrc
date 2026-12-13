@@ -1995,3 +1995,13 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
 * `InitEditor` (0x4365d0) makes the folder of the settings in the
   application data of the user (`Novalogic\OED`). The modern build must
   keep the settings next to the program.
+
+### The pictures (`dxt.cpp`)
+
+* `LoadPcx8` (0x415600) and `LoadPictureStdio` (0x415820) open the file
+  with `fopen`. When the file is not 8 bits (return 3) or when there is
+  no memory (return 2), they return and do not close the file.
+* `LoadPicture` (0x4163b0) opens the file with `file_OpenEx`. On the
+  returns 3 and 2 it does not close the file. It also does not examine
+  the result of `fmem_Alloc` for the data of an 8-bit file. The game's
+  version (dfbhd.exe 0x4ed1c0) closes the file and examines the memory.

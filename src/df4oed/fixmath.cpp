@@ -165,6 +165,7 @@ void FRotationZ(FMATRIX *m, float a)
 // 0x416980
 // dfbhd.exe 0x55d780: a * b (the last column of both is 0, 0, 0, 1), in a static
 // matrix.
+#pragma optimize("p", on)
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b)
 {
     static FMATRIX r;
@@ -188,17 +189,17 @@ FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b)
     r.m[15] = 1.0f;
     return &r;
 }
+#pragma optimize("", on)
 
 // 0x416b10
 // dfbhd.exe 0x55d920: the inverse of a matrix (its last column is 0, 0, 0, 1), in a
 // static matrix.
-// near: retail stores d and multiplies c0 by it from memory (fstps,
-// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping). Also,
-// retail loads m[1] before m[10] (r.m[1]) and m[1], m[2] before m[6],
-// m[5] (r.m[2]); ours the other way. VC6 ignores the source order of
-// these operands. m->m[i] (not a pointer local a) gives retail's order in
-// c0 and d. Tried: c0 * d, a volatile d, d assigned after its
-// declaration.
+// near (size-exact with /Op, 8 bytes differ): retail loads m[1] before
+// m[10] (r.m[1]) and m[1], m[2] before m[6], m[5] (r.m[2]); ours the
+// other way. cl ignores the source order of these operands (tried: the
+// operands swapped in the source). m->m[i] (not a pointer local a) gives
+// retail's order in c0 and d.
+#pragma optimize("p", on)
 FMATRIX *FMatrixInvert(FMATRIX *m)
 {
     static FMATRIX r;
@@ -224,6 +225,72 @@ FMATRIX *FMatrixInvert(FMATRIX *m)
     r.m[15] = 1.0f;
     return &r;
 }
+#pragma optimize("", on)
+
+// 0x416cd0
+// dfbhd.exe 0x55dad0: a rotation about the axis 0, 1 or 2 by the cosine c
+// and the sine s (2.22). Workaround: auto_inline(off) keeps it out of
+// FPlaceMatrix (0x416d90), which calls it; cl would inline it.
+#pragma optimize("p", on)
+#pragma auto_inline(off)
+void FAxisMatrix(FMATRIX *m, int axis, int c, int s)
+{
+    float fc = c * (1.0f / 4194304.0f);
+    float fs;
+
+    memset(m, 0, sizeof(*m));
+    fs = s * (1.0f / 4194304.0f);
+    m->m[0] = m->m[5] = m->m[10] = m->m[15] = 1.0f;
+    if (axis == 1) {
+        m->m[5] = fc;
+        m->m[6] = fs;
+        m->m[9] = -fs;
+        m->m[10] = fc;
+    } else if (axis == 0) {
+        m->m[0] = fc;
+        m->m[1] = fs;
+        m->m[4] = -fs;
+        m->m[5] = fc;
+    } else if (axis == 2) {
+        m->m[0] = fc;
+        m->m[2] = -fs;
+        m->m[8] = fs;
+        m->m[10] = fc;
+    }
+}
+#pragma auto_inline(on)
+#pragma optimize("", on)
+
+// 0x416d90
+// dfbhd.exe 0x55db60: the matrix of Direct3D of a place (the rotations
+// about z, y and x of the game, then the position).
+#pragma optimize("p", on)
+void FPlaceMatrix(FMATRIX *m, PLACE *p)
+{
+    FMATRIX r;
+    int s, c;
+
+    FIdentity(&r);
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        FAxisMatrix(m, 0, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        FAxisMatrix(m, 1, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        FAxisMatrix(m, 2, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    FTranslation(m, -p->pos.y * (1.0f / 65536.0f), p->pos.z * (1.0f / 65536.0f),
+        p->pos.x * (1.0f / 65536.0f));
+    *m = *FMulMatrix(&r, m);
+}
+#pragma optimize("", on)
 
 // A vector of length 1 (a vector of length 0 stays 0).
 inline void NormalizeF(D3DXVECTOR3 &v)

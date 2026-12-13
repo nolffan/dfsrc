@@ -30,33 +30,38 @@ extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c
 #define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 }
 
-// The sum of every second byte of a texture (its +0x24). The count down
-// from (n + 1) / 2 is retail's form of the loop.
-static inline int ByteSum(unsigned char *p, int n)
+// The sum of the first n / 2 bytes of the data of a texture, in its
+// +0x24. The game sums every second byte of all n bytes.
+static inline void TextureSum(GTexture *tex, unsigned char *p, int n)
 {
     int sum = 0;
-    unsigned int k;
+    int i;
 
-    if (n > 0) {
-        k = (unsigned int)(n + 1) >> 1;
-        do {
-            sum += *p;
-            p += 2;
-        } while (--k);
-    }
-    return sum;
+    for (i = n >> 1; i > 0; i--)
+        sum += *p++;
+    tex->m_24 = sum;
 }
+
+// Workaround: auto_inline(off) keeps the two functions out of their
+// callers (retail calls them); TextureSum is inlined in both.
+#pragma auto_inline(off)
+// 0x4198a0
+void SetTextureSum(GTexture *tex, unsigned char *p, int n)
+{
+    TextureSum(tex, p, n);
+}
+
+// 0x4198d0: the same for an image of w x h pixels of 4 bytes.
+void SetImageSum(GTexture *tex, unsigned char *p, int w, int h)
+{
+    TextureSum(tex, p, w * h * 4);
+}
+#pragma auto_inline(on)
 
 // 0x419910
 // dfbhd.exe 0x4f9f30: the texture of the file in the colour c ("%s:%c", c + '1'),
 // from the cache, from a .dds file of the same name, or loaded (.TGA,
-// .MDT or .PCX). Its +0x24 is the sum of every second byte of the data.
-// near: the registers after the .dds path (retail loads the address of img
-// for InitImage into ecx, ours into eax, and the three strstr calls all use
-// ecx in retail) and those of the second sum loop. The sum loop with an
-// explicit count down from (n + 1) / 2 and the goto to the shared FreeImage
-// give the retail shape; a separate test of .MDT, err = 1 first and a return
-// in each branch do not give the registers.
+// .MDT or .PCX). Its +0x24 is a sum of the bytes of the data (SetTextureSum).
 GTexture *LoadTexture(char *name, int c, unsigned flags)
 {
     char key[0x100];
@@ -82,14 +87,17 @@ GTexture *LoadTexture(char *name, int c, unsigned flags)
             if (LoadPictureFile((PICTURE *)&img, dds))
                 return 0;
             tex = Ghw_LoadTextureFromMemory(key, img.data, img.size, c, flags | 0x80100000);
-            tex->m_24 = ByteSum((unsigned char *)img.data, img.size);
-            goto done;
+            SetTextureSum(tex, (unsigned char *)img.data, img.size);
+            FreeImage(&img);
+            return tex;
         }
     }
     InitImage(&img);
     sprintf(path, "%s%s", g_TexturePath, name);
     _strupr(path);
-    if (strstr(path, ".TGA") || strstr(path, ".MDT"))
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".MDT"))
         err = LoadTGA(&img, path);
     else if (strstr(path, ".PCX"))
         err = LoadPicture(&img, path);
@@ -100,8 +108,7 @@ GTexture *LoadTexture(char *name, int c, unsigned flags)
     if (strstr(path, ".TGA"))
         flags |= 0x100000;
     tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
-    tex->m_24 = ByteSum((unsigned char *)img.data, img.width * img.height * 4);
-done:
+    SetImageSum(tex, (unsigned char *)img.data, img.width, img.height);
     FreeImage(&img);
     return tex;
 }
@@ -167,11 +174,8 @@ unsigned char g_GrayTable[0x100];                            // 0xb79ef8
 // dfbhd.exe 0x4fa6a0: the texture of the file name with the alpha of the PCX file
 // alpha ("%s/%s:%c", c + '1'): from the cache, from a .dds file of the
 // same name, or loaded (.TGA and .MDT keep their alpha; else the grey of
-// each pixel of alpha is its alpha). Its +0x24 is the sum of every second
-// byte of the data. near: the registers of the last sum loop (as
-// LoadColorTexture).
-// Tried in the m7 round, without result: ByteSum, sum += q[i], a count
-// down do-while, the count in the loop test.
+// each pixel of alpha is its alpha). Its +0x24 is a sum of the bytes of
+// the data (SetTextureSum).
 GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
 {
     char key[0x100];
@@ -180,8 +184,7 @@ GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
     IMAGEFILE img;
     GTexture *tex;
     char *p;
-    int i, err, sum, n, j;
-    unsigned char *q;
+    int i, err;
 
     img.data = 0;
     pic.data = 0;
@@ -199,14 +202,7 @@ GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
             if (LoadPictureFile((PICTURE *)&img, path))
                 return 0;
             tex = Ghw_LoadTextureFromMemory(key, img.data, img.size, c, flags | 0x80100000);
-            n = img.size;
-            q = (unsigned char *)img.data;
-            sum = 0;
-            for (j = 0; j < n; j += 2) {
-                sum += *q;
-                q += 2;
-            }
-            tex->m_24 = sum;
+            SetTextureSum(tex, (unsigned char *)img.data, img.size);
             FreeImage(&img);
             return tex;
         }
@@ -240,14 +236,7 @@ GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
         }
     }
     tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
-    q = (unsigned char *)img.data;
-    n = img.height * img.width * 4;
-    sum = 0;
-    for (i = 0; i < n; i += 2) {
-        sum += *q;
-        q += 2;
-    }
-    tex->m_24 = sum;
+    SetImageSum(tex, (unsigned char *)img.data, img.width, img.height);
     FreeImage(&img);
     FreePicture(&pic);
     return tex;
@@ -500,6 +489,26 @@ int PackColor(float r, float g, float b)
     return (int)(b * 255.0f) - ((((int)(r * -255.0f) << 8) + (int)(g * -255.0f)) << 8);
 }
 
+// 0x4177b0: the colour of a 32-bit colour (the alpha is 0). Not in
+// dfbhd.exe: SetEmissive (0x41ac10) calls it.
+#pragma optimize("p", on)
+D3DXCOLOR ColorOfDword(DWORD c)
+{
+    D3DXCOLOR r(((BYTE *)&c)[2] * (1.0f / 255), ((BYTE *)&c)[1] * (1.0f / 255),
+                ((BYTE *)&c)[0] * (1.0f / 255), 0.0f);
+    return r;
+}
+
+// 0x417840: the same with the components as unsigned numbers. Not in
+// dfbhd.exe: SetStageLight (0x417a70) calls it.
+D3DXCOLOR ColorOfDwordU(DWORD c)
+{
+    D3DXCOLOR r(((c >> 16) & 0xff) * (1.0f / 255), ((c >> 8) & 0xff) * (1.0f / 255),
+                (c & 0xff) * (1.0f / 255), 0.0f);
+    return r;
+}
+#pragma optimize("", on)
+
 
 
 // The wave of a control at the time.
@@ -576,7 +585,30 @@ SCENELIGHTS g_SceneLights;                                   // 0xb80a10
 #define g_SunConst ((float *)&g_Unknownb7fe60[0x20])         // 0xb7fee0
 extern "C" void SinCos2(int angle, int *sin, int *cos);      // 0x55e6e0 (fixmath.cpp)
 
+// Workaround: auto_inline(off) keeps the two functions of the sun out of
+// their callers (retail calls them).
+#pragma auto_inline(off)
+// 0x41b480: the direction of the sun of the editor: a fixed direction.
+// The game computes it from an angle (SunDir, dfbhd.exe 0x4f9ed0).
+void EditorSunDir(D3DXVECTOR3 *v)
+{
+    D3DXVECTOR3 d(1.2f, -1.0f, 0.15f);
+
+    D3DXVec3Normalize(&d, &d);
+    v->x = -d.x;
+    v->y = -d.y;
+    v->z = -d.z;
+}
+
 // 0x41b4d0
+// dfbhd.exe 0x4f9e50: the direction of the sun (floats).
+void SunDirF(float *v)
+{
+    EditorSunDir((D3DXVECTOR3 *)v);
+}
+#pragma auto_inline(on)
+
+// 0x41b4e0
 // dfbhd.exe 0x4fc4a0 (near: the schedule of the colour stores): the lights of the scene: the
 // sun (light 0), a second light (1), the sky and the ground lights (2 and
 // 3, by hemi) around the ambient colour, and the same colours for the
@@ -588,7 +620,6 @@ void SetSceneLights(SCENELIGHTS *l)
     D3DXVECTOR3 v;
     D3DCOLORVALUE k1, k2;
     float h, r, g, b, a;
-    int s, c, x, y;
 
     g_SceneLights = *l;
     g_SceneLights.suncolor.a = 0;
@@ -599,12 +630,7 @@ void SetSceneLights(SCENELIGHTS *l)
         memset(&light, 0, sizeof(light));
         light.Type = D3DLIGHT_DIRECTIONAL;
         light.Diffuse = g_SceneLights.suncolor;
-        SinCos2(0x9ffff600, &s, &c);
-        x = FixedMul(s >> 6, 0xfc1c);
-        y = FixedMul(-c >> 6, 0xfc1c);
-        v.x = -0.17364501953125f;
-        v.y = y * (1.0f / 65536);
-        v.z = x * (1.0f / 65536);
+        SunDirF((float *)&v);
         D3DXVec3Normalize(&v, &v);
         light.Direction.x = -v.x;
         light.Direction.y = -v.y;
@@ -763,10 +789,10 @@ extern D3DMATRIX g_Unknownbe8a70[4];                         // 0xbe8a70 (mdtcac
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern "C" {
-D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
-void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
-void SetTopShadowView(D3DVECTOR *dir, float size);           // 0x4fba40
-void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0
+D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // dfbhd.exe 0x55d920 (fixmath.cpp)
+void SetViewMatrix(D3DXMATRIX *m, float fov);                // dfbhd.exe 0x4fbcc0
+void SetTopShadowView(D3DVECTOR *dir, float size);           // dfbhd.exe 0x4fba40
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // dfbhd.exe 0x4fbed0
 }
 
 // An orthographic projection of the box of size.

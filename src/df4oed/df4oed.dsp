@@ -177,6 +177,10 @@ SOURCE=.\oed.h
 # PROP Default_Filter ""
 # Begin Source File
 
+SOURCE=.\chardefs.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\dxt.cpp
 # End Source File
 # Begin Source File
@@ -234,6 +238,7 @@ SOURCE=.\gpm.cpp
 # Begin Source File
 
 SOURCE=.\gsys.cpp
+# SUBTRACT CPP /EHsc
 # End Source File
 # Begin Source File
 

@@ -101,8 +101,56 @@ Rules for these files (cl 13.00, `/O2`):
   register calling convention, and it moves loads and stores of a static
   global.
 * cl removes a call to an empty function of the same file. Thus the empty
-  functions at 0x411c20 (the retail link folds three into one) are in
-  `oeddlg.cpp`.
+  functions at 0x411c20 (the retail link folds them into one) are in
+  `oeddlg.cpp`. `GRMMESH::~GRMMESH` (`eyes.cpp`) is folded there too.
+
+Rules and findings for the copies of the files of the game:
+
+* `/Op` (`#pragma optimize("p", on)`) is necessary in some regions:
+  the matrices of `fixmath.cpp` (0x416720..0x416f80), all of
+  `chardefs.cpp`, the colours at 0x4177b0 and 0x417840 (`texcache.cpp`)
+  and `CreateEnvCubes` (`gsys.cpp`).
+* `chardefs.cpp` (0x414500..0x414b80) holds `SetCamera` and `ClipSphere`.
+  It uses `#pragma function(tan, cos, sin, atan)`: the retail code calls
+  these functions. The view of the editor is not the view of the game:
+  the 2.22 matrix is at +0x10c and the matrix of floats at +0x14c.
+* `gsys.cpp` is compiled without `/EHsc` (`# SUBTRACT CPP /EHsc` in the
+  project). The `new` of `CreateEnvCubes` has no frame of exceptions.
+  The code of the game in 0x414500..0x42f000 has no frames of exceptions.
+* The editor calls some small functions that the game has inline.
+  `#pragma auto_inline(off)` keeps them out of line (each one has a
+  comment "Workaround"): `FAxisMatrix`, `SetGSysFlags`, `ResetStageMatrix`,
+  `MatHidden`, `TransformPivot`, `SetModelShaderMatrices`, `HwSkinPart`,
+  `SetTextureSum`, `SetImageSum`, `EditorSunDir`, `SunDirF`,
+  `GTEXTLINE::Next`.
+* Functions that are only in the editor: `SavePcx8` (0x414c40),
+  `LoadPcx8` (0x415600) and `LoadPictureStdio` (0x415820) read and write
+  .pcx files with stdio; `SetSoftwareVertexProcessing` (0x416f80);
+  `ColorOfDword` (0x4177b0) and `ColorOfDwordU` (0x417840);
+  `EditorSunDir` (0x41b480), a fixed direction of the sun;
+  `GHWLOG::LogCaps` (0x484880); `DrawHalos` (0x41ee00).
+* `SetTextureSum` (0x4198a0) adds the first n / 2 bytes of the data of a
+  texture. The game adds every second byte of all the bytes.
+* `ParseFile` (0x440270) reads the file with `file_OpenEx`, `file_ReadEx`
+  and `file_CloseEx`, and calls `DecodeData` (0x440210), which is not
+  inline here.
+* `SkinVertices` (0x440500) is the only function of the game's
+  `shadow.cpp` in the editor. It is in `rstream1.cpp`, in front of the
+  first function of that file.
+* The colour `(((a + 0xff00) << 8) + b) << 8) + c` gives `sub 0x100`; the
+  retail `add 0xff00` comes from `* 256` in the place of `<< 8`
+  (`LoadPicture`, `LoadPictureStdio`).
+* `HaloDist` (`lights.cpp`) has `__asm`. cl does not put such a function
+  inline without `__forceinline`. Retail has it inline in
+  `DrawLightHalos`.
+* The scorer reads an address in a comment as the address of the
+  function on the next line. A comment at the end of a declaration
+  (`void A(void); // 0x...`) thus gives that address to the declaration
+  on the next line. Write a game address as `// dfbhd.exe 0x...`. A wrong
+  address stops the placement by reference: `Unknown4fedc0`,
+  `Unknown500750` and `SetViewMatrix` were not placed because of it.
+  38 symbols of the editor still have such a wrong address (most of them
+  are identical, thus it has no effect).
 
 `DFSRC_OED` is the switch of the project. `src/dfbhd/nlib.h` renames
 its `JOYCAPS2` under cl 13.00, because the SDK of Visual C++ .NET has one.

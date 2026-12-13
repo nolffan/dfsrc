@@ -565,8 +565,10 @@ inline int HaloDepth(int *m, VECTOR *v)
     }
 }
 
-// The distance (16.16) from the eye.
-inline int HaloDist(int x, int y, int z)
+// The distance (16.16) from the eye. Retail has it inline in
+// DrawLightHalos; cl does not inline a function with __asm without
+// __forceinline.
+__forceinline int HaloDist(int x, int y, int z)
 {
     int d;
 
@@ -769,4 +771,10 @@ void DrawLightHalos(int masked)
     }
     if (n)
         DrawWakePrims(4, verts, n);
+}
+
+// 0x41ee00: the halos of all the lights (the editor does not mask them).
+void DrawHalos(void)
+{
+    DrawLightHalos(0);
 }
