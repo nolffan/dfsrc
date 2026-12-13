@@ -7,7 +7,9 @@
 # Writes out/<name>-public.tar.gz, which unpacks to <name>/. It holds:
 #
 #   * what we built and the open-source libraries, from the game directory:
-#     the files that OURS (below) names. Nothing else of the game directory
+#     the files that OURS (below) and build/shipped.txt name (the LAN
+#     client, the mission editor, the DLLs, and the mod tools in
+#     modtools/). Nothing else of the game directory
 #     goes in: not the retail files, not the settings and saves of a game
 #     played there. A file of the archive that has the SHA-256 of a file
 #     of the retail game (build/retail-files.txt) stops the script.
@@ -59,6 +61,13 @@ for pat in "${OURS[@]}"; do
     done
 done
 shopt -u nocaseglob nullglob
+# the other binaries of ours (build/shipped.txt), in their folders
+grep -v '^#' "$REPO/build/shipped.txt" | while read -r src dest; do
+    [ -n "$src" ] || continue
+    [ -f "$GAME/$dest" ] || { echo "package.sh: no $dest in $GAME (build/shipped.txt)" >&2; exit 1; }
+    mkdir -p "$D/$(dirname "$dest")"
+    cp "$GAME/$dest" "$D/$dest"
+done
 [ -f "$D/dfbhd.exe" ] || { echo "package.sh: no dfbhd.exe in $GAME" >&2; exit 1; }
 [ -f "$D/linux-run.sh" ] || { echo "package.sh: no linux-run.sh in $GAME" >&2; exit 1; }
 if [ "$KIND" = modern ]; then

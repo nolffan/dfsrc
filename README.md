@@ -21,8 +21,13 @@ two discs (`docs/BUILDING.md`).
   with an open-source Bink player (on FFmpeg), outputs the sound through
   SDL2, and fixes retail bugs (`docs/RETAIL_BUGS.md`). It keeps its
   settings and saved games in its own directory.
-* The mission editor, the in-game browser and the mod tools are in
-  progress (`docs/PLAN.md`).
+* The release archives also hold our builds of the LAN client
+  (`dfbhdlc.exe`), the mission editor (`dfbhdmed.exe`), the in-game
+  browser (`IBrowse.dll`, `IBGL.dll`, `CMPRSSH1.DLL`) and the mod tools
+  (`pack.exe`, `TrnGen.exe`, `TextTool.exe`, `nlascexp.dle`), in the place
+  of the retail files (`build/shipped.txt`). `build/medrun.sh` and
+  `build/tooltest.sh` compare the editor and the tools with retail. The
+  object editor (`df4oed.exe`) is not finished: its link still has stubs.
 
 ## Play
 

@@ -103,7 +103,8 @@ sleep 2
 if [ "${RUN_LAUNCH:-}" = linux-run ]; then
   ( cd "$game" && exec sh ./linux-run.sh ) > "$run/wine.log" 2>&1 &
 else
-  ( cd "$game" && exec wine dfbhd.exe ) > "$run/wine.log" 2>&1 &
+  # RUN_EXE=<name>: another exe of the game directory (dfbhdlc.exe)
+  ( cd "$game" && exec wine "${RUN_EXE:-dfbhd.exe}" ) > "$run/wine.log" 2>&1 &
 fi
 gpid=$!
 t=0; n=0
@@ -140,8 +141,8 @@ if [ -n "${RUN_STEPS:-}" ]; then
     shot)  import -window root "$run/shot-$a.png" 2>/dev/null ;;
     pad)   echo "$a $b" > "$game/padtest.tmp" && mv "$game/padtest.tmp" "$game/padtest.txt" ;;
     patch|getpos|setpos|chan)
-           pid=$(pgrep -f 'dfbhd.exe' | while read -r p; do
-                   grep -q 'dfbhd.exe' /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
+           pid=$(pgrep -f "${RUN_EXE:-dfbhd.exe}" | while read -r p; do
+                   grep -q "${RUN_EXE:-dfbhd.exe}" /proc/$p/maps 2>/dev/null && echo $p; done | head -1)
            exec 3<> "/proc/$pid/mem" &&
            if [ $cmd = patch ]; then
              python3 build/cmp/memhack.py "$game/dfbhd.exe" "$a" "$b" >> "$run/steps.log" 2>&1

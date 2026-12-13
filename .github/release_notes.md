@@ -18,6 +18,19 @@ The text of each release (the job "release" of .github/workflows/ci.yml).
 
 The full guide is [INSTALL.md](https://github.com/{{REPO}}/blob/{{TAG}}/docs/INSTALL.md).
 
+**What the archive holds.** All the programs are built from this source:
+
+| File | What it is |
+|---|---|
+| `dfbhd.exe` | the game |
+| `dfbhdlc.exe` | the LAN client (the game for LAN play only) |
+| `dfbhdmed.exe` | the mission editor |
+| `IBrowse.dll`, `IBGL.dll`, `CMPRSSH1.DLL` | the in-game browser, its game list and its compression library |
+| `pack.exe` | the tool for PFF resource files (also in `modtools/`) |
+| `modtools/TrnGen.exe`, `modtools/TextTool.exe`, `modtools/nlascexp.dle` | the terrain generator, the text tool and the 3ds Max export plugin of the *Team Sabre* mod tools |
+
+The install scripts copy only the data and two third-party DLLs (`APIClient.dll`, `MSVCRT.DLL`) from your copy of the game. The object editor of the mod tools (`df4oed.exe`) is not in the archive yet.
+
 **Each release is the full game, not a patch.** For a first install, unpack it into a new, empty directory and run the install script. To upgrade, copy the files of the new archive over the installed game (on Linux: `tar xzf <archive> --strip-components=1 -C <game directory>`). Do not run the install script again: the data from your discs, your settings and your saved games stay.
 
 ### Windows

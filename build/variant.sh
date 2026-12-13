@@ -18,7 +18,9 @@
 #
 # Then out/dfbhd-<variant>/ is the game directory: hard links of the
 # installed retail game (out/retail/<install>/game, `make retail`), our
-# dfbhd.exe (with its .map, and its .pdb in a debug variant), the files of
+# dfbhd.exe (with its .map, and its .pdb in a debug variant), our other
+# binaries of build/shipped.txt (the LAN client of the variant, the
+# mission editor, the DLLs, the mod tools in modtools/), the files of
 # the disc in dfbhd/ (the movies; the modern build reads them there),
 # SDL2.dll and README-SDL.txt in a modern variant (the sound output), and
 # linux-run.sh (build/game-scripts/), which runs it with Wine. The game
@@ -67,6 +69,22 @@ else
 fi
 LINK="$TREE/src/built/Release/dfbhd-link"
 
+# The other binaries of the release (build/shipped.txt): the LAN client
+# with the flags of the variant; the mission editor, the DLLs and the mod
+# tools as the scored build makes them (they have no modern code).
+TOOLS="CMPRSSH1 IBGL IBrowse pack TrnGen TextTool nlascexp dfbhdmed"
+if [ "$VARIANT" = release ]; then
+    bash build/compile.sh dfbhdlc $TOOLS
+    bash build/link.sh dfbhdlc
+    bash build/medlink.sh
+else
+    DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/compile.sh" dfbhdlc
+    DFSRC_CFLAGS="$CFLAGS" DFSRC_LDFLAGS="$LDFLAGS" bash "$TREE/build/link.sh" dfbhdlc
+    DFSRC_CFLAGS= DFSRC_LDFLAGS= bash "$TREE/build/compile.sh" $TOOLS
+    DFSRC_CFLAGS= DFSRC_LDFLAGS= bash "$TREE/build/medlink.sh"
+fi
+BUILT="$TREE/src/built/Release"
+
 # the game directory
 NODISCS="${DFSRC_NODISCS:-}"
 [ "$NODISCS" = 0 ] && NODISCS=
@@ -110,6 +128,24 @@ case "$VARIANT" in modern*) bash build/bink.sh "$GAME" ;; esac
 rm -f "$GAME/dfbhd.exe"
 cp "$LINK/dfbhd.exe" "$LINK/dfbhd.map" "$GAME/"
 [ -f "$LINK/dfbhd.pdb" ] && cp "$LINK/dfbhd.pdb" "$GAME/"
+# the other binaries of ours (build/shipped.txt), in the place of the
+# retail files of the same names. A link with a function stub (an int3:
+# build/mkstubs.py) stops the build: that binary is not finished.
+python3 -I - "$BUILT" <<'PY'
+import os, re, sys
+built = sys.argv[1]
+for d in ("dfbhdlc-link", "dfbhdmed-link"):
+    for s in open(os.path.join(built, d, "stubs.txt")):
+        s = s.split()[0] if s.split() else ""
+        if s and not (s.startswith("_g_") or (s.startswith("?") and re.search(r"@@[0-9]", s))):
+            sys.exit(f"variant.sh: {d}: a function stub ({s}): not a binary to ship")
+PY
+grep -v '^#' build/shipped.txt | while read -r src dest; do
+    [ -n "$src" ] || continue
+    mkdir -p "$GAME/$(dirname "$dest")"
+    rm -f "$GAME/$dest"
+    cp "$BUILT/$src" "$GAME/$dest"
+done
 modern=""
 case "$VARIANT" in modern*) modern=1 ;; esac
 # the modern build: SDL2.dll (the sound output, docs/MODERN.md) and its

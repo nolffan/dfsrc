@@ -1,0 +1,22 @@
+# The binaries of ours that a game directory and its public archive hold,
+# other than dfbhd.exe (build/variant.sh copies them, build/package.sh
+# puts them in the archive; the install scripts then do not write the
+# retail files of the same names).
+#
+# <the file, relative to src/built/Release/>  <its place in the game directory>
+#
+# The mod tools go in modtools/, as on the retail disc. A binary goes in
+# this list only when its link has no function stubs (build/mkstubs.py):
+# df4oed.exe is not here yet, its link still has some.
+dfbhdlc-link/dfbhdlc.exe        dfbhdlc.exe
+dfbhdlc-link/dfbhdlc.map        dfbhdlc.map
+dfbhdmed-link/dfbhdmed.exe      dfbhdmed.exe
+dfbhdmed-link/dfbhdmed.map      dfbhdmed.map
+IBrowse/IBrowse.dll             IBrowse.dll
+IBGL/IBGL.dll                   IBGL.dll
+CMPRSSH1/CMPRSSH1.DLL           CMPRSSH1.DLL
+pack/pack.exe                   pack.exe
+pack/pack.exe                   modtools/pack.exe
+TrnGen/TrnGen.exe               modtools/TrnGen.exe
+TextTool/TextTool.exe           modtools/TextTool.exe
+nlascexp/nlascexp.dle           modtools/nlascexp.dle
