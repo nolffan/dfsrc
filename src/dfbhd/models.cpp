@@ -111,6 +111,9 @@ inline int WeatherRand(void)
 // x * x + y * y + z * z (16.16) with a 64-bit sum.
 inline int WeatherDot3(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -126,6 +129,7 @@ inline int WeatherDot3(int x, int y, int z)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 #pragma warning(default: 4035)
 

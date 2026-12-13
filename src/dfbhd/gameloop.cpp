@@ -1408,7 +1408,11 @@ void TriggeredText(int id)
 void Unknown4b5c20(void)
 {
     Ghw_Present();
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm emms
+#endif
 }
 
 // 0x4b5c30: the fourth handler of the menu "Game Loop".
@@ -2185,7 +2189,11 @@ void DrawGameFrame(void)
     }
     Ghw_EndScene();
     Ghw_Present();
+#ifdef DFSRC_NOASM
+    ;
+#else
     __asm emms
+#endif
     g_9fb41c = 0;
     if (g_ViewStarted)
         g_a033bc = 1;

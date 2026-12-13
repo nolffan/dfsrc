@@ -611,6 +611,9 @@ inline int FloatLength(int x, int y, int z)
 // The length of (x, y, z) in 16.16 with a 64-bit sum of the squares.
 inline int FixedLength64(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_isqrt(dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0));
+#else
     __asm {
         mov eax, x
         imul x
@@ -630,6 +633,7 @@ inline int FixedLength64(int x, int y, int z)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 #pragma warning(default: 4035)
@@ -1186,6 +1190,9 @@ struct BLAST {
 #pragma warning(disable: 4035)
 inline int FixedSquare(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -1201,6 +1208,7 @@ inline int FixedSquare(int x, int y, int z)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 
 // The dot product of the row p of a matrix and v in 22-bit fixed point

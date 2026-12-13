@@ -2782,6 +2782,9 @@ extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfil
 // The length of (x, y), rounded by the FPU.
 inline int SoldierLength2(int x, int y)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, 0);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -2791,6 +2794,7 @@ inline int SoldierLength2(int x, int y)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 
@@ -5042,6 +5046,9 @@ extern WEAPONDEF g_WeaponDefs[];                             // 0xa05360 (weapon
 // The length of (x, y), rounded by the FPU.
 inline int FlatLength(int x, int y)
 {
+#ifdef DFSRC_NOASM
+    x = dfsrc_length3(x, y, 0);
+#else
     __asm {
         fild x
         fmul st, st(0)
@@ -5051,6 +5058,7 @@ inline int FlatLength(int x, int y)
         fsqrt
         fistp x
     }
+#endif
     return x;
 }
 

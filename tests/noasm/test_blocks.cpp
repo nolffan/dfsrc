@@ -163,6 +163,64 @@ static int asm_GroundSpeed(int x, int y)
     return x;
 }
 
+// pff.c: the decoder of a coded file of an archive
+static void asm_pff(void *buf, int len)
+{
+    __asm {
+        push esi
+        mov ecx, len
+        mov esi, buf
+        mov ebx, 0x312a4ce
+    next:
+        rol ebx, 7
+        xor [esi], bl
+        inc esi
+        dec ecx
+        jne next
+        pop esi
+    }
+}
+static void c_pff(void *buf, int len)
+{
+    unsigned int k = 0x312a4ce;
+    int i;
+
+    for (i = 0; i < len; i++) {
+        k = dfsrc_rol(k, 7);
+        ((char *)buf)[i] ^= (char)k;
+    }
+}
+
+// arty.cpp: two steps of the generator
+static void asm_arty(int seed, int *pa, int *ps)
+{
+    int a;
+    __asm {
+        mov eax, seed
+        rol eax, 11
+        add eax, seed
+        rol eax, 4
+        xor eax, 1
+        mov a, eax
+        mov seed, eax
+        rol eax, 11
+        add eax, seed
+        rol eax, 4
+        xor eax, 1
+        mov seed, eax
+    }
+    *pa = a;
+    *ps = seed;
+}
+static void c_arty(int seed, int *pa, int *ps)
+{
+    int a;
+    a = (int)(dfsrc_rol(dfsrc_rol((unsigned int)seed, 11) + (unsigned int)seed, 4) ^ 1);
+    seed = (int)(dfsrc_rol(dfsrc_rol((unsigned int)a, 11) + (unsigned int)a, 4) ^ 1);
+    *pa = a;
+    *ps = seed;
+}
+
 int main(void)
 {
     static char a[4096], b[4096];
@@ -177,12 +235,19 @@ int main(void)
         asm_cfg_Decode(a, n, &k1);
         c_cfg_Decode(b, n, &k2);
         CHECK(!memcmp(a, b, n) && k1 == k2);
+        asm_pff(a, n);
+        c_pff(b, n);
+        CHECK(!memcmp(a, b, n));
     }
     for (g_Input = 0; g_Input < 2000000; g_Input++) {
         int x = (int)rnd() >> (rnd() % 24), y = (int)rnd() >> (rnd() % 24), z = (int)rnd() >> (rnd() % 24);
         SAME(c_VecLength(x, y, z), asm_VecLength(x, y, z), "VecLength");
         SAME(c_FixedMulRound(x, y), asm_FixedMulRound(x, y), "FixedMulRound");
         SAME(dfsrc_length3(x, y, 0), asm_GroundSpeed(x, y), "GroundSpeed");
+        int a1, s1, a2, s2;
+        asm_arty(x, &a1, &s1);
+        c_arty(x, &a2, &s2);
+        SAME(a1, a2, "arty a"); SAME(s1, s2, "arty seed");
     }
     return done();
 }

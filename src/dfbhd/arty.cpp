@@ -373,6 +373,9 @@ HLFRSTAGE g_HlfrStages[5] = {                                // 0x643200
 #pragma warning(disable: 4035)
 inline int FixedLength2(int x, int y, int z)
 {
+#ifdef DFSRC_NOASM
+    return dfsrc_dot3_shr(x, x, y, y, z, z, 16, 0);
+#else
     __asm {
         mov eax, x
         imul x
@@ -388,6 +391,7 @@ inline int FixedLength2(int x, int y, int z)
         adc edx, ecx
         shrd eax, edx, 16
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -579,6 +583,10 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
         int s, c;
 
         seed = obj->pitch;
+#ifdef DFSRC_NOASM
+        a = (int)(dfsrc_rol(dfsrc_rol((unsigned int)seed, 11) + (unsigned int)seed, 4) ^ 1);
+        seed = (int)(dfsrc_rol(dfsrc_rol((unsigned int)a, 11) + (unsigned int)a, 4) ^ 1);
+#else
         __asm {
             mov eax, seed
             rol eax, 11
@@ -593,6 +601,7 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
             xor eax, 1
             mov seed, eax
         }
+#endif
         obj->pitch = seed;
         p = obj->place;
         SinCos(obj->yaw - (seed << 16), &s, &c);

@@ -233,6 +233,17 @@ void *pff_LoadFile(char *name, PFF *pff)
     buf = fmem_AllocNamed(len, 4, 0, "PFF LOADED FILE");
     pff_Read(buf, len, pff);
     if ((pff->cur->flags & 1) && buf && len) {
+#ifdef DFSRC_NOASM
+        {
+            unsigned int k = 0x312a4ce;
+            int i;
+
+            for (i = 0; i < len; i++) {
+                k = dfsrc_rol(k, 7);
+                ((char *)buf)[i] ^= (char)k;
+            }
+        }
+#else
         __asm {
             push esi
             mov ecx, len
@@ -246,6 +257,7 @@ void *pff_LoadFile(char *name, PFF *pff)
             jne next
             pop esi
         }
+#endif
     }
     pff->error = 0;
     return buf;
@@ -266,6 +278,17 @@ int pff_RawLoader(char *name, void *buf, PFF *pff)
     if (buf) {
         pff_Read(buf, e->size, pff);
         if ((e->flags & 1) && (len = e->size) != 0) {
+#ifdef DFSRC_NOASM
+            {
+                unsigned int k = 0x312a4ce;
+                int i;
+
+                for (i = 0; i < len; i++) {
+                    k = dfsrc_rol(k, 7);
+                    ((char *)buf)[i] ^= (char)k;
+                }
+            }
+#else
             __asm {
                 push esi
                 mov ecx, len
@@ -279,6 +302,7 @@ int pff_RawLoader(char *name, void *buf, PFF *pff)
                 jne next
                 pop esi
             }
+#endif
         }
     }
     pff->error = 0;

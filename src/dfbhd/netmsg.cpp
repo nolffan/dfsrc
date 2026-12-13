@@ -959,6 +959,17 @@ short PackInt(int v)
 {
     short r;
 
+#ifdef DFSRC_NOASM
+    {
+        unsigned int e = (unsigned int)v ^ (unsigned int)(v >> 31);
+        unsigned int s = (unsigned int)v >> 31;
+        /* (bsr of 0 leaves ecx as it was in retail: any shift gives 0 back) */
+        int b = e ? 31 - __builtin_clz(e) : 0;
+        unsigned int sh = (b < 15 ? 0 : (unsigned int)(b - 15)) | 1;
+
+        r = (short)(((e >> sh) & 0xfffffff0u) | (sh & 14) | s);
+    }
+#else
     __asm {
         push eax
         push ebp
@@ -987,6 +998,7 @@ short PackInt(int v)
         mov r, ax
         pop eax
     }
+#endif
     return r;
 }
 
@@ -995,6 +1007,14 @@ int UnpackInt(short v)
 {
     int r;
 
+#ifdef DFSRC_NOASM
+    {
+        unsigned int u = (unsigned short)v;
+        unsigned int m = (u & 0xfff0) << ((u & 15) | 1);
+
+        r = (int)(m ^ (unsigned int)((u & 1) ? -1 : 0));
+    }
+#else
     __asm {
         push eax
         push ecx
@@ -1015,6 +1035,7 @@ int UnpackInt(short v)
         mov r, eax
         pop eax
     }
+#endif
     return r;
 }
 

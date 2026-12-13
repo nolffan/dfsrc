@@ -9,7 +9,8 @@
 # with -DDFSRC_NOASM, its listed names made noasm_<name> (-D), its other
 # definitions weak (objcopy), so the two share the game's data and the
 # test can call both. Names of the game that the file uses and nothing
-# here defines stay unresolved (0): the tests call only what they need.
+# here defines stay unresolved (0): the tests call only what they need,
+# and the files' static constructors are left out.
 #
 #   tests/noasm/run.sh [name ...]    (default: all)
 set -euo pipefail
@@ -39,9 +40,17 @@ for n in "${names[@]}"; do
   clang++ -x $lang "${FLAGS[@]}" -I src/dfbhd -c "$file" -o "$OUT/${n}_asm.o"
   clang++ -x $lang "${FLAGS[@]}" -DDFSRC_NOASM "${defs[@]}" -I src/dfbhd -c "$file" -o "$OUT/${n}_c.o"
   objcopy --weaken "$OUT/${n}_c.o"
+  # (the game's static constructors would call what is not linked here)
+  for o in "$OUT/${n}_asm.o" "$OUT/${n}_c.o"; do
+    objcopy -R .init_array -R .rel.init_array -R .ctors -R .rel.ctors "$o"
+  done
   clang++ -x c++ "${FLAGS[@]}" -I src/dfbhd -c "$t" -o "$OUT/test_$n.o"
   clang++ -m32 -no-pie "$OUT/test_$n.o" "$OUT/${n}_asm.o" "$OUT/${n}_c.o" \
-    -Wl,--unresolved-symbols=ignore-all -lm -o "$OUT/test_$n"
+    -Wl,--warn-unresolved-symbols -lm -o "$OUT/test_$n" 2> "$OUT/link_$n.log" || { cat "$OUT/link_$n.log"; exit 1; }
+  # (what the test itself calls must be there: not the game's other names)
+  if grep -E "test_$n\.(o|cpp)" "$OUT/link_$n.log" | grep -q "undefined"; then
+    grep -E "test_$n\.(o|cpp)" "$OUT/link_$n.log" | grep undefined; rc=1; continue
+  fi
   echo "== $n ($file)"
   "$OUT/test_$n" || rc=1
 done
