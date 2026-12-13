@@ -43,6 +43,41 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player
 // The size of an OBJECT (object.h).
 #define SKY_OBJSIZE 0x29c
 
+#ifdef DFSRC_NOASM
+// The next random value of the sky (0..0xfff) into r: the seed is
+// unknown2b4 (the C version of the assembly below).
+#define SKYRAND(r) do { \
+    unsigned int sk_e = dfsrc_rol((unsigned int)g_Sky.unknown2b4, 9); \
+    sk_e += (sk_e & 0x80000000u) ? 0x1abb09u : 0; \
+    g_Sky.unknown2b4 = (int)sk_e; \
+    (r) = (int)(sk_e & 0xfff); \
+} while (0)
+
+// The flash of a lightning of the brightness k (0..255) (the C version of
+// the MMX below): the colour of the lightning, times k, >> 9 for the fog
+// and the sky fog (fades[3], [4]), none for the sun ([5]), >> 8 for the
+// sky ([6]), >> 10 for the ground ([7]), in each fade's +0x08.
+static void SkyFlash(int k)
+{
+    unsigned char l[4], b8[4], b9[4], b10[4];
+    int i, zero = 0;
+
+    memcpy(l, &g_Sky.lightning, 4);
+    for (i = 0; i < 4; i++) {
+        unsigned int p = ((unsigned int)l[i] * (unsigned int)(k & 0xff)) & 0xffff;
+
+        b8[i] = (unsigned char)(p >> 8);
+        b9[i] = (unsigned char)(p >> 9);
+        b10[i] = (unsigned char)(p >> 10);
+    }
+    memcpy(&g_Sky.fades[3].time, b9, 4);
+    memcpy(&g_Sky.fades[4].time, b9, 4);
+    memcpy(&g_Sky.fades[5].time, &zero, 4);
+    memcpy(&g_Sky.fades[6].time, b8, 4);
+    memcpy(&g_Sky.fades[7].time, b10, 4);
+}
+#define SKYFLASH(k) SkyFlash(k)
+#else
 // The next random value of the sky (0..0xfff) into r: the seed is
 // unknown2b4 (in assembly, as retail).
 #define SKYRAND(r) __asm { \
@@ -89,6 +124,7 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player
     __asm movd dword ptr [g_Sky + 0x1b8], mm6 \
     __asm emms \
 }
+#endif
 
 // 0x4f43e0: the default settings of the sky. near (416 of 412 bytes):
 // retail puts the colour 0xc0c0ff and the zeros in ecx, ours in eax; ours
@@ -466,6 +502,31 @@ void UpdateColorFade(COLORFADE *f)
     u.b[1] = (f->v[1] + 0x80000) >> 20;
     u.b[3] = (f->v[3] + 0x80000) >> 20;
     f->cur = u.c;
+#ifdef DFSRC_NOASM
+    {
+        /* (the C version of the MMX: the colour plus its flash, saturated, times
+         * the colour of the other of the last two fades (fades[9]: 0x404040),
+         * >> 1, times (0x8000 - unknown2a0) >> 4 (at least 0), >> 16, saturated) */
+        COLORFADE *other = f == &g_Sky.fades[8] ? &g_Sky.fades[9] : &g_Sky.fades[8];
+        DWORD ov = f == &g_Sky.fades[9] ? 0x404040 : (DWORD)other->cur;
+        unsigned int w = (unsigned int)g_Sky.unknown2a0 <= 0x8000 ? 0x8000 - (unsigned int)g_Sky.unknown2a0 : 0;
+        unsigned char o[4], c[4], x[4], out[4];
+        int i;
+
+        memcpy(o, &ov, 4);
+        memcpy(c, &f->cur, 4);
+        memcpy(x, &f->time, 4);
+        w = (w & 0xffff) >> 4;
+        for (i = 0; i < 4; i++) {
+            unsigned int sum = (unsigned int)c[i] + x[i];
+            unsigned int p = (((sum > 255 ? 255 : sum) * o[i]) & 0xffff) >> 1;
+            int h = (int)(p * w) >> 16;
+
+            out[i] = (unsigned char)(h > 255 ? 255 : h);
+        }
+        memcpy(&f->cur, out, 4);
+    }
+#else
     __asm {
         mov eax, 0x8000
         mov esi, f
@@ -501,6 +562,7 @@ pos:
         movd [esi + 4], mm3
         emms
     }
+#endif
 }
 
 // 0x4f56e0 (UpdateSky): a frame of the sky: the flicker of the lights (the tables of
@@ -634,6 +696,47 @@ void Unknown4f56e0(void)
     UpdateColorFade(&g_Sky.fades[0]);
     UpdateColorFade(&g_Sky.fades[1]);
     UpdateColorFade(&g_Sky.fades[2]);
+#ifdef DFSRC_NOASM
+    {
+        /* (the C version of the MMX: the far terrain's colour (fades[4]) between
+         * the fog's (fades[3]) and its own by the fog's distance, then the two
+         * colours of the materials from the sun's and the sky's) */
+        unsigned int half = (unsigned int)g_Sky.fogdistmax >> 1, q = half >> 1;
+        unsigned int fd = (unsigned int)g_Sky.fogdist;
+        unsigned char a[4], b[4], out[4];
+        int i, pass;
+
+        if (fd < half) {
+            unsigned int t;
+
+            half -= q;
+            fd = fd >= q ? fd - q : 0;
+            t = (unsigned int)(((uint64_t)fd << 32) / half) >> 16;
+            memcpy(a, &g_Sky.fades[3].cur, 4);
+            memcpy(b, &g_Sky.fades[4].cur, 4);
+            for (i = 0; i < 4; i++) {
+                int wa = (int)((a[i] * 257u) >> 1), wb = (int)((b[i] * 257u) >> 1);
+                int v = ((wa * (int)((0xffffu - t) >> 1)) >> 16) + ((wb * (int)(t >> 1)) >> 16);
+
+                v = (v > 0x7fff ? 0x7fff : v) >> 6;
+                out[i] = (unsigned char)(v > 255 ? 255 : v);
+            }
+            memcpy(&g_Sky.fades[4].cur, out, 4);
+        }
+        memcpy(a, &g_Sky.fades[5].cur, 4);
+        memcpy(b, &g_Sky.fades[6].cur, 4);
+        for (pass = 0; pass < 2; pass++) {
+            unsigned int k = pass ? 0x5a : 0xb5;
+
+            for (i = 0; i < 4; i++) {
+                unsigned int w = ((a[i] * k) & 0xffff) + b[i] * 257u;
+
+                out[i] = (unsigned char)((w > 0xffff ? 0xffff : w) >> 8);
+            }
+            memcpy(pass ? (void *)&g_Sky.unknown244 : (void *)&g_Sky.unknown240, out, 4);
+        }
+    }
+#else
     __asm {
         mov ebx, g_Sky.fogdistmax
         shr ebx, 1
@@ -704,6 +807,7 @@ nofog:
         movd g_Sky.unknown244, mm0
         emms
     }
+#endif
     g_Sky.cloudtime += g_Sky.unknown290;
     SetEmissive(g_Sky.fades[8].cur);
     SetMaterialColors(g_Sky.unknown240, g_Sky.unknown244);

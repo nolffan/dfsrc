@@ -44,7 +44,7 @@ for n in "${names[@]}"; do
   for o in "$OUT/${n}_asm.o" "$OUT/${n}_c.o"; do
     objcopy -R .init_array -R .rel.init_array -R .ctors -R .rel.ctors "$o"
   done
-  clang++ -x c++ "${FLAGS[@]}" -I src/dfbhd -c "$t" -o "$OUT/test_$n.o"
+  clang++ -x c++ "${FLAGS[@]}" -I src/dfbhd -I src/dfsrc -c "$t" -o "$OUT/test_$n.o"
   clang++ -m32 -no-pie "$OUT/test_$n.o" "$OUT/${n}_asm.o" "$OUT/${n}_c.o" \
     -Wl,--warn-unresolved-symbols -lm -o "$OUT/test_$n" 2> "$OUT/link_$n.log" || { cat "$OUT/link_$n.log"; exit 1; }
   # (what the test itself calls must be there: not the game's other names)
