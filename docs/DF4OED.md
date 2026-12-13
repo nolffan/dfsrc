@@ -229,3 +229,64 @@ the grid and the visible layers. Our source has the block as
 (`g_ViewMode`, `g_GridSize` and more) to the fields. With separate
 globals, `InitView` wrote over other data, and the grid was not visible.
 
+## The run test (`build/oedrun.sh`)
+
+`build/oedrun.sh` runs our editor or the retail editor in Wine on Xvfb
+(in the container `dfsrc-build`). It does the steps of a file:
+
+    docker run --rm --init -u $(id -u):$(id -g) -e HOME=/tmp/home \
+        -v $PWD:/repo -w /repo dfsrc-build \
+        bash build/oedrun.sh ours|retail build/oedrun/open.txt
+
+`build/oedrun/open.txt` starts the editor, opens `ShedH.3da` (the
+editor also reads `ShedH.ASE`), shows the 3D view, renders the model
+(`temprend.3di`) and exports it to `Z:\tmp\ShedX.3di`. Compare the
+screenshots with `compare -metric AE` and the files with `cmp`.
+
+These differences are expected:
+
+* `ghw.txt`, `3di_log.txt` and `ShedS.3da` have the time of the run.
+* The rendered view shows the frames per second.
+
+The last run gave these results:
+
+* The screenshots `start`, `filemenu`, `opendlg`, `opened` and `saved`
+  are the same as retail (AE 0).
+* `temprend.3di` and the exported `ShedX.3di` are the same as retail,
+  byte for byte. `3di_log.txt`, `ShedS.3da` and `ghw.txt` are the same
+  as retail, but for the time.
+* `render` differs only in the text of the frames per second.
+* `view3d`, `exportdlg` and `exported` differ in 122 pixels: one line of
+  the arrows of the axes at the center of the model has a different
+  direction. The code that draws these arrows (near 0x40fc00) is not
+  examined yet.
+
+### The faults that the run test found
+
+The run test found these faults in our source. They are corrected.
+
+* The data stubs of `build/mkstubs.py` are 0x1000 bytes. The editor wrote
+  over them and stopped. All the globals of the editor are now defined.
+* `AseReadLine` (0x428a90) turns the points and the matrices of 3ds max:
+  x = -y, y = x. Our source only changed the sign of x, and the model
+  was turned by 90 degrees.
+* `DrawObjectEdges` draws the selected edges in magenta
+  (RGB(255, 100, 255)), not in white.
+* The main window has the style `WS_MAXIMIZE`.
+* The collision data of the export (`exp3di.cpp`): the normal of a
+  polygon is a short at +0x06, the distance an int at +0x08; the size of
+  the header is at +0x04; the number of planes of a part is at +0x48.
+* `Tokenize` (0x43fde0) is the version of the editor: it does not skip
+  spaces or comments, and a separator at the end gives an empty token.
+  With the version of the game, the saved `.3da` had extra tokens.
+* `UNITAXIS` (oedcad.cpp) gives axes of half length, as retail.
+* `SmoothExpCorners` (0x443480) copies the x values of the first
+  polygon, and adds the y and z values to 0. Thus a -0 in x stays, and a
+  -0 in y or z becomes 0. This changes which vertices are the same.
+* `TexFrame` (0x41fb40) keeps its floats in memory (`/Op`), and
+  `VEC3::Normalize` adds the squares in the order z, y, x. The low bits
+  of the normals and the axes are now the same as retail.
+* `CModel::Load` (0x42ed40), `ReportModels` (0x42b230),
+  `MakeModelIds` (0x42b320) and the vertex buffer functions write their
+  text to `3di_log.txt` with `ExpLog` (0x42ada0).
+

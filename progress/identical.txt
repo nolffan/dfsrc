@@ -1165,6 +1165,8 @@ df4oed.exe	sub_42ae90
 df4oed.exe	sub_42aed0
 df4oed.exe	sub_42b0a0
 df4oed.exe	sub_42b170
+df4oed.exe	sub_42b230
+df4oed.exe	sub_42b320
 df4oed.exe	sub_42b400
 df4oed.exe	sub_42b420
 df4oed.exe	sub_42b440

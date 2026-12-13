@@ -112,6 +112,8 @@ typedef struct UVVERT {
 
 // 0x41fb40: the texture frame of the triangle a, b, c: the gradients of
 // the position by u and by v, the normal and the origin (u = v = 0).
+// The retail code keeps the floats in memory (/Op).
+#pragma optimize("p", on)
 FRAME4 *TexFrame(UVVERT *a, UVVERT *b, UVVERT *c)
 {
     static FRAME4 f;                                    // 0x5aa458
@@ -161,6 +163,7 @@ FRAME4 *TexFrame(UVVERT *a, UVVERT *b, UVVERT *c)
     f.w = 1.0f;
     return &f;
 }
+#pragma optimize("", on)
 
 // 0x41fef0: the texture frame of the triangle poly of the object o.
 FRAME4 *PolyFrame(OEDOBJECT *o, int poly)

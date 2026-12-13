@@ -21,7 +21,7 @@ inline VEC3 operator+(VEC3 a, VEC3 b) { VEC3 r; r.x = a.x + b.x; r.y = a.y + b.y
 inline VEC3 operator-(VEC3 a, VEC3 b) { VEC3 r; r.x = a.x - b.x; r.y = a.y - b.y; r.z = a.z - b.z; return r; }
 inline VEC3 operator-(VEC3 a) { VEC3 r; r.x = -a.x; r.y = -a.y; r.z = -a.z; return r; }
 inline VEC3 operator*(VEC3 a, float s) { VEC3 r; r.x = a.x * s; r.y = a.y * s; r.z = a.z * s; return r; }
-inline float vmag(VEC3 v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+inline float vmag(VEC3 v) { return (float)sqrt(v.z * v.z + v.y * v.y + v.x * v.x); }
 
 #pragma auto_inline(off)
 #pragma optimize("p", on)       // as /Op
@@ -840,10 +840,11 @@ void DrawPart(OEDPART *pt, HDC hdc)
 #define VF_UPS          0x08000
 #define VF_NAMES        0x10000
 
-// The unit vector of an axis (halved first).
+// Half the unit vector of an axis: the length of the axis that is not
+// halved divides the halved axis (retail).
 #define UNITAXIS(u, a) \
     t = (a) * 0.5f; \
-    l = 1.0f / (float)sqrt(t.z * t.z + t.x * t.x + t.y * t.y); \
+    l = 1.0f / (float)sqrt((a).x * (a).x + (a).y * (a).y + (a).z * (a).z); \
     u = t * l
 
 // 0x40f850: draws the model m in the CAD view rc (mode: VIEW_*): the grid,

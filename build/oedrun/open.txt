@@ -1,0 +1,35 @@
+wait 20
+shot start
+key alt+f
+wait 2
+shot filemenu
+click 33 134
+wait 4
+shot opendlg
+type ShedH.3da
+key Return
+wait 10
+shot opened
+key alt+f
+wait 2
+click 31 151
+wait 4
+type ShedS.3da
+key Return
+wait 4
+shot saved
+click 91 62
+wait 4
+shot view3d
+click 456 62
+wait 15
+shot render
+click 392 62
+wait 4
+key ctrl+x
+wait 4
+shot exportdlg
+type Z:\tmp\ShedX.3di
+key Return
+wait 6
+shot exported

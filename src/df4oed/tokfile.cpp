@@ -31,7 +31,6 @@ int ParseTextFile(char *file, PARSEFN fn);
 TOKENS Tokenize(char *line);
 }
 
-extern char g_NoText[];                                      // 0x71e014
 
 // 0x641e90: the CRC-32 table of Crc32 (the polynomial 0x04c11db7, high bit
 // first).
@@ -261,9 +260,13 @@ int ParseTextFile(char *file, PARSEFN fn)
 }
 
 // 0x43fde0
-// near: registers (quote and start in the other registers).
-// dfbhd.exe 0x4c64e0: splits a line into its tokens (separated by spaces, commas
-// and tabs; a quoted text is one token; "//" and ";" start a comment).
+// The editor's version of Tokenize (dfbhd.exe 0x4c64e0): splits a line into
+// its tokens (separated by spaces, commas and tabs; a quoted text is one
+// token). It does not skip the spaces at the start, it does not know
+// comments, and it does not set the tokens to g_NoText. The loop also
+// examines the 0 at the end: after a separator at the end of the line, the
+// last token is an empty string. The tokens after the count keep their
+// values of the line before.
 TOKENS Tokenize(char *line)
 {
     int i;
@@ -272,15 +275,8 @@ TOKENS Tokenize(char *line)
     int quote;
     char *p;
 
-    i = 0;
-    g_Tokens.count = i;
-    g_Tokens.token[0] = g_NoText;
-    g_Tokens.token[1] = g_NoText;
-    g_Tokens.token[2] = g_NoText;
+    g_Tokens.count = 0;
     if (line) {
-        for (; line[i] == ' ' || line[i] == '\t'; i++)
-            ;
-        line += i;
         n = strlen(line);
         if (n) {
             if (n > 1000)
@@ -288,14 +284,10 @@ TOKENS Tokenize(char *line)
             for (i = 0; i < n; i++)
                 g_TokenLine[i] = line[i];
             g_TokenLine[i] = 0;
-            start = 1;
             quote = 0;
-            for (i = 0; i < n; i++) {
+            start = 1;
+            for (i = 0; i <= n; i++) {
                 p = &g_TokenLine[i];
-                if (g_TokenLine[i] == '/' && !quote && g_TokenLine[i + 1] == g_TokenLine[i])
-                    break;
-                if (g_TokenLine[i] == ';' && !quote)
-                    break;
                 if ((g_TokenLine[i] == ' ' || g_TokenLine[i] == ',' || g_TokenLine[i] == '\t') && !quote) {
                     *p = 0;
                     start = 1;
