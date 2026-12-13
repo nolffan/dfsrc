@@ -785,6 +785,16 @@ void CALLBACK sys_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2)
     if (g_Sys.active || g_Sys.timerAlways) {
         g_Timer.ticks += g_Timer.step;
         dsound_Update();
+#ifdef DFSRC_NOASM
+        {
+            /* (the 64-bit time and step with their high halves first) */
+            unsigned int *t = (unsigned int *)&g_Timer.time, *s = (unsigned int *)&g_Timer.timeStep;
+            uint64_t v = (((uint64_t)t[0] << 32) | t[1]) + (((uint64_t)s[0] << 32) | s[1]);
+
+            t[0] = (unsigned int)(v >> 32);
+            t[1] = (unsigned int)v;
+        }
+#else
         __asm {
             mov eax, dword ptr [g_Timer + 0x14]
             mov ebx, dword ptr [g_Timer + 0x10]
@@ -793,6 +803,7 @@ void CALLBACK sys_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2)
             mov dword ptr [g_Timer + 0x14], eax
             mov dword ptr [g_Timer + 0x10], ebx
         }
+#endif
     }
 }
 
@@ -1176,6 +1187,17 @@ static __inline void sys_StartTimer(void)
     timeBeginPeriod(g_Timer.res);
     if (g_Sys.timerRate) {
         g_Timer.id = timeSetEvent(g_Sys.timerRate, 0, sys_TimerProc, g_Timer.start, TIME_PERIODIC);
+#ifdef DFSRC_NOASM
+        {
+            unsigned int *t = (unsigned int *)&g_Timer.time, *s = (unsigned int *)&g_Timer.timeStep;
+            unsigned int q = (unsigned int)(int)((int64_t)0x78000000 * g_Sys.timerRate / 1000);
+
+            s[0] = q >> 24;
+            s[1] = q << 8;
+            t[0] = 0;
+            t[1] = 0;
+        }
+#else
         __asm {
             mov eax, 0x78000000
             imul g_Sys.timerRate
@@ -1189,6 +1211,7 @@ static __inline void sys_StartTimer(void)
             mov dword ptr [g_Timer + 0x10], 0
             mov dword ptr [g_Timer + 0x14], 0
         }
+#endif
     } else
         g_Timer.id = timeSetEvent(25, 0, sys_TimerProc, g_Timer.start, TIME_PERIODIC);
     g_Timer.on = 1;
@@ -1199,7 +1222,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 {
     MSG msg;
 
+#ifdef DFSRC_NOASM
+    s_Esp = (DWORD)(uintptr_t)__builtin_frame_address(0);
+#else
     __asm mov s_Esp, esp
+#endif
     DFSRC_INSTALL_CRASH_HANDLER();
     memset(&g_Sys, 0, sizeof(g_Sys));
     g_Sys.memSize = 0xf00000;

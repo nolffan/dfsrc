@@ -14,6 +14,41 @@
 
 unsigned short g_Pal16[256];
 unsigned int g_Pal32[256];
+
+#ifdef DFSRC_NOASM
+#include <string.h>
+
+/* The run-length decoder of pcx_Load's assembly (8, 16 or 32 bits a
+ * pixel; 16 and 32 through g_Pal16 and g_Pal32): a byte over 0xbf is a run
+ * of the next byte (a run of 0 still puts one pixel), else one pixel. It
+ * stops when count pixels are put (and always puts the first). */
+static void pcx_Unpack(const unsigned char *src, unsigned char *dest, int count, int bits)
+{
+    for (;;) {
+        unsigned int c = *src++;
+        unsigned int v = c;
+        int n = 1;
+
+        if (c > 0xbf) {
+            n = (int)c - 0xc0;
+            v = *src++;
+        }
+        do {
+            if (bits == 8)
+                *dest++ = (unsigned char)v;
+            else if (bits == 16) {
+                memcpy(dest, &g_Pal16[v], 2);
+                dest += 2;
+            } else {
+                memcpy(dest, &g_Pal32[v], 4);
+                dest += 4;
+            }
+            if (--count <= 0)
+                return;
+        } while (--n > 0);
+    }
+}
+#endif
 IMGINFO g_Img;                  /* 0xf64b40: the palette and the size of the image (nlib.h) */
 int g_RShift16, g_GShift16, g_BShift16;
 int g_RBits16, g_GBits16, g_BBits16;
@@ -76,6 +111,9 @@ none:
                     file_SeekEx(0x80, 0);
                     file_ReadEx(work, size);
                     count = g_ImgSize;
+#ifdef DFSRC_NOASM
+                    pcx_Unpack(work, dest, count, 8);
+#else
                     __asm {
                         push esi
                         push edi
@@ -114,6 +152,7 @@ none:
                         pop edi
                         pop esi
                     }
+#endif
                     fmem_Free(work);
                     pcx_Palette();
                 } else if (g_ImgDepth == 16) {
@@ -128,6 +167,9 @@ none:
                     file_ReadEx(work, size);
                     count = g_ImgSize;
                     pcx_Make16();
+#ifdef DFSRC_NOASM
+                    pcx_Unpack(work, dest, count >> 1, 16);
+#else
                     __asm {
                         push esi
                         push edi
@@ -170,6 +212,7 @@ none:
                         pop edi
                         pop esi
                     }
+#endif
                     fmem_Free(work);
                 } else if (g_ImgDepth == 32) {
                     unsigned char *work;
@@ -183,6 +226,9 @@ none:
                     file_ReadEx(work, size);
                     count = g_ImgSize;
                     pcx_Make32();
+#ifdef DFSRC_NOASM
+                    pcx_Unpack(work, dest, count >> 2, 32);
+#else
                     __asm {
                         push esi
                         push edi
@@ -225,6 +271,7 @@ none:
                         pop edi
                         pop esi
                     }
+#endif
                     fmem_Free(work);
                 }
             } else if (g_ImgDepth <= 8) {

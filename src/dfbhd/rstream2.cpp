@@ -383,6 +383,10 @@ void RSTREAM::Fill(int id, BYTE *verts, unsigned short *indices, int *a, int *co
     dst = verts;
     for (k = 0; k < 0x24; k++) {
         seed = g_StreamSeed;
+#ifdef DFSRC_NOASM
+        seed = dfsrc_rol(dfsrc_rol(seed, 11) + seed, 4) ^ 1;
+        r = (int)(seed & 0xffff);
+#else
         __asm {
             mov eax, seed
             rol eax, 11
@@ -393,8 +397,13 @@ void RSTREAM::Fill(int id, BYTE *verts, unsigned short *indices, int *a, int *co
             and eax, 0xffff
             mov r, eax
         }
+#endif
         g_StreamSeed = seed;
         ox = k % 6 * 2.6f + 1.0f + r * 2.746581958490424e-05f;
+#ifdef DFSRC_NOASM
+        seed = dfsrc_rol(dfsrc_rol(seed, 11) + seed, 4) ^ 1;
+        r = (int)(seed & 0xffff);
+#else
         __asm {
             mov eax, seed
             rol eax, 11
@@ -405,8 +414,13 @@ void RSTREAM::Fill(int id, BYTE *verts, unsigned short *indices, int *a, int *co
             and eax, 0xffff
             mov r, eax
         }
+#endif
         g_StreamSeed = seed;
         oy = k / 6 * 2.6f + 1.0f + r * 2.746581958490424e-05f;
+#ifdef DFSRC_NOASM
+        seed = dfsrc_rol(dfsrc_rol(seed, 11) + seed, 4) ^ 1;
+        r = (int)(seed & 0xffff);
+#else
         __asm {
             mov eax, seed
             rol eax, 11
@@ -417,6 +431,7 @@ void RSTREAM::Fill(int id, BYTE *verts, unsigned short *indices, int *a, int *co
             and eax, 0xffff
             mov r, eax
         }
+#endif
         g_StreamSeed = seed;
         ang = r * 9.587372187525034e-05f;
         wx = (int)((fty + ox) * 65536.0f);

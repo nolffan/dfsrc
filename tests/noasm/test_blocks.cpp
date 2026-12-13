@@ -221,6 +221,217 @@ static void c_arty(int seed, int *pa, int *ps)
     *ps = seed;
 }
 
+// pcx.c: the run-length decoders of pcx_Load (copies)
+static unsigned short g_Pal16[256];
+static unsigned int g_Pal32[256];
+static void pcx_Unpack(const unsigned char *src, unsigned char *dest, int count, int bits)
+{
+    for (;;) {
+        unsigned int c = *src++;
+        unsigned int v = c;
+        int n = 1;
+
+        if (c > 0xbf) {
+            n = (int)c - 0xc0;
+            v = *src++;
+        }
+        do {
+            if (bits == 8)
+                *dest++ = (unsigned char)v;
+            else if (bits == 16) {
+                memcpy(dest, &g_Pal16[v], 2);
+                dest += 2;
+            } else {
+                memcpy(dest, &g_Pal32[v], 4);
+                dest += 4;
+            }
+            if (--count <= 0)
+                return;
+        } while (--n > 0);
+    }
+}
+
+static void asm_pcx8(unsigned char *work, void *dest, int count)
+{
+                    __asm {
+                        push esi
+                        push edi
+                        push ebx
+                        push ecx
+                        mov esi, work
+                        mov edi, dest
+                        mov ebx, count
+                    next8:
+                        xor ecx, ecx
+                        mov cl, [esi]
+                        inc esi
+                        cmp cl, 0xbf
+                        jbe one8
+                        sub cl, 0xc0
+                        mov al, [esi]
+                        inc esi
+                    run8:
+                        mov [edi], al
+                        inc edi
+                        dec ebx
+                        jle done8
+                        dec ecx
+                        jg run8
+                        or ebx, ebx
+                        jg next8
+                        jmp done8
+                    one8:
+                        mov [edi], cl
+                        inc edi
+                        dec ebx
+                        jg next8
+                    done8:
+                        pop ecx
+                        pop ebx
+                        pop edi
+                        pop esi
+                    }
+}
+static void asm_pcx16(unsigned char *work, void *dest, int count)
+{
+                    __asm {
+                        push esi
+                        push edi
+                        push ebx
+                        push ecx
+                        mov esi, work
+                        mov edi, dest
+                        mov ebx, count
+                        sar ebx, 1
+                    next16:
+                        xor ecx, ecx
+                        mov cl, [esi]
+                        inc esi
+                        cmp cl, 0xbf
+                        jbe one16
+                        sub cl, 0xc0
+                        xor eax, eax
+                        mov al, [esi]
+                        mov ax, g_Pal16[eax * 2]
+                        inc esi
+                    run16:
+                        mov [edi], ax
+                        add edi, 2
+                        dec ebx
+                        jle done16
+                        dec ecx
+                        jg run16
+                        or ebx, ebx
+                        jg next16
+                        jmp done16
+                    one16:
+                        mov ax, g_Pal16[ecx * 2]
+                        mov [edi], ax
+                        add edi, 2
+                        dec ebx
+                        jg next16
+                    done16:
+                        pop ecx
+                        pop ebx
+                        pop edi
+                        pop esi
+                    }
+}
+static void asm_pcx32(unsigned char *work, void *dest, int count)
+{
+                    __asm {
+                        push esi
+                        push edi
+                        push ebx
+                        push ecx
+                        mov esi, work
+                        mov edi, dest
+                        mov ebx, count
+                        sar ebx, 2
+                    next32:
+                        xor ecx, ecx
+                        mov cl, [esi]
+                        inc esi
+                        cmp cl, 0xbf
+                        jbe one32
+                        sub cl, 0xc0
+                        xor eax, eax
+                        mov al, [esi]
+                        mov eax, g_Pal32[eax * 4]
+                        inc esi
+                    run32:
+                        mov [edi], eax
+                        add edi, 4
+                        dec ebx
+                        jle done32
+                        dec ecx
+                        jg run32
+                        or ebx, ebx
+                        jg next32
+                        jmp done32
+                    one32:
+                        mov eax, g_Pal32[ecx * 4]
+                        mov [edi], eax
+                        add edi, 4
+                        dec ebx
+                        jg next32
+                    done32:
+                        pop ecx
+                        pop ebx
+                        pop edi
+                        pop esi
+                    }
+}
+
+// sysmgr.c: the step of the 64-bit timer and its sum (high halves first)
+struct TIMERT { unsigned int a[4]; __int64 time; __int64 timeStep; } g_T;
+static int g_Rate;
+static void asm_timerstep(void)
+{
+    __asm {
+        mov eax, 0x78000000
+        imul g_Rate
+        mov ebx, 1000
+        idiv ebx
+        mov edx, eax
+        shr edx, 24
+        shl eax, 8
+        mov dword ptr [g_T + 0x1c], eax
+        mov dword ptr [g_T + 0x18], edx
+        mov dword ptr [g_T + 0x10], 0
+        mov dword ptr [g_T + 0x14], 0
+    }
+}
+static void c_timerstep(void)
+{
+    unsigned int *t = (unsigned int *)&g_T.time, *s = (unsigned int *)&g_T.timeStep;
+    unsigned int q = (unsigned int)(int)((int64_t)0x78000000 * g_Rate / 1000);
+
+    s[0] = q >> 24;
+    s[1] = q << 8;
+    t[0] = 0;
+    t[1] = 0;
+}
+static void asm_timeradd(void)
+{
+    __asm {
+        mov eax, dword ptr [g_T + 0x14]
+        mov ebx, dword ptr [g_T + 0x10]
+        add eax, dword ptr [g_T + 0x1c]
+        adc ebx, dword ptr [g_T + 0x18]
+        mov dword ptr [g_T + 0x14], eax
+        mov dword ptr [g_T + 0x10], ebx
+    }
+}
+static void c_timeradd(void)
+{
+    unsigned int *t = (unsigned int *)&g_T.time, *s = (unsigned int *)&g_T.timeStep;
+    uint64_t v = (((uint64_t)t[0] << 32) | t[1]) + (((uint64_t)s[0] << 32) | s[1]);
+
+    t[0] = (unsigned int)(v >> 32);
+    t[1] = (unsigned int)v;
+}
+
 int main(void)
 {
     static char a[4096], b[4096];
@@ -238,6 +449,38 @@ int main(void)
         asm_pff(a, n);
         c_pff(b, n);
         CHECK(!memcmp(a, b, n));
+    }
+    for (g_Rate = 0; g_Rate < 1066; g_Rate++) {   // (past 1066 ms the quotient does not fit: idiv faults)
+        g_Input = g_Rate;
+        struct TIMERT a, b;
+        memset(&g_T, 0x77, sizeof(g_T)); asm_timerstep(); a = g_T;
+        memset(&g_T, 0x77, sizeof(g_T)); c_timerstep(); b = g_T;
+        CHECK(!memcmp(&a, &b, sizeof(a)));
+        for (int k = 0; k < 50; k++) {
+            unsigned int *t = (unsigned int *)&g_T.time;
+            t[0] = rnd(); t[1] = rnd(); a = g_T;
+            asm_timeradd(); b = g_T; g_T = a; c_timeradd();
+            CHECK(!memcmp(&g_T, &b, sizeof(b)));
+        }
+    }
+    for (int i = 0; i < 256; i++) {
+        g_Pal16[i] = (unsigned short)rnd();
+        g_Pal32[i] = rnd();
+    }
+    for (g_Input = 0; g_Input < 20000; g_Input++) {
+        static unsigned char src[3000], d1[1 << 16], d2[1 << 16];
+        for (int i = 0; i < 3000; i++)
+            src[i] = (unsigned char)(rnd() % 3 ? rnd() : 0xc0 + rnd() % 8);
+        int count = rnd_in(1, 2000) * 4;
+        memset(d1, 0x5a, sizeof(d1)); memset(d2, 0x5a, sizeof(d2));
+        asm_pcx8(src, d1, count); pcx_Unpack(src, d2, count, 8);
+        CHECK(!memcmp(d1, d2, sizeof(d1)));
+        memset(d1, 0x5a, sizeof(d1)); memset(d2, 0x5a, sizeof(d2));
+        asm_pcx16(src, d1, count); pcx_Unpack(src, d2, count >> 1, 16);
+        CHECK(!memcmp(d1, d2, sizeof(d1)));
+        memset(d1, 0x5a, sizeof(d1)); memset(d2, 0x5a, sizeof(d2));
+        asm_pcx32(src, d1, count); pcx_Unpack(src, d2, count >> 2, 32);
+        CHECK(!memcmp(d1, d2, sizeof(d1)));
     }
     for (g_Input = 0; g_Input < 2000000; g_Input++) {
         int x = (int)rnd() >> (rnd() % 24), y = (int)rnd() >> (rnd() % 24), z = (int)rnd() >> (rnd() % 24);

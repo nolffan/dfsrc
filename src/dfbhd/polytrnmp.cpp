@@ -679,6 +679,24 @@ extern "C" int GroundHeight(int x, int y)
     return FixedMul(h00, w00) + FixedMul(h10, w10) + FixedMul(h01, w01) + FixedMul(h11, w11);
 }
 
+#ifdef DFSRC_NOASM
+// The height (16.16) of a 1024x1024 height map at (x, y), interpolated
+// between its four corners: the C version of the assembly of GroundZSmooth
+// and SmoothHeight (32-bit sums that wrap, as there).
+static int SmoothHeightC(unsigned short *map, int x, int y)
+{
+    unsigned int cx = ((unsigned int)x >> 16) & 0x3ff, row = (((unsigned int)y >> 16) & 0x3ff) << 10;
+    unsigned int cx1 = (cx + 1) & 0x3ff, row1 = (row + 0x400) & 0xffc00;
+    int h0 = map[cx + row], h1 = map[cx1 + row], h2 = map[cx + row1], h3 = map[cx1 + row1];
+    int fx = x & 0xffff, fy = y & 0xffff;
+    unsigned int a = (unsigned int)(h0 * 2) + (unsigned int)(int)(((int64_t)(h2 - h0) * fy) >> 15);
+    unsigned int b = (unsigned int)(h1 * 2) + (unsigned int)(int)(((int64_t)(h3 - h1) * fy) >> 15);
+    unsigned int r = (unsigned int)(int)(((int64_t)(int)(b - a) * fx) >> 16) + a;
+
+    return (int)(r << 7);
+}
+#endif
+
 // 0x540bb0: the height of the ground at (x, y) (16.16) of the whole height
 // map, interpolated between its four corners (__asm).
 #pragma warning(disable: 4035)
@@ -689,6 +707,9 @@ extern "C" int GroundZSmooth(int x, int y)
 
     if (!map)
         return 0;
+#ifdef DFSRC_NOASM
+    return SmoothHeightC(map, x, y);
+#else
     __asm {
         mov ecx, x
         mov edx, y
@@ -744,6 +765,7 @@ extern "C" int GroundZSmooth(int x, int y)
         add eax, esi
         shl eax, 7
     }
+#endif
 }
 #pragma warning(default: 4035)
 
@@ -1032,6 +1054,9 @@ inline int SmoothHeight(unsigned short *map, int x, int y)
 {
     int h[4];
 
+#ifdef DFSRC_NOASM
+    return SmoothHeightC(map, x, y);
+#else
     __asm {
         mov ecx, x
         mov edx, y
@@ -1087,6 +1112,7 @@ inline int SmoothHeight(unsigned short *map, int x, int y)
         add eax, esi
         shl eax, 7
     }
+#endif
 }
 #pragma warning(default: 4035)
 

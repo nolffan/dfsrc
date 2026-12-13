@@ -925,6 +925,16 @@ int ScRandom(int *n)
 {
     int r;
 
+#ifdef DFSRC_NOASM
+    {
+        unsigned int e = dfsrc_rol(g_ScriptState.seed, 9);
+
+        e += (e & 0x80000000u) ? 0x1abb09u : 0;
+        g_ScriptState.seed = e;
+        r = (int)(unsigned int)(((uint64_t)(e << 16) * (unsigned int)*n) >> 32) + 1;
+        g_RandomValue = r;
+    }
+#else
     __asm {
         push edx
         mov eax, g_ScriptState.seed
@@ -943,6 +953,7 @@ int ScRandom(int *n)
         mov g_RandomValue, edx
         pop edx
     }
+#endif
     return r == 1;
 }
 
@@ -1944,6 +1955,13 @@ int ScAmmoRain(int *ammo)
 
     if (!*ammo)
         return 1;
+#ifdef DFSRC_NOASM
+    {
+        unsigned int e = dfsrc_rol(g_ScriptState.seed, 9);
+
+        g_ScriptState.seed = e + ((e & 0x80000000u) ? 0x1abb09u : 0);
+    }
+#else
     __asm {
         push edx
         mov eax, g_ScriptState.seed
@@ -1956,6 +1974,7 @@ int ScAmmoRain(int *ammo)
         mov g_ScriptState.seed, eax
         pop edx
     }
+#endif
     r = g_ScriptState.seed;
     pl.angle.x = 0;
     pl.angle.y = 0xc0000040;
@@ -2016,6 +2035,13 @@ int ScFxRain(int *fx)
     if (!*fx)
         return 1;
     memset(&p, 0, sizeof(p));
+#ifdef DFSRC_NOASM
+    {
+        unsigned int e = dfsrc_rol(g_ScriptState.seed, 9);
+
+        g_ScriptState.seed = e + ((e & 0x80000000u) ? 0x1abb09u : 0);
+    }
+#else
     __asm {
         push edx
         mov eax, g_ScriptState.seed
@@ -2028,6 +2054,7 @@ int ScFxRain(int *fx)
         mov g_ScriptState.seed, eax
         pop edx
     }
+#endif
     p.particle = *fx;
     p.pos.x = g_PlayerState.player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
     p.pos.y = g_PlayerState.player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
