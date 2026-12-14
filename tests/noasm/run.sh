@@ -20,6 +20,10 @@ source "$ROOT/build/linux/deps.sh"
 dfsrc_need_dxvk headers
 DXVK=ext/dxvk/include/native
 source build/linux/flags.sh
+# (the assembly as written, against its C version: without the realignment,
+# which gives SoundVolume its C version)
+f2=(); for f in "${FLAGS[@]}"; do case "$f" in -mstackrealign|-DDFSRC_STACKREALIGN) ;; *) f2+=("$f") ;; esac; done
+FLAGS=("${f2[@]}")
 OUT=out/tests/noasm
 mkdir -p "$OUT"
 names=("$@")

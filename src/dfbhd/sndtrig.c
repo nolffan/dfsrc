@@ -36,10 +36,25 @@ unsigned int g_SetSeed = 0x2b0749c1;                               /* 0x655a04 *
     (r) = ((rnd_s & 0xff) * (unsigned int)(n)) >> 8; \
 } while (0)
 
+#else
+#define RANDOM(n, r) \
+    __asm mov eax, g_SetSeed \
+    __asm rol eax, 11 \
+    __asm add eax, g_SetSeed \
+    __asm rol eax, 3 \
+    __asm mov g_SetSeed, eax \
+    __asm and eax, 0FFh \
+    __asm imul eax, n \
+    __asm shr eax, 8 \
+    __asm mov r, eax
+#endif
+
+#if defined(DFSRC_NOASM) || defined(DFSRC_STACKREALIGN)
+#include <stdint.h>
 /* Attenuate and SoundVolume's C version: 0 when x >= y; else f = 0xffff -
  * (x << 16) / y, the level ((f * f) * level) >> 32 and the pan
  * (f * max) >> 15, each at most max; 0 when the level is 0. */
-static unsigned int dfsrc_attenuate(int x, int y, unsigned int level, unsigned int max)
+static __inline unsigned int dfsrc_attenuate(int x, int y, unsigned int level, unsigned int max)
 {
     unsigned int f, lv, pn;
 
@@ -56,17 +71,6 @@ static unsigned int dfsrc_attenuate(int x, int y, unsigned int level, unsigned i
         pn = max;
     return (lv << 8) | pn;
 }
-#else
-#define RANDOM(n, r) \
-    __asm mov eax, g_SetSeed \
-    __asm rol eax, 11 \
-    __asm add eax, g_SetSeed \
-    __asm rol eax, 3 \
-    __asm mov g_SetSeed, eax \
-    __asm and eax, 0FFh \
-    __asm imul eax, n \
-    __asm shr eax, 8 \
-    __asm mov r, eax
 #endif
 
 /* 0x5625a0: loads the header, the sounds, the triggers and the sets of a
@@ -767,7 +771,9 @@ void UnloadSoundSets(SNDBANK *bank)
 #pragma warning(disable: 4035)
 int SoundVolume(int dist, int range, int vol, int max)
 {
-#ifdef DFSRC_NOASM
+#if defined(DFSRC_NOASM) || defined(DFSRC_STACKREALIGN)
+    /* (also with -mstackrealign: clang has no register left for the
+     * realigned frame beside this assembly) */
     return (int)dfsrc_attenuate(dist, range, (unsigned int)vol, (unsigned int)max);
 #else
     __asm {
