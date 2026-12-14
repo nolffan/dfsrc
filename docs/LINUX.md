@@ -27,6 +27,9 @@ you find.
 
 ## Build
 
+`build/linux/check.sh --dxvk` tells what is missing, with the packages of
+Debian/Ubuntu, Fedora and Arch (the build runs it first).
+
 ```sh
 git clone --recursive -b linux-native https://github.com/shaeshame/dfsrc-lin
 cd dfsrc-lin

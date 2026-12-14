@@ -61,6 +61,18 @@ touch "$OUT/ok.txt"
 n=$(wc -l < "$OUT/sources.txt"); ok=$(wc -l < "$OUT/ok.txt")
 cat "$OUT"/log/*.log > "$OUT/all.log"
 echo "files that compile: $ok / $n; errors: $(grep -c 'error:' "$OUT/all.log")"
+if [ "$ok" -lt "$n" ]; then
+  first=$(grep -l "error:" "$OUT"/log/*.log | head -1)
+  if [ -n "$first" ]; then
+    { echo "probe: $((n - ok)) files do not compile; the first errors (of $(basename "$first" .log)):"
+      grep -m5 "error:" "$first" | sed 's/^/  /'; } >&2
+  fi
+  if [ -n "$LINK" ]; then
+    echo "probe: no link while files do not compile ($OUT/log/ has each file's errors;" >&2
+    echo "       build/linux/check.sh checks the tools)" >&2
+    exit 1
+  fi
+fi
 echo
 echo "missing headers:"
 grep -oE "'[^']+' file not found" "$OUT/all.log" | sort | uniq -c | sort -rn | sed 's/^/  /'
@@ -76,7 +88,7 @@ echo "per file: $OUT/log/; all: $OUT/all.log"
 # but the replacements, compiled above), then one link that reports every
 # symbol that nothing defines
 if [ -n "$LINK" ]; then
-  { find src/platform/linux src/platform/d3dx8 -maxdepth 1 -name '*.c' -o -maxdepth 1 -name '*.cpp'
+  { find src/platform/linux src/platform/d3dx8 -maxdepth 1 \( -name '*.c' -o -name '*.cpp' \)
     echo src/CMPRSSH1/cmprssh1.c      # CMPRSSH1.DLL, built in (dlls.c)
   } | grep -vxFf <(awk '{print $2}' "$OUT/replaced.txt") > "$OUT/platform.txt" || true
   while read -r f; do

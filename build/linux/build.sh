@@ -16,6 +16,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
+bash build/linux/check.sh ${1:-} || exit 1
 bash build/linux/probe.sh --link 50 | sed -n '/^files that compile/p;/^link:/,$p'
 n=$(wc -l < out/linux-probe/undefined.txt)
 if [ "$n" != 0 ] || [ ! -x out/linux-probe/dfbhd ]; then
