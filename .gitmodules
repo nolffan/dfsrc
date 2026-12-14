@@ -8,3 +8,6 @@
 	path = ext/dxvk
 	url = https://github.com/doitsujin/dxvk
 	shallow = true
+[submodule "ext/openxr"]
+	path = ext/openxr
+	url = https://github.com/KhronosGroup/OpenXR-SDK-Source.git
