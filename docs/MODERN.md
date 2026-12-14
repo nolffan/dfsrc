@@ -750,6 +750,18 @@ Retail sets `D3DTSS_MAXANISOTROPY` 2, but it uses only the filters
   remove the objects that are not in the view, with the same factor.
   The scopes and the other views in render targets are square: they do
   not change.
+* The terrain (`SetDetailAngle`, `polytrn2.cpp`) removes the tiles that are
+  outside four planes of the view. The side planes use the wider angle of
+  the Hor+ view. With the 4:3 angle of retail, the tiles at the sides of a
+  wide screen were not drawn (GitHub issue 3).
+* The sight view and the wide view of the weapon (`DrawSightView`,
+  `DrawWideView`, `shaders.cpp`) are drawn into a square render target,
+  which `DrawShaderBlur` then stretches over the screen. Retail gives them
+  a 4:3 projection. The modern build gives them the aspect of the screen,
+  and while they are drawn `g_StretchAspect` makes `display_Aspect` give
+  the Hor+ factor of the screen (the projection, the planes of the
+  objects and of the terrain). Before this, the iron sight was 33% too
+  wide on a 16:9 screen (GitHub issue 5).
 * The menus (800 x 600 units) are 4:3 in the centre of the screen
   (`menus_4x3`). `mnu_Init` gives them the scale of the height for x and
   y. `mnu_Draw` moves the 2D vertices of GLib2 by the left bar

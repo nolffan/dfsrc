@@ -38,7 +38,7 @@ rm -f "$game/network.cfg"
 [ -n "${TOUR_NETCFG:-}" ] && cp "$TOUR_NETCFG" "$game/network.cfg"
 docker run --rm --init --name dfsrc-tour2-$which-$$ -u "$(id -u):$(id -g)" -e HOME=/tmp/home \
   -e RUN_STEPS="$steps" -e RUN_DIR="$run" -e RUN_PREFIX="/repo/out/tour2/prefix-$which" \
-  -e RUN_AUDIO="${RUN_AUDIO:-0}" -e RUN_EXE="${RUN_EXE:-}" -e RUN_DUMP="${RUN_DUMP:-0}" -v "$REPO:/repo" -w /repo "$([ "${RUN_AUDIO:-0}" = pulse ] && echo dfsrc-audio || echo dfsrc-build)" $cmd
+  -e RUN_AUDIO="${RUN_AUDIO:-0}" -e RUN_EXE="${RUN_EXE:-}" -e RUN_SCREEN="${RUN_SCREEN:-}" -e RUN_DUMP="${RUN_DUMP:-0}" -v "$REPO:/repo" -w /repo "$([ "${RUN_AUDIO:-0}" = pulse ] && echo dfsrc-audio || echo dfsrc-build)" $cmd
 rm -rf "$out"; mkdir -p "$out"
 for f in "$run"/shot-*.png "$run"/wine.log "$run"/result.txt "$run"/steps.log "$run"/timing.log "$run"/state.log "$run"/audio.raw "$run"/mem.bin "$run"/heap.bin "$run"/*.sav; do
   [ -f "$f" ] && mv "$f" "$out/"

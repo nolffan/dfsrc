@@ -434,10 +434,14 @@ void display_Unlocking(void *vb, unsigned count)
 // ---------------------------------------------------------------------
 // The wide screen
 
+float g_StretchAspect;
+
 float display_Aspect(float w, float h)
 {
     float a;
 
+    if (g_StretchAspect > 0)
+        return g_StretchAspect;
     if (w <= 0 || h <= 0)
         return 1.0f;
     a = w / h * 0.75f;

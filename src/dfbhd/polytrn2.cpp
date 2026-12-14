@@ -219,6 +219,10 @@ float g_DetailRot4[4];                                       // 0xe75208
 
 // 0x539f30: the rotations of the texture coordinates of the two detail
 // layers (the angle in degrees).
+#ifdef DFSRC_MODERN
+#include "display.h"
+extern D3DVIEWPORT8 g_Viewport3D;                            // 0xbea6e0 (texcache.cpp)
+#endif
 extern "C" void SetDetailAngle(float a)
 {
     double c;
@@ -227,7 +231,17 @@ extern "C" void SetDetailAngle(float a)
     g_DetailRot1[3] = 0;
     g_DetailRot2[1] = 0;
     g_DetailRot2[3] = 0;
+#ifdef DFSRC_MODERN
+    /* Hor+ (display.cpp): the side planes of the tiles are those of the
+     * wider view; with the 4:3 angle of retail the tiles at the sides of a
+     * wide screen are not drawn (issue 3). The vertical planes stay. */
+    g_DetailAngle = (float)(atan(tan(a * 0.5 * 0.01745327777777778)
+                                 * display_Aspect((float)g_Viewport3D.Width,
+                                                  (float)g_Viewport3D.Height))
+                            / 0.01745327777777778);
+#else
     g_DetailAngle = a * 0.5f;
+#endif
     g_DetailRot3[0] = 0;
     g_DetailRot3[3] = 0;
     g_DetailRot4[0] = 0;

@@ -78,6 +78,11 @@ void display_SetFilter(void *dev, int stage, int f);
  * view of w x h (1 if it is not wider than 4:3): the tangent of the half
  * horizontal field of view is that much larger (Hor+). */
 float display_Aspect(float w, float h);
+/* A view that is drawn into a render target and then stretched over the
+ * screen (the sight view and the wide view of the weapon, shaders.cpp):
+ * while it is set (not 0), display_Aspect gives this factor (the one of
+ * the screen), and not the one of the target. */
+extern float g_StretchAspect;
 /* The field of view of the normal view of the player (16.16 degrees):
  * the setting fov, else the mission's. */
 int display_PlayerFov(int mission);

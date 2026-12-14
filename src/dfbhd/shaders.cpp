@@ -393,6 +393,25 @@ void DrawCameraView(void)
     }
 }
 
+#ifdef DFSRC_MODERN
+// The rectangle of the screen that DrawShaderBlur covers (g_Viewport's
+// clip), its height / width (retail: 0.75), and the Hor+ factor of it for
+// the projection and the planes of the view in the target.
+static float StretchHW(void)
+{
+    float w = (float)(g_Viewport.clip[2] - g_Viewport.clip[0]);
+    float h = (float)(g_Viewport.clip[3] - g_Viewport.clip[1]);
+
+    return w > 0 && h > 0 ? h / w : 0.75f;
+}
+
+static void StretchBegin(void)
+{
+    g_StretchAspect = 0;
+    g_StretchAspect = display_Aspect(1.0f, StretchHW());
+}
+#endif
+
 // 0x52b160
 void DrawSightView(PLACE *p, int a, int b)
 {
@@ -400,10 +419,21 @@ void DrawSightView(PLACE *p, int a, int b)
     DWORD color = g_SquareTargets ? 0 : (!g_NoShaderFog ? 0x80ffffff : 0);
 
     g_Sky.fogdist >>= 1;
+#ifdef DFSRC_MODERN
+    /* DrawShaderBlur stretches the target over the screen: the projection
+     * has the aspect of the screen, not of 4:3 (issue 5) */
+    StretchBegin();
+    if (g_PlayerState.unknown220)
+        DrawWorldView(&place, 0x140000, g_TargetAspect * StretchHW(), 0, b, 0, color);
+    else
+        DrawWorldView(&place, 0x500000, g_TargetAspect * StretchHW(), 0, b, 0, color);
+    g_StretchAspect = 0;
+#else
     if (g_PlayerState.unknown220)
         DrawWorldView(&place, 0x140000, g_TargetAspect * 0.75f, 0, b, 0, color);
     else
         DrawWorldView(&place, 0x500000, g_TargetAspect * 0.75f, 0, b, 0, color);
+#endif
     g_Sky.fogdist <<= 1;
     SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     if (g_SquareTargets)
@@ -431,7 +461,13 @@ void DrawWideView(PLACE *p, int a)
     PLACE place = *p;
 
     g_Sky.fogdist >>= 1;
+#ifdef DFSRC_MODERN
+    StretchBegin();                             // as DrawSightView
+    DrawWorldView(&place, 0x400000, g_TargetAspect * StretchHW(), 0, 0, 1, color);
+    g_StretchAspect = 0;
+#else
     DrawWorldView(&place, 0x400000, g_TargetAspect * 0.75f, 0, 0, 1, color);
+#endif
     g_Sky.fogdist <<= 1;
     SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     if (g_SquareTargets)

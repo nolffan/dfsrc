@@ -1,0 +1,62 @@
+# tour-marka.txt for RUN_SCREEN=1920x1080 (the modern build: a click (x, y)
+# of 1024 x 768 is (240 + x * 1.40625, y * 1.40625)); the terrain at the
+# sides of the wide view (issue 3).
+wait 14
+shot dialog
+key Return
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 5
+key Escape
+wait 10
+shot menu
+click 486 253
+wait 5
+shot single
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 772 938
+wait 1
+click 409 578
+wait 3
+shot mission
+click 1562 1038
+wait 5
+shot loadout
+click 959 928
+wait 10
+shot load1
+wait 20
+shot brief
+click 959 1042
+wait 15
+shot game1
+wait 15
+shot game2
+wait 30
+shot game3
+move 300 0
+wait 10
+shot game4
