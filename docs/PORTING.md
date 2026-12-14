@@ -223,7 +223,18 @@ How the last files were done:
 
 1. Play it on Linux and fix what is wrong (reports: the terminal's output
    and SYSDUMP.TXT).
-2. 64-bit, which the Quest needs (its OpenXR runtime is 64-bit only). The
+2. A Quest build. Two routes:
+   * **32-bit ARM (`DFSRC_ARCH=armv7`).** Meta's compatibility page (Sep
+     2026) says a binary with only 32-bit native libraries still runs on
+     Quest (it does not on Meta VR Glasses), and its Quick Preview builds
+     are 32-bit. The game keeps its 32-bit layouts there: about 4,000
+     reads by fixed offsets (`FIELD`, `OBJ_FIELD`, `OBJPTR`, `PTR` in
+     `gpm.cpp`...), 148 of them reading pointers, and the retail files'
+     4-byte pointer slots, all stay right as they are. **All 194 files
+     compile for armv7 with no change** (`DFSRC_ARCH=armv7
+     build/linux/probe.sh`). The Store wants 64-bit; sideloading does not.
+   * 64-bit, below, for the Store and Meta VR Glasses.
+3. 64-bit. The
    assembly is done (above), and **the game compiles and links for x86-64**
    (`DFSRC_ARCH=x86_64 build/linux/probe.sh --link`; the layout checks of
    `gblocks.h` hold for 4-byte pointers only). What is left, the casts
@@ -240,8 +251,12 @@ How the last files were done:
    * Where such a field goes into a file or the network (a message that
      carries a pointer as an id, for one), the 64-bit build needs another
      form (an index); those are found by the fields' uses.
+   * The fixed-offset reads above assume 32-bit layouts; with pointers of
+     8 bytes, each that reads past a pointer in a real struct moves. The
+     plan for that: keep the game's heap below 4 GB and read pointers from
+     4-byte slots, then audit the offset reads struct by struct.
    Then x86-64 runs, then ARM64.
-3. Android and the Quest's OpenXR layer (from `hello_xr`).
+4. Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
 
