@@ -16,17 +16,28 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
+# DFSRC_ARCH=x86_64: the 64-bit build (in progress, docs/PORTING.md), into
+# out/linux-x86_64; the default is the 32-bit one, out/linux.
+ARCH=${DFSRC_ARCH:-x86}
+case "$ARCH" in
+  x86) SUFFIX=""; BITS=32 ;;
+  x86_64) SUFFIX="-x86_64"; BITS=64 ;;
+  *) echo "build.sh: DFSRC_ARCH: x86 or x86_64" >&2; exit 1 ;;
+esac
+export DFSRC_ARCH=$ARCH
 bash build/linux/check.sh ${1:-} || exit 1
+PROBE=out/linux-probe$SUFFIX
+OUTDIR=out/linux$SUFFIX
 bash build/linux/probe.sh --link 50 | sed -n '/^files that compile/p;/^link:/,$p'
-n=$(wc -l < out/linux-probe/undefined.txt)
-if [ "$n" != 0 ] || [ ! -x out/linux-probe/dfbhd ]; then
-  echo "build.sh: the link failed: $n symbols that nothing defines (out/linux-probe/link.log)" >&2
+n=$(wc -l < $PROBE/undefined.txt)
+if [ "$n" != 0 ] || [ ! -x $PROBE/dfbhd ]; then
+  echo "build.sh: the link failed: $n symbols that nothing defines ($PROBE/link.log)" >&2
   exit 1
 fi
-mkdir -p out/linux
-cp out/linux-probe/dfbhd out/linux/dfbhd
-echo "build.sh: out/linux/dfbhd"
+mkdir -p $OUTDIR
+cp $PROBE/dfbhd $OUTDIR/dfbhd
+echo "build.sh: $OUTDIR/dfbhd"
 bash build/linux/bink.sh || echo "build.sh: no movie player (see build/linux/bink.sh); the movies will be skipped"
 if [ "${1:-}" = --dxvk ]; then
-  bash build/linux/dxvk.sh 32
+  bash build/linux/dxvk.sh $BITS
 fi

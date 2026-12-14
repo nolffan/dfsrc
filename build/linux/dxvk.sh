@@ -15,7 +15,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BITS=${1:-32}
 SRC=$ROOT/ext/dxvk
-OUT=$ROOT/out/linux
+OUT=$ROOT/out/linux$([ "$BITS" = 64 ] && echo -x86_64)
 BUILD=$ROOT/out/dxvk-build.$BITS
 mkdir -p "$OUT"
 

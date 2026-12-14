@@ -23,6 +23,61 @@ BOOL w32_close_file_object(HANDLE h);       /* kernel32_file.c */
 
 /* --- objects and errors ------------------------------------------------ */
 
+/* The objects that are handles now: a handle is one of them, else it is
+ * not a handle (a value the game made itself, as (HANDLE)0xffffffff for
+ * INVALID_HANDLE_VALUE, which on 64 bits is not -1, is never read). */
+static pthread_mutex_t s_ObjLock = PTHREAD_MUTEX_INITIALIZER;
+static uintptr_t *s_Objs;           /* open addressing; 0 empty, 1 removed */
+static size_t s_ObjCap, s_ObjUsed;
+
+static size_t obj_slot(uintptr_t p, size_t cap)
+{
+    return (size_t)((p >> 4) * 0x9e3779b97f4a7c15ull) & (cap - 1);
+}
+
+static void obj_add(uintptr_t p)
+{
+    size_t i;
+
+    if ((s_ObjUsed + 1) * 2 > s_ObjCap) {
+        size_t cap = s_ObjCap ? s_ObjCap * 2 : 256, j;
+        uintptr_t *t = (uintptr_t *)calloc(cap, sizeof(uintptr_t));
+
+        if (!t)
+            return;
+        s_ObjUsed = 0;
+        for (j = 0; j < s_ObjCap; j++)
+            if (s_Objs[j] > 1) {
+                for (i = obj_slot(s_Objs[j], cap); t[i]; i = (i + 1) & (cap - 1))
+                    ;
+                t[i] = s_Objs[j];
+                s_ObjUsed++;
+            }
+        free(s_Objs);
+        s_Objs = t;
+        s_ObjCap = cap;
+    }
+    for (i = obj_slot(p, s_ObjCap); s_Objs[i] > 1; i = (i + 1) & (s_ObjCap - 1))
+        ;
+    s_Objs[i] = p;
+    s_ObjUsed++;
+}
+
+static int obj_find(uintptr_t p, size_t *at)
+{
+    size_t i;
+
+    if (!s_ObjCap)
+        return 0;
+    for (i = obj_slot(p, s_ObjCap); s_Objs[i]; i = (i + 1) & (s_ObjCap - 1))
+        if (s_Objs[i] == p) {
+            if (at)
+                *at = i;
+            return 1;
+        }
+    return 0;
+}
+
 void *w32_new(enum w32_kind kind, size_t size)
 {
     w32_object *o = (w32_object *)calloc(1, size);
@@ -31,16 +86,35 @@ void *w32_new(enum w32_kind kind, size_t size)
         return NULL;
     }
     o->kind = kind;
+    pthread_mutex_lock(&s_ObjLock);
+    obj_add((uintptr_t)o);
+    pthread_mutex_unlock(&s_ObjLock);
     return o;
 }
 
-void *w32_get(HANDLE h, enum w32_kind kind)
+void w32_free(void *o)
 {
-    w32_object *o = (w32_object *)h;
-    if (!o || h == INVALID_HANDLE_VALUE || h == W32_PSEUDO_THREAD)
-        return NULL;
-    return o->kind == kind ? o : NULL;
+    size_t at;
+
+    if (!o)
+        return;
+    pthread_mutex_lock(&s_ObjLock);
+    if (obj_find((uintptr_t)o, &at))
+        s_Objs[at] = 1;
+    pthread_mutex_unlock(&s_ObjLock);
+    free(o);
 }
+
+static int obj_live(const void *o)
+{
+    int r;
+
+    pthread_mutex_lock(&s_ObjLock);
+    r = obj_find((uintptr_t)o, NULL);
+    pthread_mutex_unlock(&s_ObjLock);
+    return r;
+}
+
 
 static __thread DWORD t_LastError;
 
@@ -72,6 +146,16 @@ static struct { w32_object o; int fd; } s_Std[3] = {
     { { W32_FILE }, 0 }, { { W32_FILE }, 1 }, { { W32_FILE }, 2 },
 };
 
+void *w32_get(HANDLE h, enum w32_kind kind)
+{
+    w32_object *o = (w32_object *)h;
+    if (!o || h == INVALID_HANDLE_VALUE || h == W32_PSEUDO_THREAD)
+        return NULL;
+    if (!(o >= &s_Std[0].o && o <= &s_Std[2].o) && !obj_live(o))
+        return NULL;
+    return o->kind == kind ? o : NULL;
+}
+
 HANDLE GetStdHandle(DWORD which)
 {
     switch (which) {
@@ -98,6 +182,10 @@ BOOL CloseHandle(HANDLE h)
         return TRUE;
     if (o >= &s_Std[0].o && o <= &s_Std[2].o)
         return TRUE;
+    if (!obj_live(o)) {         /* (not a handle of ours) */
+        w32_set_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     switch (o->kind) {
     case W32_FILE: case W32_MAPPING: case W32_FIND:
         return w32_close_file_object(h);
@@ -215,7 +303,7 @@ static void thread_finish(w32_thread *t, DWORD code)
     pthread_mutex_unlock(&t->lock);
     if (free_it) {
         t->o.kind = 0;
-        free(t);
+        w32_free(t);
     }
 }
 
@@ -247,7 +335,7 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T stack, LPTHREAD_START_ROUTI
         pthread_attr_setstacksize(&attr, stack < 65536 ? 65536 : stack);
     if (pthread_create(&t->thread, &attr, thread_main, t) != 0) {
         pthread_attr_destroy(&attr);
-        free(t);
+        w32_free(t);
         w32_set_error(ERROR_NOT_ENOUGH_MEMORY);
         return NULL;
     }
@@ -273,7 +361,7 @@ static BOOL close_thread(w32_thread *t)
     pthread_mutex_unlock(&t->lock);
     if (free_it) {
         t->o.kind = 0;
-        free(t);
+        w32_free(t);
     }
     return TRUE;
 }
@@ -325,7 +413,7 @@ static BOOL close_mutex(w32_mutex *m)
 {
     pthread_mutex_destroy(&m->m);
     m->o.kind = 0;
-    free(m);
+    w32_free(m);
     return TRUE;
 }
 

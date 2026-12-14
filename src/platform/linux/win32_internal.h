@@ -33,6 +33,8 @@ typedef struct w32_object {
 void *w32_new(enum w32_kind kind, size_t size);
 /* the object of h, or 0 when h is not one of this kind */
 void *w32_get(HANDLE h, enum w32_kind kind);
+/* frees an object of w32_new: it is no longer a handle */
+void w32_free(void *o);
 
 /* the last error, of the calling thread (GetLastError) */
 void w32_set_error(DWORD e);

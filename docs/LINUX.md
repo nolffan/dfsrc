@@ -74,6 +74,18 @@ Not there yet: the in-game browser and Zboard,
 DirectPlay (multiplayer uses the game's own sockets), the video-test and
 cinematic-editor dialogs.
 
+## The 64-bit build (in progress)
+
+The road to the Quest (docs/PORTING.md). It builds and starts, but has not
+been played; expect crashes, and please send their output:
+
+```sh
+DFSRC_ARCH=x86_64 build/linux/build.sh --dxvk
+```
+
+This gives `out/linux-x86_64/` (the same files as above, 64-bit: they need
+the 64-bit SDL2, Vulkan driver and FFmpeg, which most systems have).
+
 ## Tests
 
 ```sh

@@ -278,7 +278,7 @@ HANDLE FindFirstFileA(LPCSTR pattern, WIN32_FIND_DATA *fd)
         if (f->dir)
             closedir(f->dir);
         f->o.kind = 0;
-        free(f);
+        w32_free(f);
         w32_set_error(ERROR_FILE_NOT_FOUND);
         return INVALID_HANDLE_VALUE;
     }
@@ -298,7 +298,7 @@ BOOL FindClose(HANDLE h)
         return FALSE;
     closedir(f->dir);
     f->o.kind = 0;
-    free(f);
+    w32_free(f);
     return TRUE;
 }
 
@@ -385,8 +385,13 @@ HANDLE CreateFileMappingA(HANDLE h, LPSECURITY_ATTRIBUTES sa, DWORD protect, DWO
                           LPCSTR name)
 {
     w32_mapping *m;
-    int fd = w32_file_fd(h);
+    int fd;
     (void)sa; (void)name;
+    /* (the game writes the page file as (HANDLE)0xffffffff: on 64 bits that
+     * is not INVALID_HANDLE_VALUE, -1) */
+    if ((uintptr_t)h == 0xffffffffu)
+        h = INVALID_HANDLE_VALUE;
+    fd = w32_file_fd(h);
     size_t size = (size_t)(((uint64_t)high << 32) | low);
     if (fd < 0 && h != INVALID_HANDLE_VALUE) {
         w32_set_error(ERROR_INVALID_HANDLE);
@@ -403,7 +408,7 @@ HANDLE CreateFileMappingA(HANDLE h, LPSECURITY_ATTRIBUTES sa, DWORD protect, DWO
         if (m->fd < 0 || size == 0 || ftruncate(m->fd, (off_t)size) != 0) {
             if (m->fd >= 0)
                 close(m->fd);
-            free(m);
+            w32_free(m);
             w32_set_error(ERROR_NOT_ENOUGH_MEMORY);
             return NULL;
         }
@@ -477,6 +482,6 @@ BOOL w32_close_file_object(HANDLE h)
         return FALSE;
     }
     o->kind = 0;
-    free(o);
+    w32_free(o);
     return TRUE;
 }

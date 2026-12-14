@@ -11,19 +11,21 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
-OUT=out/linux
+ARCH=${DFSRC_ARCH:-x86}
+if [ "$ARCH" = x86 ]; then OUT=out/linux; M=-m32; DIRS="/usr/lib/i386-linux-gnu /usr/lib32"
+else OUT=out/linux-$ARCH; M=; DIRS="/usr/lib/$ARCH-linux-gnu /usr/lib64"; fi
 mkdir -p "$OUT"
 LIBDIR=""
-for d in /usr/lib/i386-linux-gnu /usr/lib32; do
+for d in $DIRS; do
   ls "$d"/libavformat.so.* >/dev/null 2>&1 && { LIBDIR=$d; break; }
 done
-[ -n "$LIBDIR" ] || { echo "bink.sh: no 32-bit FFmpeg libraries: the movies will be skipped" >&2; exit 1; }
+[ -n "$LIBDIR" ] || { echo "bink.sh: no FFmpeg libraries for $ARCH: the movies will be skipped" >&2; exit 1; }
 lib() { ls "$LIBDIR"/lib$1.so.* | grep -E "\.so\.[0-9]+$" | head -1; }
 CFLAGS=$(pkg-config --cflags libavformat libavcodec libswscale libavutil sdl2 2>/dev/null || echo "-I/usr/include/SDL2")
 for d in /usr/include/x86_64-linux-gnu /usr/include/aarch64-linux-gnu; do
   [ -d "$d" ] && CFLAGS="$CFLAGS -idirafter $d"
 done
-clang -m32 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wno-unused-parameter $CFLAGS \
+clang $M -O2 -fPIC -shared -fvisibility=hidden -Wall -Wno-unused-parameter $CFLAGS \
   src/modern/binkw32/binkw32.c -o "$OUT/libbinkw32.so" \
   "$(lib avformat)" "$(lib avcodec)" "$(lib swscale)" "$(lib avutil)" "$(lib SDL2-2.0)" \
   -Wl,--no-undefined
