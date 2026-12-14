@@ -22,8 +22,8 @@ made, and stays here as the reference for it.
    OpenGL or Vulkan, BSD sockets). The modern build's SDL2 sound and C
    mixer are the start. Under way: Direct3D 8 through DXVK Native, a Win32
    layer on SDL2 and POSIX, our own D3DX
-   ([`docs/PORTING.md`](docs/PORTING.md)). A 32-bit Linux build now links
-   and starts; it is not yet tested with the game's data
+   ([`docs/PORTING.md`](docs/PORTING.md)). A native 32-bit Linux build
+   runs and is playable with the game's data
    ([`docs/LINUX.md`](docs/LINUX.md)).
 3. **64-bit and portable C.** Remove the inline x86 assembly, and the
    assumptions of a 32-bit pointer and of retail's memory layout.

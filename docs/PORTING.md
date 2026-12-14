@@ -78,6 +78,11 @@ Needs clang and the 32-bit C/C++ headers (`apt install clang g++-multilib`).
 * **All 194 files compile for 32-bit Linux** (`build/linux/probe.sh`), at
   `-O2` as the real build will (at `-O0` clang has too few free registers
   for some of the inline assembly).
+* **The game runs and is playable on Linux** (December 2026, a user's PC
+  with the retail data: Ubuntu, clang 21, DXVK on the GPU). The fixes on
+  the way: the stack realigned in each function, Tokenize called as it
+  is (a function that returns a structure pops its hidden pointer on
+  i386 Linux), dpnhpast.dll (the test for DirectX 8.1).
 * **The game links and starts on Linux** (`build/linux/build.sh`:
   `out/linux/dfbhd`, a 32-bit ELF of 3.2 MB; nothing is left undefined). The
   79 globals that upstream defines nowhere yet get space, as in the Windows
@@ -216,8 +221,8 @@ How the last files were done:
 
 ## Next, in order
 
-1. Run it with the game's data on a Linux PC (docs/LINUX.md) and fix what
-   breaks: the first run of the game's own code past its start.
+1. Play it on Linux and fix what is wrong (reports: the terminal's output
+   and SYSDUMP.TXT).
 2. 64-bit, which the Quest needs (its OpenXR runtime is 64-bit only); the
    assembly is done (above). Measured by compiling every file for x86-64:
    * **About 1,350 casts of a pointer to a 32-bit integer** (handles of

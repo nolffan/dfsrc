@@ -1,9 +1,9 @@
 # Building and running on Linux
 
 The native Linux build of Delta Force: Black Hawk Down (32-bit x86, like the
-original). It has been built and its parts tested; it has **not yet been
-played with the game's data**, so expect problems, and please report what
-you find.
+original). It runs and is playable with the game's data; it is new, so
+please report what is wrong (the terminal's output, and SYSDUMP.TXT after a
+crash).
 
 ## You need
 
