@@ -45,6 +45,11 @@ void PathNodeReached(int who, int path, int node)
 {
     int i = who * 0x80;
 
+#ifdef DFSRC_MODERN
+    /* (only the groups of the table: RETAIL_BUGS.md, "The path bits") */
+    if ((unsigned int)who >= 0x40 || (unsigned int)path >= 0x80)
+        return;
+#endif
     if (node < 32)
         g_PathNodeBits[i + path] |= 1 << node;
 }
@@ -424,6 +429,11 @@ int TestCond(TRIGACTION *c)
         case 6:
             return c->unknown10 <= g_Groups[c->unknown0c].count - g_Groups[c->unknown0c].alive;
         case 7:
+#ifdef DFSRC_MODERN
+            /* (a number past the table: no bit, in place of a read past it) */
+            if ((unsigned int)c->unknown0c >= 0x40 || (unsigned int)c->unknown10 >= 0x80)
+                return 0;
+#endif
             return (g_PathNodeBits[c->unknown0c * 0x80 + c->unknown10] & (1 << c->unknown14)) != 0;
         case 9:
             return g_Groups[c->unknown0c].count == g_Groups[c->unknown0c].alive;
@@ -460,6 +470,13 @@ int TestCond(TRIGACTION *c)
         case 6:
             return DamageAtLeast(c->unknown0c, c->unknown10);
         case 7:
+#ifdef DFSRC_MODERN
+            /* (an object's number, 10000 or more: PathNodeScript keeps the
+             * numbers under 0x80 only, so no bit; retail read past the
+             * table, a crash on Linux) */
+            if ((unsigned int)c->unknown0c >= 0x80 || (unsigned int)c->unknown10 >= 0x80)
+                return 0;
+#endif
             return (g_PathScriptBits[c->unknown0c * 0x80 + c->unknown10] & (1 << c->unknown14)) != 0;
         case 9:
             return FullHealth(c->unknown0c);
@@ -980,9 +997,15 @@ void RunAction(TRIGACTION *a)
                 DoorUpdate(o, 8, 0);
         break;
     case 0x20:
+#ifdef DFSRC_MODERN
+        if ((unsigned int)a->unknown0c < 0x40)      /* (not past the table) */
+#endif
         memset(&g_PathNodeBits[a->unknown0c * 0x80], 0, 0x80);
         break;
     case 0x21:
+#ifdef DFSRC_MODERN
+        if ((unsigned int)a->unknown0c < 0x80)      /* (not past the table) */
+#endif
         memset(&g_PathScriptBits[a->unknown0c * 0x80], 0, 0x80);
         break;
     case 0x22:

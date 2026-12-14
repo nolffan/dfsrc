@@ -2012,3 +2012,16 @@ Source: `src/dfbhdmed/pff.c`, `src/dfbhdmed/memmgr.c`.
   returns 3 and 2 it does not close the file. It also does not examine
   the result of `fmem_Alloc` for the data of an 8-bit file. The game's
   version (dfbhd.exe 0x4ed1c0) closes the file and examines the memory.
+
+### The path bits of the triggers (`triggers.cpp`)
+
+The conditions "a group / an object reached a node of a path" (TestCond,
+kinds 1 and 2, test 7) and the actions that clear those bits (0x20, 0x21)
+index `g_PathNodeBits` (0x40 groups) and `g_PathScriptBits` (0x80 objects)
+by the number in the mission, without a test. An object's number is 10000
+or more, and `PathNodeScript` keeps the bits of the numbers under 0x80
+only: retail reads (and the actions clear) memory far past the tables,
+which in dfbhd.exe happens to be mapped (a wrong condition, or other data
+cleared). On Linux the read is past the program's memory: a crash in a
+mission. The modern build gives no bit for a number past a table and
+clears nothing there.
