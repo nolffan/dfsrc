@@ -25,7 +25,13 @@ struct GColor {
 class CColor {
 public:
     CColor(unsigned long c);
+#ifndef DFSRC_LINUX
     CColor(const CColor &c) { color = c.color; }
+#endif
+    // (Linux: the implicit copy, the same. A copy constructor of its own
+    // makes the class non-trivial there, and a call passes it by a hidden
+    // pointer; the game's casts of functions that take a DWORD to ones that
+    // take a CColor (SELECTFN, ...) need it passed as the DWORD, as VC6 does.)
     unsigned long color;
 };
 

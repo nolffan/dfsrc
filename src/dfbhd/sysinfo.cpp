@@ -28,7 +28,16 @@ void MakeMapDump(char *name, unsigned int time);
 // tokfile.cpp's Tokenize (0x4c64e0) returns its TOKENS by value: the C
 // call gives the place of the result and gets it back. Retail has one
 // copy of the result less than a call by value gives.
+#ifdef DFSRC_LINUX
+// (Linux: a function that returns a structure takes its hidden pointer off
+// the stack itself; a call through this declaration would leave the stack 4
+// bytes off. TOKENIZE calls it as it is.)
+TOKENS Tokenize(char *line);
+#define TOKENIZE(out, line) (*(out) = Tokenize(line), (out))
+#else
 TOKENS *Tokenize(TOKENS *out, char *line);
+#define TOKENIZE(out, line) Tokenize(out, line)
+#endif
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 void SortRange(char *keys, char *data, char *tmp, int w, int dw, int lo, int hi, SORTFN cmp,
                void *ctx);
@@ -579,7 +588,7 @@ void MakeMapDump(char *name, unsigned int time)
     if (f) {
         while (fgets(buf, 0x400, f)) {
             *strchr(buf, '\n') = 0;
-            t = *Tokenize(&tmp, buf);
+            t = *TOKENIZE(&tmp, buf);
             if (t.count && t.token[0][0] != '/')
                 CountMapName(&t);
         }
@@ -603,7 +612,7 @@ void MakeMapDump(char *name, unsigned int time)
             if (!fgets(buf, 0x400, f))
                 break;
             *strchr(buf, '\n') = 0;
-            t = *Tokenize(&tmp, buf);
+            t = *TOKENIZE(&tmp, buf);
             if (t.count && t.token[0][0] != '/')
                 r = MapNameLine(&t, line);
             line++;
@@ -623,7 +632,7 @@ void MakeMapDump(char *name, unsigned int time)
                     break;
                 }
                 *strchr(buf, '\n') = 0;
-                t = *Tokenize(&tmp, buf);
+                t = *TOKENIZE(&tmp, buf);
                 if (t.count && t.token[0][0] != '/')
                     r = MapSymbolLine(&t, line);
                 line++;

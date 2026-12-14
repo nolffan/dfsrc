@@ -15,7 +15,7 @@
 # (-fasm-blocks): still 32-bit x86. -O2 as the real build: at -O0 clang
 # has too few registers for some of the inline assembly (models.cpp). -fpermissive: errors of old C++ that
 # GCC and clang accept with it.
-FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -gline-tables-only -funwind-tables -mstackrealign -DDFSRC_STACKREALIGN -fms-extensions -fasm-blocks -fdelayed-template-parsing
+FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -gline-tables-only -gdwarf-4 -funwind-tables -mstackrealign -DDFSRC_STACKREALIGN -fms-extensions -fasm-blocks -fdelayed-template-parsing
   -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wno-everything
   -Werror=implicit-function-declaration -Werror=implicit-int
   -D DFSRC_MODERN -D DFSRC_CLANG -D DFSRC_LINUX -D_GNU_SOURCE -include dfsrc_crt.h

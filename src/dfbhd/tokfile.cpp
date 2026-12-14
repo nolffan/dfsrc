@@ -390,7 +390,14 @@ int ParseFile(char *file, PARSEFN fn, int magic)
             q++;
         }
         *q = 0;
+#ifdef DFSRC_LINUX
+        /* (a plain call: on Linux a function that returns a structure takes
+         * its hidden pointer off the stack itself, which the call through
+         * TOKENIZEFN does not expect: the stack was 4 bytes off after it) */
+        tokens = Tokenize(p);
+#else
         tokens = *((TOKENIZEFN)Tokenize)(&tmp, p);
+#endif
         p = q + 2;
         if (tokens.count && tokens.token[0][0] != '/')
             r = fn(&tokens, line);
@@ -439,7 +446,14 @@ int ParseTextFile(char *file, PARSEFN fn)
 #else
         *strchr(buffer, '\n') = 0;
 #endif
+#ifdef DFSRC_LINUX
+        /* (a plain call: on Linux a function that returns a structure takes
+         * its hidden pointer off the stack itself, which the call through
+         * TOKENIZEFN does not expect: the stack was 4 bytes off after it) */
+        tokens = Tokenize(buffer);
+#else
         tokens = *((TOKENIZEFN)Tokenize)(&tmp, buffer);
+#endif
         if (tokens.count && tokens.token[0][0] != '/')
             r = fn(&tokens, line);
         line++;
