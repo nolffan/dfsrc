@@ -256,7 +256,26 @@ How the last files were done:
      plan for that: keep the game's heap below 4 GB and read pointers from
      4-byte slots, then audit the offset reads struct by struct.
    Then x86-64 runs, then ARM64.
-4. Android and the Quest's OpenXR layer (from `hello_xr`).
+4. Drawing on the Quest. The game uses vertex and pixel shaders (vs.1.1,
+   ps.1.x: `vshaders.cpp`, `shaders.cpp`, `ocean.cpp`, `lights.cpp`),
+   fixed-function lighting, cube maps, bump mapping and DXT1-5 textures, so
+   the plan is DXVK on the Quest's Vulkan, not a new renderer. What the
+   Quest 3's driver has (Adreno 740, driver 0.837.7, Vulkan 1.3.295;
+   extension list in tcoppex's gist "Meta Quest 3 Vulkan & OpenXR
+   extensions"), against what DXVK (167f9de) requires:
+   * present: Vulkan 1.3, `VK_EXT_robustness2`, `VK_KHR_maintenance5`,
+     `VK_EXT_depth_clip_enable`, `VK_EXT_transform_feedback`,
+     `VK_EXT_load_store_op_none`;
+   * missing: `VK_KHR_maintenance6` and `VK_KHR_load_store_op_none` (DXVK
+     requires both; the EXT one is the same feature), so DXVK needs a
+     small patch or an older version;
+   * unknown until read on the headset: the core features, above all
+     `textureCompressionBC` (Qualcomm's Android drivers often lack it; the
+     DXT textures would then be decoded to RGBA on load) and
+     `geometryShader`.
+   First Quest step, then: a small probe APK that logs the Vulkan features
+   and the OpenXR runtime's extensions.
+5. Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
 
