@@ -655,7 +655,10 @@ static int is_system_dll(const char *name)
 {
     static const char *const dlls[] = { "kernel32", "user32", "gdi32", "advapi32", "winmm",
                                         "shlwapi", "ole32", "wsock32", "ws2_32",
-                                        "cmprssh1", NULL };     /* (dlls.c) */
+                                        "cmprssh1",             /* (dlls.c) */
+                                        "dpnhpast",             /* (gdevice.cpp loads it to
+                                                                 * find DirectX 8.1, no more) */
+                                        NULL };
     const char *b = strrchr(name, '\\');
     int i;
     b = b ? b + 1 : name;

@@ -450,6 +450,13 @@ int main(int argc, char **argv)
     test_crt();
     test_net();
     test_shlwapi();
+    /* the DLL that tells the game DirectX 8.1 is there (gdevice.cpp) */
+    {
+        HMODULE dx = LoadLibraryA("dpnhpast.dll");
+        CHECK(dx != NULL);
+        CHECK(FreeLibrary(dx));
+        CHECK(LoadLibraryA("nothere.dll") == NULL);
+    }
     printf("%d checks, %d failed\n", g_Count, g_Fail);
     {
         char cmd[64];
