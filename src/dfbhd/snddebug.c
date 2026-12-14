@@ -77,7 +77,7 @@ void ScriptTrace(unsigned char *pc, VM *vm)
     PROGRAM *prog = vm->prog;
     DBGINFO *dbg = g_DbgInfo;
     int off = pc - prog->code;
-    DBGLINE *line = (DBGLINE *)((char *)prog + dbg->lines);
+    DBGLINE *line = (DBGLINE *)((char *)PROG_BASE(prog) + dbg->lines);
     DBGLINE *best = line;
     int n;
     int top;
@@ -213,7 +213,7 @@ int DbgPrintVars(VM *vm, int row)
         return 0;
     locals = vm->locals;
     rows = (dbg->numVars + 2) / 3;
-    v = (char *)prog + dbg->vars;
+    v = (char *)PROG_BASE(prog) + dbg->vars;
     for (i = 0; i < dbg->numVars; i++) {
         s = DbgFormatVar((DBGVAR *)v, locals, 25);
         MonoPrint(s, i / rows * 25, row + i % rows, 7);
@@ -240,7 +240,7 @@ void DbgShowVars(VM *vm)
     if (!dbg)
         return;
     locals = vm->locals;
-    v = (char *)prog + dbg->vars;
+    v = (char *)PROG_BASE(prog) + dbg->vars;
     p = buf;
     for (i = 0; i < dbg->numVars; i++) {
         s = DbgFormatVar((DBGVAR *)v, locals, (i & 3) != 3 ? 20 : 0);

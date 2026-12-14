@@ -531,6 +531,103 @@ NATIVEFUNC FindNative(char *name)
 }
 
 /* 0x561380: loads a script and makes its offsets pointers. */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* 64-bit: the script file is retail's 32-bit layout (offsets of 4 bytes
+ * where SCRIPT and PROGRAM have pointers, arrays of 4-byte offsets for the
+ * programs, the entry points and the natives): the structures are made
+ * again in the pointers' size, in one block with a copy of the file after
+ * them; the file's block is freed. The programs' bytes (their code) are
+ * the copy's; a PROGRAM's base is its place there. */
+static unsigned int rd32(const unsigned char *p)
+{
+    unsigned int v;
+
+    memcpy(&v, p, 4);
+    return v;
+}
+
+static SCRIPT *LoadScript64(void)
+{
+    unsigned char *file = (unsigned char *)g_Script, *copy, *mem;
+    unsigned int np = rd32(file + 8), nn = rd32(file + 0x10), i, j, nentries = 0;
+    size_t size;
+    SCRIPT *sc;
+    PROGRAM **progs;
+    PROGRAM *pr;
+    unsigned char **entries;
+    NATIVEFUNC *natives;
+    char *s;
+
+    for (i = 0; i < np; i++)
+        nentries += rd32(file + rd32(file + rd32(file + 0xc) + 4 * i) + 0x28);
+    size = sizeof(SCRIPT) + np * sizeof(PROGRAM *) + np * sizeof(PROGRAM)
+         + nentries * sizeof(unsigned char *) + nn * sizeof(NATIVEFUNC);
+    size = (size + 15) & ~(size_t)15;
+    mem = (unsigned char *)fmem_AllocNamed((int)(size + g_ScriptSize), 4, 0, "Script");
+    if (!mem) {
+        fmem_Free(g_Script);
+        g_Script = 0;
+        return 0;
+    }
+    memset(mem, 0, size);
+    copy = mem + size;
+    memcpy(copy, file, g_ScriptSize);
+    fmem_Free(g_Script);
+    sc = (SCRIPT *)mem;
+    progs = (PROGRAM **)(sc + 1);
+    pr = (PROGRAM *)(progs + np);
+    entries = (unsigned char **)(pr + np);
+    natives = (NATIVEFUNC *)(entries + nentries);
+    sc->magic = (int)rd32(copy);
+    sc->unknown04 = (int)rd32(copy + 4);
+    sc->numPrograms = (int)np;
+    sc->programs = progs;
+    sc->numNatives = (int)nn;
+    for (i = 0; i < np; i++, pr++) {
+        unsigned char *fp = copy + rd32(copy + rd32(copy + 0xc) + 4 * i);
+        unsigned int off;
+
+        progs[i] = pr;
+        pr->base = fp;
+        memcpy(pr->unknown00, fp, 8);
+        memcpy(pr->name, fp + 8, 16);
+        pr->localSize = (int)rd32(fp + 0x18);
+        pr->globalSize = (int)rd32(fp + 0x1c);
+        pr->code = fp + rd32(fp + 0x20);
+        pr->numEntries = (int)rd32(fp + 0x28);
+        pr->start = (int)rd32(fp + 0x2c);
+        pr->entries = entries;
+        /* (each entry, also after an entry of 0: RETAIL_BUGS.md) */
+        for (j = 0; j < (unsigned int)pr->numEntries; j++) {
+            off = rd32(fp + rd32(fp + 0x24) + 4 * j);
+            *entries++ = off ? fp + off : 0;
+        }
+        pr->tableSize = (int)rd32(fp + 0x34);
+        pr->table = (int *)(fp + rd32(fp + 0x30));
+        for (j = 0; j < (unsigned int)pr->tableSize; j++)
+            pr->table[j] += VM_PROG_TAG;
+        off = rd32(fp + 0x38);
+        pr->unknown38 = off ? (char *)fp + off : 0;
+        pr->unknown3c = (int)rd32(fp + 0x3c);
+        off = rd32(fp + 0x40);
+        pr->event = off ? fp + off : 0;
+        off = rd32(fp + 0x44);
+        pr->unknown44 = off ? (char *)fp + off : 0;
+    }
+    if (nn) {
+        sc->nativeNames = (char *)copy + rd32(copy + 0x14);
+        sc->natives = natives;
+        s = sc->nativeNames;
+        for (i = 0; i < nn; i++) {
+            natives[i] = FindNative(s + 1);
+            s += *s;
+        }
+    }
+    g_Script = sc;
+    return sc;
+}
+#endif
+
 SCRIPT *LoadScript(char *name)
 {
     DFINT base;
@@ -552,6 +649,9 @@ SCRIPT *LoadScript(char *name)
         g_Script = 0;
         return 0;
     }
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    return LoadScript64();
+#endif
     base = (DFINT)g_Script;
     g_Script->programs = (PROGRAM **)((int)g_Script->programs + base);
     prog = g_Script->programs;
@@ -703,7 +803,7 @@ void SaveVm(VMSAVE *save)
             if (save->count > 32)
                 save->count = 32;
             memcpy(save->locals, g_Vm.locals, save->count * 4);
-            save->pc = g_Vm.pc - (unsigned char *)g_Vm.prog;
+            save->pc = g_Vm.pc - PROG_BASE(g_Vm.prog);
             save->entry = g_Vm.entry;
         }
     }
@@ -722,7 +822,7 @@ void LoadVm(VMSAVE *save)
         if (n > max)
             n = max;
         memcpy(g_Vm.locals, save->locals, n * 4);
-        g_Vm.pc = (unsigned char *)g_Vm.prog + save->pc;
+        g_Vm.pc = PROG_BASE(g_Vm.prog) + save->pc;
         g_Vm.entry = save->entry;
     }
 }
@@ -948,6 +1048,8 @@ static int VmWord(void *p)
 }
 static void *VmPtr(int w)
 {
+    if ((w & 0xf0000000) == VM_PROG_TAG)        /* (a table's address) */
+        return PROG_BASE(g_CurVm->prog) + (w - VM_PROG_TAG);
     return g_CurVm->data + (w - VM_ADDR_TAG);
 }
 #else
@@ -1113,7 +1215,7 @@ static void op_Call(void)
     s_Pc += 4;
     *s_Cs = s_Pc;
     s_Sp++;
-    s_Pc = (unsigned char *)g_VmProg + off;
+    s_Pc = PROG_BASE(g_VmProg) + off;
 }
 
 /* a switch: [count, -, size, skip] then count cases of size bytes, the

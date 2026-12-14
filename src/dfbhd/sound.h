@@ -51,7 +51,21 @@ typedef struct PROGRAM {
     int unknown3c;                      /* +0x3c, an offset in the globals */
     unsigned char *event;               /* +0x40, the code of an event */
     char *unknown44;                    /* +0x44 */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    unsigned char *base;                /* (64-bit: the program in the file) */
+#endif
 } PROGRAM;
+
+/* The start of a program in its file (op_Call's targets and the saved pc
+ * count from it): the PROGRAM itself in retail's layout; on 64 bits the
+ * PROGRAM is made again (LoadScript), and base is the file's. A table entry
+ * (an address in the program) is there a tagged offset (VM_PROG_TAG). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define PROG_BASE(p) ((p)->base)
+#define VM_PROG_TAG 0x50000000
+#else
+#define PROG_BASE(p) ((unsigned char *)(p))
+#endif
 
 /* A native function of the scripts: it gets a pointer to the top of the
  * script stack. */
