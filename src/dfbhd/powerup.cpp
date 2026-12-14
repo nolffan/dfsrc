@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x48b350..0x48c6b0). The name of
 // the file is in its error messages (D:\NC\df4\code\powerup.cpp).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,7 +62,7 @@ typedef int (*POWERUPFN)(ACTION *action, OBJECT *obj, OBJECT *taker);
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_IsHost;                                         // 0x9f2190
-extern int g_a021a8;                                      // 0xa021a8
+extern DFINT g_a021a8;                                      // 0xa021a8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_ObjectsB;                                   // 0x715904, the static things
@@ -70,7 +71,7 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904, the st
 // player's side / of the other side) is the last field of g_PlayerState
 // (PLAYERTAIL's unknowne44): StartPlayer clears all 0xe48 bytes.
 POWERUPDEF g_PowerupDef;                                     // 0x96d0e0, the powerup that is parsed
-int g_PowerupLine;                                           // 0x96d198, also the action that is parsed
+DFINT g_PowerupLine;                                           // 0x96d198, also the action that is parsed
 char *g_PowerupFile;                                         // 0x96d19c
 int g_PowerupPass;                                           // 0x96d1a0
 int g_PowerupLine2;                                          // 0x96d1a4
@@ -389,7 +390,7 @@ int ParsePowerup(TOKENS *tokens, int line)
         }
         g_PowerupInAction = 1;
         ParseAction(tokens, line, (char *)&g_PowerupDef);
-        g_PowerupLine = (int)CurrentAction();
+        g_PowerupLine = (DFINT)CurrentAction();
         if (!_stricmp(param, "pickup"))
             g_PowerupDef.pickup = CurrentAction();
         else
@@ -525,9 +526,9 @@ void PowerupObject(OBJECT *obj)
     p = FindPowerup(name);
     if (p) {
         obj->func224 = (OBJFN)PowerupUpdate;
-        obj->counter = (int)p;
-        obj->unknown190 = (int)p->pickup;
-        obj->turning = (int)p->respawn;
+        obj->counter = (DFINT)p;
+        obj->unknown190 = (DFINT)p->pickup;
+        obj->turning = (DFINT)p->respawn;
         if (FIELD(p, 0xb4, unsigned int) > 0)
             obj->rank = FIELD(p, 0xb4, unsigned int) - 1;
         else

@@ -5,6 +5,7 @@
  * of NovaLogic's C library.
  */
 
+#include "dfint.h"
 #include <stdlib.h>
 #include "nlib.h"
 #include "mixc.h"
@@ -106,7 +107,7 @@ int snd_Unknown56ba40(void *snd)
 #ifdef DFSRC_MODERN
     int ch;
 
-    g_SndResult = mixc_Check((int)snd, &ch);
+    g_SndResult = mixc_Check((DFINT)snd, &ch);
     if (g_SndResult)
         mixc_Stop(ch);
 #else
@@ -175,7 +176,7 @@ int snd_Unknown56bad0(void *snd, char a, char b, char c, int d)
 #ifdef DFSRC_MODERN
     int ch;
 
-    g_SndResult = mixc_Check((int)snd, &ch);
+    g_SndResult = mixc_Check((DFINT)snd, &ch);
     if (g_SndResult)
         mixc_Set(ch, d, (unsigned char)a, (unsigned char)b, MIXWORD(b, c));
 #else
@@ -261,12 +262,12 @@ void *wav_Make(void *data, char *name)
 }
 
 /* 0x56bb80 */
-int snd_Unknown56bb80(void *snd)
+DFINT snd_Unknown56bb80(void *snd)
 {
 #ifdef DFSRC_MODERN
     int ch;
 
-    g_SndResult = mixc_Check((int)snd, &ch);
+    g_SndResult = mixc_Check((DFINT)snd, &ch);
 #else
     __asm {
         pushad

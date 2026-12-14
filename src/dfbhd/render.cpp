@@ -3,6 +3,7 @@
 // the render.
 // Reconstructed for dfsrc from dfbhd.exe (0x521600..0x526f80).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,7 +28,7 @@ struct RITEM {
     int c3;                                     // +0x74, c * 3
     int radius;                                 // +0x78
     int d;                                      // +0x7c
-    int unknown80;                              // +0x80
+    DFINT unknown80;                              // +0x80
     int unknown84;                              // +0x84
 };
 
@@ -44,7 +45,7 @@ struct RVIEW {
     OBJECT *obj;                                // +0x00
     char *part;                                 // +0x04, the part of the model (0x3c bytes)
     int dist;                                   // +0x08
-    int unknown0c;
+    DFINT unknown0c;
     int unknown10;
 };
 
@@ -728,7 +729,7 @@ int render_TOC(RENTRY *e)
             continue;
         FPlaceMatrix(&m, &v->obj->place);
         in = 0;
-        DrawModel((int)v->part, (int)&m, (int)&eye, (int)back, (int)&nback, (int)front, (int)&nfront);
+        DrawModel((DFINT)v->part, (DFINT)&m, (DFINT)&eye, (DFINT)back, (DFINT)&nback, (DFINT)front, (DFINT)&nfront);
         if (nback >= 0x20 || nfront >= 0x20) {
             OutputDebugStringA("render_TOC() : too many planes generated!\n");
             Ghw_Log("render_TOC() : too many planes generated!\n");
@@ -1231,7 +1232,7 @@ void DrawRenderList(void)
         if (OBJBYTE(obj->def, 0x791))
             mask |= -1 << OBJBYTE(obj->def, 0x791);
         model = obj->model;
-        SetLightView((int)obj, 0);
+        SetLightView((DFINT)obj, 0);
         for (pass = 0; pass < 2; pass++) {
             if (e->flags & 1) {
                 if (pass) {
@@ -1322,7 +1323,7 @@ void SetObjectLights(OBJECT *obj)
             FPlaceMatrix(&mat, &c->place);
             SetWorldLight();
             Unknown4fcbf0(m, &mat);
-            SetLightView((int)c, part);
+            SetLightView((DFINT)c, part);
         }
     } else {
         SetObjectLightAt(obj, DepthAt(obj->pos.x, obj->pos.y, obj->pos.z));
@@ -1403,7 +1404,7 @@ void DrawRoundsAndSoldiers(void)
         if (!obj)
             continue;
         SetObjectLights(obj);
-        SetLightView2((int)obj, 0);
+        SetLightView2((DFINT)obj, 0);
         fade = 1;
         if (obj->carrier) {
             fade = 0;
@@ -1480,7 +1481,7 @@ void DrawRoundsAndSoldiers(void)
 // an integer move. Tried: a float local t ("v[1].x = t = ...; v[3].x =
 // t;", "v[1].x = v[3].x = t"), "v[3].x = v[1].x = ...", "v[3].x =
 // v[1].x" and the reverse (VC6 gives the same code for each).
-void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
+void DrawViewQuad(DFINT a, int b, int c, DWORD color, int mode)
 {
     static RVERTS<4> s;
     RVERTEX *v = s.v;
@@ -1898,7 +1899,7 @@ void FindVisibleRooms(void)
             g_Vpt.viewthrus = 0;
             for (j = 0, v = g_Views; j < g_NumViews; j++, v++) {
                 if (v->obj == e->obj && v->part[0] == 1) {
-                    v->unknown0c = (int)&g_ViewSets[start];
+                    v->unknown0c = (DFINT)&g_ViewSets[start];
                     v->unknown10 = g_NumViewSets - start;
                 }
             }
@@ -2443,7 +2444,7 @@ void ClearRenderItems(void)
 }
 
 // 0x526070
-int AddRenderItem(int a, int b, int c, int d)
+int AddRenderItem(DFINT a, int b, int c, int d)
 {
     RITEM *p = &g_RenderItems[g_NumRenderItems++];
 
@@ -2464,7 +2465,7 @@ int AddRenderItem(int a, int b, int c, int d)
 // r to pos.z in edi) and the place of the store of min.y. Tried without
 // result: pos.z + r, r += pos.z, the sums without r, other names, max.y
 // before min.y.
-void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
+void MoveRenderItem(int id, DFINT a, MATRIX *m, int radius, int d)
 {
     int i = id & 0x7fff;
     RITEM *p = &g_RenderItems[i];
@@ -2611,7 +2612,7 @@ void RenderItemWash(void)
                     StopEffect2((EFFECT *)r->unknown80);
                 r->unknown80 = 0;
                 if (kind > 0)
-                    r->unknown80 = (int)SpawnEffect(0, 0, &p, kind);
+                    r->unknown80 = (DFINT)SpawnEffect(0, 0, &p, kind);
                 r->unknown84 = kind;
             }
             q = p;

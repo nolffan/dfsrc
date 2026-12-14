@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x41a850..0x41cb60); the
 // sixteenth object of the link. The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -111,7 +112,7 @@ extern "C++" void AddMark(int id, unsigned char kind, unsigned char ci, unsigned
 typedef void (*ADDMARK_DCB)(short a, char b, char c, char d);
 void Unknown5382e0(short a, char b, char c, int d, int e, int f, int g, int h); // 0x5382e0
 void SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
-int FindSoundSet(char *name, void *sets);                    // 0x562a40
+DFINT FindSoundSet(char *name, void *sets);                    // 0x562a40
 void PlayerSay(int id, char *text, int unknown);             // 0x442c90
 void MsgMapHeader(int from, char *msg);
 void MsgRespawn(int from, char *msg);
@@ -409,7 +410,7 @@ extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
 extern int g_Frame;                                          // 0x9f374c
 extern char g_SoundBank[];                                  // 0x9fb900
-extern int g_RespawnEffect;                                  // 0xa02138
+extern DFINT g_RespawnEffect;                                  // 0xa02138
 
 CLIENTSTATE g_ClientState;                                   // 0x71e918 (0x41a850)
 CFileList g_ClientFiles;                                     // 0x71f3a8 (0x41a870)
@@ -955,7 +956,7 @@ void MsgObjectB(int from, char *msg)
     OBJF(obj, char, 0x285) = u285;
     OBJF(obj, char, 0x284) = u284;
     if (goal)
-        obj->unknown134 = (int)&g_Objects[goal - 1];
+        obj->unknown134 = (DFINT)&g_Objects[goal - 1];
     if (carrier)
         obj->carrier = &g_Objects[carrier - 1];
     obj->used = FindObjDef(def);
@@ -1076,7 +1077,7 @@ void MsgObject(int from, char *msg)
     obj->pitch = pitch;
     obj->side = side;
     if (goal)
-        obj->unknown134 = (int)&g_Objects[goal - 1];
+        obj->unknown134 = (DFINT)&g_Objects[goal - 1];
     if (carrier)
         obj->carrier = &g_Objects[carrier - 1];
     obj->used = FindObjDef(def);

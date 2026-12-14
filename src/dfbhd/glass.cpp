@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x490bb0..0x494400). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <string.h>
 #include "ammodef.h"
@@ -32,7 +33,7 @@ void MoveRound(OBJECT *r);
 void MoveRounds(void);
 void AddPointHoles(OBJECT *src, OBJECT *obj, MODEL *model, char *name, short b);
 void AddHole(OBJECT *obj, VECTOR *pos, int a, short b, int u1, int u2, int u3, float c);
-void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz);
+void AddHole2(OBJECT *obj, PLACE *place, DFINT a, DFINT d, short b, int dx, int dy, int dz);
 void FriendlyHit(OBJECT *obj, char *hit);
 EVENT *GetEvent(void);
 void MakeEvent(OBJECT *obj, EVENT *e);
@@ -48,7 +49,7 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
 void RoundHitWater(OBJECT *r, int x, int y, int z);
 void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
 void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out, int *flags);
-void PartHitSound(OBJECT *obj, int part, int unused, VECTOR *pos); // 0x43cc60 (savegame.cpp)
+void PartHitSound(OBJECT *obj, int part, DFINT unused, VECTOR *pos); // 0x43cc60 (savegame.cpp)
 int GroundHeight(int x, int y);                              // 0x5409a0 (polytrnmp.cpp)
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (polytrnmp.cpp)
@@ -68,14 +69,14 @@ void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an emp
 void BlastObject(OBJECT *obj, struct BLAST *b, int dist, int radius);
 void UpdateBlasts(void);
 int HasCharAttr(char id, int bit);                           // 0x418ec0 (chardefs.cpp)
-void SoldierHit(OBJECT *obj, struct HITDEF *def, int a);     // 0x4758c0 (bms.cpp)
+void SoldierHit(OBJECT *obj, struct HITDEF *def, DFINT a);     // 0x4758c0 (bms.cpp)
 void FriendlyHit(OBJECT *obj, char *hit);
 int VisibleParts(OBJECT *obj, int a, struct AINODE *node, VECTOR *pos, int dist, int b, int c); // 0x4c3fa0
 int VisibleParts2(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c4140
-int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 void StopEffect(EFFECT *effect);                             // 0x55d190
 int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
-void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, int a, int b); // 0x4a60a0
+void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, DFINT a, int b); // 0x4a60a0
 extern "C++" void TreeUpdate(OBJECT *obj, int event);                     // 0x403890 (objtype.cpp)
 void BlastGlass(OBJECT *obj, struct BLAST *b, int radius, char *name); // 0x527850 (not written yet)
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
@@ -161,7 +162,7 @@ void RoundPassBy(char *ray, OBJECT *r)
         e.pos.y = y;
         e.pos.z = z;
         e.flags = 0xc0000000;
-        e.unknown18 = (int)r;
+        e.unknown18 = (DFINT)r;
         AmmoEffect(a, 3, &e);
         s = FIELD(r, 0x134, OBJECT *);
         if (s && !(a->unknown00 & 0x20) && s->side != g_PlayerState.player->side)
@@ -254,7 +255,7 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
     e.pos.y = y;
     e.pos.z = GroundHeight(x, y);
     e.flags = 0xc0000200;
-    e.unknown18 = (int)r;
+    e.unknown18 = (DFINT)r;
     t = TerrainTypeAt(x, y);
     AmmoEffect(a, t + 4, &e);
     MapCrater(x, y, *(unsigned short *)((char *)a + 0x84));
@@ -333,7 +334,7 @@ void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out
             }
         }
         if (mat == 0xf && !(obj->flags & 8) && obj->def->category == 5) {
-            PartHitSound(obj, FIELD(hit, 0x7c, int), (int)flags, &pl.pos);
+            PartHitSound(obj, FIELD(hit, 0x7c, int), (DFINT)flags, &pl.pos);
             obj->hitmask |= 1 << FIELD(hit, 0x7c, int);
             if (FIELD(r, 0xd8, int) & 0x1c0000)
                 *out = 1;
@@ -356,12 +357,12 @@ void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out
             dy = 0;
             dx = 0;
         }
-        e.unknown00 = (int)hit;
-        e.unknown04 = (int)obj;
+        e.unknown00 = (DFINT)hit;
+        e.unknown04 = (DFINT)obj;
         e.pos.x = x;
         e.pos.y = y;
         e.pos.z = z;
-        e.unknown18 = (int)&copy;
+        e.unknown18 = (DFINT)&copy;
         copy = *r;
         copy.pos.x += dx;
         copy.pos.y += dy;
@@ -375,7 +376,7 @@ void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out
     if (RoundDamage(r, obj, hit)) {
         r->delay = 0;
         if (FIELD(a, 0x38, short)) {
-            AddHole2((OBJECT *)a, &pl, r->unknown134, (int)obj, r->unknown15e, 0, 0, 0);
+            AddHole2((OBJECT *)a, &pl, r->unknown134, (DFINT)obj, r->unknown15e, 0, 0, 0);
             r->delay = 0;
         }
     } else
@@ -414,13 +415,13 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
     }
     if (!a->unknown38)
         RoundLoseEnergy(0x140000, r);
-    e.unknown00 = (int)hit;
-    e.unknown04 = (int)obj;
+    e.unknown00 = (DFINT)hit;
+    e.unknown04 = (DFINT)obj;
     e.pos.x = x;
     e.pos.y = y;
     e.pos.z = z;
     e.flags = 0xc0000200;
-    e.unknown18 = (int)r;
+    e.unknown18 = (DFINT)r;
     if (obj == g_PlayerState.player) {
         if (r->unknown134 && FIELD(r->unknown134, 0xf6, char) == g_PlayerState.player->side)
             e.flags = 0x200;
@@ -435,7 +436,7 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
             else
                 n = (unsigned short)a->unknown3a;
             if (n) {
-                AddHole2((OBJECT *)a, &pl, (int)s, (int)obj, r->unknown15e, 0, 0, 0);
+                AddHole2((OBJECT *)a, &pl, (DFINT)s, (DFINT)obj, r->unknown15e, 0, 0, 0);
                 r->delay = 0;
             }
         }
@@ -498,7 +499,7 @@ void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n)
     e.pos.x = x;
     e.pos.y = y;
     e.pos.z = z;
-    e.unknown18 = (int)r;
+    e.unknown18 = (DFINT)r;
     AmmoEffect(a, 11, &e);
     FIELD(r, 0xd8, int) |= 1;
     EndRound(r);
@@ -705,7 +706,7 @@ void MoveRound(OBJECT *r)
             e.unknown00 = 0;
             e.unknown04 = 0;
             e.flags = 0xc0000200;
-            e.unknown18 = (int)r;
+            e.unknown18 = (DFINT)r;
             AmmoEffect(a, 4, &e);
             EndRound(r);
         }
@@ -755,7 +756,7 @@ void MoveRound(OBJECT *r)
         e.unknown00 = 0;
         e.unknown04 = 0;
         e.flags = 0xc0000200;
-        e.unknown18 = (int)r;
+        e.unknown18 = (DFINT)r;
         AmmoEffect(a, 5, &e);
         FindObjectPlane(r);
         EndRound(r);
@@ -1076,7 +1077,7 @@ void AddHole(OBJECT *obj, VECTOR *pos, int a, short b, int u1, int u2, int u3, f
 }
 
 // 0x492ce0: a mark on obj at a place moved by (dx, dy, dz).
-void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz)
+void AddHole2(OBJECT *obj, PLACE *place, DFINT a, DFINT d, short b, int dx, int dy, int dz)
 {
     HOLE *h;
 
@@ -1333,14 +1334,14 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
                 obj->health = 0;
             else
                 obj->health -= dmg;
-            obj->explosion = (int)b->src;
+            obj->explosion = (DFINT)b->src;
             FIELD(obj, 0x168, int) = anim;
             obj->flags |= 0x400;
             FIELD(obj, 0x22c, OBJHITFN)(obj, 2, 0);
             if (g_PlayerState.player == obj && b->kind != 3)
                 PlayerHitFlash(b->src, &b->pos);
             if (obj->health <= 0 && health > 0) {
-                obj->explosion = (int)b->src;
+                obj->explosion = (DFINT)b->src;
                 Killed(b->src, obj, 1.0f);
                 Nothing(b->src, obj);
             }
@@ -1350,7 +1351,7 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
         e.pos = b->pos;
         e.unknown00 = 0;
         e.unknown18 = 0;
-        e.unknown04 = (int)obj;
+        e.unknown04 = (DFINT)obj;
         e.flags = 0xc0000001;
         AmmoEffect(b->ammo, 0x17, &e);
         return;
@@ -1393,7 +1394,7 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
             dir.x = FixedMul(dir.x, inv);
             dir.y = FixedMul(dir.y, inv);
             dir.z = FixedMul(dir.z, inv);
-            PartHitSound(obj, j, (int)&dir, &p);
+            PartHitSound(obj, j, (DFINT)&dir, &p);
             AddMarker(p.x, p.y, p.z, 0x140000, 0, 0, 0, 0);
             obj->hitmask |= 1 << j;
         }
@@ -1416,7 +1417,7 @@ void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
     RowDot22(&im.m[8], &dir);
     health = obj->health;
     if (!(obj->flags & 0xc) && health > 0) {
-        obj->explosion = (int)b->src;
+        obj->explosion = (DFINT)b->src;
         if (dmg < health)
             obj->health = health - (short)dmg;
         else
@@ -1586,7 +1587,7 @@ void UpdateBlasts(void)
                     if (hit < 0)
                         hit = 0;
                     if (o->def->category == 3)
-                        SoldierHit(o, (HITDEF *)b->ammo, (int)b->src);
+                        SoldierHit(o, (HITDEF *)b->ammo, (DFINT)b->src);
                     if (hit > radius)
                         continue;
                     if (g_Multiplayer && (g_GameFlags & 0x200) && (src = b->src) != 0
@@ -1645,7 +1646,7 @@ hurt:
                 if ((o->flags & 1) && !(o->flags & 4)) {
                     if (!FIELD(o, 0xf8, int) && g_PlayerState.player == o && b->kind != 3)
                         PlayerHitFlash(b->src, &b->pos);
-                    PlayerKilledPlayer(0, o, (int)b->src, (short)b->unknown28);
+                    PlayerKilledPlayer(0, o, (DFINT)b->src, (short)b->unknown28);
                 }
                 if (!FIELD(o, 0xf8, int))
                     fn(o, b, hit, radius);

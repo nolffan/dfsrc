@@ -2,6 +2,7 @@
 // STINGER, AI_ROCKET, AI_LAW, %s.aip).
 // Reconstructed for dfsrc from dfbhd.exe (0x4545a0..0x455050).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +37,7 @@ extern int g_8180fc;                                         // 0x8180fc, "STING
 extern int g_858d08;                                         // 0x858d08, the next of 16 update delays
 
 extern char g_8176a0[0x38];                                  // 0x8176a0, the link of the lead vehicle
-extern int g_8180f0;                                         // 0x8180f0, the lead vehicle (aiplane.cpp)
+extern DFINT g_8180f0;                                         // 0x8180f0, the lead vehicle (aiplane.cpp)
 
 // 0x4545a0: the start of a vehicle with guns: as RocketVehicleInit, with
 // a random delay of its fire; the vehicle in the AI state 16 leads (its
@@ -101,7 +102,7 @@ void GunVehicleInit(OBJECT *obj)
     if (ai->laststate == 0x10) {
         memset(g_8176a0, 0, sizeof(g_8176a0));
         ai->link = g_8176a0;
-        g_8180f0 = (int)obj;
+        g_8180f0 = (DFINT)obj;
         *(PLACE *)(ai->link + 4) = obj->place;
         *(PLACE *)(ai->link + 0x1c) = obj->place;
     }
@@ -214,7 +215,7 @@ void RocketVehicleInit(OBJECT *obj)
     char name[0x10];
     VEHAI *ai;
     char *def;
-    int m;
+    DFINT m;
 
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     if (!g_8176e4) {

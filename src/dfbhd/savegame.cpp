@@ -7,6 +7,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x43c000..0x43d6a0). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -113,12 +114,12 @@ void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void FireRound(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 EVENT *GetEvent(void);                                       // 0x494110
-void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
+void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
 void RemoveObjectScars(OBJECT *obj);                             // 0x528be0
 int GroundHeight(int x, int y);                              // 0x5409a0
-void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int Random(void);                                            // 0x55e820
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
@@ -154,8 +155,8 @@ extern int g_7fab10;                                         // 0x7fab10
 extern int g_LoadError;                                      // 0x7fab14, 1: failed, 2: no file
 extern int g_ArtySound;                                      // 0xe91d68
 extern struct AMMODEF *g_KzM406HE;                                     // 0xa11484
-extern int g_HitSound;                                       // 0xa02134
-extern int g_TakeSound;                                      // 0xa021a0
+extern DFINT g_HitSound;                                       // 0xa02134
+extern DFINT g_TakeSound;                                      // 0xa021a0
 extern int g_FlagReturn;                                     // 0x9f21e4
 extern char g_SoundBank[];                                   // 0x9fb900
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
@@ -181,7 +182,7 @@ int g_OverlayColor = -1;                                     // 0x625d34
 extern "C" {
 
 void AddMarker(int x, int y, int z, int r, int kind, int flags, int perm, int value);
-void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, int value, int time);
+void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, DFINT value, int time);
 
 // 0x43c020: tests that a height is under the water.
 int BelowWater(int z)
@@ -229,14 +230,14 @@ int IsObject(OBJECT *p)
 }
 
 // 0x43c150
-int Unknown43c150(int a, int b)
+int Unknown43c150(DFINT a, DFINT b)
 {
     return TestSaveFile(a, b);
 }
 
 // 0x43c170: saves the game in a slot (-1: the next one). Returns 1 when
 // the game was saved.
-int SaveGame(int slot, int unknown)
+int SaveGame(int slot, DFINT unknown)
 {
     char name[0x20];
     char text[0x80];
@@ -593,7 +594,7 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
 }
 
 // 0x43cc60: the sound of a hit on a part of an object.
-void PartHitSound(OBJECT *obj, int part, int unused, VECTOR *pos)
+void PartHitSound(OBJECT *obj, int part, DFINT unused, VECTOR *pos)
 {
     MODEL *model;
     MODELMATRIXFN fn;
@@ -847,7 +848,7 @@ void AddMarker(int x, int y, int z, int r, int kind, int flags, int perm, int va
 }
 
 // 0x43d290: adds a mark that lasts time frames.
-void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, int value, int time)
+void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, DFINT value, int time)
 {
     REPLAYMARK *m;
     int i;
@@ -876,7 +877,7 @@ void TakeObject(OBJECT *holder, OBJECT *obj)
 {
     if (obj->def) {
         holder->holder = obj;
-        obj->unknown134 = (int)holder;
+        obj->unknown134 = (DFINT)holder;
         obj->flags |= 2;
         switch (obj->def->kind) {
         case 0xffb:

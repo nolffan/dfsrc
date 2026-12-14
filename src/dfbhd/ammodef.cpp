@@ -6,6 +6,7 @@
 // eighth object of the link. The file name is in its error messages
 // ("D:\NC\df4\code\ammodef.cpp").
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,11 +24,11 @@ void *fmem_Free(void *p);                                     // 0x563a20
 void LoadItem(int id);                                       // 0x43d6a0 (dlgitems.cpp)
 void PrecacheSoundSet(PARTDEF *p, void *cache);              // 0x563140
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
-void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
 void SetLightFlags(int light, int a, int b);                     // 0x50cc40
-void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
+void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, DFINT c, int d); // 0x43d290
 int ParseAmmoDef(TOKENS *tokens, int line);
 AMMODEF *NewAmmoDef(char *name);
 void AmmoDefaults(AMMODEF *a);
@@ -42,7 +43,7 @@ void *FindSoundSet(char *name, void *bank);                  // 0x562a40 (sndtri
 extern char g_SoundBank[];                               // 0x9fb900
 
 int g_UsedAmmoDefs;                                          // 0x683bc0
-int g_Parse683bc8;                                           // 0x683bc8
+DFINT g_Parse683bc8;                                           // 0x683bc8
 int g_Parse683bcc;                                           // 0x683bcc
 char *g_AmmoFile;                                            // 0x683bd0
 int g_Parse683bd4;                                           // 0x683bd4
@@ -372,7 +373,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
 {
     char *word;
     int i;
-    int id;
+    DFINT id;
     int a;
     int b;
     int c;
@@ -388,7 +389,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             AmmoError(CURAMMO->name, "end", 0, "definition missing end");
             return 1;
         }
-        g_Parse683bc8 = (int)NewAmmoDef(tokens->token[1]);
+        g_Parse683bc8 = (DFINT)NewAmmoDef(tokens->token[1]);
         if (CURAMMO)
             return 0;
         AmmoError(word, tokens->token[1], tokens->token[2], "no more space, increase alloc");
@@ -480,7 +481,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "ai_launch")) {
-            CURAMMO->unknown50 = (int)FindSoundSet(tokens->token[1], g_SoundBank);
+            CURAMMO->unknown50 = (DFINT)FindSoundSet(tokens->token[1], g_SoundBank);
             return 0;
         }
         if (!_stricmp(word, "ai_launcheffect")) {
@@ -488,7 +489,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
             return 0;
         }
         if (!_stricmp(word, "kz_sound")) {
-            CURAMMO->unknown5c = (int)FindSoundSet(tokens->token[1], g_SoundBank);
+            CURAMMO->unknown5c = (DFINT)FindSoundSet(tokens->token[1], g_SoundBank);
             return 0;
         }
         if (!_stricmp(word, "secondary_anim")) {
@@ -655,7 +656,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
     g_ParsedEffects[i].sound = id;
     id = 0;
     if (_stricmp(tokens->token[2], "none"))
-        id = (int)FindSoundSet(tokens->token[2], g_SoundBank);
+        id = (DFINT)FindSoundSet(tokens->token[2], g_SoundBank);
     g_ParsedEffects[i].particle = (PARTDEF *)id;
     atoi(tokens->token[3]);
     g_ParsedEffects[i].unknown0c = 0;

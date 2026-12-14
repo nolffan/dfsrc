@@ -3,6 +3,7 @@
 // (Hellfirecount, Stingercount), the shared file mapping of the FARP.
 // Reconstructed for dfsrc from dfbhd.exe (0x446f60..0x449870).
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +25,7 @@ extern int g_GameType;                                       // 0x9f21a4
 // The FARP options: fields of g_ServerInfo (client.h).
 #define g_71e4f0 (*(char *)&g_ServerInfo.aircfg[0])           // 0x71e4f0
 #define g_71e4f1 (*(char *)&g_ServerInfo.aircfg[1])           // 0x71e4f1
-extern int g_RefuelSound;                                    // 0xa02018
+extern DFINT g_RefuelSound;                                    // 0xa02018
 
 OBJECT *g_FarpObject;                                        // 0x817340
 int g_FarpDef;                                               // 0x817640
@@ -75,7 +76,7 @@ void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
 void LimitLoadout(OBJECT *obj);                             // 0x433040
 void FillLoadout(OBJECT *obj);                             // 0x433160
 void HealHeli(OBJECT *obj);                             // 0x433f10
-void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+void QueueRadio(OBJECT *obj, DFINT sound);                     // 0x4be3f0
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 void LoadHudTex(char *name, int *model);                  // 0x502d10
 void ff_StopAll(void);                                       // 0x56c840
@@ -83,7 +84,7 @@ int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 }
 
 
-extern int g_ArriveSound;                                    // 0xa0200c
+extern DFINT g_ArriveSound;                                    // 0xa0200c
 char g_817348[4];                                            // 0x817348, the bays when it arrived
 int g_81734c;                                                // 0x81734c
 int g_817450[5];                                             // 0x817450, the settings of the FARP
@@ -596,8 +597,8 @@ int FarpBays5(OBJECT *obj, int how)
 int g_FarpLoadout5[14] = { 3, 3, 1, 1, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0 }; // 0x626168
 int g_FarpLoadout6[14] = { 3, 3, 1, 1, 5, 5, 3, 3, 1, 1, 3, 3, 5, 5 }; // 0x6261a0
 
-extern int g_WingSound;                                      // 0xa02010 (dbf.cpp), the sound of the menu
-extern int g_Snd_FARP_INCDEC;                                // 0xa02014 (dbf.cpp)
+extern DFINT g_WingSound;                                      // 0xa02010 (dbf.cpp), the sound of the menu
+extern DFINT g_Snd_FARP_INCDEC;                                // 0xa02014 (dbf.cpp)
 extern "C" {
 void ClearBays(OBJECT *obj);                                 // 0x43ad70 (helicopter.cpp)
 int SetWings(OBJECT *obj, int keep);                         // 0x43b030 (helicopter.cpp)

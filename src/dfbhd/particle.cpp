@@ -7,6 +7,7 @@
 // <iostream> initialiser 0x558300 and the <string> guards 0x559210 end it.
 
 #define PARTICLE_API
+#include "dfint.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -26,7 +27,7 @@ void Ghw_Log(const char *msg);                               // 0x5aaff0 (glib.h
 class GMaterial;
 GMaterial *Ghw_GetMaterial(int which);                       // 0x5a92e0 (glib.h)
 int Ghw_SelectMaterial(GMaterial *m, DWORD flags);           // 0x5a9ca0 (glib.h)
-void Ghw_Draw2D(int a, int b, int c);                        // 0x5aabd0 (glib.h)
+void Ghw_Draw2D(int a, int b, DFINT c);                        // 0x5aabd0 (glib.h)
 void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0 (glib.h)
 
 D3DXVECTOR3 g_PtlLightDir(-0.577f, -0.577f, 0.577f);        // 0xe91b38 (0x54b440)
@@ -189,7 +190,7 @@ void _ParticleManager::SetPath(char *p)
 }
 
 // 0x54ba50
-void _ParticleManager::AddHandler(void *fn, int a, int b, int c, int d)
+void _ParticleManager::AddHandler(void *fn, DFINT a, int b, int c, int d)
 {
     PTLHANDLER *h = new PTLHANDLER;
 
@@ -826,7 +827,7 @@ int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
             LoadParticleData(&*g, &pdata);
             pd = new _PtlParticleDef(this);
             memcpy(pd->name, &pdata, 0x123c);
-            pd->unknown04 = (int)pd->mgr->FindHandler(PDF(pd, int, 0x8c), PDF(pd, int, 0x90));
+            pd->unknown04 = (DFINT)pd->mgr->FindHandler(PDF(pd, int, 0x8c), PDF(pd, int, 0x90));
             pd->SetClass(file);
             name = pd->Name();
             if (FindDef2(name) || FindDef(name) || FindTable(name, 0)) {
@@ -1414,7 +1415,7 @@ void _ParticleManager::Fn550710(int last)
 
 // An entry of pool0: a particle of the sorted pass (0x20 bytes).
 struct PTLSORTITEM {
-    int unknown00;
+    DFINT unknown00;
     int unknown04;
     D3DXVECTOR3 pos;                            // +0x08, then on the screen
     D3DXVECTOR3 ext;                            // +0x14, the radius, then the extents on the screen
@@ -1989,7 +1990,7 @@ _ParticleDef *_PtlParticleDef::Clone(char *n)
     _ParticleManager *m;
 
     memcpy(d->name, name, 0x123c);
-    d->unknown04 = (int)d->mgr->FindHandler(PDF(d, int, 0x8c), PDF(d, int, 0x90));
+    d->unknown04 = (DFINT)d->mgr->FindHandler(PDF(d, int, 0x8c), PDF(d, int, 0x90));
     d->SetName(n);
     d->SetClass(GetClass());
     m = mgr;
@@ -2522,7 +2523,7 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
     for (i = 0; i < d->numparts; i++)
         if (!d->parts[i].format)
             *fl |= 0x4000000;
-    unknown10 = (int)e;
+    unknown10 = (DFINT)e;
     unknown14 = 1;
     unknown104 = s->lod;
     stopped = s->unknown20;
@@ -2595,7 +2596,7 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
         else
             em = ((PTLCREATEFN)h->fn)(child->mgr, child, h->data);
         eff->emitters.AddTail(em);
-        unknown0c = (int)em;
+        unknown0c = (DFINT)em;
         if (!em->unknown14) {
             sp = *s;
             sp.scale = (float)unknownf4;
@@ -3087,7 +3088,7 @@ void _PtlEmitter::Draw(int pass)
     item = PtlNewItem(m);
     if (!item)
         return;
-    item->unknown00 = (int)this;
+    item->unknown00 = (DFINT)this;
     item->unknown04 = 0;
     {
         PTLBOX box = *(PTLBOX *)&unknownd4;

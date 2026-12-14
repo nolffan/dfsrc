@@ -9,6 +9,7 @@
  * (retail has two), so it has a name of its own (docs/PORTING.md). */
 #define g_TargetSize g_TargetSize_e752fc
 #endif
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,9 +34,9 @@ void SetTerrainDetail(float detail, int a, int b, int c);
 void SetTerrainColor(unsigned int c);
 void Unknown53f6e0(void);
 void ResetTerrainTargets(void);
-void TerrainFn53f720(int a);
+void TerrainFn53f720(DFINT a);
 void TerrainFn53f750(int *a, int *b);
-void TerrainFn53f790(int a);
+void TerrainFn53f790(DFINT a);
 unsigned int TerrainColorAt(int x, int y);
 unsigned int TerrainLightAt(int x, int y);
 void AddWeaponCrater(int x, int y, int kind);
@@ -1391,7 +1392,7 @@ extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
     SetTopShadowView((D3DVECTOR *)dir, size * 0.5f);
     memset(&mat, 0, sizeof(mat));
     mat.unknown5c = 1;
-    Unknown4fcb70((int)&mat);
+    Unknown4fcb70((DFINT)&mat);
     Ghw_SetE9e6b4(0);
     for (i = 0; i < n; i++) {
         o = g_TileObjs[i];
@@ -1407,9 +1408,9 @@ extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
             g_TileMatrices[r] = fm;
         PushGState2();
         if (set->flags & 1)
-            DrawModels2((int)set, (int)g_TileMatrices);
+            DrawModels2((DFINT)set, (DFINT)g_TileMatrices);
         else
-            DrawModels((int)set, (int)g_TileMatrices);
+            DrawModels((DFINT)set, (DFINT)g_TileMatrices);
         PopGState();
     }
     FlushObjects();
@@ -2847,7 +2848,7 @@ extern SECTOR *g_Sectors;                                    // 0xe6f300
 extern int g_NumSectors;                                     // 0xe722cc
 extern void *g_TerrainE75330;                                // 0xe75330, the tile types (the charmap)
 extern "C" {
-void InitLods(int size, int min, int c, char *name);         // 0x538ab0 (polytrn.cpp)
+void InitLods(int size, int min, DFINT c, char *name);         // 0x538ab0 (polytrn.cpp)
 void SetTerrainParams(int a, int b, int c, int d, int e, int f, int g, int h); // 0x5389e0
 void SetTerrainScale(int scale);                             // 0x538a30
 int file_SetDiskFirst(int on);                               // 0x563fa0
@@ -2930,7 +2931,7 @@ extern "C" void InitPolytrn(POLYTRN *pt)
     if (!g_HeightMap)
         return;
     LoadProgressNow();
-    InitLods(0x400, 0x40, (int)g_HeightMap, pt->polydata);
+    InitLods(0x400, 0x40, (DFINT)g_HeightMap, pt->polydata);
     SetTerrainParams(pt->unknown1014[0], pt->unknown1014[1], pt->unknown1014[2],
                      pt->unknown1014[3], pt->unknown1014[4], pt->unknown1014[5],
                      pt->unknown1014[6], pt->unknown1014[7]);
@@ -3028,7 +3029,7 @@ void ResetTerrainTargets(void)
 }
 
 // 0x53f720
-void TerrainFn53f720(int a)
+void TerrainFn53f720(DFINT a)
 {
     memset(g_TerrainE752dc, 0, sizeof(g_TerrainE752dc));
     UpdateTerrain((TERRAINVIEW *)a);
@@ -3047,7 +3048,7 @@ void TerrainFn53f750(int *a, int *b)
 }
 
 // 0x53f790
-void TerrainFn53f790(int a)
+void TerrainFn53f790(DFINT a)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
 

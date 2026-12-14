@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x48e1c0..0x490bb0). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -35,7 +36,7 @@ void UntouchObject(OBJECT *obj);                             // 0x441ab0
 TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);          // 0x4941d0 (glass.cpp)
 void ClearRounds(void);
 int RoundDamage(OBJECT *r, OBJECT *obj, char *hit);
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cabe0 (weapon.cpp)
+WEAPONDEF *FindWeaponDef(DFINT id);                            // 0x4cabe0 (weapon.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
 void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
 void PlayerHitFlash(OBJECT *obj, VECTOR *pos);               // 0x4898b0 (player.cpp)
@@ -51,7 +52,7 @@ int RayFaces(OBJECT *objs, int n, HITRAY2 *ray);
 int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags);
 int FireShot(struct SHOTREQ *req);
 int GetPlayerStat(int id, unsigned char n);                  // 0x4a9b70 (srvgame.cpp)
-void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz); // 0x492ce0 (glass.cpp)
+void AddHole2(OBJECT *obj, PLACE *place, DFINT a, DFINT d, short b, int dx, int dy, int dz); // 0x492ce0 (glass.cpp)
 void RemoveSatchels(OBJECT *owner);                          // 0x4d1f40 (projectile.cpp)
 void InitObject(OBJECT *obj);                                // 0x466ee0
 void PlayDialog(struct ROUNDSOUND *sound);                   // 0x4bda00 (dbf.cpp: a DLGSOUND)
@@ -141,7 +142,7 @@ struct SHOTREQ {
     int unknown1c;                              // +0x1c
     int unknown20;                              // +0x20
     int unknown24;                              // +0x24
-    int d;                                      // +0x28, the object that the round comes from
+    DFINT d;                                      // +0x28, the object that the round comes from
 };
 
 // A sound that follows an object (dbf.cpp's DLGSOUND, 0x20 bytes).
@@ -226,7 +227,7 @@ int FireShot(SHOTREQ *req)
         FIELD(obj->info, 0xfc, int) = g_Frame;
     }
     if (ammo->unknown00 & 0x1000) {
-        AddHole2((OBJECT *)ammo, place, (int)obj, 0, (short)a18, a1c, a20, a24);
+        AddHole2((OBJECT *)ammo, place, (DFINT)obj, 0, (short)a18, a1c, a20, a24);
         return 0;
     }
     if (ammo->unknown00 & 0x80) {
@@ -290,7 +291,7 @@ int FireShot(SHOTREQ *req)
     r->pos.y = place->pos.y;
     r->pos.z = place->pos.z;
     FIELD(r, 0x54, PLACE) = r->place;
-    r->unknown134 = (int)obj;
+    r->unknown134 = (DFINT)obj;
     r->delay = ammo->unknown08;
     r->anim = ammo->unknown08;
     r->wantspeed = id;
@@ -412,7 +413,7 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
         r->pos.x = place->pos.x;
         r->pos.y = place->pos.y;
         r->pos.z = place->pos.z;
-        r->unknown134 = (int)owner;
+        r->unknown134 = (DFINT)owner;
         r->delay = ammo->unknown08;
         r->anim = ammo->unknown08;
         r->unknown164 = ammo->unknown24;
@@ -475,7 +476,7 @@ int FireCone(PLACE *place, OBJECT *owner, int type, short id)
         r->pos.x = place->pos.x;
         r->pos.y = place->pos.y;
         r->pos.z = place->pos.z;
-        r->unknown134 = (int)owner;
+        r->unknown134 = (DFINT)owner;
         r->delay = ammo->unknown08;
         r->anim = ammo->unknown08;
         r->unknown164 = ammo->unknown24;
@@ -532,7 +533,7 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
     r->pos.x = place->pos.x;
     r->pos.y = place->pos.y;
     r->pos.z = place->pos.z;
-    r->unknown134 = (int)owner;
+    r->unknown134 = (DFINT)owner;
     r->delay = 400;
     r->anim = 400;
     r->unknown164 = 0;

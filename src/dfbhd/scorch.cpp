@@ -4,6 +4,7 @@
 // buffers.
 // Reconstructed for dfsrc from dfbhd.exe (0x526f80..0x52a8d0).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -300,7 +301,7 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260 (game.h
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (game.h)
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40 (dialog.h)
-int BreakGlass(OBJECT *obj, int part, int x, int y, int z, int kind, int a); // 0x529a00
+int BreakGlass(OBJECT *obj, DFINT part, int x, int y, int z, int kind, int a); // 0x529a00
 }
 
 // The kind of glass k: the texture (a random one of first..last).
@@ -617,7 +618,7 @@ inline double ScarLen(double x, double y, double z)
 // the hit hit (+0x7c: the part of the mesh, +0x80: the face); rnd turns
 // it at random. The scars are used in a ring.
 // The part (+0x7c of hit) is read again in each expression.
-void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
+void AddScar(OBJECT *obj, DFINT hit, int x, int y, int z, int kind, int rnd)
 {
     MODEL *model;
     MATRIX *m;
@@ -1355,7 +1356,7 @@ inline int ScarListOf(OBJECT *obj)
 // g_ScarObject is still obj, thus FreeObjectScars does not free them.
 // The nearcheck FIELD finding is the pointer to the three indices
 // of a triangle at another base (the same +0x28, +0x2a, +0x2c).
-int BreakGlass(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
+int BreakGlass(OBJECT *obj, DFINT hit, int x, int y, int z, int kind, int rnd)
 {
     MATRIX m;
     GPMRECLIST *rl;

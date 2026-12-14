@@ -5,6 +5,7 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
+#include "dfint.h"
 #include "object.h"
 
 // The player and his weapons (0x96c290..): one structure, as retail loads
@@ -13,10 +14,10 @@ struct PLAYERSTATE {
     OBJECT *player;                             // 0x96c290, g_Player
     struct WEAPON *next;                        // 0x96c294, the weapon after the change
     struct WEAPON *weapons;                     // 0x96c298, the ten slots
-    int unknown0c;                              // 0x96c29c
+    DFINT unknown0c;                              // 0x96c29c
     struct WEAPONSAVE *save;                    // 0x96c2a0
     struct WEAPON *grenades;                    // 0x96c2a4
-    int grenades2;                              // 0x96c2a8
+    DFINT grenades2;                              // 0x96c2a8
     int switchtime;                             // 0x96c2ac
     int ammo[30];                               // 0x96c2b0, g_Ammo: by class
     int slotammo[10];                           // 0x96c328, g_SlotAmmo: by slot
@@ -53,7 +54,7 @@ struct PLAYERSTATE {
     char unknown230[0x238 - 0x230];
     int unknown238;                             // 0x96c4c8
     int unknown23c;                             // 0x96c4cc
-    int unknown240;                             // 0x96c4d0
+    DFINT unknown240;                             // 0x96c4d0
     // 0x96c4d4: the objects of the map (130), then the fields of
     // PLAYERTAIL (playertail.h, 0x96c6dc..0x96d0d8). Retail clears, saves and loads all
     // 0xe48 bytes (player.cpp's memset, mapfile.cpp's player record).

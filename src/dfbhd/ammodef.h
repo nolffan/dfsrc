@@ -5,6 +5,7 @@
 #ifndef AMMODEF_H
 #define AMMODEF_H
 
+#include "dfint.h"
 #include "object.h"
 
 struct PARTDEF;
@@ -31,7 +32,7 @@ struct AMMODEF {
     int sound2;                                 // +0x14
     int unknown18;                              // +0x18
     int unknown1c;                              // +0x1c
-    int unknown20;                              // +0x20
+    DFINT unknown20;                              // +0x20
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
     int unknown2c;                              // +0x2c
@@ -45,10 +46,10 @@ struct AMMODEF {
     int unknown44;                              // +0x44
     int unknown48;                              // +0x48
     int unknown4c;                              // +0x4c
-    int unknown50;                              // +0x50
+    DFINT unknown50;                              // +0x50
     int unknown54;                              // +0x54
     int unknown58;                              // +0x58
-    int unknown5c;                              // +0x5c
+    DFINT unknown5c;                              // +0x5c
     int unknown60;                              // +0x60
     int unknown64;                              // +0x64
     int unknown68;                              // +0x68
@@ -78,11 +79,11 @@ struct AMMODEF {
 
 // The impact that AmmoEffect handles.
 struct IMPACT {
-    int unknown00;                              // +0x00
-    int unknown04;                              // +0x04
+    DFINT unknown00;                              // +0x00
+    DFINT unknown04;                              // +0x04
     VECTOR pos;                                 // +0x08
     unsigned int flags;                         // +0x14, 0x80000000: particles, 0x40000000: sound and light
-    int unknown18;                              // +0x18
+    DFINT unknown18;                              // +0x18
 };
 
 extern "C" {

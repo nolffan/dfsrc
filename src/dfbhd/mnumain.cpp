@@ -7,6 +7,7 @@
 // SetResolutions (0x4dbc10) and menus_Start (0x4dbce0) calls menus_Init
 // (0x4d7620); its .data starts with the menu "MainMenu" (0x647cf0).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,7 +161,7 @@ void menus_Start(void)
     g_a35378 = 0;
     if (!g_a34708)
         menus_Init();
-    Ghw_SetE9eeb8((int)menus_Unknown4dbcc0, (int)menus_Unknown4dbcd0);
+    Ghw_SetE9eeb8((DFINT)menus_Unknown4dbcc0, (DFINT)menus_Unknown4dbcd0);
     txt_SetBuffer("tServerMsg", g_Options.servermsg, 0x80, menus_TextDone, menus_TextDone);
     txt_SetBuffer("mpgamename", g_Options.game_name, 0x20, menus_TextDone, menus_TextDone);
     txt_SetBuffer("mphostpw", g_Options.host_password, 0x11, menus_TextDone, menus_TextDone);
@@ -1927,6 +1928,6 @@ int hostgame_SelMisson(BUTTONPRIM *b, int state)
 // 0x647cf0: the record of the main menu, which RunMenus (dbf.cpp) runs:
 // its start, its pump, its end, and the screen that it goes to.
 MENUREC g_MainMenuRec = {                                    // 0x647cf0
-    "MainMenu", (int)menus_Start, (int)menus_Pump, 0,
-    (void (*)(void))menus_Unknown4dc140, (int)menus_End, "startup"
+    "MainMenu", (DFINT)menus_Start, (DFINT)menus_Pump, 0,
+    (void (*)(void))menus_Unknown4dc140, (DFINT)menus_End, "startup"
 };

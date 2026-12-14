@@ -6,6 +6,7 @@
 // 0x51dc70..0x51de90 ("scorescr.cpp" in the map) are probably part of
 // this object: 0x519180 and 0x51de40 use the one table of the icons.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -314,7 +315,7 @@ void SlotInfo(int player, int slot, char *out)
 #pragma auto_inline(on)
 
 // 0x519460
-void ScoreSlot(int a, int b)
+void ScoreSlot(int a, DFINT b)
 {
     SlotInfo(g_9f25a4, a, (char *)b);
 }
@@ -1797,7 +1798,7 @@ void KeyCmdName(KEYCMDENTRY *cmd, char *out);                // 0x45c2b0 (pilot.
 int GetPing16(void);                                         // 0x425850 (clientovr.cpp)
 int GetState4(void);                                         // 0x425830 (clientovr.cpp)
 extern "C++" int Unknown4e9330(void);                                     // 0x4e9330 (mnupost.cpp)
-void DrawOverlay(int unknown);                               // 0x425380 (clientovr.cpp)
+void DrawOverlay(DFINT unknown);                               // 0x425380 (clientovr.cpp)
 void DrawHelp(void);                                         // 0x45e4c0
 void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
 void ViewPointInv(struct VIEWPORT *view, int *x, int *y);    // 0x52cf20 (vshaders.cpp)
@@ -1873,7 +1874,7 @@ void DrawGameOverlays(VIEWPORT *view)
         }
     }
     if (!(g_PlayerState.player->flags & 4))
-        DrawOverlay((int)view);
+        DrawOverlay((DFINT)view);
     if (g_Unknown9f36cc) {
         if (g_Multiplayer)
             DrawMPBriefing();

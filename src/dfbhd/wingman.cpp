@@ -6,6 +6,7 @@
 // guard 0x4cf120 ends it.
 // Todo: 0x4cdbc0 (3995 bytes), 0x4cebf0.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -29,7 +30,7 @@ int HasWingmen(void);
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_WingSound;                                      // 0xa02010, the sound of the menu
+extern DFINT g_WingSound;                                      // 0xa02010, the sound of the menu
 extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
 extern int g_8172f4;                                         // 0x8172f4
 

@@ -7,6 +7,7 @@
 #ifndef DIALOG_H
 #define DIALOG_H
 
+#include "dfint.h"
 #include "object.h"
 #include "objtype.h"
 #include "weapon.h"
@@ -44,8 +45,8 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
-int ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
-int ObjectByNumber(int i);                                   // 0x46e2a0
+DFINT ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
+DFINT ObjectByNumber(DFINT i);                                   // 0x46e2a0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void LoadItem(int item);                                     // 0x43d6a0
 int FindObjDef(int id);                                      // 0x466cc0
@@ -116,9 +117,9 @@ struct VEHAI {
     int unknown5c;                              // +0x5c
     int unknown60;                              // +0x60
     char unknown64[0x98 - 0x64];
-    int unknown98;                              // +0x98
+    DFINT unknown98;                              // +0x98
     OBJECT *target;                             // +0x9c
-    int unknowna0;                              // +0xa0
+    DFINT unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     int unknowna8;                              // +0xa8
     char unknownac[0xb0 - 0xac];
@@ -294,7 +295,7 @@ void HealObject(OBJECT *obj);                                // 0x441b30
 int MaxHealth(OBJECT *obj);                                  // 0x441b90
 int HaveMarks(void);                                         // 0x441be0
 int NumMarks(void);                                          // 0x441bf0
-int GetMark(int n);                                          // 0x441c00
+DFINT GetMark(int n);                                          // 0x441c00
 void GetCameraPos(VECTOR *pos, VECTOR *angle);               // 0x441c20
 void FindMarks(void);                                        // 0x441c60
 int SaveObjectLinks(OBJECT *obj, char *save, int event);     // 0x441da0

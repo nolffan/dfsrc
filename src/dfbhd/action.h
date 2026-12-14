@@ -5,6 +5,7 @@
 #ifndef ACTION_H
 #define ACTION_H
 
+#include "dfint.h"
 #include "object.h"
 #include "weapon.h"
 #include "tokfile.h"
@@ -48,7 +49,7 @@ int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos);
 int StartFade(ACTION *action, int value);
 int SoundSetAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos);
 int SoundSetEndAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos);
-int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep);
+int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, DFINT keep);
 USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, WEAPONDEF *def);
 void UpdateFades(void);
 ACTION *CurrentAction(void);

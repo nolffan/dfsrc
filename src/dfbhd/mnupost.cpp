@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4e7e00..0x4ea570). The name of
 // the file is ours (the boundaries of the map, not proven).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -524,7 +525,7 @@ int StartHost(void)
     if (g_9f218c == 6)
         input_ShowCursor();
     do
-        r = g_NetAPI.Host(name, (int)player, max, password, g_Options.mp_gametype,
+        r = g_NetAPI.Host(name, (DFINT)player, max, password, g_Options.mp_gametype,
                           g_Options.dedicated, g_95bb48, flags);
     while (r == 1);
     if (g_9f218c == 6)
@@ -1389,8 +1390,8 @@ int Unknown4ea530(void)
 // folded them into 0x5382e0).
 extern "C" void Nothing(void);                               // (folded.cpp)
 MENUREC g_PreMenuRec = {                                     // 0x648b30
-    "PreMenu", (int)Unknown4e7f80, (int)menus_PostPump, 0,
-    Nothing, (int)Nothing, ""
+    "PreMenu", (DFINT)Unknown4e7f80, (DFINT)menus_PostPump, 0,
+    Nothing, (DFINT)Nothing, ""
 };
 
 // 0x648a78: the record of the menu "Post Menu", which the end of a game
@@ -1399,6 +1400,6 @@ MENUREC g_PreMenuRec = {                                     // 0x648b30
 void Unknown4e7dd0(void);                                    // 0x4e7dd0 (mnustats.cpp)
 extern "C" void netsock_Nop(void *msg);                      // 0x5beac0 (netsock.cpp)
 MENUREC g_PostMenuRec = {                                    // 0x648a78
-    "Post Menu", (int)Unknown4e7dd0, (int)menus_PostStart, 0,
-    (void (*)(void))netsock_Nop, (int)netsock_Nop, "no menu"
+    "Post Menu", (DFINT)Unknown4e7dd0, (DFINT)menus_PostStart, 0,
+    (void (*)(void))netsock_Nop, (DFINT)netsock_Nop, "no menu"
 };

@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4afa70..0x4b3700). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -573,7 +574,7 @@ void ServerSortPlayers(SERVER *s)
 }
 
 // 0x4b18f0: adds a link to the server's list.
-void ServerAddLink(int a, int b, int c)
+void ServerAddLink(DFINT a, int b, DFINT c)
 {
     if (g_IsHost)
         g_ServerLinks.Add(a, b, c);
@@ -732,7 +733,7 @@ void SendTextToPlayer(SVRPLAYER *pl, char *text)
 
 // 0x4b1e50: a text to the players of the key (that are in the states
 // 8, 9).
-void SendTextToKey(int key, char *text)
+void SendTextToKey(DFINT key, char *text)
 {
     if (!key)
         return;
@@ -1701,7 +1702,7 @@ void UnitJoin(SVRPLAYER *pl, UNIT *unit)
 
 // Sends a text (message 0xf, kind 8) to the players of the key (in the
 // states 8, 9) through a text buffer.
-static inline void SendKeyText(int key, char *text)
+static inline void SendKeyText(DFINT key, char *text)
 {
     TEXTBUF b;
 
@@ -1752,14 +1753,14 @@ void UnitInvite(SVRPLAYER *pl, int n)
         SendPlayerText(pl, text);
         return;
     }
-    to->unknownadde8 = (int)unit;
+    to->unknownadde8 = (DFINT)unit;
     if (unit == (UNIT *)to->unknownadde4) {
         UnitJoin(to, unit);
         return;
     }
     sprintf(text, "Player #%ld \"%s\" has invited player #%ld \"%s\" to join your unit.", pl->id, pl->name, to->id, to->name);
     if (unit)
-        SendKeyText((int)unit, text);
+        SendKeyText((DFINT)unit, text);
     sprintf(text, "Unit #%ld \"%s\" has invited you to join.", unit->id, unit->name);
     g_SendFlags = SEND_PLAYER;
     g_SendPlayer = to;

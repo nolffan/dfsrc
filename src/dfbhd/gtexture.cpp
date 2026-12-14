@@ -3,6 +3,7 @@
 // search by name, and the copy of their pixels.
 // Reconstructed for dfsrc from dfbhd.exe (0x5b6e00..0x5b8900).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -447,7 +448,7 @@ GTexture::~GTexture()
 
 // 0x5b7b30. Copies 32-bit pixels (the argument of Ghw_SetTextureLod)
 // into the first level and makes the other levels from it.
-void GTexture::SetLod(int pixels)
+void GTexture::SetLod(DFINT pixels)
 {
     IDirect3DSurface8 *surf;
     RECT r;

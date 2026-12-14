@@ -3,6 +3,7 @@
 // control registers of the models (LOD_FRAC, ...). Reconstructed for
 // dfsrc from dfbhd.exe (0x4f3140..0x4f37f0). The name of the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <string.h>
 #include "render1.h"
@@ -186,10 +187,10 @@ void CLod::Draw()
     m._22 = 1.0f;
     m._11 = 1.0f;
     m._32 = m._31 = (g_Sky.cloudtime >> 10) * (1.0f / 1048576);
-    Ghw_Draw2D(0, 8, (int)&m);
+    Ghw_Draw2D(0, 8, (DFINT)&m);
     m._31 = (g_Sky.cloudtime >> 11) * (1.0f / 1048576);
     m._32 = (g_Sky.cloudtime >> 12) * (-1.0f / 1048576);
-    Ghw_Draw2D(1, 8, (int)&m);
+    Ghw_Draw2D(1, 8, (DFINT)&m);
     dev->SetStreamSource(0, m_pVB, sizeof(LODVERT));
     dev->SetIndices(m_pIB, 0);
     dev->SetVertexShader(0x2c2);

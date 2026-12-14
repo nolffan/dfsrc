@@ -4,6 +4,7 @@
 // conditions.
 // Reconstructed for dfsrc from dfbhd.exe (0x444960..0x446c00).
 
+#include "dfint.h"
 #include <stdio.h>
 #include "hudblock.h"
 #include <string.h>
@@ -775,7 +776,7 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904 (items.
 #define g_LoseDirective ((unsigned char *)&g_MapHeader + 0xc3) // 0x71575b
 extern struct SCRIPTSTATE g_ScriptState;                     // 0x9d84c0 (script.cpp)
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
-extern int g_Snd_NEW_GOAL;                                   // 0xa021a4 (dbf.cpp)
+extern DFINT g_Snd_NEW_GOAL;                                   // 0xa021a4 (dbf.cpp)
 extern int g_PathScriptBits[];                               // 0x7fc8c8
 extern int g_PathNodeBits[];                                 // 0x80ecd8
 extern int g_8172d8, g_80dacc, g_80e0d0, g_8172f4;
@@ -1084,7 +1085,7 @@ void StartEffectObjects(int id)
             p.dir.x = 0;
             p.dir.y = 0;
             p.dir.z = 0;
-            p.keep = (int)EffectObjectFn;
+            p.keep = (DFINT)EffectObjectFn;
             p.weapon = (WEAPON *)obj;
             obj->effect = SpawnParticle(&p, 0);
         }

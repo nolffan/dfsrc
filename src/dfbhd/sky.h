@@ -6,6 +6,7 @@
 #ifndef SKY_H
 #define SKY_H
 
+#include "dfint.h"
 #include <windows.h>
 
 #include "vecmath.h"
@@ -83,7 +84,7 @@ void GetSky(SKYINFO *sky);                                   // 0x4f6130
 void InitColorFade(COLORFADE *f);                            // 0x4f4f80
 void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out);          // 0x4f6080
 void InitSky(void);                                          // 0x4f43e0
-int LoadSky(char *trn, char *env, int arg);                  // 0x4f4580
+int LoadSky(char *trn, char *env, DFINT arg);                  // 0x4f4580
 void ResetSkyColors(void);                                   // 0x4f4ff0
 void ApplySkyFog(void);                                      // 0x4f5450
 void StartColorFade(COLORFADE *f, int time);                 // 0x4f54c0

@@ -6,6 +6,7 @@
 #ifndef RENDER1_H
 #define RENDER1_H
 
+#include "dfint.h"
 #include <string.h>
 
 #include "glib.h"
@@ -148,9 +149,9 @@ struct HULLTYPE {
     int *effect;                                // +0x2c, VexpS..VexpSL, PDust_S, PDust_M
     int *unknown30;                             // +0x30, 0 in all the types
     int *landEffect;                            // +0x34, DustBounce*
-    int *landSound;                             // +0x38, IMP_DEB*_LAND
+    DFINT *landSound;                             // +0x38, IMP_DEB*_LAND
     int *waterEffect;                           // +0x3c, the splashes
-    int *waterSound;                            // +0x40, IMP_DEB*_WATER
+    DFINT *waterSound;                            // +0x40, IMP_DEB*_WATER
     int *scarEffect;                            // +0x44, BurnScar
     int unknown48;                              // +0x48
     int unknown4c;                              // +0x4c
@@ -420,7 +421,7 @@ void CreateModelTargets(void);                               // 0x4f65f0
 void FreeModelTargets(void);                                 // 0x4f6640
 void FreeModelInst(struct GRMOWNER *owner);                  // 0x4f6690
 int LoadModel(char *file);                                   // 0x4f66d0
-int NewModelInst(int a, char *file);                         // 0x4f67e0
+int NewModelInst(DFINT a, char *file);                         // 0x4f67e0
 void Unknown4f6860(void);                                    // 0x4f6860
 }
 
@@ -470,7 +471,7 @@ struct GSTATE {
     int unknown14;                              // +0x14, the alpha references
     int unknown18;                              // +0x18, the texture waves
     int unknown1c;                              // +0x1c
-    int unknown20;                              // +0x20, a texture of the stages 1, 2 and 19
+    DFINT unknown20;                              // +0x20, a texture of the stages 1, 2 and 19
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
     int unknown2c;                              // +0x2c
@@ -529,12 +530,12 @@ float SetFloat64b4f0(float v);                               // 0x4fbca0
 void SetWorldMatrix(D3DMATRIX *m);                           // 0x4fc0e0
 void SetGameFog(float start, float end, int mode);           // 0x4fc100
 D3DCOLORVALUE FlickerColorAt(struct FLICKER *f, unsigned time); // 0x4fc170
-D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
+D3DCOLORVALUE FlickerColor(DFINT flicker);                     // 0x4fc2c0
 int PackColor(float r, float g, float b);                    // 0x4fc310
 float CtrlValue(struct CTRLSPEC *c, int time);               // 0x4fc350
 float CtrlValueNow(struct CTRLSPEC *c);                      // 0x4fc3f0
 void SetSceneLights(struct SCENELIGHTS *l);                 // 0x4fc4a0
-void Unknown4fcb70(int a);                                   // 0x4fcb70
+void Unknown4fcb70(DFINT a);                                   // 0x4fcb70
 void LightsOff(void);                                        // 0x4fcb90
 void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,
                        float *pos, D3DVECTOR *dir2, int inv);     // 0x4fb510
@@ -553,18 +554,18 @@ void SetStageLight(struct MDTMAT *mat, struct MDTSTAGE *s);  // 0x4fcec0
 struct MDTSTAGE *SetMaterialStage(struct MDTMAT *mat, int n); // 0x4fd460 (rstream2.cpp: SetMaterialStage)
 void SetMaterialColors(DWORD diffuse, DWORD ambient);        // 0x4fcdd0
 void SetVertexBlend(int mode);                               // 0x4ffbe0
-void QueueDraw(int mesh, D3DMATRIX *m, int a, struct MDTMAT **pmat, float dist); // 0x4fe6e0
+void QueueDraw(DFINT mesh, D3DMATRIX *m, DFINT a, struct MDTMAT **pmat, float dist); // 0x4fe6e0
 void SetUnknownb7a03c(int v);                                // 0x4fd440
 void *GetUnknownbe96e0(void);                                // 0x4fd840
 void SetUnknownb7fefc(int v);                                // 0x4fedb0
 void Toggle64b504(void);                                     // 0x500980
 void Toggle64b508(void);                                     // 0x5009a0
-void Unknown4ff0c0(int a, int b, int c, int d);              // 0x4ff0c0
-void Unknown4ffd60(int a, int b, int c, int d);              // 0x4ffd60
+void Unknown4ff0c0(DFINT a, DFINT b, DFINT c, int d);              // 0x4ff0c0
+void Unknown4ffd60(DFINT a, int b, int c, int d);              // 0x4ffd60
 void ShaderSkinPart(struct MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, struct MDTSTREAM *st, DWORD shader); // 0x4ffdf0
-void SkinPart(struct MDTSKIN *s, D3DMATRIX *mats, int a, IDirect3DIndexBuffer8 *ib, int b, struct MDTVERT *verts); // 0x4fff70
-void DrawModels(int a, int b);                               // 0x4ffb20
-void DrawModels2(int a, int b);                              // 0x4ffba0
+void SkinPart(struct MDTSKIN *s, D3DMATRIX *mats, DFINT a, IDirect3DIndexBuffer8 *ib, DFINT b, struct MDTVERT *verts); // 0x4fff70
+void DrawModels(DFINT a, DFINT b);                               // 0x4ffb20
+void DrawModels2(DFINT a, DFINT b);                              // 0x4ffba0
 }
 
 // rendutil.cpp

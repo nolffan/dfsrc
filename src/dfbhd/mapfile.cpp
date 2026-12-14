@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x46e1a0..0x471ef0). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -79,15 +80,15 @@ void FallMove(OBJECT *obj);                                  // 0x457ea0 (explod
 void SetLightScales(int *in);                                // 0x50c070 (lights.cpp)
 
 void SetObjectFns(char *tag, OBJDEF *def);
-int ObjectNumber(OBJECT *obj);
-OBJECT *ObjectByNumber(int n);
+DFINT ObjectNumber(OBJECT *obj);
+OBJECT *ObjectByNumber(DFINT n);
 int LoadMapFile(void *data, char *name, int kind);
 int ReadTeamsSection(HANDLE f, char *header);
 int ReadBrainsSection(HANDLE f, char *header);
 int ReadLightsSection(HANDLE f, char *header);
 int ReadAmmoSection(HANDLE f, char *header);
 int ReadWeaponsSection(HANDLE f, char *header);
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cabe0 (weapon.cpp)
+WEAPONDEF *FindWeaponDef(DFINT id);                            // 0x4cabe0 (weapon.cpp)
 WEAPON *FindWeapon(WEAPONDEF *def, WEAPON *slots, OBJECT *owner); // 0x4cac10 (weapon.cpp: two parameters)
 int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90 (weapon.cpp)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0 (arty.cpp)
@@ -240,7 +241,7 @@ void SetObjectFns(char *tag, OBJDEF *def)
 }
 
 // 0x46e270: the number of obj (1 for the first object), 0 for none.
-int ObjectNumber(OBJECT *obj)
+DFINT ObjectNumber(OBJECT *obj)
 {
     if (obj)
         return (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT) + 1;
@@ -248,7 +249,7 @@ int ObjectNumber(OBJECT *obj)
 }
 
 // 0x46e2a0: the object of the number n (see ObjectNumber).
-OBJECT *ObjectByNumber(int n)
+OBJECT *ObjectByNumber(DFINT n)
 {
     if (n)
         return &g_Objects[n - 1];
@@ -920,7 +921,7 @@ int ReadWeaponsSection(HANDLE f, char *header)
     for (i = 0; i < 250; i++) {
         s[i].owner = s[i].owner ? &g_Objects[(int)s[i].owner - 1] : 0;
         if (s[i].def)
-            s[i].def = FindWeaponDef((int)s[i].def);
+            s[i].def = FindWeaponDef((DFINT)s[i].def);
     }
     memcpy(g_PlayerState.weapons, s, size);
     if (g_PlayerState.player->attach) {
@@ -1314,11 +1315,11 @@ int ReadPlayerSection(HANDLE f, char *header)
         PS_OBJ(g_PlayerState, 0x48c + i * 4) = ObjectByNumber(PS_INT(g_PlayerState, 0x48c + i * 4));
     }
     for (i = 0; i < g_PlayerState.unknown23c; i++)
-        g_PlayerState.objects[i] = ObjectByNumber((int)g_PlayerState.objects[i]);
+        g_PlayerState.objects[i] = ObjectByNumber((DFINT)g_PlayerState.objects[i]);
     PS_OBJ(g_PlayerState, 0x448) = ObjectByNumber(PS_INT(g_PlayerState, 0x448));
     PS_OBJ(g_PlayerState, 0x240) = ObjectByNumber(PS_INT(g_PlayerState, 0x240));
     SaveObjectRecord(f, 0, (char *)&rec, sizeof(rec), 0);
-    g_PlayerState.player = ObjectByNumber((int)g_PlayerState.player);
+    g_PlayerState.player = ObjectByNumber((DFINT)g_PlayerState.player);
     w = FIELD(g_PlayerState.player, 0xdc, WEAPON *);
     FIELD(g_PlayerState.player, 0xdc, WEAPON *) = FindWeapon(WeaponDef(g_PlayerState.player->weapondef), g_PlayerState.weapons, g_PlayerState.player);
     if (!FIELD(g_PlayerState.player, 0xdc, WEAPON *))
@@ -1330,7 +1331,7 @@ int ReadPlayerSection(HANDLE f, char *header)
             FIELD(g_PlayerState.player, 0xdc, WEAPON *)->def = WeaponDef(g_PlayerState.player->attached->weapondef);
     }
     if (PS_INT(s, 0x18))
-        g_PlayerState.grenades2 = (int)&g_PlayerState.weapons[PS_INT(s, 0x18)];
+        g_PlayerState.grenades2 = (DFINT)&g_PlayerState.weapons[PS_INT(s, 0x18)];
     if (PS_INT(s, 0x14))
         g_PlayerState.grenades = &g_PlayerState.weapons[PS_INT(s, 0x14)];
     return 1;
@@ -1887,7 +1888,7 @@ inline int WriteObjects(HANDLE f, OBJECT *objs, int count)
 int ObjectToRecord(char *rec, OBJECT *obj)
 {
     OBJINFO *info;
-    int fn;
+    DFINT fn;
 
     memset(rec, 0, sizeof(OBJREC));
     REC(rec, 0x00, int) = obj->used;
@@ -1948,7 +1949,7 @@ int ObjectToRecord(char *rec, OBJECT *obj)
     REC(rec, 0xe4, int) = ObjectNumber(FIELD(obj, 0x138, OBJECT *));
     REC(rec, 0xe8, int) = ObjectNumber(obj->carrier);
     REC(rec, 0xec, int) = ObjectNumber(obj->partner);
-    fn = (int)obj->func224;
+    fn = (DFINT)obj->func224;
     if (!fn)
         REC(rec, 0x5ac, int) = 0;
     else if (fn == (int)VehSinkObject)

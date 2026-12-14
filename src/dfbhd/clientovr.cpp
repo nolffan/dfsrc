@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x424490..0x4258d0); the
 // twentieth object of the link. The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -50,7 +51,7 @@ int ReplayState2(void);                                      // 0x4a4440
 int HostUnknown78(void);                                      // 0x4a4480
 int Get9dae04(void);                                      // 0x4a44f0
 void ToggleOverlayMenu(void);                                    // 0x48b060
-void DrawOverlay(int unknown);
+void DrawOverlay(DFINT unknown);
 void SendQueued(void);
 void ResendPacket(unsigned int seq);
 void ClientNetFrame(void);
@@ -318,7 +319,7 @@ void DrawKillList(void)
     for (i = 0; i < g_7c6570; i++) {
         obj = &g_Objects[g_Kills[i].obj];
         if (g_Multiplayer)
-            pl = FindPlayerKey(g_PlayerList, (int)obj);
+            pl = FindPlayerKey(g_PlayerList, (DFINT)obj);
         if (pl && !pl->used)
             pl = 0;
         if (teams) {
@@ -370,7 +371,7 @@ void DrawKillList(void)
 
 // 0x425380: the overlay of the multiplayer game: the scores (mode 0) or
 // the kill list (mode 1).
-void DrawOverlay(int unknown)
+void DrawOverlay(DFINT unknown)
 {
     if (g_Multiplayer && !g_9f3710) {
         if (g_OverlayMode == 0)

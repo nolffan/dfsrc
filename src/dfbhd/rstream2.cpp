@@ -2,6 +2,7 @@
 // table of the streams of the keys.
 // Reconstructed for dfsrc from dfbhd.exe (0x537450..0x538260).
 
+#include "dfint.h"
 #include <string.h>
 #include "dfsrc_compat.h"
 #include "render.h"
@@ -58,7 +59,7 @@ struct RSTREAM {
 struct RMODEL {
     CModel *model;                              // +0x00
     int unknown04;                              // +0x04
-    int numverts;                               // +0x08
+    DFINT numverts;                               // +0x08
     char *verts;                                // +0x0c
     int numindices;                             // +0x10
     int unknown14;                              // +0x14
@@ -154,7 +155,7 @@ void InitStreams(int size, int unused, unsigned short *heights)
             SetModelDrawn(model);
             g_StreamModels[i].model = model;
             g_StreamModels[i].unknown04 = model->numverts;
-            g_StreamModels[i].numverts = (int)model->mesh;
+            g_StreamModels[i].numverts = (DFINT)model->mesh;
             g_StreamModels[i].verts = (char *)RGEOMOF(model) + 0x28;
             g_StreamModels[i].numindices = RGEOMOF(model)->numindices;
             g_StreamModels[i].unknown14 = RGEOMOF(model)->unknown00;

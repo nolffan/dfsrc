@@ -7,6 +7,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x414c20..0x416fb0); the tenth
 // object of the link. Only some functions are written.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -60,7 +61,7 @@ void SetGroupState1(int group);
 void SetGroupState2(int group);
 void AllocObjects(void);
 void InitTeams(void);                                        // 0x40d740 (aiteam.cpp)
-int file_SeekEx(int offset, int whence);                     // 0x564670
+int file_SeekEx(DFINT offset, int whence);                     // 0x564670
 void SetMapHeader(int unknown);                              // 0x518630 (gpm.cpp)
 void LoadTriggers(FILE *f);                                  // 0x445b40
 int FindObjDef(int id);                                      // 0x466cc0
@@ -86,7 +87,7 @@ USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
 int AddShadow(OBJECT *obj, int kind);                        // 0x534c20 (shadow.cpp)
-int NewModelInst(int a, char *file);                         // 0x4f67e0
+int NewModelInst(DFINT a, char *file);                         // 0x4f67e0
 void *LoadShadowMaterial(char *name);                        // 0x534af0
 }
 
@@ -640,7 +641,7 @@ void SetupObject(OBJECT *obj)
             if (!obj->unknown15a)
                 obj->unknown15a = AddShadow(obj, 1);
             if (!OBJF(obj, short, 0x15c))
-                OBJF(obj, short, 0x15c) = NewModelInst((int)obj, (char *)obj->def + 0x3c);
+                OBJF(obj, short, 0x15c) = NewModelInst((DFINT)obj, (char *)obj->def + 0x3c);
         } else if (OBJF(def, char, 0x7c)) {
             if (!OBJF(def, void *, 0xe0))
                 OBJF(obj->def, void *, 0xe0) = LoadShadowMaterial((char *)def + 0x7c);

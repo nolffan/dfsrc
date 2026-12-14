@@ -19,13 +19,14 @@
  * (retail has two), so it has a name of its own (docs/PORTING.md). */
 #define g_Actions g_Actions_663480
 #endif
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "action.h"
 #include "player.h"
 
-extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
+extern "C" int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
 extern "C" WEAPONDEF *WeaponDef(int id);                            // 0x4cab90
 extern "C" int IsThirdPerson(void);                                     // 0x52ce00
 extern "C" int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
@@ -37,7 +38,7 @@ extern "C" void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECT
 extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0
 extern "C" int FindParticle(char *name);                                // 0x55cb30
-extern "C" int FindSoundSet(char *name, void *sets);                    // 0x562a40
+extern "C" DFINT FindSoundSet(char *name, void *sets);                    // 0x562a40
 extern "C" int FindCtrlReg(char *name);                                 // 0x4f3770
 extern "C" void Error(char *message);                                   // 0x4c5ee0
 
@@ -176,7 +177,7 @@ int SoundSetEndAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *po
 }
 
 // 0x401310
-int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep)
+int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, DFINT keep)
 {
     WEAPONDEF *def;
     int id;

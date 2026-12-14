@@ -3,6 +3,7 @@
 // the chat of the player and its filter, the state of the commands.
 // Reconstructed for dfsrc from dfbhd.exe (0x460550..0x464080).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "pilot.h"
@@ -65,7 +66,7 @@ struct MACROS;
 extern MACROS g_9f22d8;                                      // 0x9f22d8
 #define g_ChatMacros ((char (*)[0x28])&g_9f22d8)
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
-extern "C" int SaveGame(int slot, int unknown);                         // 0x43c170 (savegame.cpp)
+extern "C" int SaveGame(int slot, DFINT unknown);                         // 0x43c170 (savegame.cpp)
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 
 extern "C" {
@@ -78,7 +79,7 @@ void ScrollScores(int n);                                    // 0x51dc30 (scores
 void ToggleMarks(void);                                      // 0x51d360 (scores.cpp)
 void SaveStatsFile(void);                                    // 0x51d380
 int NumMarks(void);                                          // 0x441bf0 (dlgitems.cpp)
-int GetMark(int n);                                          // 0x441c00 (dlgitems.cpp)
+DFINT GetMark(int n);                                          // 0x441c00 (dlgitems.cpp)
 void Toggle9dda38(void);                                     // 0x4ac940 (psp.cpp)
 void BriefingPage(int d);                                    // 0x51b240 (scores.cpp)
 void AskKey(char ch, int ev);                                // 0x4638e0
@@ -114,7 +115,7 @@ struct PLAYERSTATE;
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 #define g_96c768 (*(int *)((char *)&g_PlayerState + 0x4d8))
 extern int g_ClientUnknown6239e0;                            // 0x6239e0 (dcb.cpp)
-extern int g_Snd_PU_EXIT_CONFIRM;                            // 0xa02214 (dbf.cpp)
+extern DFINT g_Snd_PU_EXIT_CONFIRM;                            // 0xa02214 (dbf.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900 (items.cpp)
 struct GAMESTATS;
 extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
@@ -174,7 +175,7 @@ void Unknown4b4900(void);                                    // 0x4b4900 (gamelo
 void Screenshot(void);                                       // 0x4b8360 (gameloop.cpp)
 void ToggleMap(void);                                        // 0x4bc720 (gameloop.cpp)
 void Unknown4bd7a0(void);                                    // 0x4bd7a0 (dbf.cpp)
-void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
+void PlayMenuSound(DFINT sound);                               // 0x4be3a0 (dbf.cpp)
 int OpenWingmanMenu(OBJECT *obj);                            // 0x4ceb60 (wingman.cpp)
 void menus_LoadMenu(char *file, void (*init)(void));         // 0x4dc1f0 (mnumain.cpp)
 void menus_FreeMenu(void);                                   // 0x4dc280 (mnumain.cpp)
@@ -1737,7 +1738,7 @@ void AskKey(char ch, int ev)
                 strcpy(g_AskHist[0], g_Ask.text);
             }
             strcpy(g_Ask.last, g_Ask.text);
-            SaveGame(g_Ask.slot, (int)g_Ask.text);
+            SaveGame(g_Ask.slot, (DFINT)g_Ask.text);
             g_Ask.active = 0;
             g_Ask.fn = 0;
             g_Ask.unknown04 = 0;

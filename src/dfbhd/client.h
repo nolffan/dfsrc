@@ -5,6 +5,7 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
+#include "dfint.h"
 #include <string.h>
 #include "vecmath.h"
 
@@ -391,7 +392,7 @@ struct SHOTREQ {
     int unknown1c;                              // +0x1c
     int unknown20;                              // +0x20
     int unknown24;                              // +0x24
-    int d;                                      // +0x28
+    DFINT d;                                      // +0x28
 };
 
 // A player of the score list (0x30 bytes, 0x7c6574).
@@ -488,7 +489,7 @@ extern PLAYERLIST *g_PlayerList;                             // 0x7c72b4
 
 extern "C" {
 PLAYER *GetPlayer(PLAYERLIST *l, int i);                     // 0x428730
-PLAYER *FindPlayerKey(PLAYERLIST *l, int key);               // 0x428770
+PLAYER *FindPlayerKey(PLAYERLIST *l, DFINT key);               // 0x428770
 void SetPlayer13(PLAYER *p, int a, char b);                  // 0x428890
 }
 

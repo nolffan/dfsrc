@@ -6,6 +6,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x418190..0x4194b0); the
 // thirteenth object of the link. The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -51,7 +52,7 @@ void Error(char *message);                                   // 0x4c5ee0
 int Crc32(void *p, int size);                             // 0x4c6010
 int CfgOpen(char *name, CFGFILE *f);                         // 0x566200
 void CfgClose(CFGFILE *f);                                   // 0x566300
-int CfgFindSection(char *section, CFGFILE *f);               // 0x5663e0
+DFINT CfgFindSection(char *section, CFGFILE *f);               // 0x5663e0
 int CfgGetValue(char *section, char *key, int a, int b, void *out, int type, int count, CFGFILE *f); // 0x5674b0
 int CfgGetFirst(char *key, char *buf, int size, int a, int type, int index, CFGFILE *f); // 0x5671f0
 int CfgGetNext(char *key, char *buf, int size, int a, int type, int index, CFGFILE *f); // 0x566c50

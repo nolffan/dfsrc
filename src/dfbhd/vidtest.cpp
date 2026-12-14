@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4c7bf0..0x4c8b70). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -10,7 +11,7 @@
 #include "menu.h"
 
 // GLib2 (glib.h; menu.h does not declare them).
-int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
+int Ghw_Init(DFINT a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5a8a70
 void Ghw_Shutdown();                                            // 0x5a8f80
 int Ghw_GetModes(int a, int b, int c, int d);                   // 0x5ab230
@@ -175,7 +176,7 @@ inline void TestResolution(HINSTANCE inst, HWND wnd, int w, int h, unsigned int 
 #endif
     r = Ghw_GetModes(g_TestCard, w, h, 3);
     if (r == -0x7ff1) {
-        if (Ghw_Init((int)inst, wnd, g_TestCard, w, h, 1, 0, 3, 0))
+        if (Ghw_Init((DFINT)inst, wnd, g_TestCard, w, h, 1, 0, 3, 0))
             goto fail;
         sys_SetWndHook(Nop44dbe0);
         sys_Pump();
@@ -281,7 +282,7 @@ int VideoResTest(void)
     /* the modern build: 32 bits only (hw3d_matchz 1 makes the button of
      * the bit depth grey); the caps of the card from a device in a window */
     g_Options.bit_depth = 3;
-    r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 1, 3, 0);
+    r = Ghw_Init((DFINT)inst, wnd, g_TestCard, 640, 480, 1, 1, 3, 0);
 #else
     r = Ghw_GetModes(g_TestCard, 640, 480, 2);
     if ((!r || r == -0x7ff1) && !(r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 0, 2, 0))) {

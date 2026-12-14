@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x487190..0x4884f0). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,13 +22,13 @@ VIEWSTATE g_View2;                                           // 0x96c230
 extern "C" {
 void SelectWeapon(WEAPON *w);                                // 0x487270
 int IsThirdPerson(void);                                     // 0x52ce00
-void PlayMenuSound(int sound);                                  // 0x4be3a0
+void PlayMenuSound(DFINT sound);                                  // 0x4be3a0
 int DropAngle(WEAPONDEF *def, int range, int *pdrop);        // 0x4cd8f0
-void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
+void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, DFINT b); // 0x4d3f30
 
-void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj);   // 0x4cd290
+void EmptyWeapons(DFINT unused, WEAPON *slots, OBJECT *obj);   // 0x4cd290
 void SlotsAmmo(WEAPON *slots, int *ammo, int mode);          // 0x4c94b0
-void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj);  // 0x4cd120
+void ReloadWeapons(DFINT unused, WEAPON *slots, OBJECT *obj);  // 0x4cd120
 char *FindPlayer(OBJECT *obj);                               // 0x4b1650
 void PlayerAmmoPowerup(OBJECT *obj);
 void ChangeRange(int delta);
@@ -67,7 +68,7 @@ extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_IsHost;                                         // 0x9f2190
-extern int g_RangeSound;                                     // 0xa02024
+extern DFINT g_RangeSound;                                     // 0xa02024
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
 extern int g_Unknown9f3730;                                  // 0x9f3730 (gameloop.cpp), a count of frames
@@ -75,7 +76,7 @@ struct GAMESTATS;
 extern "C++" GAMESTATS g_Stats;
 #define g_9eaaa8 (*(int *)((char *)&g_Stats + 0x78)) // g_Stats+0x78; 0x9eaaa8
 // g_96c768: a field of g_PlayerState (player.h)
-extern int g_Snd_OCV_PASSWAYPNT;                             // 0xa0206c (dbf.cpp)
+extern DFINT g_Snd_OCV_PASSWAYPNT;                             // 0xa0206c (dbf.cpp)
 // The functions that run when the views stop (after the views).
 extern void (*g_ViewDone)(void);                             // 0x96b670 (not defined yet)
 extern void (*g_View2Done)(void);                            // 0x96c288 (not defined yet)
@@ -167,7 +168,7 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
         strcpy(&FIELD(&wp, 0xc8, char), name);
     else
         strcpy(&FIELD(&wp, 0xc8, char), "Unknown");
-    wp.unknown134 = (int)owner;
+    wp.unknown134 = (DFINT)owner;
     FIELD(&wp, 0xe6, short) = 3;
     wp.side = 0;
     TouchObject(&wp);
@@ -344,12 +345,12 @@ void Unknown487650(void)
                 if (g_9f2194)
                     PlayRadio(g_Snd_OCV_PASSWAYPNT, &g_PlayerState.player->pos);
             } else
-                g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+                g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[0];
         }
     } else if (g_PlayerState.unknown23c == 1)
-        g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+        g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[0];
     else if (!g_PlayerState.unknown240)
-        g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+        g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[0];
 done:
     UpdateFades();
     if (g_96c768)
@@ -381,7 +382,7 @@ done:
     for (j = 0; j < i; j++) { \
         o = g_PlayerState.objects[j]; \
         if (TEST) { \
-            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[j]; \
             return; \
         } \
     }
@@ -396,7 +397,7 @@ done:
     for (j = g_PlayerState.unknown23c - 1; j >= i; j--) { \
         o = g_PlayerState.objects[j]; \
         if (TEST) { \
-            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[j]; \
             return; \
         } \
     }
@@ -499,7 +500,7 @@ void CycleCamera(int dir)
     goto done;
 found:
     cur = g_PlayerState.objects[j];
-    g_PlayerState.unknown240 = (int)cur;
+    g_PlayerState.unknown240 = (DFINT)cur;
 done:
     if (g_Multiplayer && (g_GameType == 5 || g_GameType == 6) && cur
         && (cur->def->flags & 0x8000) && cur->health <= 0 && cur != g_LastCamera) {
@@ -571,20 +572,20 @@ void PlayerAmmoPowerup(OBJECT *obj)
     if (g_IsHost) {
         rec = FindPlayer(obj);
         if (rec) {
-            EmptyWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
+            EmptyWeapons((DFINT)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
             SlotsAmmo((WEAPON *)(rec + 0xe0), (int *)(rec + 0x6800), FIELD(rec, 0x68a0, int));
-            ReloadWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
+            ReloadWeapons((DFINT)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
             return;
         }
         if (obj == g_PlayerState.player) {
-            EmptyWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+            EmptyWeapons((DFINT)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
             SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, FIELD(g_PlayerState.player, 0x244, int));
-            ReloadWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+            ReloadWeapons((DFINT)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
         }
     } else if (obj == g_PlayerState.player) {
-        EmptyWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+        EmptyWeapons((DFINT)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
         SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, FIELD(g_PlayerState.player, 0x244, int));
-        ReloadWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+        ReloadWeapons((DFINT)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
     }
 }
 

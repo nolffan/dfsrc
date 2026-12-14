@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x429a40..0x42fa10). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -124,12 +125,12 @@ extern int g_MouseEvents;                                    // 0x7cfd74 (netico
 extern OBJECT *g_CmapSel;                                    // 0x7cfd08 (neticon.cpp), the selected waypoint
 extern "C" {
 void MapToWorld(VIEWPORT *v, int *x, int *z);                // 0x46c190 (terrain.cpp)
-int NearestMapPoint(int x, int y);                           // 0x46b950 (terrain.cpp)
+DFINT NearestMapPoint(int x, int y);                           // 0x46b950 (terrain.cpp)
 OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner); // 0x4873a0 (waypoint.cpp)
 void AskText(char *title, char *text, void (*fn)(char *name), int max); // 0x4622b0 (overlay.cpp)
 void CmapRename(char *name);                                 // 0x4304e0 (control.cpp)
 void CmapShowWaypoint(VIEWPORT *v, OBJECT *way);             // 0x42aca0
-void SetTerrainFlag(int v);                                  // 0x46aca0 (main.cpp)
+void SetTerrainFlag(DFINT v);                                  // 0x46aca0 (main.cpp)
 void DrawMap(VIEWPORT *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid, int a, int b, unsigned int flags); // 0x46acb0 (terrain.cpp): draws the map
 // briefing.cpp: the buttons of the page of the map
 void CmapBuildings(int up);                                  // 0x42fc80
@@ -482,7 +483,7 @@ void CmapMapPage(VIEWPORT *v)
         flags |= 0x20;
     if (g_7cfeb8)
         flags |= 0x2000;
-    SetTerrainFlag((int)g_CmapSel);
+    SetTerrainFlag((DFINT)g_CmapSel);
     DrawMap(v, g_PlayerState.player->pos.x + g_7cfe98, g_PlayerState.player->pos.y + g_7cfe9c,
         g_PlayerState.cmapzoom, 0x30, 200, 0x280, 0x290, g_CmapBuildings, 0, 1, flags);
     n = 0;

@@ -5,6 +5,7 @@
 // twenty-first object of the link. The name of the file is ours (the
 // strings name "ClientGameOverStats").
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,7 +57,7 @@ int ClientConnect(void);
 int SendKeyCommand(char *text);
 int PlayBells(char *text);
 int BuildKeyMsg(char *buf, int size, int id, char *text);  // 0x423370
-void PlayMenuSound(int sound);                                  // 0x4be3a0
+void PlayMenuSound(DFINT sound);                                  // 0x4be3a0
 int toupper(int c);                                          // 0x5c3035
 int isdigit(int c);                                          // 0x5c32a2
 int isupper(int c);                                          // 0x5c327a
@@ -148,8 +149,8 @@ extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern CLock g_ClientLock1;                                  // 0x71f3e0
 #define g_NetSession (*(CNetClient *)&g_Net)                 // 0x71f4d4
 extern NOTE g_Notes[16];                                     // 0x71e018
-extern int g_Bell0;                                          // 0xa02218
-extern int g_Bell1;                                          // 0xa0221c
+extern DFINT g_Bell0;                                          // 0xa02218
+extern DFINT g_Bell1;                                          // 0xa0221c
 
 // 0x71e8d4, in dcb.cpp's .bss after g_ClientLock2.
 // Not ocean.cpp's g_Marks (0xd068f8).

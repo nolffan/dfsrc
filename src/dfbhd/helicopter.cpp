@@ -8,6 +8,7 @@
 // of the player's helicopter (0x438150) and
 // 0x43ac90..0x43b560.
 
+#include "dfint.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -47,7 +48,7 @@ int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, char *buf, int len); // 0x49fcd0
 void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void CloseWingmanMenu(OBJECT *obj);                             // 0x4cebc0
-void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 }
 
 struct MSGBUF {
@@ -262,7 +263,7 @@ void LoadHeliControls(void)
 int HeliWeaponOf(HELI *h, int slot);                         // 0x436dd0
 void HeliFireBay(OBJECT *obj, int bay, ACTION *a);               // 0x4368a0
 VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x436d80
-void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target); // 0x4364f0
+void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, DFINT *target); // 0x4364f0
 PLACE *HeliAimPoint(OBJECT *obj, int keep, int a);           // 0x43a960
 
 extern "C" {
@@ -305,7 +306,7 @@ extern int g_BayWeaponGun;                                   // 0x625904, the en
 // mesh on its part of the animated model; a: the gun of the gunner (the
 // view of the turret). The gun aims at the target of the AI (with its
 // lead for the gunner seats 3 and 6), else to the angles of the view.
-void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target)
+void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, DFINT *target)
 {
     unsigned int n;
     WEAPONDEF *def;
@@ -445,7 +446,7 @@ void HeliFireBay(OBJECT *obj, int bay, ACTION *a)
     MATRIX m;
     struct {
         PLACE pl;
-        int target;                             // one block: not in the slot of obj
+        DFINT target;                             // one block: not in the slot of obj
     } shot;
     PARTICLE p;
 
@@ -753,17 +754,17 @@ void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n)
 }
 
 void HeliCrash(OBJECT *obj);                                 // 0x43b310
-void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+void QueueRadio(OBJECT *obj, DFINT sound);                     // 0x4be3f0
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
 extern "C++" int g_9f3710;                                  // 0x9f3710 (gameloop.cpp)
-extern "C++" int g_Snd_CMNCHE_BAY_OPEN;                            // 0xa01ff0 (dbf.cpp)
-extern "C++" int g_Snd_CMNCHE_BAY_CLOSE;                           // 0xa01ff4
-extern "C++" int g_Snd_CMNCHE_GEAR_DOWN;                           // 0xa01ff8
-extern "C++" int g_Snd_CMNCHE_GEAR_UP;                             // 0xa01ffc
-extern "C++" int g_Snd_OCV_GEARUP;                                 // 0xa02034
-extern "C++" int g_Snd_OCV_GEARDOWN;                               // 0xa02038
-extern "C++" int g_Snd_OCV_BAYOPEN;                                // 0xa02040
-extern "C++" int g_Snd_OCV_BAYCLOSED;                              // 0xa02044
+extern "C++" DFINT g_Snd_CMNCHE_BAY_OPEN;                            // 0xa01ff0 (dbf.cpp)
+extern "C++" DFINT g_Snd_CMNCHE_BAY_CLOSE;                           // 0xa01ff4
+extern "C++" DFINT g_Snd_CMNCHE_GEAR_DOWN;                           // 0xa01ff8
+extern "C++" DFINT g_Snd_CMNCHE_GEAR_UP;                             // 0xa01ffc
+extern "C++" DFINT g_Snd_OCV_GEARUP;                                 // 0xa02034
+extern "C++" DFINT g_Snd_OCV_GEARDOWN;                               // 0xa02038
+extern "C++" DFINT g_Snd_OCV_BAYOPEN;                                // 0xa02040
+extern "C++" DFINT g_Snd_OCV_BAYCLOSED;                              // 0xa02044
 #define g_GearMove (g_FFState.gearmove)                      // 0x817680: 1 down, -1 up
 #define g_GearDone (g_FFState.geardone)                      // 0x817681
 #define g_BayMove (g_FFState.baymove)                        // 0x81767e: 1 open, -1 closed
@@ -1217,10 +1218,10 @@ struct VECTOR4 {
 
 // The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
 struct DLGSOUND {
-    int unknown00;                              // +0x00, the object
-    int sound;                                  // +0x04
-    int unknown08;                              // +0x08, its position
-    int unknown0c;                              // +0x0c, its move
+    DFINT unknown00;                              // +0x00, the object
+    DFINT sound;                                  // +0x04
+    DFINT unknown08;                              // +0x08, its position
+    DFINT unknown0c;                              // +0x0c, its move
     int channel;                                // +0x10
     int unknown14;                              // +0x14
     int volume;                                 // +0x18
@@ -1258,16 +1259,16 @@ extern "C++" int g_872364;                                         // 0x872364 (
 extern "C++" short g_CmdAxes[8];                                   // 0x872384 (overlay.cpp)
 extern "C++" int g_Effect_BullVMud;                                // 0xe91d80 (ptlfiles.cpp)
 extern "C++" int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
-extern "C++" int g_Snd_EFAMS_OFF;                            // 0xa02000 (dbf.cpp)
-extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004
-extern "C++" int g_Snd_GS_20MMTAIL;                          // 0xa02008
-extern "C++" int g_Snd_OCV_GEARDMG;                          // 0xa0203c
-extern "C++" int g_Snd_OCV_BAYDMG;                           // 0xa02048
-extern "C++" int g_Snd_OCV_FANTAILDMG;                       // 0xa02060
-extern "C++" int g_Snd_OCV_ROTORDMG;                         // 0xa02064
-extern "C++" int g_Snd_OCV_ENGINESDMG;                       // 0xa02068
-extern "C++" int g_Snd_IMP_CMNCHE_GRND;                      // 0xa02114
-extern "C++" int g_Snd_IMP_ROTOR_THING;                      // 0xa02118
+extern "C++" DFINT g_Snd_EFAMS_OFF;                            // 0xa02000 (dbf.cpp)
+extern "C++" DFINT g_Snd_ENG_CMNCH_STRT;                       // 0xa02004
+extern "C++" DFINT g_Snd_GS_20MMTAIL;                          // 0xa02008
+extern "C++" DFINT g_Snd_OCV_GEARDMG;                          // 0xa0203c
+extern "C++" DFINT g_Snd_OCV_BAYDMG;                           // 0xa02048
+extern "C++" DFINT g_Snd_OCV_FANTAILDMG;                       // 0xa02060
+extern "C++" DFINT g_Snd_OCV_ROTORDMG;                         // 0xa02064
+extern "C++" DFINT g_Snd_OCV_ENGINESDMG;                       // 0xa02068
+extern "C++" DFINT g_Snd_IMP_CMNCHE_GRND;                      // 0xa02114
+extern "C++" DFINT g_Snd_IMP_ROTOR_THING;                      // 0xa02118
 #define g_CamShake (*(int *)((char *)&g_PlayerState + 0x190)) // 0x96c420, the shake of the view
 
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
@@ -2200,10 +2201,10 @@ void FlyHeli(OBJECT *obj)
     if (g_Unknowna0224c) {
         DLGSOUND snd;
 
-        snd.unknown08 = (int)pos;
-        snd.unknown0c = (int)obj->motion;
+        snd.unknown08 = (DFINT)pos;
+        snd.unknown0c = (DFINT)obj->motion;
         g_RotorSpeed = h->unknown04 / 0x11c7;
-        snd.unknown00 = (int)obj;
+        snd.unknown00 = (DFINT)obj;
         snd.unknown14 = 0xf;
         if (g_RotorSpeed)
             rpm = ((h->unknown26 * 0x28f5c + 0x80) >> 8) - 0x800;
@@ -2311,7 +2312,7 @@ void FlyHeli(OBJECT *obj)
                 }
             } else if (OBJ_FIELD(obj->def, int, 0x24c)) {
                 // Retail bug: the test is of the sound 0x24c, the sound is 0x248.
-                snd.unknown0c = (int)obj->motion;
+                snd.unknown0c = (DFINT)obj->motion;
                 snd.channel = 6;
 #ifdef DFSRC_MODERN
                 snd.sound = OBJ_FIELD(obj->def, int, 0x24c);    // as UpdateHeli
@@ -2813,7 +2814,7 @@ void HeliCrash(OBJECT *obj)
             Unknown458090(obj, 1, 0);
         else
             Unknown458090(obj, 0, 0);
-        SpawnEffect((int)obj, 0, &obj->pos, g_ArtySound);
+        SpawnEffect((DFINT)obj, 0, &obj->pos, g_ArtySound);
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;

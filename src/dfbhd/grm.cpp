@@ -3,6 +3,7 @@
 // of the model shadows, the .GRM, .MDT and .TGA files. Reconstructed for
 // dfsrc from dfbhd.exe (0x4f6150..0x4f75e0). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
@@ -252,7 +253,7 @@ int LoadModel(char *file)
 
 // 0x4f67e0: a new model of an object (its index + 0x8000), 0 when there
 // is no free one or the model does not load.
-int NewModelInst(int a, char *file)
+int NewModelInst(DFINT a, char *file)
 {
     GRMINST *inst;
     int m, r = 0;

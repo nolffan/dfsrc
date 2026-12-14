@@ -3,6 +3,7 @@
 // render1.h; IMAGEFILE, nlib.h). Reconstructed for dfsrc from dfbhd.exe
 // (0x4ebea0..0x4ed580). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,7 @@ int file_ExistsEx(char *name);                               // 0x564200
 int file_OpenEx(char *name);                                 // 0x564380
 int file_ReadEx(void *buf, int size);                        // 0x564610
 int file_FileSizeEx(char *name);                             // 0x5646d0
-int file_SeekEx(int offset, int whence);                     // 0x564670
+int file_SeekEx(DFINT offset, int whence);                     // 0x564670
 void *fmem_TempAlloc(int size);                              // 0x563980
 void fmem_TempFree(void *p);                                 // 0x5639f0
 }

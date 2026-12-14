@@ -3,6 +3,7 @@
 // text, the target camera. Reconstructed for dfsrc from dfbhd.exe
 // (0x5009c0..0x506730). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -112,7 +113,7 @@ extern int g_MsTextX;                                        // 0xbf6a3c
 extern int g_MsTextY;                                        // 0xbf6a40
 extern int g_MsTextCentred;                                  // 0xbf6a44
 extern int g_Unknownbf6b28[8];                               // 0xbf6b28
-extern int g_Unknownbf6b24;                                  // 0xbf6b24
+extern DFINT g_Unknownbf6b24;                                  // 0xbf6b24
 extern int g_Unknownbf6b48;                                  // 0xbf6b48
 extern int g_Unknownbf6b4c;                                  // 0xbf6b4c
 #include "blk_colors.h"
@@ -143,7 +144,7 @@ void InitHud(void)
     strcpy(g_HudPictures[8], "invul");
     ParseFile("hudfx.def", ParseHudPicture, 0x2a5a8ead);
     if (!g_Unknownbf6b24)
-        g_Unknownbf6b24 = (int)LoadGpmModel(g_HudPictures[0], &size);
+        g_Unknownbf6b24 = (DFINT)LoadGpmModel(g_HudPictures[0], &size);
     if (!g_Unknownbf6b28[0])
         g_Unknownbf6b28[0] = (int)LoadGpmModel(g_HudPictures[1], &size);
     if (!g_Unknownbf6b28[1])
@@ -314,7 +315,7 @@ void FreeHudImages(void)
 }
 
 int g_Unknownbf6b28[8];                                      // 0xbf6b28
-int g_Unknownbf6b24;                                         // 0xbf6b24
+DFINT g_Unknownbf6b24;                                         // 0xbf6b24
 int g_Unknownbf6b48;                                         // 0xbf6b48
 int g_Unknownbf6b4c;                                         // 0xbf6b4c
 
@@ -923,7 +924,7 @@ int g_ReplayTextX;                                           // 0xbf69d0
 int g_ReplayTextY;                                           // 0xbf69d4
 
 // 0x503230: the items of the HUD that are on.
-void DrawHudItems(int a)
+void DrawHudItems(DFINT a)
 {
     int x;
     char text[0x40];
@@ -952,7 +953,7 @@ void DrawHudItems(int a)
         sprintf(text, "%s %i:%02i:%02i", MenuText("Overlays", "STROVER50"), m / 60, m % 60, s % 60);
         x = g_ReplayTextX;
         a = g_ReplayTextY;
-        ViewPoint(&g_Viewport, &x, &a);
+        ViewPoint(&g_Viewport, &x, (int *)&a);   // (a: a DFINT parameter, reused)
         DrawFontText(&g_SmallFont, x, a, text, g_HudColor, 1);
     }
     if (!IsThirdPerson())
@@ -1030,9 +1031,9 @@ DWORD g_HeightColor;                                         // 0xbf6ed8, the co
 int g_HeightState;                                           // 0xbf6edc: 0 above, 1 below, 2 level
 extern "C" {
 extern "C++" int FarpDrawMenu(void);                                     // 0x446fc0
-void Hook467970(int a, int b);                               // 0x467970 (startup.h)
+void Hook467970(DFINT a, DFINT b);                               // 0x467970 (startup.h)
 void UpdateHudHits(int frame);                               // 0x50a9d0 (hudmisc.cpp)
-void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0
+void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0
 float SetFloat64b4f0(float v);                               // 0x4fbca0 (texcache.cpp)
 void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0 (texcache.cpp)
 void SetViewportNear(DWORD x, DWORD y, DWORD w, DWORD h);    // 0x4fb4b0 (texcache.cpp)
@@ -1042,10 +1043,10 @@ void MatrixRow2(MATRIX *m, VECTOR *v);                       // 0x55e2d0 (fixmat
 void UpdateHealthBars(void);                                 // 0x467780
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 void SetObjectLights(OBJECT *obj);                           // 0x523b50
-void DrawModels(int a, int b);                               // 0x4ffb20 (mdtcache.cpp)
+void DrawModels(DFINT a, DFINT b);                               // 0x4ffb20 (mdtcache.cpp)
 void FlushObjects(void);                                     // 0x4f9e40 (gsys.cpp)
 int GetAmmo(int cls, OBJECT *obj);                           // 0x4cd070 (weapon.cpp)
-void DrawHudItems(int a);                                    // 0x503230
+void DrawHudItems(DFINT a);                                    // 0x503230
 char *GameTypeName(int type);                                // 0x51b020
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 void DrawMsText(void);                                       // 0x5040d0
@@ -1138,7 +1139,7 @@ int Unknown501fc0(void)
     g_HudCenterY = HUD_CAM(0x48) << 16;
     g_HudFocal = HUD_CAM(0x40) << 16;
     TransformPoint(&g_ViewMatrix, &player->place.pos, &g_HudEye);
-    Hook467970((int)g_bf0058, (int)player);
+    Hook467970((DFINT)g_bf0058, (DFINT)player);
     if (HUDB(0x171, char)) {
         d = HUDB(0x194, int) - g_PlayerState.player->place.pos.z;
         if (d < -0x20000) {
@@ -1154,7 +1155,7 @@ int Unknown501fc0(void)
     }
     UpdateHudHits(g_Frame);
     if (g_NumHudBlips && !FIELD(&g_Clock, 0x04, int) && !FIELD(&g_PlayerState, 0x1a0, int))
-        PlayDialogSound(player, (int)g_LockOnSound, &player->place.pos, 0xff, 0x78, 0x10000, 0xffff, 0);
+        PlayDialogSound(player, (DFINT)g_LockOnSound, &player->place.pos, 0xff, 0x78, 0x10000, 0xffff, 0);
     if (!(g_HudMode & 2))
         return 0;
     obj = (OBJECT *)g_Unknownbf6b24;
@@ -1178,7 +1179,7 @@ int Unknown501fc0(void)
         UpdateHealthBars();
         ObjectLight(player);
         SetObjectLights(g_PlayerState.player);
-        DrawModels(OBJ_FIELD(obj, int, 0x90), (int)mats);
+        DrawModels(OBJ_FIELD(obj, int, 0x90), (DFINT)mats);
         FlushObjects();
         w = (HUD_CAM(0x2c) - HUD_CAM(0x24) + 1) / 10;
         h = (HUD_CAM(0x30) - HUD_CAM(0x28) + 1) / 10;
@@ -1189,7 +1190,7 @@ int Unknown501fc0(void)
             k = GetAmmo(i + 0x16, player);
             if (k && (k >= 0x28 || (g_9f3730 & 0x18))) {
                 SetViewportNear(x, y, w, h);
-                DrawModels(OBJ_FIELD(*p, int, 0x90), (int)mats);
+                DrawModels(OBJ_FIELD(*p, int, 0x90), (DFINT)mats);
                 FlushObjects();
                 n++;
                 y += h;
@@ -1201,7 +1202,7 @@ int Unknown501fc0(void)
         }
         SetViewport3D(HUD_CAM(0x24), HUD_CAM(0x28), HUD_CAM(0x2c) - HUD_CAM(0x24) + 1, HUD_CAM(0x30) - HUD_CAM(0x28) + 1);
     }
-    DrawHudItems((int)player);
+    DrawHudItems((DFINT)player);
     if (g_HudItemOn[0])
         DrawHudTitle();
     DrawFadeLines();
@@ -1230,7 +1231,7 @@ int Unknown501fc0(void)
             DrawViewBox(g_HitBox[0], g_HitBox[2], g_HitBox[1], g_HitBox[3]);
             DrawGridRef(g_GridRefX, g_GridRefY, g_HudColor);
         }
-        DrawHudItems((int)player);
+        DrawHudItems((DFINT)player);
     }
     if (g_Unknown9f36c8)
         DrawPlayerNames();

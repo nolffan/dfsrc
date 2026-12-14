@@ -2,6 +2,7 @@
 // take-off and the landing ("attach").
 // Reconstructed for dfsrc from dfbhd.exe (0x44c380..0x450a00).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -220,7 +221,7 @@ void ClearAI98(VEHAI *ai, int flag)
 
 extern "C" {
 OBJECT *AttachScan(OBJECT *obj);                             // 0x44ca30
-int ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);   // 0x4c3480
+DFINT ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);   // 0x4c3480
 }
 
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
@@ -233,7 +234,7 @@ struct MESHSET;
 extern "C" {
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
+void PointAhead(VECTOR *out, PLACE *place, DFINT dist);        // 0x560340 (fixmath.cpp)
 void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00
 void MatrixToPlace(PLACE *place, MATRIX *m);                 // 0x55e450
 FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);   // 0x4fd850 (mdtcache.cpp)
@@ -351,7 +352,7 @@ int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, 
             ahead.y = 0;
             ahead.z = 0;
             pz.angle.x = obj->yaw;
-            PointAhead(&ahead, &pz, (int)g_858d14);
+            PointAhead(&ahead, &pz, (DFINT)g_858d14);
             target->pos.x += ahead.x;
             target->pos.y += ahead.y;
             target->pos.z += ahead.z;
@@ -2292,7 +2293,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         if (!o || ai->unknown98 == (int)o || o == obj)
             return 1;
         SetVehicleTarget(obj, o);
-        ai->unknown98 = (int)o;
+        ai->unknown98 = (DFINT)o;
         VEHLINK_OF(ai)->target = 0;
         LINKSTATE(ai)
     case 18:

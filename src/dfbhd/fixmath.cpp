@@ -7,6 +7,7 @@
 // (0x55d610) and does not inline them (/Ob2 inlines the functions of the
 // same file, also those that come later), thus they are in another object.
 
+#include "dfint.h"
 #include <math.h>
 #include <string.h>
 #include <d3dx8math.h>
@@ -69,7 +70,7 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);
 void MatrixColumn0(MATRIX *m, VECTOR *v);
 void RotateMatrix(MATRIX *m, int x, int y, int z);
-void PointAhead(VECTOR *out, PLACE *place, int dist);
+void PointAhead(VECTOR *out, PLACE *place, DFINT dist);
 void QuatToMatrix3(float *q, MATRIX3F *m);
 void MatrixToQuat3(MATRIX3F *m, float *q);
 void QuatSlerp(float *from, float *to, float t, float *res);
@@ -1305,7 +1306,7 @@ void MatrixColumn0(MATRIX *m, VECTOR *v)
 }
 
 // 0x560340: the point at the distance dist in front of a place.
-void PointAhead(VECTOR *out, PLACE *place, int dist)
+void PointAhead(VECTOR *out, PLACE *place, DFINT dist)
 {
     MATRIX m;
 

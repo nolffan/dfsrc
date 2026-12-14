@@ -4,6 +4,7 @@
 
 #ifndef VECMATH_H
 #define VECMATH_H
+#include "dfint.h"
 
 struct VECTOR {
     int x, y, z;                                // 16.16 fixed point

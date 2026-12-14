@@ -3,6 +3,7 @@
 // functions that the frame of the game calls.
 // Reconstructed for dfsrc from dfbhd.exe (0x467640..0x46acb0).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -365,7 +366,7 @@ void Hook467950(OBJECT *obj, int a, int b)
 }
 
 // 0x467970
-void Hook467970(int a, int b)
+void Hook467970(DFINT a, DFINT b)
 {
     Unknown480460(a, b);
 }
@@ -1851,7 +1852,7 @@ int SetVideoMode(int mode)
 
 // 0x46aca0 (its global is in terrain.cpp's .bss: this function can be
 // the first of terrain.cpp)
-void SetTerrainFlag(int v)
+void SetTerrainFlag(DFINT v)
 {
     g_TerrainFlag = v;
 }

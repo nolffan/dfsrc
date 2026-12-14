@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4bd200..0x4bd560). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "game.h"
@@ -41,7 +42,7 @@ void FreeSortList(SORTLIST **list)
 }
 
 // 0x4bd280: adds an entry; 0 when the list is full.
-SORTENTRY *SORTLIST::Add(int key, int a, int b, int c)
+SORTENTRY *SORTLIST::Add(int key, DFINT a, DFINT b, int c)
 {
     SORTENTRY *e;
 

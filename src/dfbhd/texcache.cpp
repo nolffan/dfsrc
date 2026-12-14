@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4f9f30..0x4fcbd0). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <d3dx8math.h>
@@ -679,7 +680,7 @@ D3DCOLORVALUE FlickerColorAt(FLICKER *f, unsigned time)
 }
 
 // 0x4fc2c0
-D3DCOLORVALUE FlickerColor(int flicker)
+D3DCOLORVALUE FlickerColor(DFINT flicker)
 {
     return FlickerColorAt((FLICKER *)flicker, ((unsigned)g_Unknownb807bc << 8) / 1000);
 }
@@ -899,7 +900,7 @@ void SetSceneLights(SCENELIGHTS *l)
 }
 
 // 0x4fcb70
-void Unknown4fcb70(int a)
+void Unknown4fcb70(DFINT a)
 {
     Ghw_GetDevice();
     SetSceneLights((SCENELIGHTS *)a);

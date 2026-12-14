@@ -3,6 +3,7 @@
 // and their vertex buffers.
 // Reconstructed for dfsrc from dfbhd.exe (0x533d20..0x536af0).
 
+#include "dfint.h"
 #include <math.h>
 #include "dfsrc_compat.h"
 #include <stdio.h>
@@ -81,7 +82,7 @@ D3DXVECTOR3 g_ShadowSun;                                     // 0xe0cb90, the di
 int g_NumShadows;                                            // 0xe0ca70
 IUnknown *g_ShadowVB;                                        // 0xe0cafc
 IUnknown *g_ShadowIB;                                        // 0xe0d3a0
-int g_ShadowDepth;                                           // 0xe0caa0
+DFINT g_ShadowDepth;                                           // 0xe0caa0
 GMaterial *g_ShadowMat0;                                     // 0xe0ca74
 GMaterial *g_ShadowMat1;                                     // 0xe14290
 GMaterial *g_ShadowMat2;                                     // 0xe0ca7c
@@ -477,7 +478,7 @@ void InitShadowZTex(void)
                 tex[y * 32 + x] = 0xffffffff;
         }
     }
-    g_StageTex[9] = (GTexture *)(g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1));
+    g_StageTex[9] = (GTexture *)(g_ShadowDepth = (DFINT)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1));
     g_ShadowMat0 = Ghw_CreateMaterial(0, 0x1000600);
     memset(&d, 0, sizeof(d));
     d.color[3] = 1;
@@ -837,7 +838,7 @@ void UpdateShadow(int id, OBJECT *obj)
     lights = FindLights(&min, &max, &n, 4);
     held = OBJINT(obj, 0x234);
     if (held)
-        SetLightView((int)&g_Objects2[held >> 20], (held >> 12) & 0x1f);
+        SetLightView((DFINT)&g_Objects2[held >> 20], (held >> 12) & 0x1f);
     else
         SetLightView(0, 0);
     for (i = 0; i < n; i++, lights++) {

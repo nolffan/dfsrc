@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x427a30..0x429a40); the
 // twenty-third object of the link. The name of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -607,12 +608,12 @@ extern "C" {
 PLAYER *AddPlayer(PLAYERLIST *l, int i);
 void RemovePlayer(PLAYER *p);
 PLAYER *GetPlayer(PLAYERLIST *l, int i);
-PLAYER *FindPlayerKey(PLAYERLIST *l, int key);
+PLAYER *FindPlayerKey(PLAYERLIST *l, DFINT key);
 PLAYER *FindPlayerId(PLAYERLIST *l, int id);
 void SetPlayerName(PLAYER *p, char *s);
 void SetPlayerText18(PLAYER *p, char *s);
 void SetPlayerText1c(PLAYER *p, char *s);
-void SetPlayerKey(PLAYER *p, int key);
+void SetPlayerKey(PLAYER *p, DFINT key);
 void SetPlayerId(PLAYER *p, char id);
 void SetPlayer11(PLAYER *p, char v);
 void SetPlayer13(PLAYER *p, int a, char b);
@@ -681,7 +682,7 @@ PLAYER *GetPlayer(PLAYERLIST *l, int i)
 }
 
 // 0x428770
-PLAYER *FindPlayerKey(PLAYERLIST *l, int key)
+PLAYER *FindPlayerKey(PLAYERLIST *l, DFINT key)
 {
     PLAYER *p;
 
@@ -732,7 +733,7 @@ void SetPlayerText1c(PLAYER *p, char *s)
 }
 
 // 0x428860
-void SetPlayerKey(PLAYER *p, int key)
+void SetPlayerKey(PLAYER *p, DFINT key)
 {
     p->key = key;
 }
@@ -913,7 +914,7 @@ struct BUTTONIMG {
     int width;                                  // +0x00
     int height;                                 // +0x04
     int unknown08;
-    int tex;                                    // +0x0c
+    DFINT tex;                                    // +0x0c
 };
 
 struct SCROLLBAR;
@@ -994,7 +995,7 @@ class GMaterial;
 extern "C++" int Ghw_SelectMaterial(GMaterial *m, DWORD flags); // 0x5a9ca0 (glib.cpp)
 extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 extern "C++" int Ghw_DrawRect(const float *uv, const float *rect);                       // 0x5aa550
-void PlayMenuSound(int sound);                                  // 0x4be3a0
+void PlayMenuSound(DFINT sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
 }
 
@@ -1038,7 +1039,7 @@ extern int g_NumButtons;                                     // 0x7e3fa0
 extern int g_NumScrollBars;                                  // 0x7e74c0
 extern BUTTON g_Buttons[256];                                // 0x7e76c8
 extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
-extern int g_ClickSound;                                     // 0xa02208
+extern DFINT g_ClickSound;                                     // 0xa02208
 extern char g_NoText[];                                      // 0x71e014
 
 // 0x428b30: the mouse moves (1) or clicks (2) in the command map.

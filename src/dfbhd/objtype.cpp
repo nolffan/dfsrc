@@ -7,6 +7,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x401fd0..0x406690); the second
 // object of the link.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -80,13 +81,13 @@ void PartUpdate(OBJECT *obj);                                // 0x46c780 (terrai
 void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src); // 0x4755b0 (bms.cpp)
 // retail's calls below pass three ints
 typedef void (*HITIMPULSE_INT)(OBJECT *obj, int a, int b, POINT3 pos, int c);
-extern "C" void SoldierHit(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
+extern "C" void SoldierHit(OBJECT *obj, HITDEF *def, DFINT a);             // 0x4758c0
 extern "C" void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 extern "C" EVENT *GetEvent(void);                                       // 0x494110
-extern "C" void ExplodeAt(int type, PLACE *place, int size); // 0x4a1f30 (server.cpp)
-extern "C" void ServerEffect(VECTOR *pos, int effect, int unknown);    // 0x4a3330
+extern "C" void ExplodeAt(DFINT type, PLACE *place, int size); // 0x4a1f30 (server.cpp)
+extern "C" void ServerEffect(VECTOR *pos, int effect, DFINT unknown);    // 0x4a3330
 extern "C" void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
-extern "C" void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, int a, int b);       // 0x4a60a0
+extern "C" void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, DFINT a, int b);       // 0x4a60a0
 extern "C" void KillInBox(int x0, int y0, int z0, int x1, int y1, int z1); // 0x4a6860
 extern "C" void ServerTextPlace(int a, VECTOR *pos);                         // 0x4a8000
 extern "C" void FinishObject(OBJECT *obj);                              // 0x4a8230
@@ -95,8 +96,8 @@ extern "C" void ServerSmoke(int type, VECTOR *pos);                         // 0
 extern "C" void ServerDoorEvent(OBJECT *obj);                               // 0x4afc90
 extern "C" void ServerDoorState(OBJECT *obj, int door);                  // 0x4afea0
 extern "C" char *MenuText(char *section, char *key);                   // 0x4b4e50
-extern "C" void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
-extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
+extern "C" void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
+extern "C" int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
 extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
 extern "C" void ObjectAmbient(OBJECT *obj, int channel, int volume); // 0x4beba0 (dbf.cpp)
 extern "C" int RayHit0(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
@@ -105,7 +106,7 @@ extern "C" void MapMarkPoint(int x, int y, int a, int b);               // 0x543
 extern "C" void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
 extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
 extern "C" void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
-extern "C" void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
+extern "C" void SpawnNamedEffect(DFINT a, int b, int x, int y, int z, char *name); // 0x55c130
 extern "C" int FindParticle(char *name);                                  // 0x55cb30
 extern "C" void StopEffect(EFFECT *effect);                  // 0x55d190
 extern "C" void StopNamedEffects(OBJECT *obj, char *name);                      // 0x55d1b0

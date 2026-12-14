@@ -11,6 +11,7 @@ struct OBJECT;
 
 typedef void (*OBJFN)(OBJECT *obj, int event, int arg);
 
+#include "dfint.h"
 #include "vecmath.h"
 #include "model.h"
 #include "effect.h"
@@ -36,9 +37,9 @@ struct OBJDEF {
     char unknown238[0x2c4 - 0x238];
     char effect[0x4bd - 0x2c4];                 // +0x2c4, the name of the death effect
     char deadname[0x74c - 0x4bd];               // +0x4bd, the model when it is dead
-    int sound;                                  // +0x74c (door: the open sound)
+    DFINT sound;                                  // +0x74c (door: the open sound)
     int sound2;                                 // +0x750 (door: the close sound)
-    int deathsound;                             // +0x754
+    DFINT deathsound;                             // +0x754
     char unknown758[0x790 - 0x758];
     union {
         struct {
@@ -125,7 +126,7 @@ struct OBJECT {
     int flags;                                  // +0x20
     OBJDEF *def;                                // +0x24
     MODEL *model;                               // +0x28
-    int unknown2c;                              // +0x2c
+    DFINT unknown2c;                              // +0x2c
     char unknown30[0x38 - 0x30];
     OBJINFO *info;                              // +0x38
     char unknown3c[0x4c - 0x3c];
@@ -152,8 +153,8 @@ struct OBJECT {
         int attach;                             // +0x130
         OBJECT *attached;
     };
-    int unknown134;                             // +0x134
-    int explosion;                              // +0x138
+    DFINT unknown134;                             // +0x134
+    DFINT explosion;                              // +0x138
     union {
         OBJECT *carrier;                        // +0x13c
         int unknown13c;
@@ -167,7 +168,7 @@ struct OBJECT {
     char unknown15c[0x15e - 0x15c];
     unsigned short unknown15e;                  // +0x15e
     union {
-        int speed;                              // +0x160
+        DFINT speed;                              // +0x160
         int lastx;
         int collapse;
     };
@@ -191,12 +192,12 @@ struct OBJECT {
         int doormask;                           // +0x18c
         int unknown18c;
     };
-    int unknown190;                             // +0x190
+    DFINT unknown190;                             // +0x190
     union {
-        int turning;                            // +0x194
+        DFINT turning;                            // +0x194
         int unknown194;
     };
-    int counter;                                // +0x198
+    DFINT counter;                                // +0x198
     int state;                                  // +0x19c
     int rank;                                   // +0x1a0
     char unknown1a4[0x1d2 - 0x1a4];
@@ -208,7 +209,7 @@ struct OBJECT {
             char unknown1da;                    // +0x1da
             char part;                          // +0x1db
             char unknown1dc[0x1e0 - 0x1dc];
-            int unknown1e0;                     // +0x1e0
+            DFINT unknown1e0;                     // +0x1e0
         };
     };
     int delay;                                  // +0x218, the time to the next update

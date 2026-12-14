@@ -2,6 +2,7 @@
 // splashes (the names of the map, upl.3di), and their particles.
 // Reconstructed for dfsrc from dfbhd.exe (0x50e6f0..0x50fb80).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
@@ -12,9 +13,9 @@
 extern "C" {
 void SunDir(VECTOR *v);                                      // 0x4f9ed0 (render1.h)
 void FIdentity(D3DXMATRIX *m);                               // 0x55d650 (fixmath.cpp)
-void DrawModels(int a, D3DXMATRIX *m);                       // 0x4ffb20 (render1.h)
+void DrawModels(DFINT a, D3DXMATRIX *m);                       // 0x4ffb20 (render1.h)
 void SunFlare(int i, int *glare, int *dark);                 // 0x50f280
-int TerrainFn543330(int a, int b);                           // 0x543330 (tiles.cpp)
+int TerrainFn543330(DFINT a, DFINT b);                           // 0x543330 (tiles.cpp)
 int RayObjectParts(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0 (startup.h)
 void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
@@ -254,7 +255,7 @@ void DrawRain(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = f;
-        DrawModels((int)g_Rain->verts, &m);
+        DrawModels((DFINT)g_Rain->verts, &m);
     }
 }
 
@@ -290,7 +291,7 @@ void DrawSun(void)
     eye.z = ((g_SunFrame & 3) + 2) * 0x8000 + g_EyePos.z;
     eye.y = g_EyePos.y;
     g_SunBits >>= 1;
-    if (TerrainFn543330((int)&eye, (int)&end)) {
+    if (TerrainFn543330((DFINT)&eye, (DFINT)&end)) {
         eye.z = g_EyePos.z;
         if (g_SunFrame & 1)
             end.x += 0x20000;
@@ -336,7 +337,7 @@ void DrawSun(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = n;
-        DrawModels((int)g_Snow->verts, &m);
+        DrawModels((DFINT)g_Snow->verts, &m);
     }
 }
 
@@ -412,7 +413,7 @@ void DrawSunReflection(void)
     g_WaterFrame++;
     g_WaterBits >>= 1;
     m._43 = x * (1.0f / 65536.0f);
-    if (SunOnWater((g_WaterFrame & 3) << 14, &w) && TerrainFn543330((int)&w, (int)&far_)) {
+    if (SunOnWater((g_WaterFrame & 3) << 14, &w) && TerrainFn543330((DFINT)&w, (DFINT)&far_)) {
         if (g_WaterFrame & 1)
             w.x += 0x20000;
         else
@@ -458,7 +459,7 @@ void DrawSunReflection(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = n;
-        DrawModels((int)g_Snow->verts, &m);
+        DrawModels((DFINT)g_Snow->verts, &m);
     }
 }
 
@@ -482,7 +483,7 @@ void DrawSnow(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = f;
-        DrawModels((int)g_Snow->verts, &m);
+        DrawModels((DFINT)g_Snow->verts, &m);
     }
 }
 
@@ -568,7 +569,7 @@ void DrawSunGlare(void)
     if (glare > 2) {
         if (glare > 255)
             glare = 255;
-        DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, (glare << 24) + 0xffffff, 1);
+        DrawViewQuad((DFINT)&g_Viewport, g_9f36dc, g_9f36e0, (glare << 24) + 0xffffff, 1);
     }
     if (dark > 0) {
         if (dark > 40)
@@ -713,7 +714,7 @@ void DrawRainSplashes(void)
                 s->value = ((s->mask & r) + s->base + s->value) >> 1;
                 FPlaceMatrixEx(&m, &p, s->scale);
                 m = *FMulMatrix(&g_ViewFMatrix, &m);
-                DrawModels((int)model->verts, &m);
+                DrawModels((DFINT)model->verts, &m);
             }
 #undef s
         }
@@ -860,6 +861,6 @@ void DrawLightGlares(OBJECT *obj, CModel *model)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = a;
-        DrawModels((int)g_Upl->verts, &m2);
+        DrawModels((DFINT)g_Upl->verts, &m2);
     }
 }

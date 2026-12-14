@@ -8,6 +8,7 @@
 
 class CNetClient;
 
+#include "dfint.h"
 #include "netqueue.h"
 
 // A message that waits for its acknowledgement (0x29c bytes).
@@ -205,7 +206,7 @@ short PackInt(int v);                                        // 0x432a20
 int UnpackInt(short v);                                      // 0x432a70
 int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all); // 0x432ab0
 void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC deflt,
-                 int from, char *data, int len, unsigned int flags); // 0x432b70
+                 DFINT from, char *data, int len, unsigned int flags); // 0x432b70
 void ReleaseFileReq(FILEREQ **pr, int del);                  // 0x432c50
 FILEENTRY *AddFile(CFileList *l, int seq, void *data, int len); // 0x432d50
 void FreeFile(FILEENTRY **pf);                               // 0x432df0

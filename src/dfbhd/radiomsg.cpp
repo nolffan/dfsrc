@@ -2,6 +2,7 @@
 // (H_BHawkN, DltB086C.wav): the eight radio slots, their save and load.
 // Reconstructed for dfsrc from dfbhd.exe (0x443500..0x444960).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,13 +129,13 @@ void LoadRadio(RADIOMSG *s)
         g_RadioMsgs[i].pos = s[i].pos;
         g_RadioMsgs[i].unknown1c = s[i].unknown1c;
         if (s[i].obj3)
-            g_RadioMsgs[i].obj3 = (OBJECT *)ObjectByNumber((int)s[i].obj3);
+            g_RadioMsgs[i].obj3 = (OBJECT *)ObjectByNumber((DFINT)s[i].obj3);
         if (s[i].obj1)
-            g_RadioMsgs[i].obj1 = (OBJECT *)ObjectByNumber((int)s[i].obj1);
+            g_RadioMsgs[i].obj1 = (OBJECT *)ObjectByNumber((DFINT)s[i].obj1);
         if (s[i].obj2)
-            g_RadioMsgs[i].obj2 = (OBJECT *)ObjectByNumber((int)s[i].obj2);
+            g_RadioMsgs[i].obj2 = (OBJECT *)ObjectByNumber((DFINT)s[i].obj2);
         if (s[i].obj0)
-            g_RadioMsgs[i].obj0 = (OBJECT *)ObjectByNumber((int)s[i].obj0);
+            g_RadioMsgs[i].obj0 = (OBJECT *)ObjectByNumber((DFINT)s[i].obj0);
     }
 }
 

@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4991e0..0x4a3320). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -375,7 +376,7 @@ done:
     *(int *)((char *)pl + 0xaee80) = 0;
     g_SendFlags = SEND_PLAYER;
     g_SendPlayer = pl;
-    g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)pl, g_9ed5e0, 0x200, 0x100);
+    g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (DFINT)pl, g_9ed5e0, 0x200, 0x100);
     ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     pl->stats.count8 += 0x200;
     pl->stats.count10++;
@@ -510,7 +511,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern "C" char g_NoText[];                                  // 0x71e014, an empty text
 extern "C" int ext_Call(int a, int b, int c);                // 0x56f1f0 (nlib.h)
 extern int g_9ed5ec;                                         // 0x9ed5ec, the bar of the shots of the others
-extern "C" WEAPONDEF *FindWeaponDef(int id);                 // 0x4cabe0
+extern "C" WEAPONDEF *FindWeaponDef(DFINT id);                 // 0x4cabe0
 
 // 0x499db0: a shot of the player pl (msg: its number, the object, the
 // flags, the weapon, the seed, the place, the angles, the target, the
@@ -599,7 +600,7 @@ void ServerFireMsg(SVRPLAYER *pl, char *msg)
     shot.place2.angle.x += dyaw;
     shot.place2.pos.z += dz;
     shot.place2.angle.z += droll;
-    shot.unknown44 = (int)target;
+    shot.unknown44 = (DFINT)target;
     shot.round = round;
     shot.unknown4c = c4c;
     shot.bar = g_9ed5ec;
@@ -971,7 +972,7 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     o.yaw = yaw;
     o.pitch = 0;
     o.side = pl->obj->side;
-    o.unknown134 = (int)pl->obj;
+    o.unknown134 = (DFINT)pl->obj;
     o.func224 = ThrownMove;
     SinCos2(yaw, &ysin, &ycos);
     SinCos2(pitch, &psin, &pcos);
@@ -1075,7 +1076,7 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
     o.yaw = yaw;
     o.pitch = 0;
     o.side = 0;
-    o.unknown134 = (int)owner;
+    o.unknown134 = (DFINT)owner;
     SinCos2(yaw, &ysin, &ycos);
     SinCos2(pitch, &psin, &pcos);
     o.vel.x = FixedMul22(FixedMul22(0x2000, pcos), ycos);
@@ -2234,7 +2235,7 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
                 AddFile((CFileList *)pl->files, seq, msg, len);
             MarkFiles((CFileList *)pl->files);
             if ((unsigned int)pl->net.unknown24 < seq) {
-                NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p,
+                NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (DFINT)pl, p,
                             w.end - p, flags | 0x100);
                 pl->net.unknown24 = seq;
             }
@@ -2254,7 +2255,7 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
         flags |= 0x200;
     else
         pl->net.unknown24 = seq;
-    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, w.end - p, flags);
+    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (DFINT)pl, p, w.end - p, flags);
     ServerCheckSpeed(pl);
     return 1;
 }
@@ -2508,7 +2509,7 @@ int BuildSession(char *buf, int size, int from)
 // 0x49fc50: the time, two values and random bytes to the length n.
 // A value that is a call is computed also when it does not fit (retail
 // calls GetTickCount and rand in both branches of the bound test).
-int BuildRandom(char *buf, int size, int unused, int a, int n, int b)
+int BuildRandom(char *buf, int size, DFINT unused, int a, int n, int b)
 {
     char *p = buf;
     char *end = buf + size;
@@ -2930,7 +2931,7 @@ void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg)
         return;
     a = g_AmmoDefs[i].unknown50;
     b = g_AmmoDefs[i].unknown5c;
-    c = (int)g_AmmoDefs[i].effects;
+    c = (DFINT)g_AmmoDefs[i].effects;
     g_AmmoDefs[i].unknown50 = 0;
     g_AmmoDefs[i].unknown5c = 0;
     g_AmmoDefs[i].effects = 0;
@@ -3206,13 +3207,13 @@ int ServerCommand(SVRPLAYER *pl, char *text)
                 SendTextToPlayer(pl, helptext);
                 return 1;
             }
-            pl->unknownadde4 = (int)unit;
+            pl->unknownadde4 = (DFINT)unit;
             if (unit == (UNIT *)pl->unknownadde8) {
                 UnitJoin(pl, unit);
                 return 1;
             }
             sprintf(helptext, "Player #%ld \"%s\" wishes to join your unit.", pl->id, pl->name);
-            SendTextToKey((int)unit, helptext);
+            SendTextToKey((DFINT)unit, helptext);
             pl->unknownaddec = 0x3c;
             return 1;
         }
@@ -3528,7 +3529,7 @@ void ServerBan(int i)
 
 // 0x4a1f30: an explosion of the type type at place (message 0x1d to the
 // players in the states 8, 9 that are not bots).
-void ExplodeAt(int type, PLACE *place, int size)
+void ExplodeAt(DFINT type, PLACE *place, int size)
 {
     if (g_IsHost) {
         g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
@@ -4507,7 +4508,7 @@ int BuildPlayerState(char *buf, int size, SVRPLAYER *pl)
 // immediates. Tried without result: the search as an inline function, `pl
 // = 0` at the declaration, a local for the last value with its 0 in an else
 // branch.
-int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj)
+int BuildObjectInfo(char *buf, int size, DFINT unused, OBJECT *obj)
 {
     SVRPLAYER *pl;
     SVRPLAYER *o;

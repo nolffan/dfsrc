@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4ad230..0x4afa70). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -434,7 +435,7 @@ int Hook468460(short *sector, char *buf, int size, int *len);   // 0x468460 (mai
 void ServerCheckMoves(SVRPLAYER *pl);                        // 0x4a20a0 (server.cpp)
 int BuildObjectStates(char *buf, int size, SVRPLAYER *pl);   // 0x49df60 (server.cpp)
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj); // 0x49dbe0 (server.cpp)
-int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj); // 0x49d8c0 (server.cpp)
+int BuildObjectInfo(char *buf, int size, DFINT unused, OBJECT *obj); // 0x49d8c0 (server.cpp)
 int BuildSettings(char *buf, int size);                      // 0x49efd0 (server.cpp)
 int BuildFreeSides(char *buf, int size);                     // 0x4b2bf0 (units.cpp)
 }
@@ -630,7 +631,7 @@ void ServerPlayerStep(SVRPLAYER *pl)
                     pl->unknown68f4 = i;
                     g_SendFlags = SEND_PLAYER;
                     g_SendPlayer = pl;
-                    g_ServerMsg.len = BuildObjectInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)pl, obj);
+                    g_ServerMsg.len = BuildObjectInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), (DFINT)pl, obj);
                     ServerSend(7, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
                     n++;
                 }
@@ -884,7 +885,7 @@ void ServerSendObjects(SVRPLAYER *pl)
         ((SORTLIST *)g_9ed5fc)->Clear();
     for (i = 0, o = g_Server->players; i < g_Server->count; i++, o++)
         if (o->used && o->state == 8 && o->obj && !(o->obj->flags & 2) && o != pl && o->obj != pl->obj)
-            ((SORTLIST *)g_9ed5fc)->Add(o->priority, (int)o, (int)o->obj, 0);
+            ((SORTLIST *)g_9ed5fc)->Add(o->priority, (DFINT)o, (DFINT)o->obj, 0);
     ((SORTLIST *)g_9ed5fc)->SortDown();
     for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
         OBJECT *obj;
@@ -1052,7 +1053,7 @@ void ServerSendNearObjects(SVRPLAYER *pl)
             dy = abs(obj->pos.y - o->pos.y);
             dz = abs(obj->pos.z - o->pos.z);
             d = Distance(dx, dy, dz) >> 16;
-            ((SORTLIST *)g_9ed5fc)->Add(d, i, (int)o, 0);
+            ((SORTLIST *)g_9ed5fc)->Add(d, i, (DFINT)o, 0);
         }
     }
     for (i = 0; i < g_NumObjectsB; i++) {
@@ -1066,7 +1067,7 @@ void ServerSendNearObjects(SVRPLAYER *pl)
             d = Distance(dx, dy, dz) >> 16;
         }
         if (o->def)
-            ((SORTLIST *)g_9ed5fc)->Add(d, i, (int)o, 1);
+            ((SORTLIST *)g_9ed5fc)->Add(d, i, (DFINT)o, 1);
     }
     i = pl->unknownada78;
     if (i >= ((SORTLIST *)g_9ed5fc)->count)
@@ -1120,7 +1121,7 @@ void ServerSendEvents(SVRPLAYER *pl)
     for (n = g_NumEventRecs, r = g_EventRecs; n > 0; n--, r++)
         if (r->time > pl->unknownaee34) {
             if (!r->obj || &g_Objects[r->obj - 1] != pl->obj)
-                ((SORTLIST *)g_9ed5fc)->Add(EventPriority(r, pl), (int)r, 0, 0);
+                ((SORTLIST *)g_9ed5fc)->Add(EventPriority(r, pl), (DFINT)r, 0, 0);
         } else
 #ifdef DFSRC_NOASM
             ;

@@ -3,6 +3,7 @@
 // models (dp4).
 // Reconstructed for dfsrc from dfbhd.exe (0x52ced0..0x533d20).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
@@ -91,12 +92,12 @@ GMaterial *g_ShaderMate08900;                                // 0xe08900
 GMaterial *g_ShaderMate088b0;                                // 0xe088b0
 GMaterial *g_ShaderMate0ca54;                                // 0xe0ca54
 GMaterial *g_ShaderMate0889c;                                // 0xe0889c
-DWORD g_VShadere088ac;                                       // 0xe088ac
+DFDWORD g_VShadere088ac;                                       // 0xe088ac
 DWORD g_VShadere0890c;                                       // 0xe0890c
-DWORD g_VShadere08928;                                       // 0xe08928
-DWORD g_VShadere0c978;                                       // 0xe0c978
-DWORD g_VShadere0ca34;                                       // 0xe0ca34
-DWORD g_VShadere0ca58;                                       // 0xe0ca58
+DFDWORD g_VShadere08928;                                       // 0xe08928
+DFDWORD g_VShadere0c978;                                       // 0xe0c978
+DFDWORD g_VShadere0ca34;                                       // 0xe0ca34
+DFDWORD g_VShadere0ca58;                                       // 0xe0ca58
 
 // 0x52ced0: a point from the units of the view (1024 x 768) to pixels.
 void ViewPoint(VIEWPORT *view, int *x, int *y)
@@ -2490,23 +2491,23 @@ void RestoreShaderMaterials(void)
     d.stage2.state[4] = 7;
     d.stage2.state[6] = 0;
     d.stage2.state[7] = 1;
-    g_VShadere0c978 = (DWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
+    g_VShadere0c978 = (DFDWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
     ((GMaterial *)g_VShadere0c978)->SetColors(8, 9, 0, 0);
     ((GMaterial *)g_VShadere0c978)->Set44(1, 0, 0, 0);
     ((GMaterial *)g_VShadere0c978)->SetStage(0, 0xc, 0xa);
     ((GMaterial *)g_VShadere0c978)->SetStage(1, 0xc, 0xb);
-    g_VShadere0ca34 = (DWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
+    g_VShadere0ca34 = (DFDWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
     ((GMaterial *)g_VShadere0ca34)->SetColors(8, 9, 0, 0);
     ((GMaterial *)g_VShadere0ca34)->Set44((BYTE *)0);
     ((GMaterial *)g_VShadere0ca34)->SetStage(0, 1, 0);
     ((GMaterial *)g_VShadere0ca34)->SetStage(1, 1, 0);
-    g_VShadere088ac = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 7);
+    g_VShadere088ac = (DFDWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 7);
     ((GMaterial *)g_VShadere088ac)->Set44(1, 0, 0, 0);
     ((GMaterial *)g_VShadere088ac)->SetStage(1, 0xc, 0xc);
-    g_VShadere08928 = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60651, 2);
+    g_VShadere08928 = (DFDWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60651, 2);
     ((GMaterial *)g_VShadere08928)->Set44(1, 0, 0, 0);
     ((GMaterial *)g_VShadere08928)->SetStage(1, 0xc, 0xc);
-    g_VShadere0ca58 = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 2);
+    g_VShadere0ca58 = (DFDWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 2);
     ((GMaterial *)g_VShadere0ca58)->Set44(1, 0, 0, 0);
     ((GMaterial *)g_VShadere0ca58)->SetStage(1, 0xc, 0xc);
 }

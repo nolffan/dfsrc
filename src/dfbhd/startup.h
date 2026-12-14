@@ -5,6 +5,7 @@
 #ifndef STARTUP_H
 #define STARTUP_H
 
+#include "dfint.h"
 #include "pilot.h"
 #include "items.h"
 #include "game.h"
@@ -51,7 +52,7 @@ void ResetCamera(void);                                      // 0x467880
 void StartCinema(int skip);                                  // 0x4678c0
 void Hook467940(void);                                       // 0x467940
 void Hook467950(OBJECT *obj, int a, int b);                  // 0x467950
-void Hook467970(int a, int b);                               // 0x467970
+void Hook467970(DFINT a, DFINT b);                               // 0x467970
 void Hook467990(int a, int b);                               // 0x467990
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 void Hook467a70(void);                                       // 0x467a70
@@ -90,7 +91,7 @@ int GameStart(char *cmdline);                                // 0x46a160
 void ShowErrorBox(char *caption, char *text);
 void SystemInfoBox(void);                                    // 0x46a7d0
 int SetVideoMode(int mode);                                  // 0x46aa10                // 0x46a790
-void SetTerrainFlag(int v);                                  // 0x46aca0
+void SetTerrainFlag(DFINT v);                                  // 0x46aca0
 
 // other packages
 char *GuidText(GUID *guid);                                  // 0x4c7b30 (sysinfo.cpp)
@@ -206,7 +207,7 @@ extern int g_NumErrors;                                  // 0x95bb44
 extern char g_ErrorLine[0x100];                               // 0x95bdf4
 extern char g_GameDir[];                                     // 0x95b8c8
 extern int g_ApiRegistered;                                  // 0x9f2118
-extern int g_TerrainFlag;                                    // 0x961634 (terrain.cpp)
+extern DFINT g_TerrainFlag;                                    // 0x961634 (terrain.cpp)
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_a341b8;                                         // 0xa341b8, the pilot of g_Players
 extern int g_MissionsOver;                                   // 0x9f52bc
@@ -232,7 +233,7 @@ unsigned Ghw_GetAdapterCount();                              // 0x5ab1d0
 const char *Ghw_GetAdapterName(unsigned n);                  // 0x5ab1e0
 int Ghw_GetAdapterInfo(unsigned n, void *info);              // 0x5ab1f0
 int Ghw_GetCaps(int n, void *caps);                          // 0x5ab210
-int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
+int Ghw_Init(DFINT a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                    // 0x5a8a70
 void Ghw_SetClearZ(float z);                                 // 0x5a9d40
 void Ghw_SetAlphaRef(DWORD ref);                             // 0x5a9d60

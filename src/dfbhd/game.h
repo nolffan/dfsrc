@@ -6,6 +6,7 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include "dfint.h"
 #include <string.h>
 #include "object.h"
 #include "gcolor.h"
@@ -88,7 +89,7 @@ struct IDNAME {
 // An entry of a SORTLIST (0x10 bytes).
 struct SORTENTRY {
     int key;
-    int a, b, c;
+    DFINT a, b, c;
 };
 
 // A list of entries that is sorted by their keys (sortlist.cpp); the
@@ -98,7 +99,7 @@ struct SORTLIST {
     SORTENTRY *entries;                         // +0x04
     int count;                                  // +0x08
 
-    SORTENTRY *Add(int key, int a, int b, int c);
+    SORTENTRY *Add(int key, DFINT a, DFINT b, int c);
     void Clear(void);
     void Sort(void);
     void SortDown(void);
@@ -201,14 +202,14 @@ struct HITRAY2 {
 
 // An entry of the first list of a CLINKS (0x0c bytes).
 struct LINK {
-    int a;
+    DFINT a;
     int b;
     int value;
 };
 
 // An entry of the second list of a CLINKS (0x14 bytes).
 struct LINK2 {
-    int key;                                    // +0x00
+    DFINT key;                                    // +0x00
     int b;                                      // +0x04
     unsigned int count;                         // +0x08
     unsigned int limit;                         // +0x0c
@@ -232,7 +233,7 @@ struct CLINKS {
     int Resize(int n);
     LINK *Add(int a, int b, int c);
     int Resize2(int n);
-    LINK *Find(int a, int b)
+    LINK *Find(DFINT a, int b)
     {
         LINK *link;
         int i;
@@ -244,7 +245,7 @@ struct CLINKS {
         return 0;
     }
     // The entry of a with another value than b.
-    LINK *FindOther(int a, int b)
+    LINK *FindOther(DFINT a, int b)
     {
         LINK *link;
         int i;
@@ -272,7 +273,7 @@ struct CLINKS {
         count--;
     }
     // Takes the entries of a out of the first list.
-    void Remove(int a)
+    void Remove(DFINT a)
     {
         LINK *link;
         int i;
@@ -289,7 +290,7 @@ struct CLINKS {
         }
     }
     // The entry of a in the second list.
-    LINK2 *Find2(int a)
+    LINK2 *Find2(DFINT a)
     {
         LINK2 *link;
         int i;
@@ -316,7 +317,7 @@ struct CLINKS {
         count2--;
     }
     // Takes the entries of a out of the second list.
-    void Remove2(int a)
+    void Remove2(DFINT a)
     {
         LINK2 *link;
         int i;
@@ -333,7 +334,7 @@ struct CLINKS {
         }
     }
     // A new entry of the second list (it grows by grow, not grow2).
-    LINK2 *Add2(int a, int b, unsigned int limit, int value)
+    LINK2 *Add2(DFINT a, int b, unsigned int limit, int value)
     {
         LINK2 *link;
 

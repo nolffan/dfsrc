@@ -4,6 +4,7 @@
 // doubly linked list of pointers (PtrList, ptrlist.h).
 // Reconstructed for dfsrc from dfbhd.exe (0x542300..0x54b440).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -653,7 +654,7 @@ void UpdateTerrainLights(void);
 void MapCrater(int x, int y, int kind);
 void MapMarkPoint(int x, int y, int a, int b);
 int TerrainRay(VECTOR *a, VECTOR *dir, int len);
-int TerrainFn543330(int a, int b);
+int TerrainFn543330(DFINT a, DFINT b);
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);
 int PointHidden(VECTOR *p, int h);
 void ClearPair(int *a, int *b);
@@ -696,7 +697,7 @@ int TerrainRay(VECTOR *a, VECTOR *dir, int len)
 }
 
 // 0x543330
-int TerrainFn543330(int a, int b)
+int TerrainFn543330(DFINT a, DFINT b)
 {
     return TerrainRayMarch((VECTOR *)a, (VECTOR *)b, 0);
 }

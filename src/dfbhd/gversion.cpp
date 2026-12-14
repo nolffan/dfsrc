@@ -6,6 +6,7 @@
 // its copy of Ghw_Startup, and its "Setting Gamma" directly after
 // "GLib2", while GImage is in another place there).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <windows.h>
@@ -130,7 +131,7 @@ int Ghw_GetModes(int a, int b, int c, int d)
 }
 
 // 0x5ab250
-void Ghw_SetE9eeb8(int a, int b)
+void Ghw_SetE9eeb8(DFINT a, DFINT b)
 {
     g_Ghw.m_pfnLost = (void (*)())a;
     g_Ghw.m_pfnRestored = (void (*)())b;
@@ -265,7 +266,7 @@ GMaterial *Ghw_NewStageMaterial2(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
 }
 
 // 0x5ab8b0
-GMaterial *Ghw_NewStageMaterial4(GTexture *t, GTexture *t2, int v14, DWORD mode,
+GMaterial *Ghw_NewStageMaterial4(GTexture *t, GTexture *t2, DFINT v14, DFDWORD mode,
                                  GSTAGEDESC *desc, DWORD value, int pass)
 {
     GMaterial *m;

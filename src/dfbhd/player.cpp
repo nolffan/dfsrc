@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4884f0..0x48b350). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ void SetViewMatrixAt(struct D3DXMATRIX *m, float fov, float sx, float sy); // 0x
 void ObjectLight(OBJECT *obj);                               // 0x4679b0 (main.cpp)
 void SetObjectLights(OBJECT *obj);                           // 0x523b50 (render.cpp)
 void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
-void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim); // 0x484e20 (bms.cpp)
+void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, DFINT anim); // 0x484e20 (bms.cpp)
 void DrawModels(GMODEL *model, FMATRIX *m);                  // 0x4ffb20 (mdtcache.cpp)
 void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0 (mdtcache.cpp)
 int RandomB(void);                                           // 0x55e780
@@ -41,7 +42,7 @@ extern "C++" void Unknown4e9990(void);                                  // 0x4e9
 
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 int WeaponAmmo(WEAPON *w, OBJECT *obj, int *ammo, int *clip); // 0x4cd520 (weapon.cpp)
-void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
+void PlayMenuSound(DFINT sound);                               // 0x4be3a0 (dbf.cpp)
 void SelectSlotWeapon(int n, int unused);
 void TroopKeys(void);
 void DrawSightLines(void);
@@ -88,7 +89,7 @@ void ToggleOverlayMenu(void);
 }
 
 extern int g_9f72e0;                                         // 0x9f72e0
-extern int g_Snd_DRY_CLAYSATCH;                              // 0xa02030 (dbf.cpp)
+extern DFINT g_Snd_DRY_CLAYSATCH;                              // 0xa02030 (dbf.cpp)
 extern int g_872360;                                         // 0x872360, the keys (overlay.cpp)
 extern int g_9f212c;                                         // 0x9f212c (links.cpp)
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
@@ -136,7 +137,7 @@ void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon
 void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160 (weapon.cpp)
 void SlotsAmmo(WEAPON *slots, int *ammo, int a);             // 0x4c94b0 (weapon.cpp)
 void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120 (weapon.cpp)
-int FindSoundSet(char *name, void *sets);                    // 0x562a40
+DFINT FindSoundSet(char *name, void *sets);                    // 0x562a40
 void LoadModelList(MODEL **list);                            // 0x5382e0, an empty function (folded)
 }
 extern char g_PlayerName[];                                  // 0x9f1f28
@@ -536,7 +537,7 @@ void DrawSightLines(void)
 void SetTarget(OBJECT *obj)
 {
     if (!obj || !(obj->flags & 1) || obj->side == g_PlayerState.player->side)
-        g_PlayerState.unknown240 = (int)obj;
+        g_PlayerState.unknown240 = (DFINT)obj;
 }
 
 // 0x4890f0: in the games of the types 7 and 8, the nearest base of the
@@ -564,7 +565,7 @@ void NearestFlagBase(void)
                 d = Distance(abs(dx), abs(dy), 0);
                 if (d < best) {
                     best = d;
-                    g_PlayerState.unknown240 = (int)g_PlayerState.objects[i];
+                    g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[i];
                 }
             }
         }
@@ -593,7 +594,7 @@ void NearestBase(void)
                 d = Distance(abs(dx), abs(dy), 0);
                 if (d < best) {
                     best = d;
-                    g_PlayerState.unknown240 = (int)g_PlayerState.objects[i];
+                    g_PlayerState.unknown240 = (DFINT)g_PlayerState.objects[i];
                 }
             }
         }
@@ -1001,9 +1002,9 @@ extern int g_Unknown9f211c;                                  // 0x9f211c, the cr
 extern int g_Unknown9f2124;                                  // 0x9f2124, the HUD detail
 extern int g_9f20e8;                                         // 0x9f20e8, the scale of the scope
 extern int g_DebugFlags;                                     // 0x9f3718
-extern int g_Snd_NV_ON;                                      // 0xa02028 (dbf.cpp)
-extern int g_Snd_NV_OFF;                                     // 0xa0202c (dbf.cpp)
-extern int g_Snd_GF_SCOPE;                                   // 0xa02020 (dbf.cpp)
+extern DFINT g_Snd_NV_ON;                                      // 0xa02028 (dbf.cpp)
+extern DFINT g_Snd_NV_OFF;                                     // 0xa0202c (dbf.cpp)
+extern DFINT g_Snd_GF_SCOPE;                                   // 0xa02020 (dbf.cpp)
 struct SCRIPTSTATE;
 extern "C++" SCRIPTSTATE g_ScriptState;
 #define g_9d9cc4 ((int *)((char *)&g_ScriptState + 0x1804)) // g_ScriptState+0x1804; 0x9d9cc4
@@ -1348,7 +1349,7 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
             }
             if (g_PlayerState.grenades && !g_PlayerState.grenades2 && !g_PlayerState.player->attach
                 && g_PlayerState.grenades != w) {
-                g_PlayerState.grenades2 = (int)w;
+                g_PlayerState.grenades2 = (DFINT)w;
                 if (!g_PlayerState.grenades || !g_PlayerState.grenades->def) {
                     PlayMenuSound(g_Snd_DRY_CLAYSATCH);
                     g_PlayerState.grenades2 = 0;

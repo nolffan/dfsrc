@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x50fb80..0x519180).
 
 #pragma warning(disable: 4786)
+#include "dfint.h"
 #include <math.h>
 #include "dfsrc_compat.h"
 #include <stdio.h>
@@ -142,7 +143,7 @@ extern "C" {
 int file_CloseEx(void);                                      // 0x5641e0 (nlib.h)
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 int file_OpenEx(char *name);                                 // 0x564380 (nlib.h)
-int file_SeekEx(int offset, int whence);                     // 0x564670 (nlib.h)
+int file_SeekEx(DFINT offset, int whence);                     // 0x564670 (nlib.h)
 int FindCtrlReg(char *name);                                 // 0x4f3770 (render1.h)
 }
 
@@ -729,7 +730,7 @@ void CModel::Release()
 }
 
 // 0x511eb0: starts the animation id of the model.
-void CModel::SetAnim(int a, int b, int c, int d, int e, int arg, int id)
+void CModel::SetAnim(DFINT a, int b, DFINT c, int d, int e, int arg, int id)
 {
     if (animid[0] == id) {
         anim[0].a = a;
@@ -754,7 +755,7 @@ void CModel::SetAnim(int a, int b, int c, int d, int e, int arg, int id)
             anim[1].loop = 0;
     }
     animarg = arg;
-    animtime = (int)verts;
+    animtime = (DFINT)verts;
 }
 
 // 0x511f70: reports the models without bounding data and the models
@@ -1018,7 +1019,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *lis
                             dst += 0x40;
                         }
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x40, g_VShadere0c938, mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x40, g_VShadere0c938, mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1114,7 +1115,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *lis
                             dst++;
                         }
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x20, 0x112, mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x20, 0x112, mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1201,7 +1202,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *lis
                         batch.pop_front();
                         memcpy(vdata + nverts * 40, m->verts, m->numverts * 40);
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x28, 0x212, mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x28, 0x212, mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1288,7 +1289,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *lis
                         batch.pop_front();
                         memcpy(vdata + nverts * 44, m->verts, m->numverts * 44);
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x2c, 0x216, mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x2c, 0x216, mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1375,7 +1376,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
                         batch.pop_front();
                         memcpy(vdata + nverts * 56, m->verts, m->numverts * 56);
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x38, g_VShadere088f8[0], mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x38, g_VShadere088f8[0], mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1474,7 +1475,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *li
                             dst += 0x50;
                         }
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x50, g_VShadere088f8[1], mem);
+                        m->SetAnim((DFINT)vb, nverts, (DFINT)ib, ninds, 0x50, g_VShadere088f8[1], mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -3119,12 +3120,12 @@ struct GPMMATDESC {
     char unknown2c[0xb0 - 0x2c];
 };
 
-extern DWORD g_VShadere088ac;                                // 0xe088ac (vshaders.cpp)
+extern DFDWORD g_VShadere088ac;                                // 0xe088ac (vshaders.cpp)
 extern DWORD g_VShadere0890c;                                // 0xe0890c
-extern DWORD g_VShadere08928;                                // 0xe08928
-extern DWORD g_VShadere0c978;                                // 0xe0c978
-extern DWORD g_VShadere0ca34;                                // 0xe0ca34
-extern DWORD g_VShadere0ca58;                                // 0xe0ca58
+extern DFDWORD g_VShadere08928;                                // 0xe08928
+extern DFDWORD g_VShadere0c978;                                // 0xe0c978
+extern DFDWORD g_VShadere0ca34;                                // 0xe0ca34
+extern DFDWORD g_VShadere0ca58;                                // 0xe0ca58
 
 GPMMATERIAL *g_ShaderMat0;                                   // 0xc51f30
 GPMMATERIAL *g_ShaderMat1;                                   // 0xc517e8
@@ -3632,7 +3633,7 @@ USERPOINT *FindUserPoint(MODEL *model, char *name)
 }
 
 // 0x518b20
-void DrawModel(int a, int b, int c, int d, int e, int f, int g)
+void DrawModel(DFINT a, DFINT b, DFINT c, DFINT d, DFINT e, DFINT f, DFINT g)
 {
     PortalPlanes((GPMPORTAL *)a, (D3DXMATRIX *)b, (D3DXVECTOR3 *)c, (D3DXVECTOR4 *)d, (int *)e,
                  (D3DXVECTOR4 *)f, (int *)g);

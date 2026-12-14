@@ -5,6 +5,7 @@
 // of the file is ours. 0x4c7b20 is the import thunk of GetTickCount (from
 // kernel32.lib, not from this file).
 
+#include "dfint.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +20,7 @@ typedef int (*SORTFN)(void *a, void *b, void *ctx);
 
 extern "C" {
 void Decode(char *p, int n, unsigned int key);
-int HexNumber(char *s);
+DFINT HexNumber(char *s);
 void UpdateMemoryStatus(void);
 int PageFileUsed(void);
 int MapSymbolLine(TOKENS *t, int line);
@@ -135,7 +136,7 @@ void GetSysInfo(CPUSYSINFO *info)
     SYSTEM_INFO si;
     MEMORYSTATUS ms;
 
-    dst = (int)info;
+    dst = (DFINT)info;
     memset(info, 0, sizeof(*info));
 #ifdef DFSRC_NOASM
     {
@@ -423,7 +424,7 @@ void Decode(char *p, int n, unsigned int key)
 // digit ('0' * -1 / 16 as an unsigned number). The exit from the loop is a
 // `return v`, not a `break`: then VC6 pushes ebx (the constant 1 of the
 // ctype tests) at the entry, as retail does.
-int HexNumber(char *s)
+DFINT HexNumber(char *s)
 {
     unsigned int v;
 

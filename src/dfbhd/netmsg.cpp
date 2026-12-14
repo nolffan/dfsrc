@@ -6,6 +6,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4318c0..0x433010). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1100,7 +1101,7 @@ static inline MSGHANDLER *FindHandler(MSGHANDLER **table, unsigned int n, unsign
 // The end of the data is a member of a local structure of 0x10 bytes (the
 // other members are not known), as in server.cpp.
 void NetDispatch(CNetClient *net, MSGHANDLER **table, unsigned int n, MSGFUNC deflt,
-                 int from, char *data, int len, unsigned int flags)
+                 DFINT from, char *data, int len, unsigned int flags)
 {
     char *p;
     struct {

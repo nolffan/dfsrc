@@ -4,6 +4,7 @@
 #ifndef HUD_H
 #define HUD_H
 
+#include "dfint.h"
 #include "vecmath.h"
 #include "hudblock.h"
 
@@ -126,7 +127,7 @@ void DrawWeaponIcon(void);                                      // 0x50a8e0
 void DrawFadeLines(void);                                    // 0x50ace0
 void UpdateHudHits(int frame);                               // 0x50a9d0
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
-void DrawHudItems(int a);                                    // 0x503230
+void DrawHudItems(DFINT a);                                    // 0x503230
 void DrawAmmoText(void);                                     // 0x503c80
 int ParseHudPicture(struct TOKENS *tokens, int line);        // 0x500a00
 void DrawWaypointDist(void);                                 // 0x503f10

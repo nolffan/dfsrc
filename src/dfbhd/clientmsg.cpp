@@ -6,6 +6,7 @@
 // eighteenth object of the link. The name of the file is ours. Only some
 // functions are written.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -36,7 +37,7 @@ void Hook468480(int a, int b);                            // 0x468480
 void SendJoinInfo(void);
 void Msg421980(int from, int a, int b);
 void Msg4228e0(int from, int *msg);
-void Msg422360(int from, int a, int b);
+void Msg422360(int from, DFINT a, int b);
 void Msg4229e0(int from, short *msg);
 int ReadBytes(void *dst, char *src, int n);
 void NetSend(int type, int a, int to, void *data, int len);
@@ -53,7 +54,7 @@ void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void SetCmdMode(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void ScriptSay(void *effect, OBJECT *obj);                  // 0x4944f0
-void PlayMenuSound(int sound);                                  // 0x4be3a0
+void PlayMenuSound(DFINT sound);                                  // 0x4be3a0
 void MsgJoined(int from, char *msg);
 void MsgReplayTime(int from, short *msg);
 void MsgArty(int from, char *msg);
@@ -90,8 +91,8 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50
 void ShowText(char *text, int color, int time);              // 0x462cb0
 char *ExpandText(char *text, char *a, char *b, char *c);     // 0x469890
 void Report(char *text, int color, int unknown);             // 0x462eb0
-int FindSoundSet(char *name, void *sets);                    // 0x562a40
-void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
+DFINT FindSoundSet(char *name, void *sets);                    // 0x562a40
+void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void MsgCarried(int from, char *msg);
 void MsgJoinSide(int from, char *msg);
 void MsgSoundName(int from, char *msg);
@@ -102,7 +103,7 @@ void RemovePlayer(PLAYER *p);                                // 0x4286f0
 void SetPlayerName(PLAYER *p, char *s);                      // 0x4287d0
 void SetPlayerText18(PLAYER *p, char *s);                    // 0x428800
 void SetPlayerText1c(PLAYER *p, char *s);                    // 0x428830
-void SetPlayerKey(PLAYER *p, int key);                       // 0x428860
+void SetPlayerKey(PLAYER *p, DFINT key);                       // 0x428860
 void SetPlayerId(PLAYER *p, int id);                        // 0x428870
 void SetPlayer11(PLAYER *p, int v);                         // 0x428880
 void SetPlayer29(PLAYER *p, int v);                         // 0x4288c0
@@ -134,7 +135,7 @@ int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n);
 int ClientRecv(char *msg, int len, unsigned int flags);
 void ResendPacket(unsigned int seq);                        // 0x4254f0
 void Nothing(void);                                          // 0x5382e0
-void NetDispatch(CNetClient *net, int a, int b, void (*fn)(void), int c, void *data, int len, unsigned int flags); // 0x432b70
+void NetDispatch(CNetClient *net, int a, int b, void (*fn)(void), DFINT c, void *data, int len, unsigned int flags); // 0x432b70
 void CountReceived(void *a, int len);                        // 0x4323e0
 int BuildText3(char *buf, int size, char *s, int a, int b, int c);
 int BuildObjState(char *buf, int size, OBJECT *obj, int a);
@@ -213,7 +214,7 @@ struct SHOTINFO {
     int weapon;                                 // +0x10
     PLACE place;                                // +0x14
     PLACE place2;                               // +0x2c
-    int unknown44;                              // +0x44
+    DFINT unknown44;                              // +0x44
     int unknown48;                              // +0x48
     int unknown4c;                              // +0x4c
     int bar;                                    // +0x50
@@ -406,36 +407,36 @@ extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.
 #define PLAYEROBJ g_PlayerState.player
 
 extern int g_9f21c4;                                         // 0x9f21c4, the option mp_verbose (menus.cpp)
-extern int g_Snd_FLAG_DO_OT;                                 // 0xa02140 (dbf.cpp)
-extern int g_Snd_FLAG_PU_OT;                                 // 0xa02144
-extern int g_Snd_FLAG_SV_OT;                                 // 0xa02148
-extern int g_Snd_FLAG_DO_T;                                  // 0xa0214c
-extern int g_Snd_FLAG_PU_T;                                  // 0xa02150
-extern int g_Snd_FLAG_SV_T;                                  // 0xa02154
-extern int g_Snd_FLAG_DO_P;                                  // 0xa02158
-extern int g_Snd_FLAG_PU_P;                                  // 0xa0215c
-extern int g_Snd_FLAG_SV_P;                                  // 0xa02160
-extern int g_Snd_FLAG_VXDO_OT;                               // 0xa02164
-extern int g_Snd_FLAG_VXPU_OT;                               // 0xa02168
-extern int g_Snd_FLAG_VXSV_OT;                               // 0xa0216c
-extern int g_Snd_FLAG_VXDO_T;                                // 0xa02170
-extern int g_Snd_FLAG_VXPU_T;                                // 0xa02174
-extern int g_Snd_FLAG_VXSV_T;                                // 0xa02178
-extern int g_Snd_FLAG_VXDO_P;                                // 0xa0217c
-extern int g_Snd_FLAG_VXPU_P;                                // 0xa02180
-extern int g_Snd_FLAG_VXSV_P;                                // 0xa02184
-extern int g_Snd_FLAG_WIN_OT;                                // 0xa02188
-extern int g_Snd_FLAG_WIN_T;                                 // 0xa0218c
-extern int g_Snd_FLAG_WIN_P;                                 // 0xa02190
-extern int g_Snd_FLAG_VWIN_OT;                               // 0xa02194
-extern int g_Snd_FLAG_VWIN_T;                                // 0xa02198
-extern int g_Snd_FLAG_VWIN_P;                                // 0xa0219c
-extern int g_Snd_PSP_THREAT_T;                               // 0xa021ac
-extern int g_Snd_PSP_THREAT_OT;                              // 0xa021b0
-extern int g_Snd_PSP_WIN;                                    // 0xa021b4
-extern int g_Snd_PSP_LOST;                                   // 0xa021b8
-extern int g_Snd_PSP_LOSTVX;                                 // 0xa021bc
-extern int g_Snd_PSP_THREATVX_OT;                            // 0xa021c0
+extern DFINT g_Snd_FLAG_DO_OT;                                 // 0xa02140 (dbf.cpp)
+extern DFINT g_Snd_FLAG_PU_OT;                                 // 0xa02144
+extern DFINT g_Snd_FLAG_SV_OT;                                 // 0xa02148
+extern DFINT g_Snd_FLAG_DO_T;                                  // 0xa0214c
+extern DFINT g_Snd_FLAG_PU_T;                                  // 0xa02150
+extern DFINT g_Snd_FLAG_SV_T;                                  // 0xa02154
+extern DFINT g_Snd_FLAG_DO_P;                                  // 0xa02158
+extern DFINT g_Snd_FLAG_PU_P;                                  // 0xa0215c
+extern DFINT g_Snd_FLAG_SV_P;                                  // 0xa02160
+extern DFINT g_Snd_FLAG_VXDO_OT;                               // 0xa02164
+extern DFINT g_Snd_FLAG_VXPU_OT;                               // 0xa02168
+extern DFINT g_Snd_FLAG_VXSV_OT;                               // 0xa0216c
+extern DFINT g_Snd_FLAG_VXDO_T;                                // 0xa02170
+extern DFINT g_Snd_FLAG_VXPU_T;                                // 0xa02174
+extern DFINT g_Snd_FLAG_VXSV_T;                                // 0xa02178
+extern DFINT g_Snd_FLAG_VXDO_P;                                // 0xa0217c
+extern DFINT g_Snd_FLAG_VXPU_P;                                // 0xa02180
+extern DFINT g_Snd_FLAG_VXSV_P;                                // 0xa02184
+extern DFINT g_Snd_FLAG_WIN_OT;                                // 0xa02188
+extern DFINT g_Snd_FLAG_WIN_T;                                 // 0xa0218c
+extern DFINT g_Snd_FLAG_WIN_P;                                 // 0xa02190
+extern DFINT g_Snd_FLAG_VWIN_OT;                               // 0xa02194
+extern DFINT g_Snd_FLAG_VWIN_T;                                // 0xa02198
+extern DFINT g_Snd_FLAG_VWIN_P;                                // 0xa0219c
+extern DFINT g_Snd_PSP_THREAT_T;                               // 0xa021ac
+extern DFINT g_Snd_PSP_THREAT_OT;                              // 0xa021b0
+extern DFINT g_Snd_PSP_WIN;                                    // 0xa021b4
+extern DFINT g_Snd_PSP_LOST;                                   // 0xa021b8
+extern DFINT g_Snd_PSP_LOSTVX;                                 // 0xa021bc
+extern DFINT g_Snd_PSP_THREATVX_OT;                            // 0xa021c0
 
 
 // The text with $A and $B replaced: the code of ExpandAB (0x423a30), but
@@ -467,7 +468,7 @@ extern "C" {
 void MsgCanned(int from, char *msg);
 int AddTimedSound(int sound, int time);                      // 0x4be220 (dbf.cpp)
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
-void AddDelayedSound(int sound, VECTOR *pos, int delay, int flags); // 0x4be5f0 (dbf.cpp)
+void AddDelayedSound(DFINT sound, VECTOR *pos, int delay, int flags); // 0x4be5f0 (dbf.cpp)
 void NearestBase(void);                                      // 0x489200 (player.cpp)
 }
 
@@ -1644,7 +1645,7 @@ void MsgPlayerInfo(int from, char *msg)
         }
     } else {
         if (pl || (pl = AddPlayer(g_PlayerList, index)) != 0) {
-            SetPlayerKey(pl, (int)obj);
+            SetPlayerKey(pl, (DFINT)obj);
             if (obj)
                 SetPlayerId(pl, id);
             else
@@ -2003,7 +2004,7 @@ void Msg421ef0(int from, unsigned short *msg)
     PLAYER *pl;
 
     MSGTRACE(p);
-    pl = FindPlayerKey(g_PlayerList, (int)obj);
+    pl = FindPlayerKey(g_PlayerList, (DFINT)obj);
     if (pl)
         SetPlayer13(pl, v & 0x7f, (v >> 7) & 1);
 }
@@ -2162,7 +2163,7 @@ void MsgPlayerValues(int from, char *msg, int len)
 }
 
 // 0x422360
-void Msg422360(int from, int a, int b)
+void Msg422360(int from, DFINT a, int b)
 {
     g_Score.Read((char *)a, b);
 }
@@ -2806,7 +2807,7 @@ int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
     else {
         a = g_AmmoDefs[slot].unknown50;
         b = g_AmmoDefs[slot].unknown5c;
-        c = (int)g_AmmoDefs[slot].effects;
+        c = (DFINT)g_AmmoDefs[slot].effects;
         g_AmmoDefs[slot].unknown50 = 0;
         g_AmmoDefs[slot].unknown5c = 0;
         g_AmmoDefs[slot].effects = 0;
@@ -2899,7 +2900,7 @@ fill:
             dy = abs(obj->pos.y - g_PlayerState.player->pos.y);
             dz = abs(obj->pos.z - g_PlayerState.player->pos.z);
             d = Distance(dx, dy, dz);
-            g_NearList->Add(d, (int)obj, i, 0);
+            g_NearList->Add(d, (DFINT)obj, i, 0);
         }
     }
     g_NearList->Sort();

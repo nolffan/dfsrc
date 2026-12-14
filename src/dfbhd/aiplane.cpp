@@ -3,6 +3,7 @@
 // the planes of the mission and their flight.
 // Reconstructed for dfsrc from dfbhd.exe (0x449870..0x44b6a0).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "dialog.h"
@@ -172,7 +173,7 @@ int g_8176e0;                                                // 0x8176e0
 int g_8176e4;                                                // 0x8176e4
 int g_8180e8;                                                // 0x8180e8
 int g_8180ec;                                                // 0x8180ec
-int g_8180f0;                                                // 0x8180f0
+DFINT g_8180f0;                                                // 0x8180f0
 int g_8180f4;                                                // 0x8180f4
 char *g_PlaneDef;                                            // 0x8180f8, the definition that is parsed
 int g_8180fc;                                                // 0x8180fc

@@ -8,6 +8,7 @@
 #ifndef SOUND_H
 #define SOUND_H
 
+#include "dfint.h"
 #include <windows.h>
 
 #ifdef __cplusplus
@@ -110,7 +111,7 @@ typedef struct SNDENTRY {
     void *data;                         /* +0x24 */
     void (*done)(int arg);              /* +0x28 */
     int doneArg;                        /* +0x2c */
-    int id;                             /* +0x30, or the file name (1FWL banks) */
+    DFINT id;                             /* +0x30, or the file name (1FWL banks) */
 } SNDENTRY;
 
 /* A member of a layer of a sound set (0x1c bytes). */

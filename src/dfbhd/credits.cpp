@@ -6,6 +6,7 @@
 // of the file is ours. The XCU entry 0x4d6700 opens it; menus.cpp (P8)
 // starts at 0x4d7590.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "menu.h"
@@ -166,7 +167,7 @@ void PlayBink(char *path)
     if (!VideoUpdate())
         return;
     g_VideoState.open = 1;
-    Ghw_SetE9eeb8((int)VideoDone, (int)VideoFrame);
+    Ghw_SetE9eeb8((DFINT)VideoDone, (DFINT)VideoFrame);
     memset(&desc, 0, sizeof(desc));
     desc.color[3] = 0;
     desc.color[1] = 2;
@@ -212,7 +213,7 @@ void PlayBink(char *path)
             BinkNextFrame(g_Bink);
         }
     }
-    Ghw_SetE9eeb8((int)menus_Unknown4dbcc0, (int)menus_Unknown4dbcd0);
+    Ghw_SetE9eeb8((DFINT)menus_Unknown4dbcc0, (DFINT)menus_Unknown4dbcd0);
     if (g_VideoState.tex) {
         g_VideoState.tex->Release();
         g_VideoState.tex = 0;

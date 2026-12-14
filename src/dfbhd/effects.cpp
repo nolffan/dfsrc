@@ -6,6 +6,7 @@
 // the file is ours (the map's "effects.cpp" row); its first three rows
 // (0x48c6b0..0x48ca40) use the powerups and are in powerup.cpp.
 
+#include "dfint.h"
 #include <string.h>
 #include "game.h"
 #include "objtype.h"
@@ -31,7 +32,7 @@ void FIdentity(FMATRIX *m);                                  // 0x55d650
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780
 int BoneAnim2(int anim, FMATRIX *m, MODEL *model);           // 0x413ca0 (animmap.c)
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0
-void BoneMatrices(FMATRIX *m, OBJECT *obj, int a, int b, int c); // 0x484150 (bms.cpp)
+void BoneMatrices(FMATRIX *m, OBJECT *obj, DFINT a, DFINT b, int c); // 0x484150 (bms.cpp)
 void Nop5382e0(void);                                        // 0x5382e0
 int Nop44dbe0(void);                                         // 0x44dbe0
 
@@ -738,7 +739,7 @@ void DrawOrg(GMODEL *model, int unused, OBJECT *obj, int lod)
         return;
     if (!FIELD(obj, 0x27c, int))
         return;
-    BoneMatrices(m, obj, (int)&r1, (int)&r2, 0);
+    BoneMatrices(m, obj, (DFINT)&r1, (DFINT)&r2, 0);
     g_be8b74 = obj->wantspeed;
     hand = m[14];
     if (FIELD(obj, 0x15c, unsigned short))

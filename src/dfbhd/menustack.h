@@ -3,16 +3,17 @@
 
 #ifndef MENUSTACK_H
 #define MENUSTACK_H
+#include "dfint.h"
 
 // The record of a menu screen that the menus go to and come back from
 // (0x54 bytes; dbf.cpp).
 struct MENUREC {
     char name[0x20];                            // +0x00, the screen that it leaves
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
-    int unknown28;                              // +0x28
+    DFINT unknown20;                              // +0x20
+    DFINT unknown24;                              // +0x24
+    DFINT unknown28;                              // +0x28
     void (*unknown2c)(void);                    // +0x2c, a function (mnucursor.cpp)
-    int unknown30;                              // +0x30
+    DFINT unknown30;                              // +0x30
     char next[0x20];                            // +0x34, the screen that it goes to
 };
 

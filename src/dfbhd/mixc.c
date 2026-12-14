@@ -30,6 +30,7 @@
  * behaviour, bit for bit the assembly: build/mixtest.sh compares that
  * form with mixer.obj, and checks the fixes in the normal form. */
 
+#include "dfint.h"
 #include <windows.h>
 #include <string.h>
 #include "nlib.h"
@@ -674,7 +675,7 @@ int mixc_PlayAny(void *snd, long pitch, int pan, int vol, int word)
 
 /* mix_5e50ba: the channel of a handle that still plays; 0 if it does
  * not */
-int mixc_Check(int handle, int *ch)
+int mixc_Check(DFINT handle, int *ch)
 {
     int c = handle & 0x3f;
     int r = 0;

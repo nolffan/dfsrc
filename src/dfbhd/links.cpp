@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4c54c0..0x4c5e90). The name
 // of the file is ours; its boundary with scan.cpp is not proven.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "game.h"
@@ -260,7 +261,7 @@ void CLINKS::Update(void)
         obj = (OBJECT *)l2->key;
         b = l2->b;
         side = obj->side;
-        link = FindOther((int)obj, b);
+        link = FindOther((DFINT)obj, b);
         if (link) {
             l2->b = link->b;
             l2->count = 0;
@@ -274,7 +275,7 @@ void CLINKS::Update(void)
             g_SendFlags = 4;
             g_LinkMsg.len = BuildObjFlags(g_LinkMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
             ServerSend(0x50, 1, -1, &g_LinkMsg, g_LinkMsg.len);
-            Remove((int)obj);
+            Remove((DFINT)obj);
             i++;
         } else {
             g_SendFlags = 4;
@@ -283,8 +284,8 @@ void CLINKS::Update(void)
             ServerSetSide(obj, b, l2->unknown10);
             UnitScore(obj, l2->unknown10);
             ServerFlagCaptured(obj, l2->unknown10);
-            Remove((int)obj);
-            Remove2((int)obj);
+            Remove((DFINT)obj);
+            Remove2((DFINT)obj);
         }
     }
     while (count) {
@@ -292,16 +293,16 @@ void CLINKS::Update(void)
         obj = (OBJECT *)link->a;
         b = link->b;
         side = obj->side;
-        if (Find((int)obj, side)) {
-            Remove((int)obj);
+        if (Find((DFINT)obj, side)) {
+            Remove((DFINT)obj);
             continue;
         }
-        if (!FindOther((int)obj, b)) {
+        if (!FindOther((DFINT)obj, b)) {
             if (g_Unknown9f22a8) {
                 if (obj->side)
                     ServerSetSide(obj, 0, link->value);
                 UnitScore(obj, link->value);
-                l2 = Find2((int)obj);
+                l2 = Find2((DFINT)obj);
                 if (l2) {
                     value = link->value;
                     if (l2->unknown10 != value) {
@@ -312,7 +313,7 @@ void CLINKS::Update(void)
                 } else {
                     value = link->value;
                     limit = g_Unknown9f22a8;
-                    l2 = Add2((int)obj, b, limit, value);
+                    l2 = Add2((DFINT)obj, b, limit, value);
                     changed = 1;
                 }
                 if (l2 && changed) {
@@ -331,6 +332,6 @@ void CLINKS::Update(void)
                 ServerFlagCaptured(obj, l2->unknown10);
             }
         }
-        Remove((int)obj);
+        Remove((DFINT)obj);
     }
 }

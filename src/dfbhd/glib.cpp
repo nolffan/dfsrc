@@ -11,6 +11,7 @@
  * (retail has two), so it has a name of its own (docs/PORTING.md). */
 #define g_BlendMode g_BlendMode_e96820
 #endif
+#include "dfint.h"
 #include <string.h>
 #include <windows.h>
 #include <d3d8.h>
@@ -77,7 +78,7 @@ extern int g_TexMem;                // 0xecd830
 // (retail adds cur.right in edx and loads cur.top into eax early; ours
 // the other way). Tried (no change): other orders of the four adds and of
 // the width and height, width and height as arguments of MoveWindow.
-int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
+int Ghw_Init(DFINT a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e)
 {
     WINDOWPLACEMENT wp;

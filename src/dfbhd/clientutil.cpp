@@ -5,6 +5,7 @@
 // seventeenth object of the link. The name of the file is ours. Only
 // some functions are written.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -17,7 +18,7 @@ void MsgSoldier(int from, char *msg);
 void MsgPlayerState(int from, char *msg);
 void MsgGameOver(int from, char *msg);
 extern "C++" void ClearFarp(void);                                    // 0x449410
-void PlayMenuSound(int sound);                                  // 0x4be3a0
+void PlayMenuSound(DFINT sound);                                  // 0x4be3a0
 void InitScoreScroll(void);                                    // 0x51a2b0
 void NearestFlagBase(void);                                    // 0x4890f0
 void DropObject(OBJECT *obj);                                // 0x43d420
@@ -235,7 +236,7 @@ void MsgSoldier(int from, char *msg)
     OBJF(obj, int, 0x154) = OBJF(obj->def, int, 0x170);
     obj->health = obj->def->maxhealth;
     if (goal)
-        obj->unknown134 = (int)&g_Objects[goal - 1];
+        obj->unknown134 = (DFINT)&g_Objects[goal - 1];
     if (carrier)
         obj->carrier = &g_Objects[carrier - 1];
     if (attach)

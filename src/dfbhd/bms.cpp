@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x472270..0x485120). The name of
 // the file is ours; it includes <string> (the guard 0x485100 ends it).
 
+#include "dfint.h"
 #include <math.h>
 #include <string.h>
 #include <string>
@@ -28,7 +29,7 @@ struct VECTOR4 {
 extern "C" {
 void SoldierUpdate2(OBJECT *obj);                            // 0x477350
 VECTOR *AimPoint(OBJECT *obj, int a, int b, int dist);       // 0x480820
-void AnimStep(void *state, int anim, OBJECT *obj);           // 0x413f30 (animmap.c)
+void AnimStep(void *state, DFINT anim, OBJECT *obj);           // 0x413f30 (animmap.c)
 int MoveSoldier(OBJECT *obj, int a, int b);                  // 0x473600
 void ObjectNop(OBJECT *obj);                                 // 0x5382e0 (an empty function, folded)
 void MoveObjectEffect(OBJECT *obj);                          // 0x55ccf0 (ptlfiles.cpp)
@@ -71,11 +72,11 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void MatrixToPlace(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
-void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim);
+void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, DFINT anim);
 void PointPlace(PLACE *out, OBJECT *obj, unsigned char point);
 void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c); // 0x484150
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0
-void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
+void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, DFINT b); // 0x4d3f30
 void FaceTo(OBJECT *obj, VECTOR *p);
 void SoldierInit2(OBJECT *obj);
 int CarriedObject(OBJECT *obj);
@@ -113,7 +114,7 @@ int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon
 void HealObject(OBJECT *obj);                                // 0x441b30 (dlgitems.cpp)
 int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (clientmsg.cpp)
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
-void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
+void QueueRadio(OBJECT *obj, DFINT sound);                     // 0x4be3f0 (dbf.cpp)
 void PlayerInit(OBJECT *obj, int event, int arg);
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other);
 void ThrownMove(OBJECT *obj);
@@ -437,7 +438,7 @@ struct PARTRAY {
 
 extern "C" {
 void PowerupPickup(OBJECT *taker, OBJECT *obj);              // 0x48b560 (powerup.cpp)
-void ServerAddLink(int a, int b, int c);                     // 0x4b18f0 (units.cpp)
+void ServerAddLink(DFINT a, int b, DFINT c);                     // 0x4b18f0 (units.cpp)
 }
 
 // The push of one hit of a part (MoveSoldier): a push down that is larger
@@ -614,15 +615,15 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                 hp = obj->health;
                 if ((fl & 0x40) && hp > 0) {
                     obj->health = hp - 1;
-                    obj->explosion = (int)obj;
+                    obj->explosion = (DFINT)obj;
                 }
                 if ((fl & 0x80) && obj->health > 0) {
                     obj->health -= 6;
-                    obj->explosion = (int)obj;
+                    obj->explosion = (DFINT)obj;
                 }
                 if ((fl & 0x100) && obj->health > 0) {
                     obj->health -= 50;
-                    obj->explosion = (int)obj;
+                    obj->explosion = (DFINT)obj;
                 }
                 if (hp > 0 && obj->health <= 0)
                     obj->flags |= 0x2000000;
@@ -631,7 +632,7 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
                     if (o->def && (o->def->flags & 0x20000) && !g_9f3710 && !g_9dae04 && o && g_IsHost
                         && !(obj->flags & 4) && obj->health > 0 && g_GameType && g_GameType != 4
                         && g_GameType != 9)
-                        ServerAddLink((int)o, obj->side, (int)obj);
+                        ServerAddLink((DFINT)o, obj->side, (DFINT)obj);
                 }
             }
             if ((fl & 1) && !(obj->flags & 4)
@@ -2180,7 +2181,7 @@ void AttachTo(OBJECT *obj, int id)
                 for (name = (char *)m->points + 0x20; j < m->numpoints; j++, name += 0x30) {
                     if (!_stricmp(name, "attach")) {
                         FIELD(obj, 0x20c, char) = (char)j + 1;
-                        obj->unknown1e0 = (int)o;
+                        obj->unknown1e0 = (DFINT)o;
                     }
                 }
                 return;
@@ -2727,7 +2728,7 @@ void SoldierInit2(OBJECT *obj)
 extern "C" {
 EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params);    // 0x55bf40 (ptlfiles.cpp)
 void StopEffect(EFFECT *effect);                             // 0x55d190 (ptlfiles.cpp)
-int PlaySound3(int sound, VECTOR *pos, OBJECT *src);         // 0x4be5d0 (dbf.cpp)
+int PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);         // 0x4be5d0 (dbf.cpp)
 int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (scan.cpp)
 void FreeObject(OBJECT *obj);                                // 0x4418b0 (dlgitems.cpp)
 void ObjectGone(OBJECT *obj);                                // 0x4a6010 (srvgame.cpp)
@@ -2764,8 +2765,8 @@ extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server
 #define g_ServerMsgLen (*(int *)((char *)&g_ServerMsg + 0x400)) // 0x9e4bb0
 extern "C" int g_AnimEvents;                                 // 0x683f04 (animmap.c), the events of the animation step
 #define g_b63374 (*(int *)((char *)&g_Sky + 0x54)) // 0xb63374, g_Sky.water, the height of the water
-extern int g_Snd_BODYWATER1;                                 // 0xa021ec (dbf.cpp)
-extern int g_Snd_SURFACE_WTR;                                // 0xa021f0 (dbf.cpp)
+extern DFINT g_Snd_BODYWATER1;                                 // 0xa021ec (dbf.cpp)
+extern DFINT g_Snd_SURFACE_WTR;                                // 0xa021f0 (dbf.cpp)
 extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
 extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfiles.cpp)
 #define g_Unknown7c72c4 (*(int *)((char *)&g_Clock + 0x0c))  // 0x7c72c4, an animation for all the soldiers
@@ -3498,7 +3499,7 @@ void SoldierUpdate2(OBJECT *obj)
                                                 obj->unknown164 = 0x55;
                                                 anim = 0x55;
                                             }
-                                            obj->unknown1e0 = (int)obj;
+                                            obj->unknown1e0 = (DFINT)obj;
                                             FIELD(obj, 0x1b4, VECTOR) = pt;
                                         }
                                         if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x2d82d80) {
@@ -4929,7 +4930,7 @@ int TakeSeat(OBJECT *obj, OBJECT *veh, char seat)
         }
     }
     obj->info->flags |= 2;
-    obj->unknown1e0 = (int)veh;
+    obj->unknown1e0 = (DFINT)veh;
     FIELD(obj, 0x20c, char) = seat;
     return 1;
 }
@@ -4964,7 +4965,7 @@ void DropObject(OBJECT *obj);                                // 0x43d420
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 void StopEffect(EFFECT *effect);                             // 0x55d190
 EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params);    // 0x55bf40 (ptlfiles.cpp)
-int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 void SetMusicVar(int var, int val);                          // 0x561140
 void snd_SetMode(int mode);                                  // 0x56b970
 int file_Exists(char *name);                                 // 0x564040
@@ -5005,11 +5006,11 @@ struct REGION {
 };
 extern int g_NumRegions;                                     // 0x70ede8
 extern REGION g_Regions[];                                   // 0x70edf0
-extern int g_Snd_TO_CROUCH;                                  // 0xa02224
-extern int g_Snd_TO_PRONE;                                   // 0xa02228
-extern int g_Snd_TO_STAND;                                   // 0xa0222c
-extern int g_Snd_BODYWATER1;                                 // 0xa021ec
-extern int g_Snd_SURFACE_WTR;                                // 0xa021f0
+extern DFINT g_Snd_TO_CROUCH;                                  // 0xa02224
+extern DFINT g_Snd_TO_PRONE;                                   // 0xa02228
+extern DFINT g_Snd_TO_STAND;                                   // 0xa0222c
+extern DFINT g_Snd_BODYWATER1;                                 // 0xa021ec
+extern DFINT g_Snd_SURFACE_WTR;                                // 0xa021f0
 extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
 extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfiles.cpp)
 struct GAMESCORE;
@@ -5097,7 +5098,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     step[3] = 0;
     step[4] = 0;
     if (animobj)
-        AnimStep(step, (int)animobj, obj);
+        AnimStep(step, (DFINT)animobj, obj);
     if (obj->flags & 0x40) {
         obj->flags &= ~0x40;
         UseVehicle(obj);
@@ -5525,7 +5526,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
                         obj->health = (short)max;
                 } else if (heal < 0 && obj->health > 0) {
                     obj->health += heal;
-                    obj->explosion = (int)obj;
+                    obj->explosion = (DFINT)obj;
                 }
             }
             if (obj->health <= 0 && !(obj->flags & 4)) {
@@ -5987,7 +5988,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
                 if (dmg > (unsigned int)obj->health)
                     dmg = obj->health;
                 obj->health -= (short)dmg;
-                obj->explosion = (int)obj;
+                obj->explosion = (DFINT)obj;
                 obj->anim = ChooseAnim(obj, 0, 0, 4);
             }
         }
@@ -7078,7 +7079,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
     part = point ? FIELD(point, 0x18, int) : 0;
     memset(out, 0, sizeof(PLACE));
     if (obj->attached && (obj->attached->def->flags & 0x20) && !CURWEAPON(obj)->def->fpmodel) {
-        VehicleEye(out, 0, m, obj->attached, 0, (int)point);
+        VehicleEye(out, 0, m, obj->attached, 0, (DFINT)point);
         return;
     }
     if (!firstperson && obj->model) {
@@ -7092,7 +7093,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
         gm = FIELD(model, 0x90, GMODEL *);
         ResetWeaponSway();
         FMatrixFrom(&f, &g_PlayerState.weaponmatrix);
-        BoneMatricesAt(fm, &f, gm, (int)CURWEAPON(obj)->def->animobj);
+        BoneMatricesAt(fm, &f, gm, (DFINT)CURWEAPON(obj)->def->animobj);
         if (part > 0 && part <= FIELD(model, 0x90, GMODEL *)->numparts) {
             MatrixFromF(m, &fm[part]);
             MatrixToPlace((MATRIX *)out, m);
@@ -8106,7 +8107,7 @@ void SetSoldierGoal(OBJECT *obj, VECTOR *goal)
 
 // 0x484e20: the matrices of the bones of model in the animation anim, in
 // the place f.
-void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim)
+void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, DFINT anim)
 {
     int n;
     int i;

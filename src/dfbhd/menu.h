@@ -7,6 +7,7 @@
 #ifndef MENU_H
 #define MENU_H
 
+#include "dfint.h"
 #include <string.h>
 #include <windows.h>
 #include "nlib.h"
@@ -328,7 +329,7 @@ typedef GColor MCOLOR;
 // GLib2 (glib.h, C++ linkage).
 void Ghw_SetBackColor(MCOLOR c);                             // 0x5a9d00
 void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0
-void Ghw_SetE9eeb8(int a, int b);                            // 0x5ab250
+void Ghw_SetE9eeb8(DFINT a, DFINT b);                            // 0x5ab250
 struct GHWCAPS;
 void Ghw_GetDeviceCaps(GHWCAPS *caps);                       // 0x5a9210
 void Ghw_SetGammaRamp(float gamma);                          // 0x5ab270

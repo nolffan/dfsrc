@@ -7,6 +7,7 @@
 // other functions.
 
 #define PARTICLE_API
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -904,7 +905,7 @@ extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cp
 // The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
 struct DLGSOUND {
     OBJECT *obj;                                // +0x00
-    int sound;                                  // +0x04
+    DFINT sound;                                  // +0x04
     VECTOR *pos;                                // +0x08
     VECTOR *vel;                                // +0x0c
     int channel;                                // +0x10

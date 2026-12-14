@@ -5,6 +5,7 @@
 #ifndef WEAPON_H
 #define WEAPON_H
 
+#include "dfint.h"
 #include "object.h"
 
 struct ITEMDEF {
@@ -26,7 +27,7 @@ struct ACTION;
 struct WEAPONDEF {
     int slot;                                   // +0x00, the weapon slots 0..9
     int index;                                  // +0x04, the place in the slot 0..24
-    int id;                                     // +0x08, "statid"
+    DFINT id;                                     // +0x08, "statid"
     int unknown0c;                              // +0x0c, "clipsize": 1 by default; -1: no reload
     int unknown10;                              // +0x10, "startrounds": -1 by default
     int classrounds[4];                         // +0x14, "classrounds": for cqb, medic, sniper, gunner
@@ -58,7 +59,7 @@ struct WEAPONDEF {
     int unknown17c;                             // +0x17c
     char unknown180[0x1b0 - 0x180];
     int sound1;                                 // +0x1b0
-    int sound2;                                 // +0x1b4
+    DFINT sound2;                                 // +0x1b4
     int soundset;                               // +0x1b8
     union {
         ACTION *actions[9];                     // +0x1bc, the action of each mode 0..8
@@ -145,7 +146,7 @@ struct ANIMOBJ {
 // A texture of a weapon and the blend that it is drawn with.
 struct WPNTEXTURE {
     void *texture;
-    int blend;
+    DFINT blend;
 };
 
 // A name and its value (the tables of wpnslots.cpp's .data: the classes

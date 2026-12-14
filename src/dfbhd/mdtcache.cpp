@@ -2,6 +2,7 @@
 // the model meshes (GSys). Reconstructed for dfsrc from dfbhd.exe
 // (0x4fcbd0..0x5009c0). The name of the file is ours.
 
+#include "dfint.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -171,11 +172,11 @@ void Unknown4fd330(void)
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     D3DMATERIAL8 mat;
 
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
-    Ghw_Draw2D(1, 1, (int)&s_Identity);
+    Ghw_Draw2D(0, 1, (DFINT)&s_Identity);
+    Ghw_Draw2D(1, 1, (DFINT)&s_Identity);
     if (GSYSCAP(0x50)) {
-        Ghw_Draw2D(2, 1, (int)&s_Identity);
-        Ghw_Draw2D(3, 1, (int)&s_Identity);
+        Ghw_Draw2D(2, 1, (DFINT)&s_Identity);
+        Ghw_Draw2D(3, 1, (DFINT)&s_Identity);
     }
     dev->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
     dev->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_MATERIAL);
@@ -246,7 +247,7 @@ struct MDTMAT {
 struct MDTDRAW {
     int mesh;                                   // +0x00
     D3DMATRIX matrix;                           // +0x04
-    int unknown44;                              // +0x44
+    DFINT unknown44;                              // +0x44
     MDTMAT **pmat;                              // +0x48
     float dist;                                 // +0x4c
     MDTMAT *mat;                                // +0x50
@@ -258,7 +259,7 @@ extern int g_Unknownb7a040;                                  // 0xb7a040 (gsys.c
 
 // 0x4fe6e0: a draw into the queue, with the frame of its material and its
 // colour and alpha now.
-void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist)
+void QueueDraw(DFINT mesh, D3DMATRIX *m, DFINT a, MDTMAT **pmat, float dist)
 {
     MDTDRAW *d;
     MDTMAT *mat;
@@ -518,7 +519,7 @@ void Toggle64b508(void)
 }
 
 // 0x4ffb20
-void DrawModels(int a, int b)
+void DrawModels(DFINT a, DFINT b)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     DWORD fill;
@@ -537,7 +538,7 @@ void DrawModels(int a, int b)
 }
 
 // 0x4ffba0
-void DrawModels2(int a, int b)
+void DrawModels2(DFINT a, DFINT b)
 {
     if (g_Toggle64b504) {
         g_Unknownb807bc = timeGetTime();
@@ -560,7 +561,7 @@ struct MDTPART {
 };
 // A primitive of a rigid mesh (0x30 bytes and its nidx indices).
 struct MDTPRIM {
-    int tex;                                    // +0x00
+    DFINT tex;                                    // +0x00
     int first;                                  // +0x04, the first index
     unsigned short nidx;                        // +0x08
     short unknown0a;
@@ -605,8 +606,8 @@ struct MDTMESH {
     int type;                                   // +0x70, 2 or 3
 };
 extern "C" {
-void Unknown500050(MDTMESH *m, int a, int b, int c, int mode); // 0x500050
-void Unknown500750(MDTMESH *m, int a, int b, int c);         // 0x500750
+void Unknown500050(MDTMESH *m, DFINT a, DFINT b, int c, int mode); // 0x500050
+void Unknown500750(MDTMESH *m, DFINT a, DFINT b, int c);         // 0x500750
 }
 
 int g_SoftwareBlend;                                         // 0xb80718
@@ -669,7 +670,7 @@ void SetVertexBlend(int mode)
 #pragma auto_inline(off)
 // 0x4ffd60: the draw of a mesh by its type (3: with the mode of the
 // features of the card).
-void Unknown4ffd60(int mesh, int a, int b, int c)
+void Unknown4ffd60(DFINT mesh, int a, int b, int c)
 {
     MDTMESH *m = (MDTMESH *)mesh;
     int flags = GSYSCAP(0x4c);
@@ -713,7 +714,7 @@ extern "C++" void SkinVertices(SKINVERT *in, SKINOUT *out, int n, D3DXMATRIX *m)
 // 0x4fff70: a skinned part in software: its bone matrices, its vertices
 // transformed into the vertex buffer, and its stream. (The row 0x500000
 // of the function table is inside it.)
-void SkinPart(MDTSKIN *s, D3DMATRIX *mats, int a, IDirect3DIndexBuffer8 *ib, int b, MDTVERT *verts)
+void SkinPart(MDTSKIN *s, D3DMATRIX *mats, DFINT a, IDirect3DIndexBuffer8 *ib, DFINT b, MDTVERT *verts)
 {
     unsigned start;
     void *data;
@@ -1200,7 +1201,7 @@ static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer
 // loads the vtable after the stores of the identity.
 // The nearcheck FIELD finding (0x3d0 for 0x3c4) is the bone loop
 // pointer at _44: the same matrices g_ShaderBones[i + 16].
-void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
+void Unknown500050(MDTMESH *m, DFINT a, DFINT b, int c, int mode)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     MDTLISTS *lists = ((MDTSKINNED *)m->rigid)->lists;
@@ -1285,7 +1286,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
                             dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
                         break;
                     case 2:
-                        SkinPart(p, mats, (int)vb, ib, (int)st, st->verts);
+                        SkinPart(p, mats, (DFINT)vb, ib, (DFINT)st, st->verts);
                         break;
                     case 3:
                         HwSkinPart(p, mats, vb, ib, st, st->shader);
@@ -1338,14 +1339,14 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
         }
     }
     SetVertexBlend(0);
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    Ghw_Draw2D(0, 1, (DFINT)&s_Identity);
 }
 
 // 0x500750: a rigid mesh (type 2): for each pass of the textures, the
 // primitives of its two lists, each one with the matrices of its two
 // bones. The counts of the frame are in g_GClip (indices, vertices,
 // lists, strips).
-void Unknown500750(MDTMESH *m, int a, int b, int c)
+void Unknown500750(MDTMESH *m, DFINT a, DFINT b, int c)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     MDTBUFS *bufs = m->rigid->bufs;
@@ -1393,7 +1394,7 @@ void Unknown500750(MDTMESH *m, int a, int b, int c)
         }
     }
     SetVertexBlend(0);
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    Ghw_Draw2D(0, 1, (DFINT)&s_Identity);
 }
 
 // The buffers of a queued mesh (MDTDRAW +0x44): those of the fixed
@@ -1543,7 +1544,7 @@ void Unknown4fe810(void)
     }
     if (g_GState > g_GStates)
         g_GState--;
-    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    Ghw_Draw2D(0, 1, (DFINT)&s_Identity);
     free(list);
     g_Unknownb7a040 = 0;
     dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, 0);
@@ -1575,9 +1576,9 @@ struct GHWCAPS;
 extern "C++" GHWCAPS g_GSysCaps;
 #define g_Unknownb80768 (*(int *)((char *)&g_GSysCaps + 0x48)) // g_GSysCaps+0x48; 0xb80768 (texcache.cpp's .bss)
 extern "C" {
-void SetLightView2(int owner, int owner2);                   // 0x50d210 (render.h)
+void SetLightView2(DFINT owner, int owner2);                   // 0x50d210 (render.h)
 int EnableFoundLights(void);                                 // 0x50d6c0 (render.h)
-void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist); // 0x4fe6e0
+void QueueDraw(DFINT mesh, D3DMATRIX *m, DFINT a, MDTMAT **pmat, float dist); // 0x4fe6e0
 }
 
 // 0x4ff0c0: the parts of a mesh: for each part with a matrix, its lights,
@@ -1594,7 +1595,7 @@ void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist); // 0x4
 // `bufs = &qm->fixed` before the pass loop and at the end of the body
 // (retail's registers at the start, part not saved, 5 bytes less),
 // m->parts[i] at each use (worse), locals of the second loop in its block.
-void Unknown4ff0c0(int mesh, int a, int b, int c)
+void Unknown4ff0c0(DFINT mesh, DFINT a, DFINT b, int c)
 {
     MDTMESH *m = (MDTMESH *)mesh;
     IDirect3DDevice8 *dev;
@@ -1752,7 +1753,7 @@ void Unknown4ff0c0(int mesh, int a, int b, int c)
                 for (j = 0; j < lists->n1; j++, prim = NEXTGPRIM(prim)) {
                     if (!(prim->mat->allflags & g_GState->flags)
                         && (g_GState->unknown04 & prim->mat->allflags) == g_GState->unknown04)
-                        QueueDraw((int)part, (D3DMATRIX *)&pm[i], (int)qm, (MDTMAT **)prim, depth - j * 1e-05f);
+                        QueueDraw((DFINT)part, (D3DMATRIX *)&pm[i], (DFINT)qm, (MDTMAT **)prim, depth - j * 1e-05f);
                 }
             } else {
                 if (part->flags) {

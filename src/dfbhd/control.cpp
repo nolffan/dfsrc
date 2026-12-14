@@ -6,6 +6,7 @@
 // the object is not proven, the first functions are the callbacks of the
 // command map). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -267,7 +268,7 @@ void CmapSetOwner(void)
     OBJECT *sel;
 
     if (SELWAYPOINT()) {
-        g_CmapSel->unknown134 = (int)g_PlayerState.player;
+        g_CmapSel->unknown134 = (DFINT)g_PlayerState.player;
         sel = g_CmapSel;
         RemoveButtons(2);
         RemoveButtons(3);
@@ -790,7 +791,7 @@ void MsgObjLinks(int from, LINKMSG *m)
         NetSend(0x2a, 1, -1, &u.w.hi, 2);
     }
     obj->attached = attach;
-    obj->unknown134 = (int)link;
+    obj->unknown134 = (DFINT)link;
     obj->carrier = carrier;
     if (attach && (OBJECT *)attach->unknown134 != obj) {
         u.w.hi = OBJINDEX(attach);

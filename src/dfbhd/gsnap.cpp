@@ -8,6 +8,7 @@
  * (retail has two), so it has a name of its own (docs/PORTING.md). */
 #define g_BlendMode g_BlendMode_e96820
 #endif
+#include "dfint.h"
 #include <math.h>
 #include <windows.h>
 #include <d3d8.h>
@@ -132,7 +133,7 @@ done:
 }
 
 // 0x5aabd0
-void Ghw_Draw2D(int a, int b, int c)
+void Ghw_Draw2D(int a, int b, DFINT c)
 {
     GMaterial_Draw2D(a, b, c);
 }

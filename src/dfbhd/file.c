@@ -6,6 +6,7 @@
  * of NovaLogic's C library (dfbhdmed.exe has it too, at 0x48f8f0).
  */
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "nlib.h"
@@ -311,7 +312,7 @@ int file_ReadEx(void *buf, int size)
 }
 
 /* 0x564670 */
-int file_SeekEx(int offset, int whence)
+int file_SeekEx(DFINT offset, int whence)
 {
     if (g_File.inPffs)
         return pff_Seek(offset, whence, *g_File.slot);

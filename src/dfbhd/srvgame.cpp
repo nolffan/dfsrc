@@ -8,6 +8,7 @@
 // <stdlib.h> must be before <windows.h>: VC6 calls first the function that
 // is declared last, and ServerFrame calls GetTickCount() before rand() in
 // one sum.
+#include "dfint.h"
 #include <stdlib.h>
 #include <windows.h>
 #include <stdio.h>
@@ -32,7 +33,7 @@ struct NAMELIST {
 extern "C" {
 EFFECT *SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
-void PlaySound3(int sound, VECTOR *pos, OBJECT *src);       // 0x4be5d0
+void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);       // 0x4be5d0
 void FreeSortList(void **list);                              // 0x4bd260
 void NameListFree(BANLIST **plist);                          // 0x486530
 BANLIST *NameListLoad(char *file);                           // 0x4865a0
@@ -271,7 +272,7 @@ int ServerFiredRound(SHOTINFO *shot)
     WEAPONDEF *wd;
     int direct;
     int ammo;
-    int target;
+    DFINT target;
     int dx, dy, dz;
     int d, d2;
     int stat;
@@ -282,7 +283,7 @@ int ServerFiredRound(SHOTINFO *shot)
     PLACE place;
 
     pl = shot->pl;
-    target = (int)shot->target;
+    target = (DFINT)shot->target;
     obj = shot->obj;
     stat = 0;
     if (!obj)
@@ -328,7 +329,7 @@ int ServerFiredRound(SHOTINFO *shot)
             place = *(PLACE *)AimTarget(obj, 0x3e80000, 0, 0);
             hit = RayHit(obj, (VECTOR *)&shot->place2, (VECTOR *)&place, 1);
             if (!hit || hit != obj->carrier)
-                target = (int)obj->carrier;
+                target = (DFINT)obj->carrier;
             else
                 shot->place = shot->place2;
         }
@@ -500,7 +501,7 @@ static inline SVRPLAYER *FindPlayerIn(OBJECT *obj)
 }
 
 // 0x4a3330: an effect and a sound set at pos (message 0x23 to all).
-void ServerEffect(VECTOR *pos, int effect, int soundset)
+void ServerEffect(VECTOR *pos, int effect, DFINT soundset)
 {
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     g_ServerMsg.len = BuildNamed(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int *)pos, effect, (char *)soundset);
@@ -881,7 +882,7 @@ void MakeGameStats(int over, int winner)
             continue;
         ((PLAYERSTATS *)&pl->unknownada8c)->Get(g_GameType, pl->points);
         pl->unknownadb34 = pl->unknownadaf4;
-        ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+        ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (DFINT)pl, 0, 0);
     }
     ((SORTLIST *)g_9ed5fc)->SortDown();
     factor = ScoreValue(g_GameType, 8);
@@ -1634,10 +1635,10 @@ void CountScore(int unused, int points)
     g_StatPoints += points;
 }
 
-extern int g_Snd_VX_BERZERKER;                               // 0xa02230 (dbf.cpp)
-extern int g_Snd_VX_BERZERKER_NEUT;                          // 0xa02234
-extern int g_Snd_VX_WARN_TEAM;                               // 0xa02238
-extern int g_Snd_VX_WARN_NEUT;                               // 0xa0223c
+extern DFINT g_Snd_VX_BERZERKER;                               // 0xa02230 (dbf.cpp)
+extern DFINT g_Snd_VX_BERZERKER_NEUT;                          // 0xa02234
+extern DFINT g_Snd_VX_WARN_TEAM;                               // 0xa02238
+extern DFINT g_Snd_VX_WARN_NEUT;                               // 0xa0223c
 
 // 0x4a5b10: the player killed the object other: the counts and the
 // points of the statistics (how: the factor of the points; 1: the
@@ -2770,7 +2771,7 @@ void ServerFrame(void)
                 OBJ_FIELD(q, int, 0xaee80) = 0;
                 g_SendFlags = SEND_PLAYER;
                 g_SendPlayer = q;
-                g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)q, g_9ed5e0, 0x200, 0x100);
+                g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (DFINT)q, g_9ed5e0, 0x200, 0x100);
                 ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
                 Sent(&q->stats, 0x200);
             }
@@ -3328,7 +3329,7 @@ void ServerGameOver(int winner)
         ServerSyncStart(pl, 0);
         if (g_GameType && g_GameType != 4 && g_GameType != 9 && pl->obj && g_9f370c
             && g_9f370c == pl->obj->side && g_9ed5fc)
-            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (DFINT)pl, 0, 0);
         g_SendFlags = SEND_PLAYER;
         g_SendPlayer = pl;
         g_ServerMsg.len = BuildGameStats(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);

@@ -3,6 +3,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4194b0..0x41a710); the
 // fourteenth object of the link. The name of the file is ours.
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "object.h"
@@ -14,7 +15,7 @@ int RayObjects(OBJECT *objs, int count, RAY *ray);           // 0x419ba0
 int TerrainSight(VECTOR *a, VECTOR *b, int flags);           // 0x53fcd0
 int TerrainRay(VECTOR *a, VECTOR *dir, int len);             // 0x543320
 int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b);
-int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b);
+int LineOfFire(OBJECT *from, VECTOR *a, DFINT unknown, VECTOR *b);
 int RayWater(RAY *ray);
 }
 
@@ -472,7 +473,7 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
 
 // 0x41a490: the same test for a shot from from at a to b, against the
 // terrain along the line (TerrainRay), to at most 50 units.
-int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
+int LineOfFire(OBJECT *from, VECTOR *a, DFINT unknown, VECTOR *b)
 {
     int inv;
     VECTOR dir;

@@ -4,6 +4,7 @@
 // (couri20b.fnt). Reconstructed for dfsrc from dfbhd.exe
 // (0x4ed580..0x4efd52). The name of the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -1716,8 +1717,8 @@ void CCineEdit::Start()
     state = 4;
 }
 
-extern "C" void PlayMenuSound(int sound);                    // 0x4be3a0 (dbf.cpp)
-extern int g_Unknowna02124;                                  // 0xa02124, a sound
+extern "C" void PlayMenuSound(DFINT sound);                    // 0x4be3a0 (dbf.cpp)
+extern DFINT g_Unknowna02124;                                  // 0xa02124, a sound
 
 // 0x4f28d0: pos goes to target by step each 4 frames, with a sound at
 // the end.
@@ -1823,7 +1824,7 @@ extern "C" {
 extern char g_NoText[];                                      // 0x71e014, "" (dcb.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 int CountSavedGames(void);                                   // 0x5192f0 (scores.cpp)
-void ScoreSlot(int a, int b);                                // 0x519460 (scores.cpp)
+void ScoreSlot(int a, DFINT b);                                // 0x519460 (scores.cpp)
 }
 CActor *g_EpilogFade;                                        // 0xb5b878
 char g_EpilogSlots[8][0x80];                                 // 0xb5abc8, the texts of the save slots (to 0xb5afc8)
@@ -1983,7 +1984,7 @@ void StartMissionEnd(void)
 #define g_EndTargetX (g_CinemaCameras[1].place.pos.x)           // 0xb5b968
 #define g_EndTargetY (g_CinemaCameras[1].place.pos.y)           // 0xb5b96c
 CActor *g_Unknownb5b390;                                     // 0xb5b390, the last fade of the end
-extern int g_Snd_WIN_WHOOSH;                                 // 0xa02120 (dbf.cpp)
+extern DFINT g_Snd_WIN_WHOOSH;                                 // 0xa02120 (dbf.cpp)
 extern "C" {
 void QueueCommand(int cmd, int target, int a, int b, int c); // 0x45f8c0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
@@ -2669,7 +2670,7 @@ void UpdateEpilogue(void)
         if (n) {
             slot = g_EpilogSlots[0];
             for (i = 1; i <= (int)g_SaveCount.max; i++) {
-                ScoreSlot(i, (int)slot);
+                ScoreSlot(i, (DFINT)slot);
                 t += 0x20;
                 new CTextFade(t, 0x367e0, "CineText", slot, 0, y, -2, 0x8c, 0x8c, 0x400, 100, 1);
                 y += 0x20;

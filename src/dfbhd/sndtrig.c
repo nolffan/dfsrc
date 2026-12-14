@@ -7,6 +7,7 @@
  * the functions after them).
  */
 
+#include "dfint.h"
 #include <windows.h>
 #include <string.h>
 #include "nlib.h"
@@ -647,7 +648,7 @@ void LoadSoundSets(SNDBANK *bank)
                 set->count = 8;
                 break;
             }
-            file_SeekEx((int)set->layers[j], 0);
+            file_SeekEx((DFINT)set->layers[j], 0);
             file_ReadEx(l, sizeof(SNDLAYER));
             set->layers[j] = l;
             if (!l->count)
@@ -660,7 +661,7 @@ void LoadSoundSets(SNDBANK *bank)
                     l->count = 8;
                     break;
                 }
-                file_SeekEx((int)l->members[k], 0);
+                file_SeekEx((DFINT)l->members[k], 0);
                 file_ReadEx(m, sizeof(SNDMEMBER));
                 if ((unsigned int)m->entry >= bank->numSounds)
                     m->entry = 0;
@@ -682,12 +683,12 @@ void LoadSoundSets(SNDBANK *bank)
         names = fmem_AllocAlign(k, 4, 0, "ENTRY_FNAMES", bank->heap);
         if (!names)
             return;
-        file_SeekEx((int)bank->names, 0);
+        file_SeekEx((DFINT)bank->names, 0);
         file_ReadEx(names, k);
         bank->names = names;
         e = bank->sounds;
         for (i = 0; i < bank->numSounds; i++, e++) {
-            e->id = (int)names;
+            e->id = (DFINT)names;
             names += 0x100;
         }
     }

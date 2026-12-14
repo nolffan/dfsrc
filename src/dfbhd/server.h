@@ -5,6 +5,7 @@
 #ifndef SERVER_H
 #define SERVER_H
 
+#include "dfint.h"
 #include <time.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -539,8 +540,8 @@ struct SVRPLAYER {
     int unknownaddd4;                           // +0xaddd4
     char unknownaddd8[0xadde0 - 0xaddd8];
     int *unknownadde0;                          // +0xadde0
-    int unknownadde4;                           // +0xadde4
-    int unknownadde8;                           // +0xadde8
+    DFINT unknownadde4;                           // +0xadde4
+    DFINT unknownadde8;                           // +0xadde8
     int unknownaddec;                           // +0xaddec
     unsigned int unknownaddf0;                  // +0xaddf0
     unsigned int unknownaddf4;                  // +0xaddf4
@@ -828,7 +829,7 @@ struct SHOTINFO {
     int weapon;                                 // +0x10
     PLACE place;                                // +0x14
     PLACE place2;                               // +0x2c
-    int unknown44;                              // +0x44
+    DFINT unknown44;                              // +0x44
     int round;                                  // +0x48, the number of the round
     int unknown4c;                              // +0x4c
     unsigned int bar;                           // +0x50
@@ -917,7 +918,7 @@ struct MSGREADER;
 void ReaderInit(MSGREADER *r, char *data, int len);                    // 0x4a1900
 void ServerPing(SVRPLAYER *pl);                                        // 0x4a1920
 void ServerTextTo(SVRPLAYER *pl, int kind, char *text);               // 0x4a19c0
-void ExplodeAt(int type, PLACE *place, int size);                      // 0x4a1f30
+void ExplodeAt(DFINT type, PLACE *place, int size);                      // 0x4a1f30
 void ServerCheckKeys(void);                                            // 0x4a1f90
 void UpdateTeamPoints(void);                                           // 0x4a2ae0
 void ServerCheckGameOver(void);                                        // 0x4a2ba0
@@ -927,10 +928,10 @@ struct ARTYPOS;
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n);                       // 0x43cb00
 int ServerCommand(SVRPLAYER *pl, char *msg);                           // 0x4a0670
 void ServerRespawn(SVRPLAYER *pl, int id);                             // 0x4a95f0
-int BuildRandom(char *buf, int size, int unused, int a, int n, int b);  // 0x49fc50
+int BuildRandom(char *buf, int size, DFINT unused, int a, int n, int b);  // 0x49fc50
 int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0
 void ServerJoin(SVRPLAYER *pl, char *name, int a, int b, int c);       // 0x49ff90
-void ServerEffect(VECTOR *pos, int effect, int soundset);             // 0x4a3330
+void ServerEffect(VECTOR *pos, int effect, DFINT soundset);             // 0x4a3330
 int HostUnknown74(void);                                               // 0x4a4460
 int HostUnknown78(void);                                               // 0x4a4480
 int HostUnknownB4(void);                                               // 0x4a44a0
@@ -983,7 +984,7 @@ SVRPLAYER *ServerGetPlayer(int i);                                           // 
 SVRPLAYER *FindPlayerById(int netid);                                  // 0x4b1610
 SVRPLAYER *FindPlayer(OBJECT *obj);                                    // 0x4b1650
 void ServerSortPlayers(SERVER *s);                                     // 0x4b1540
-void ServerAddLink(int a, int b, int c);                                // 0x4b18f0
+void ServerAddLink(DFINT a, int b, DFINT c);                                // 0x4b18f0
 void UnitScore(OBJECT *obj, OBJECT *soldier);                          // 0x4b1a00
 UNITNODE *UnitAdd(UNIT *unit, OBJECT *obj);                            // 0x4b1aa0
 void UnitRemove(UNITNODE **pnode);                                     // 0x4b1b40
@@ -991,7 +992,7 @@ void UnitFree(UNIT **punit);                                           // 0x4b1c
 void UnitsInit(void);                                                  // 0x4b1cf0
 void UnitsFree(void);                                                  // 0x4b1d70
 void SendTextToPlayer(SVRPLAYER *pl, char *text);                      // 0x4b1dc0
-void SendTextToKey(int key, char *text);                               // 0x4b1e50
+void SendTextToKey(DFINT key, char *text);                               // 0x4b1e50
 void SendTextToTeam(int team, char *text);                             // 0x4b1ee0
 void CountStaticObjects(void);                                         // 0x4b0930
 int BuildFreeSides(char *buf, int size);                               // 0x4b2bf0
@@ -1039,7 +1040,7 @@ void NetSessionLost(void);                                             // 0x4ab6
 void ServerInit(void);                                                 // 0x4a49b0
 int SetPlayerTeam(SVRPLAYER *pl, char *pass, int team, int bycount);  // 0x4ac230 (psp.cpp)
 int BuildPlayerState(char *buf, int size, SVRPLAYER *pl);             // 0x49d6f0
-int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj);     // 0x49d8c0
+int BuildObjectInfo(char *buf, int size, DFINT unused, OBJECT *obj);     // 0x49d8c0
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj);       // 0x49dbe0
 int BuildPlayerStatus(char *buf, int size, SVRPLAYER *pl);            // 0x49e7a0
 int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a);      // 0x49f630

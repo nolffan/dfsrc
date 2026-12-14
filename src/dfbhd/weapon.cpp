@@ -10,6 +10,7 @@
 // (SetWeapon 0x4c8b80 inlines DropAngle 0x4cd8f0, 0x4c90e0 inlines
 // WeaponDef 0x4cab90), and its .data 0x642558 is used by both halves.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,7 +47,7 @@ int VehicleUseAmmo(int n, OBJECT *obj, int cls);             // 0x4d47e0
 int VehicleAddAmmo(OBJECT *obj, int n, int cls);             // 0x4d4810
 int VehicleSetAmmo(OBJECT *obj, int n, int cls);             // 0x4d4850
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
-int FindSoundSet(char *name, void *sets);                    // 0x562a40
+DFINT FindSoundSet(char *name, void *sets);                    // 0x562a40
 class GMaterial; class GTexture;
 #ifdef DFSRC_LINUX   /* (its DWORD: unsigned long on Windows, 32 bits on Linux) */
 extern "C++" GMaterial *Ghw_CreateMaterial(GTexture *texture, unsigned int mode);
@@ -64,7 +65,7 @@ unsigned int WeaponDefCrc(int i);
 void InitWeaponDefs(void);
 void ResetWeaponAnims(void);
 WEAPONDEF *WeaponDef(int i);
-WEAPONDEF *FindWeaponDef(int id);
+WEAPONDEF *FindWeaponDef(DFINT id);
 WEAPON *FindWeapon(WEAPONDEF *def, WEAPON *slots);
 void PrecacheWeaponSounds(void);
 int FindWeaponIndex(char *name);
@@ -81,8 +82,8 @@ void MakeDropTables(void);
 int AmmoClass(char *name);
 int GetAmmo(int cls, OBJECT *obj);
 int UseAmmo(int n, int cls, OBJECT *obj);
-void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj);
-void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj);
+void ReloadWeapons(DFINT unused, WEAPON *slots, OBJECT *obj);
+void EmptyWeapons(DFINT unused, WEAPON *slots, OBJECT *obj);
 int SetWeaponAmmo(WEAPON *w, OBJECT *obj, int n);
 int GetSlotAmmo(int slot, OBJECT *obj);
 void SetSlotAmmo(int slot, OBJECT *obj, int n);
@@ -126,8 +127,8 @@ int g_WeaponsLoaded;                                         // 0xa11510
 // The state of the parser of weapon.def.
 struct WEAPONPARSE {
     int unknown00;                              // 0xa11518
-    int unknown04;                              // 0xa1151c
-    int unknown08;                              // 0xa11520
+    DFINT unknown04;                              // 0xa1151c
+    DFINT unknown08;                              // 0xa11520
     int report;                                 // 0xa11524, the errors are written
     char text[255];                             // 0xa11528
 };
@@ -163,8 +164,8 @@ void ReloadWeapon(OBJECT *obj, int n);
 int CmdActive(int what);                                 // 0x462830
 void EyePlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
-void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
-int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, DFINT c, int d); // 0x43d290
+int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 void LowerWeapon(int raise);                                 // 0x48b090 (player.cpp)
 int SendObjFlag(OBJECT *obj, int v);                         // 0x423e40 (clientmsg.cpp: a char)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
@@ -836,7 +837,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
     if (action->soundset) {
         len = SoundLength(action->soundset);
         if (len)
-            AddTimedMark(&owner->pos, len, owner->side, 2, 0, (int)owner, 0x3e);
+            AddTimedMark(&owner->pos, len, owner->side, 2, 0, (DFINT)owner, 0x3e);
     }
     if (!w->heat && w->def->soundset && obj)
         PlaySound3(w->def->soundset, &obj->pos, obj);
@@ -1130,7 +1131,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
         SoundSetAction(action, w, owner, &owner->pos);
         ((FADEFN)StartFade)(action, w, owner);
         if (done && !w->particle) {
-            ParticleAction(action, w, owner, (int)done);
+            ParticleAction(action, w, owner, (DFINT)done);
             return 0;
         }
     } else if (w->unknown59 & 0x40) {
@@ -1140,7 +1141,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
         SoundSetAction(action, w, owner, &owner->pos);
         ((FADEFN)StartFade)(action, w, owner);
         if (action->particle && w->next == 3 && w->mode == 2) {
-            ParticleAction(action, w, owner, (int)done);
+            ParticleAction(action, w, owner, (DFINT)done);
             return 0;
         }
     } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
@@ -1464,7 +1465,7 @@ WEAPONDEF *WeaponDef(int i)
 }
 
 // 0x4cabe0: the loaded definition with the id id.
-WEAPONDEF *FindWeaponDef(int id)
+WEAPONDEF *FindWeaponDef(DFINT id)
 {
     WEAPONDEF *def;
     int i;
@@ -1683,7 +1684,7 @@ int ParseWeapon(TOKENS *tokens, int line)
                     break;
                 }
         }
-        g_WeaponParse.unknown08 = (int)def;
+        g_WeaponParse.unknown08 = (DFINT)def;
         if (!def) {
             WeaponError(tokens->token[1], 0, 0, "need more space in table");
             return 1;
@@ -1748,7 +1749,7 @@ int ParseWeapon(TOKENS *tokens, int line)
                 g_WeaponParse.unknown00 = 1;
                 ParseAction(tokens, line, def->name);
                 def->actions[i] = CurrentAction();
-                g_WeaponParse.unknown04 = (int)def->actions[i];
+                g_WeaponParse.unknown04 = (DFINT)def->actions[i];
                 return 0;
             }
         name = tokens->token[1];
@@ -2269,7 +2270,7 @@ void LoadWeaponTexture(char *name, WPNTEXTURE *tex, char *blend)
         else if (!_stricmp(blend, "multiplyat"))
             mode = 0x40638;
     }
-    tex->blend = (int)Ghw_CreateMaterial((GTexture *)tex->texture, mode);
+    tex->blend = (DFINT)Ghw_CreateMaterial((GTexture *)tex->texture, mode);
 }
 
 // 0x4ccb40: the user points, the sound sets and the names of the
@@ -2417,7 +2418,7 @@ int UseAmmo(int n, int cls, OBJECT *obj)
 
 // 0x4cd120: fills the clips of the weapons of obj from its ammunition; the
 // weapon in the hands of the player reloads.
-void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj)
+void ReloadWeapons(DFINT unused, WEAPON *slots, OBJECT *obj)
 {
     WEAPON *w;
     int i;
@@ -2455,7 +2456,7 @@ void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj)
 }
 
 // 0x4cd290: empties the clips of the weapons of obj.
-void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj)
+void EmptyWeapons(DFINT unused, WEAPON *slots, OBJECT *obj)
 {
     WEAPON *w;
     int i;

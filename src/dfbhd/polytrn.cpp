@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x538900..0x5397f0). The
 // initialisers of its globals open it (the XCU block 0x538900).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -168,7 +169,7 @@ void LodStorageStream::SetUnknown2010(int value)
 }
 
 extern "C" {
-void InitLods(int size, int min, int c, char *name);
+void InitLods(int size, int min, DFINT c, char *name);
 void LoadLods(char *name);                                   // 0x538b60
 }
 
@@ -181,7 +182,7 @@ unsigned short *g_LodParam;                                  // 0xe6d91c, the he
 
 // 0x538ab0: the size of the terrain (a power of 2), the number of its LODs
 // down to the size min.
-void InitLods(int size, int min, int c, char *name)
+void InitLods(int size, int min, DFINT c, char *name)
 {
     int n;
 

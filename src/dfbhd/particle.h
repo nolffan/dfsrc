@@ -6,6 +6,7 @@
 #ifndef PARTICLE_H
 #define PARTICLE_H
 
+#include "dfint.h"
 #include "vecmath.h"
 #include "effect.h"
 
@@ -18,13 +19,13 @@ struct PARTICLE {
     int type;                                   // +0x00, bits 0..1: dir is set
     int particle;                               // +0x04, the number of the effect (1..), else 0
     union {
-        int unknown08;
+        DFINT unknown08;
         char *name;                             // +0x08, the name of the effect when particle is 0
     };
     OBJECT *target;                             // +0x0c, the owner of the effect
     VECTOR pos;                                 // +0x10
     VECTOR dir;                                 // +0x1c
-    int keep;                                   // +0x28, a function that the effect calls back
+    DFINT keep;                                   // +0x28, a function that the effect calls back
     struct WEAPON *weapon;                      // +0x2c, the argument of that function
 };
 
@@ -350,7 +351,7 @@ struct PTLPARTICLEDATA {
 // The definitions that have a name at +0x08 (effectdef, particledef).
 class _PtlNamedDef : public _ParticleDef {
 public:
-    int unknown04;
+    DFINT unknown04;
     char name[0x40];                            // +0x08
 
     // Name stays pure here: retail's vtable of this class (0x6120e4) has
@@ -373,7 +374,7 @@ public:
     {
         strcpy(name, n);
         strcpy(classname, g_NoText);
-        unknown04 = (int)m;
+        unknown04 = (DFINT)m;
         unknown14c = 1;
         numdefs = 0;
     }
@@ -440,17 +441,17 @@ public:
     virtual int Vf38();                                          // 0x556850
     virtual void Stop();                                         // 0x556530
     virtual void GetInfo(int *a, int *b, int *c, int *d);        // 0x556890
-    int unknown04;                              // +0x04
+    DFINT unknown04;                              // +0x04
     _ParticleManager *mgr;                      // +0x08
-    int unknown0c;
-    int unknown10;
+    DFINT unknown0c;
+    DFINT unknown10;
     int unknown14;
     PTLVEC3 pos;                                // +0x18
     char unknown24[0xd4 - 0x24];
     PTLVEC3 unknownd4;                          // +0xd4
     PTLVEC3 unknowne0;                          // +0xe0
     void *buf;                                  // +0xec, in the heap of mgr
-    int unknownf0;
+    DFINT unknownf0;
     int unknownf4;
     int unknownf8;                              // +0xf8, the number of particles
     int unknownfc;                              // +0xfc, the size of a particle
@@ -480,7 +481,7 @@ public:
     _ParticleManager *mgr;                      // +0x30
     PtrList emitters;                           // +0x34, _PtlEmitter
     int unknown64;
-    int fn;                                     // +0x68, called back with data
+    DFINT fn;                                     // +0x68, called back with data
     WEAPON *data;                               // +0x6c
 
     _ParticleEffect(_ParticleDef *d, _ParticleManager *m)
@@ -563,7 +564,7 @@ public:
     void SetReady(int r);                                        // 0x54b9b0
     void Log(char *fmt, ...);                                    // 0x54b9c0
     void SetPath(char *path);                                    // 0x54ba10
-    void AddHandler(void *fn, int a, int b, int c, int d);       // 0x54ba50
+    void AddHandler(void *fn, DFINT a, int b, int c, int d);       // 0x54ba50
     PTLHANDLER *FindHandler(int a, int b);                       // 0x54ba90
     int Reset();                                                 // 0x54be50
     void FreeTextures();                                         // 0x54c2d0

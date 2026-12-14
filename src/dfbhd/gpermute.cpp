@@ -4,6 +4,7 @@
 // device.
 // Reconstructed for dfsrc from dfbhd.exe (0x5b23c0..0x5b5330).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -384,7 +385,7 @@ int GMaterial::SetStageStates()
 // 0x5b2bd0. The texture coordinates of a stage: their source (mode 2..5:
 // the set 0..3; 8, 9: their own; 12..14: the camera space position;
 // 16..18: the reflection vector) and their transform (matrix).
-void GMaterial_Draw2D(int stage, int mode, int matrix)
+void GMaterial_Draw2D(int stage, int mode, DFINT matrix)
 {
     if (mode != g_StageMode[stage]) {
         switch (mode) {

@@ -3,6 +3,7 @@
 // (SKYINFO, render1.h). Reconstructed for dfsrc from dfbhd.exe
 // (0x4f43e0..0x4f6150). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "render1.h"
@@ -16,7 +17,7 @@ int g_SkyNoise;                                              // 0xb62f18
 int g_SkyNoiseLevel;                                         // 0xb63df0
 int g_SkyNoisePos;                                           // 0xb63df4
 
-int g_SkyLoadArg;                                            // 0xb63dec, the PARSEFN of the caller of LoadSky
+DFINT g_SkyLoadArg;                                            // 0xb63dec, the PARSEFN of the caller of LoadSky
 extern int g_9f22cc;                                         // 0x9f22cc, the time of day (1 dawn .. 4 night)
 
 extern "C" {
@@ -33,7 +34,7 @@ struct PLAYERSTATE;
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_9f2194;                                         // 0x9f2194, the sound is on
-extern int g_Snd_THUNDER;                                    // 0xa02128 (dbf.cpp)
+extern DFINT g_Snd_THUNDER;                                    // 0xa02128 (dbf.cpp)
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 
 #ifndef FIELD
@@ -173,7 +174,7 @@ void InitSky(void)
 
 // 0x4f4580: the settings of the terrain (.trn) and of the environment
 // (.env), when they are given.
-int LoadSky(char *trn, char *env, int arg)
+int LoadSky(char *trn, char *env, DFINT arg)
 {
     char name[0x50];
 

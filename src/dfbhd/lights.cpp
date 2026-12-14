@@ -4,6 +4,7 @@
 // lit textures (texlightspot1d, texlight2d).
 // Reconstructed for dfsrc from dfbhd.exe (0x50c000..0x50e6f0).
 
+#include "dfint.h"
 #include <math.h>
 #include <string.h>
 #include "render.h"
@@ -635,14 +636,14 @@ void SetAllLights(void)
 }
 
 // 0x50d1f0
-void SetLightView(int owner, int owner2)
+void SetLightView(DFINT owner, int owner2)
 {
     g_ViewOwner = owner;
     g_ViewOwnerB = owner2;
 }
 
 // 0x50d210
-void SetLightView2(int owner, int owner2)
+void SetLightView2(DFINT owner, int owner2)
 {
     g_ViewOwner2 = owner;
     g_ViewOwner2b = owner2;

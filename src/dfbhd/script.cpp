@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x494400..0x498260). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +23,7 @@
 extern "C" {
 int SoundVolume(int dist, int range, int vol, int max);      // 0x563790 (sndtrig.c)
 void *PickSetSound(char *name, int *a, int *b, int *c);     // 0x562a90
-void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
+void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
 int IsAlive(int id);                                   // 0x441360
 int HalfHealth(int id);                                   // 0x4413f0
@@ -180,12 +181,12 @@ int ScriptInit(void);
 int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *text, int size);
 int *GetMusicVar(int var);                                   // 0x561160 (sndbank.c)
 int FindParticle(char *name);                                // 0x55cb30
-int FindSoundSet(char *name, void *bank);                    // 0x562a40 (sndtrig.c)
+DFINT FindSoundSet(char *name, void *bank);                    // 0x562a40 (sndtrig.c)
 int AnimId(char *name);                                      // 0x4114f0 (animmap.c)
 int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
 void SetExtension(char *name, char *ext);                     // 0x4c5f90
 int ScriptTick(void);
-int ScriptRun(int code);
+int ScriptRun(DFINT code);
 int ScriptFree(void);
 void ScriptSquadEvent(int a, int b, int id, int time);
 }
@@ -540,7 +541,7 @@ void ScriptSpeech(void *sound)
 void ScriptSay(char *name, OBJECT *obj)
 {
     if (g_Speech) {
-        PlaySound3((int)name, &obj->pos, obj);
+        PlaySound3((DFINT)name, &obj->pos, obj);
         return;
     }
     snd_Unknown56ba40(0);
@@ -2826,7 +2827,7 @@ int ScriptTick(void)
     if (g_ScriptPaused)
         return 0;
     g_ScriptState.time++;
-    return ScriptRun((int)g_ScriptCode);
+    return ScriptRun((DFINT)g_ScriptCode);
 }
 
 // The result r of an operation is a local of its own that has no first
@@ -2837,7 +2838,7 @@ int ScriptTick(void)
 // high byte: 'E' a jump, 'I' the number of a line, 'T' a jump when the
 // condition is false, else a condition or a command, combined with 'A',
 // 'O', 'X'), the arguments follow it; "xxxx" ends it.
-int ScriptRun(int code)
+int ScriptRun(DFINT code)
 {
     unsigned int *p;
     unsigned int op;

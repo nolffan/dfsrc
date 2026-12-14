@@ -7,6 +7,7 @@
  * of NovaLogic's C library.
  */
 
+#include "dfint.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -690,7 +691,7 @@ static __inline CFGLABEL *cfg_Search(char *name, CFGLABEL *first, CFGLABEL *l, u
  * for `if (f)`, a second result local (ebx is then pushed late). */
 /* 0x5663e0: finds a label. A parsed file makes it the current label (1);
  * otherwise the current line is the line after it. */
-int CfgFindSection(char *name, CFGFILE *f)
+DFINT CfgFindSection(char *name, CFGFILE *f)
 {
     char buf[128];
     CFGLABEL *l;
@@ -710,7 +711,7 @@ int CfgFindSection(char *name, CFGFILE *f)
             }
             f->line = l->line;
             f->cur = l->text;
-            return (int)f->cur;
+            return (DFINT)f->cur;
         }
         f->label = 0;
     }

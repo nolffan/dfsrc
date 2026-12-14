@@ -9,6 +9,7 @@
 // `arty.cpp` (0x643200), thus the two can be one object.
 
 #define PARTICLE_API
+#include "dfint.h"
 #include "object.h"
 #include "objtype.h"
 #include <math.h>
@@ -99,7 +100,7 @@ inline void SatchelBlast(OBJECT *obj)
     imp.unknown04 = 0;
     imp.pos = obj->pos;
     imp.flags = 0xc0000200;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     AmmoEffect(g_SatchelBoom, 4, &imp);
 }
 
@@ -136,7 +137,7 @@ inline void ClaymoreBlast(OBJECT *obj)
     imp.unknown04 = 0;
     imp.pos = obj->pos;
     imp.flags = 0xc0000200;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     AmmoEffect(g_ClaymoreKillZone, 4, &imp);
 }
 
@@ -289,7 +290,7 @@ void NadeMove(OBJECT *obj, int event, int arg)
         imp.unknown04 = 0;
         imp.pos = obj->pos;
         imp.flags = 0xc0000000;
-        imp.unknown18 = (int)obj;
+        imp.unknown18 = (DFINT)obj;
         AmmoEffect(a, 11, &imp);
     }
     if (obj->pos.z <= g_Sky.water) {
@@ -413,10 +414,10 @@ nohit:
             goto rest;
     }
     imp.unknown00 = 0;
-    imp.unknown04 = (int)hit;
+    imp.unknown04 = (DFINT)hit;
     imp.pos = obj->pos;
     imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
 rest:
@@ -445,7 +446,7 @@ rest:
         imp.unknown04 = 0;
         imp.pos = obj->pos;
         imp.flags = 0xc0000000;
-        imp.unknown18 = (int)obj;
+        imp.unknown18 = (DFINT)obj;
         AmmoEffect(a, 4, &imp);
     }
     FIELD(obj, 0x54, PLACE) = obj->place;
@@ -516,7 +517,7 @@ void RockMove(OBJECT *obj, int event, int arg)
         imp.unknown04 = 0;
         imp.pos = obj->pos;
         imp.flags = 0xc0000000;
-        imp.unknown18 = (int)obj;
+        imp.unknown18 = (DFINT)obj;
         AmmoEffect(a, 11, &imp);
         obj->motion[3] = FixedMul(0x3333, obj->motion[3]);
         obj->motion[4] = FixedMul(0x3333, obj->motion[4]);
@@ -642,10 +643,10 @@ nohit:
             goto rest;
     }
     imp.unknown00 = 0;
-    imp.unknown04 = (int)hit;
+    imp.unknown04 = (DFINT)hit;
     imp.pos = obj->pos;
     imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
 rest:
@@ -674,7 +675,7 @@ rest:
         imp.unknown04 = 0;
         imp.pos = obj->pos;
         imp.flags = 0xc0000000;
-        imp.unknown18 = (int)obj;
+        imp.unknown18 = (DFINT)obj;
         AmmoEffect(a, 4, &imp);
     }
     FIELD(obj, 0x54, PLACE) = obj->place;
@@ -865,7 +866,7 @@ void ClymMove(OBJECT *obj, int event, int arg)
             imp.unknown04 = 0;
             imp.pos = obj->pos;
             imp.flags = 0xc0000000;
-            imp.unknown18 = (int)obj;
+            imp.unknown18 = (DFINT)obj;
             AmmoEffect(a, 11, &imp);
         }
         if (obj->pos.z <= g_Sky.water) {
@@ -965,10 +966,10 @@ nohit:
         FIELD(obj, 0x125, char)++;
     }
     imp.unknown00 = 0;
-    imp.unknown04 = (int)hit;
+    imp.unknown04 = (DFINT)hit;
     imp.pos = obj->pos;
     imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     if (kind)
         AmmoEffect(a, kind + 4, &imp);
 rest:
@@ -1286,7 +1287,7 @@ void SchlMove(OBJECT *obj, int event, int arg)
             imp.unknown04 = 0;
             imp.pos = obj->pos;
             imp.flags = 0xc0000000;
-            imp.unknown18 = (int)obj;
+            imp.unknown18 = (DFINT)obj;
             AmmoEffect(a, 11, &imp);
         }
         if (obj->pos.z <= g_Sky.water) {
@@ -1392,10 +1393,10 @@ nohit:
         FIELD(obj, 0x125, char)++;
     }
     imp.unknown00 = 0;
-    imp.unknown04 = (int)hit;
+    imp.unknown04 = (DFINT)hit;
     imp.pos = obj->pos;
     imp.flags = FIELD(obj, 0x125, char) > 5 ? 0x400 : 0x80000400;
-    imp.unknown18 = (int)obj;
+    imp.unknown18 = (DFINT)obj;
     if (ray.unknown58)
         AmmoEffect(a, ray.unknown58 + 4, &imp);
 rest:

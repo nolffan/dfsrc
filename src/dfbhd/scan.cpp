@@ -6,6 +6,7 @@
 // of the file is ours (the first map called it errlog.cpp: its strings
 // are tokfile.cpp's).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +41,7 @@ void LocalBearing(BEARING *b, MATRIX *m, PLACE *place);       // 0x4d3330
 OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max);
 int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle);
 int PickUnused(int unused, int n, int *list, int *used, int m);
-int ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);
+DFINT ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);
 int TestTarget(OBJECT *obj, SCAN *scan, BEARING *bearing, MATRIX *m, PLACE *eye,
                unsigned int *angle);
 OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags);
@@ -465,7 +466,7 @@ clear:
 }
 
 // 0x4c3480: is obj a target of scan? The bearing to it in bearing.
-int ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing)
+DFINT ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing)
 {
     BEARING b;
     PLACE eye;

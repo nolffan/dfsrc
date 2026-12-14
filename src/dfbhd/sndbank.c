@@ -13,6 +13,7 @@
  * flag.
  */
 
+#include "dfint.h"
 #include <windows.h>
 #include <string.h>
 #include "nlib.h"
@@ -532,7 +533,7 @@ NATIVEFUNC FindNative(char *name)
 /* 0x561380: loads a script and makes its offsets pointers. */
 SCRIPT *LoadScript(char *name)
 {
-    int base;
+    DFINT base;
     PROGRAM **prog;
     char *s;
     NATIVEFUNC *native;
@@ -551,7 +552,7 @@ SCRIPT *LoadScript(char *name)
         g_Script = 0;
         return 0;
     }
-    base = (int)g_Script;
+    base = (DFINT)g_Script;
     g_Script->programs = (PROGRAM **)((int)g_Script->programs + base);
     prog = g_Script->programs;
     for (i = 0; i < g_Script->numPrograms; i++) {

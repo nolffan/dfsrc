@@ -6,6 +6,7 @@
 #ifndef NETLIB_H
 #define NETLIB_H
 
+#include "dfint.h"
 #include <string.h>
 #include <winsock.h>
 #include "gateapi.h"
@@ -422,7 +423,7 @@ public:
     void Disconnect(void);                      // 0x5bafc0
     int Enum(void);                             // 0x5bafd0
     int Join(NETAPISESSION *s, const char *password); // 0x5bafe0
-    int Host(const char *name, int unused, int maxplayers, const char *password,
+    int Host(const char *name, DFINT unused, int maxplayers, const char *password,
         int u0, int u1, int u2, int u3);        // 0x5bb010
     void Leave(void);                           // 0x5bb050
     int CreatePlayer(const char *name, int host, void *data, int size); // 0x5bb060

@@ -8,6 +8,7 @@
 // .bss of helicopter.cpp (0x7f2c90, 0x7f2d20..0x7f2d28): the two files can
 // be one object (not proven).
 
+#include "dfint.h"
 #include <string.h>
 #include <stdlib.h>
 #include "dialog.h"
@@ -38,7 +39,7 @@ extern int g_SvrStinger;                                     // 0x9f22bc
 extern int g_SvrWings;                                       // 0x9f22c0
 extern int g_9f212c;                                         // 0x9f212c
 extern unsigned int g_FrameCount;                            // 0xa0339c
-extern int g_HealSound;                                      // 0xa0201c
+extern DFINT g_HealSound;                                      // 0xa0201c
 extern MATRIX g_PartMatrices[50];                            // 0x96dec8
 extern WEAPON g_HeliWeapon;                                  // 0x7f2d28
 
@@ -130,7 +131,7 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 #define g_GaugeC08 (g_CtrlRegs[69])                          // 0xb5bc08
 
 extern "C" {
-void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+void QueueRadio(OBJECT *obj, DFINT sound);                     // 0x4be3f0
 void RotateMatrix(MATRIX *m, int x, int y, int z);           // 0x55fe00
 void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
@@ -264,7 +265,7 @@ extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 // g_TargetKind: a field of g_PlayerState (player.h)
 extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
-extern int g_Snd_GS_20MMTAIL;                                // 0xa02008 (dbf.cpp)
+extern DFINT g_Snd_GS_20MMTAIL;                                // 0xa02008 (dbf.cpp)
 extern short g_RotorVol, g_RotorVol2, g_RotorVol3, g_RotorVol4; // 0x7f2c90, 0x7f2d10, 0x7f2d12, 0x7f2d8c (helicopter.cpp)
 extern int g_RotorPitch, g_RotorPitch2, g_RotorPitch3, g_RotorPitch4; // 0x7f2d20, 0x7f2d1c, 0x7f2d18, 0x7f2d88
 extern int g_RotorSpeed;                                     // 0x7f2d24
@@ -285,8 +286,8 @@ void HeliCrash(OBJECT *obj);                                 // 0x43b310 (helico
 void HeliRanges(OBJECT *obj);                                // 0x43b200 (helicopter.cpp)
 void MoveHeliParts(OBJECT *obj);                             // 0x437d30 (helicopter.cpp)
 void FlyHeli(OBJECT *obj);                             // 0x438150 (helicopter.cpp): the flight of the player's helicopter
-int AddRenderItem(int a, int b, int c, int d);               // 0x526070 (render.cpp)
-void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
+int AddRenderItem(DFINT a, int b, int c, int d);               // 0x526070 (render.cpp)
+void MoveRenderItem(int id, DFINT a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
 void FixInterp(int *out, int x, int x0, int x1, int y0, int y1); // 0x4be950 (dbf.cpp)
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
 void MoveLight(int id, VECTOR *pos);                         // 0x50cd30 (lights.cpp)
@@ -298,10 +299,10 @@ extern "C++" OPTIONS g_Options;
 #define g_a3437c (*(int *)((char *)&g_Options + 0x1c4)) // g_Options+0x1c4; 0xa3437c: the volume of the rotor
 // The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
 struct DLGSOUND {
-    int unknown00;                              // +0x00, the object
-    int sound;                                  // +0x04
-    int unknown08;                              // +0x08, its position
-    int unknown0c;                              // +0x0c, its move
+    DFINT unknown00;                              // +0x00, the object
+    DFINT sound;                                  // +0x04
+    DFINT unknown08;                              // +0x08, its position
+    DFINT unknown0c;                              // +0x0c, its move
     int channel;                                // +0x10
     int unknown14;                              // +0x14
     int volume;                                 // +0x18
@@ -314,8 +315,8 @@ int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80 (bms.c
 EVENT *GetEvent(void);                                       // 0x494110 (glass.cpp)
 int BuildCoded(char *buf, int size, OBJECT *obj, int a);     // 0x49e130 (server.cpp)
 int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
-void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0 (dbf.cpp)
-int ScanTarget(SCAN *scan, OBJECT *obj, void *bearing);      // 0x4c3480 (scan.cpp)
+void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0 (dbf.cpp)
+DFINT ScanTarget(SCAN *scan, OBJECT *obj, void *bearing);      // 0x4c3480 (scan.cpp)
 int Fire(WEAPON *w);                                         // 0x4c8e30 (weapon.cpp)
 void PathNodeReached(int who, int path, int node);           // 0x444960 (triggers.cpp)
 void PathNodeScript(unsigned int id, int path, int node);    // 0x444990 (triggers.cpp)
@@ -378,8 +379,8 @@ void UpdateHeli(OBJECT *obj)
         MoveHeliParts(obj);
         speed = h->unknown04 / 0x11c7;
         if (!h->sound)
-            h->sound = AddRenderItem((int)obj, 0xc0000, 0xf0000, speed);
-        MoveRenderItem(h->sound, (int)obj, OBJ_MATRIX(obj), 0x1e0000, speed);
+            h->sound = AddRenderItem((DFINT)obj, 0xc0000, 0xf0000, speed);
+        MoveRenderItem(h->sound, (DFINT)obj, OBJ_MATRIX(obj), 0x1e0000, speed);
         g_FFState.unknown18 = speed;
     } else {
         if (!(obj->flags & 4)) {
@@ -408,11 +409,11 @@ void UpdateHeli(OBJECT *obj)
             h->unknown66 = 10;
         if (g_Unknowna0224c && !(obj->flags & 2)) {
             rpm = ((h->unknown26 * 0x28f5c + 0x80) >> 8) - 0x800;
-            s.unknown08 = (int)&obj->pos;
+            s.unknown08 = (DFINT)&obj->pos;
             g_RotorSpeed = h->unknown04 / 0x11c7;
-            s.unknown00 = (int)obj;
+            s.unknown00 = (DFINT)obj;
             s.unknown14 = 0xf;
-            s.unknown0c = (int)obj->motion;
+            s.unknown0c = (DFINT)obj->motion;
             loops = h->flags & 0x10;
             if (g_RotorSpeed > 0x10000)
                 g_RotorSpeed = 0x10000;
@@ -1336,7 +1337,7 @@ void CountAliveGroups(void);                                 // 0x416a10 (items.
 int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70
 int LoadoutLine(void *line);                                 // 0x43af10 (helicopter.cpp)
 extern "C++" void FarpRearmPlayer(OBJECT *obj);              // 0x4492e0 (farp.cpp)
-void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume); // 0x4be770 (dbf.cpp)
+void PlaySoundAt(DFINT sound, VECTOR *pos, OBJECT *src, int volume); // 0x4be770 (dbf.cpp)
 int ParseFile(char *file, void *fn, int magic);              // 0x4c6230
 int AddShadow(OBJECT *obj, int kind);                        // 0x534c20
 int AddLight(VECTOR *pos, int radius, GColor color, int mode, int time); // 0x50ca40
@@ -1348,7 +1349,7 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
 extern "C++" int g_Frame;                                    // 0x9f374c
 extern "C++" int g_817648;                                   // 0x817648 (farp.cpp)
 extern "C++" int g_9f210c;                                   // 0x9f210c (mnumain.cpp)
-extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004 (dbf.cpp)
+extern "C++" DFINT g_Snd_ENG_CMNCH_STRT;                       // 0xa02004 (dbf.cpp)
 extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
 extern "C++" WEAPON g_HeliFlare;                             // 0x7f2c98 (helicopter.cpp)
 #define g_87238c (*(short *)((char *)&g_CmdAxes + 0x8))      // 0x87238c
@@ -1761,7 +1762,7 @@ void HeliInit(OBJECT *obj)
         def = WeaponDef(FindWeaponIndex("WPN_FLARE"));
         if (def) {
             SetWeapon(&g_HeliFlare, def, obj);
-            g_PlayerState.unknown0c = (int)&g_HeliFlare;
+            g_PlayerState.unknown0c = (DFINT)&g_HeliFlare;
         }
         g_96c770 = 0;
         def = WeaponDef(obj->weapondef);

@@ -7,6 +7,7 @@
 #ifndef GLIB_H
 #define GLIB_H
 
+#include "dfint.h"
 #include <string.h>
 #include <windows.h>
 #include <d3d8.h>
@@ -167,7 +168,7 @@ public:
     ~GTexture();                                                // 0x5b7a90
     void SetFlags(DWORD flags);                                 // 0x5b2560 (folded)
     void Touch(int frame);                                      // 0x5b7990
-    void SetLod(int lod);                                       // 0x5b7b30
+    void SetLod(DFINT lod);                                       // 0x5b7b30
     void GetPixels(DWORD *dst, int level);                      // 0x5b8770
     void GetSize(int *width, int *height);                      // 0x5b8850
     DWORD *Reduce(DWORD *pix, DWORD flags);                     // 0x5b7d30
@@ -258,8 +259,8 @@ public:
     DWORD m_Flags;                  // +0x08: 1 colours, 2 m_44, 4
     GTexture *m_pTex;               // +0x0c
     GTexture *m_pTex2;              // +0x10
-    int m_14;                       // +0x14
-    DWORD m_Mode;                   // +0x18
+    DFINT m_14;                       // +0x14
+    DFDWORD m_Mode;                   // +0x18
     int m_Color[4];                 // +0x1c
     DWORD m_Blend;                  // +0x2c
     int m_Alpha;                    // +0x30
@@ -607,7 +608,7 @@ int GImage_DestroyAll();                                        // 0x5ace10
 void GObject_Report();                                          // 0x5b8960
 
 // glib.cpp
-int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
+int Ghw_Init(DFINT a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5a8a70
 void Ghw_Shutdown();                                            // 0x5a8f80
 int Ghw_Reset(HWND hwnd, int width, int height);                  // 0x5a8fc0
@@ -657,13 +658,13 @@ int Ghw_DrawRect(const float *uv, const float *pos);            // 0x5aa550
 
 // gsnap.cpp
 int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode);  // 0x5aa7e0
-void Ghw_Draw2D(int a, int b, int c);                           // 0x5aabd0
+void Ghw_Draw2D(int a, int b, DFINT c);                           // 0x5aabd0
 void Ghw_SetBlendMode(DWORD mode);                              // 0x5aabf0
 void Ghw_SetFog(float start, float end, int linear);           // 0x5aadf0
 IDirect3DDevice8 *Ghw_GetDevice();                              // 0x5aaf80
 int Ghw_SetStageOverride(int stage, int value);                 // 0x5aaf90
 void Ghw_SetE9e6b4(int v);                                      // 0x5aafd0
-void GMaterial_Draw2D(int stage, int mode, int matrix);          // 0x5b2bd0
+void GMaterial_Draw2D(int stage, int mode, DFINT matrix);          // 0x5b2bd0
 
 // gpermute.cpp
 void GMaterial_ResetStates();                                   // 0x5b3090
@@ -684,7 +685,7 @@ const char *Ghw_GetAdapterName(unsigned n);                     // 0x5ab1e0
 int Ghw_GetAdapterInfo(unsigned n, void *info);                 // 0x5ab1f0
 int Ghw_GetCaps(int n, void *caps);                             // 0x5ab210
 int Ghw_GetModes(int a, int b, int c, int d);                   // 0x5ab230
-void Ghw_SetE9eeb8(int a, int b);                               // 0x5ab250
+void Ghw_SetE9eeb8(DFINT a, DFINT b);                               // 0x5ab250
 void Ghw_SetGammaRamp(float gamma);                             // 0x5ab270
 GTexture *Ghw_FindTexture(const char *name);                    // 0x5ab370
 GMaterial *Ghw_NewMaterial(GTexture *t, DWORD blend);           // 0x5ab380
@@ -694,7 +695,7 @@ GMaterial *Ghw_NewColorMaterial2(int c1, int c2, int a, int b); // 0x5ab570
 GMaterial *Ghw_NewStageMaterial(GTexture *t, GSTAGEDESC *desc, int pass); // 0x5ab620
 GMaterial *Ghw_NewStageMaterial2(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
                                  int pass);                     // 0x5ab760
-GMaterial *Ghw_NewStageMaterial4(GTexture *t, GTexture *t2, int v14, DWORD mode,
+GMaterial *Ghw_NewStageMaterial4(GTexture *t, GTexture *t2, DFINT v14, DFDWORD mode,
                                  GSTAGEDESC *desc, DWORD value, int pass); // 0x5ab8b0
 GMaterial *Ghw_NewStageMaterial3(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
                                  DWORD value, int pass);        // 0x5aba40

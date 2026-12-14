@@ -2,6 +2,7 @@
 // system (the speed of the CPU, the memory) in GHW.TXT.
 // Reconstructed for dfsrc from dfbhd.exe (0x5af170..0x5afcd0).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -187,7 +188,7 @@ void GHW::LogSysInfo(FILE *f)
     DWORD d;
     DWORD a;
     DWORD c;
-    DWORD n;
+    DFDWORD n;
     DWORD b;
     int i, s;
     unsigned speed;
@@ -196,7 +197,7 @@ void GHW::LogSysInfo(FILE *f)
     GCPUINFO info;
     OSVERSIONINFO ov;
 
-    n = (DWORD)&info;
+    n = (DFDWORD)&info;
     memset(&info, 0, sizeof(info));
 #ifdef DFSRC_NOASM
     {

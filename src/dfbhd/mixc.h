@@ -10,6 +10,7 @@
 
 #ifndef MIXC_H
 #define MIXC_H
+#include "dfint.h"
 
 #ifdef DFSRC_MODERN
 
@@ -20,7 +21,7 @@ extern "C" {
 void mixc_Init(void);                                   /* mix_Init */
 void *mixc_Load(void *data, char *name);                /* mix_Load */
 void mixc_StopAll(void);                                /* mix_605e75 */
-int mixc_Check(int handle, int *ch);                    /* mix_5e50ba */
+int mixc_Check(DFINT handle, int *ch);                    /* mix_5e50ba */
 void mixc_Stop(int ch);                                 /* mix_605e62 */
 int mixc_PlayAny(void *snd, long pitch, int pan, int vol, int word);         /* mix_5e5047 */
 int mixc_Play(void *snd, int ch, long pitch, int pan, int vol, int word);    /* mix_605d34 */

@@ -2,6 +2,7 @@
 // the objects play again and again, and the hulls. Reconstructed for
 // dfsrc from dfbhd.exe (0x4f37f0..0x4f43e0). The name of the file is ours.
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -49,12 +50,12 @@ struct HULLUNKNOWN {
 };
 HULLUNKNOWN g_HullUnknown;                                   // (0x4f37f0)
 
-extern int g_Snd_IMP_DEBSML_WATER;                           // 0xa02070 (dbf.cpp)
-extern int g_Snd_IMP_DEBSML_LAND;                            // 0xa02074 (dbf.cpp)
-extern int g_Snd_IMP_DEBMED_WATER;                           // 0xa02078 (dbf.cpp)
-extern int g_Snd_IMP_DEBMED_LAND;                            // 0xa0207c (dbf.cpp)
+extern DFINT g_Snd_IMP_DEBSML_WATER;                           // 0xa02070 (dbf.cpp)
+extern DFINT g_Snd_IMP_DEBSML_LAND;                            // 0xa02074 (dbf.cpp)
+extern DFINT g_Snd_IMP_DEBMED_WATER;                           // 0xa02078 (dbf.cpp)
+extern DFINT g_Snd_IMP_DEBMED_LAND;                            // 0xa0207c (dbf.cpp)
 extern void *g_a02080;                                       // 0xa02080, IMP_DEBLRG_WATER (dbf.cpp)
-extern int g_Snd_IMP_DEBLRG_LAND;                            // 0xa02084 (dbf.cpp)
+extern DFINT g_Snd_IMP_DEBLRG_LAND;                            // 0xa02084 (dbf.cpp)
 extern int g_e91e2c;                                         // 0xe91e2c (ptlfiles.cpp)
 extern int g_Effect_LargeSplash;                             // 0xe91e30 (ptlfiles.cpp)
 extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfiles.cpp)
@@ -76,13 +77,13 @@ HULLTYPE g_HullTypes[13] = {                                 // 0x64ae78
     { "WHEEL", 0.3f, 0.0f, 3.5f, 14.0f, 0.5f, 0x30, 0.45f, &g_Effect_VexpM, 0, &g_Effect_DustBounceF, &g_Snd_IMP_DEBMED_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBMED_WATER, &g_Effect_BurnScar, 0, 1 },
     { "CHUNK_S", 0.5f, 0.75f, 2.5f, 16.0f, 1.0f, 0xc, 0.35f, &g_Effect_VexpS, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
     { "CHUNK_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, &g_Effect_VexpM, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
-    { "CHUNK_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, &g_Effect_VexpL, 0, &g_Effect_DustBounceF, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "CHUNK_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, &g_Effect_VexpL, 0, &g_Effect_DustBounceF, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (DFINT *)&g_a02080, 0, 0, 1 },
     { "ROCK_S", 0.2f, 0.5f, 1.5f, 4.0f, 1.0f, 0xc, 0.2f, &g_Effect_PDust_S, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
     { "ROCK_M", 0.1f, 0.25f, 1.5f, 3.0f, 1.0f, 6, 0.15f, &g_Effect_PDust_M, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
-    { "ROCK_L", 0.05f, 0.1f, 0.5f, 1.5f, 1.0f, 2, 0.1f, 0, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "ROCK_L", 0.05f, 0.1f, 0.5f, 1.5f, 1.0f, 2, 0.1f, 0, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (DFINT *)&g_a02080, 0, 0, 1 },
     { "CHUNKNP_S", 0.5f, 0.75f, 2.5f, 16.0f, 1.0f, 0xc, 0.35f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
     { "CHUNKNP_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
-    { "CHUNKNP_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "CHUNKNP_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (DFINT *)&g_a02080, 0, 0, 1 },
     { "CHUNKSF_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, &g_Effect_VexpSL, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
     { "", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
@@ -282,9 +283,9 @@ void DrawHull(HULLDRAW *d, int lod)
             *(int *)&g_DrawMatrices[i].m[15] = 0;
     }
     if (g->flags & 1)
-        DrawModels2((int)g, (int)g_DrawMatrices);
+        DrawModels2((DFINT)g, (DFINT)g_DrawMatrices);
     else
-        DrawModels((int)g, (int)g_DrawMatrices);
+        DrawModels((DFINT)g, (DFINT)g_DrawMatrices);
 }
 
 #include "blk_detail.h"
@@ -383,7 +384,7 @@ void AddHull(HULLMODEL *model, int kind, VECTOR *vel, PLACE *place)
 extern "C" {
 void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
 int GroundHeight(int x, int y);                              // 0x5409a0
-void SpawnEffect(int a, int b, VECTOR *pos, int effect);     // 0x55c0e0
+void SpawnEffect(DFINT a, int b, VECTOR *pos, int effect);     // 0x55c0e0
 void MapCrater(int x, int y, int n);                         // 0x5432e0
 }
 extern int g_Frame;                                          // 0x9f374c
@@ -496,9 +497,9 @@ void HullDraw(HULLDRAW *d, int lod)
             *(int *)&g_DrawMatrices[i].m[15] = 0;
     }
     if (g->flags & 1)
-        DrawModels2((int)g, (int)g_DrawMatrices);
+        DrawModels2((DFINT)g, (DFINT)g_DrawMatrices);
     else
-        DrawModels((int)g, (int)g_DrawMatrices);
+        DrawModels((DFINT)g, (DFINT)g_DrawMatrices);
 }
 
 #define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))

@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4aba70..0x4ad230). The name
 // of the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,7 +102,7 @@ void PlaceAtPathObject(OBJECT *obj, int kind)
                 any = 0;
             }
         }
-        ((SORTLIST *)g_9ed5fc)->Add(best, (int)p, i, 0);
+        ((SORTLIST *)g_9ed5fc)->Add(best, (DFINT)p, i, 0);
     }
     if (count && any)
         for (e = ((SORTLIST *)g_9ed5fc)->entries, i = ((SORTLIST *)g_9ed5fc)->count; i > 0; i--, e++)
@@ -751,7 +752,7 @@ void ServerSendUpdate(void)
         if (pl && pl->used && pl->state == 8 && pl->obj && (!pl->bot || g_9f2194)) {
             ((PLAYERSTATS *)&pl->unknownada8c)->Get(g_GameType, pl->points);
             pl->unknownadb34 = pl->unknownadaf4;
-            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (DFINT)pl, 0, 0);
         }
     }
     ((SORTLIST *)g_9ed5fc)->SortDown();

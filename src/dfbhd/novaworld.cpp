@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x485120..0x4865a0). The name of
 // the file is ours.
 
+#include "dfint.h"
 #include <windows.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -74,7 +75,7 @@ struct ROUNDDATA {
     OBJECT *round;                              // +0x10
     int kind;                                   // +0x14, 2
     int n;                                      // +0x18
-    int unknown1c;                              // +0x1c
+    DFINT unknown1c;                              // +0x1c
 };
 
 extern int g_9f2194;                                         // 0x9f2194
@@ -572,7 +573,7 @@ void ServerRoundData(char *pl, char *msg, int len)
         d.cur = data;
         d.kind = 4;
         d.n = msg[4];
-        d.unknown1c = (int)pl;
+        d.unknown1c = (DFINT)pl;
         ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
     }
 }

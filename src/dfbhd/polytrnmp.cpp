@@ -3,6 +3,7 @@
 // the settings polytrn_*.
 // Reconstructed for dfsrc from dfbhd.exe (0x53fa40..0x542300).
 
+#include "dfint.h"
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -1247,7 +1248,7 @@ extern "C" int ShiftMapCells(void)
 
 extern "C" {
 void InitSky(void);                                          // 0x4f43e0
-int LoadSky(char *trn, char *env, int arg);                  // 0x4f4580
+int LoadSky(char *trn, char *env, DFINT arg);                  // 0x4f4580
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void FatalError2(char *text);                                // 0x469860
 void ResetModelLight(DWORD light);                           // 0x518770 (it has no parameter)
@@ -1288,7 +1289,7 @@ extern "C" void LoadPolytrn(char *trn, char *env)
         g_Polytrn.unknown1038 = 0;
     g_PolytrnState = 0;
     g_PolytrnCount = 0;
-    LoadSky(trn, env, (int)PolytrnLine);
+    LoadSky(trn, env, (DFINT)PolytrnLine);
     if (g_MapPath[0]) {
         strcpy(g_Polytrn.tga, g_MapPath);
         SetExtension(g_Polytrn.tga, "TGA");

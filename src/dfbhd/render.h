@@ -6,6 +6,7 @@
 #ifndef RENDER_H
 #define RENDER_H
 
+#include "dfint.h"
 #include "glib.h"
 #include <d3dx8math.h>
 #include "object.h"
@@ -27,7 +28,7 @@ struct LIGHT {
     int time;                                   // +0x40, the frames left
     int duration;                               // +0x44
     int flicker;                                // +0x48
-    int owner;                                  // +0x4c
+    DFINT owner;                                  // +0x4c
     int owner2;                                 // +0x50
 };
 
@@ -63,8 +64,8 @@ void UpdateLights(void);                                     // 0x50cdb0
 int *FindLights(VECTOR *min, VECTOR *max, int *count, int max_count); // 0x50ce70
 int GetD3DLight(int i, D3DLIGHT8 *out);                      // 0x50d030
 void SetAllLights(void);                                     // 0x50d1a0
-void SetLightView(int owner, int owner2);                    // 0x50d1f0
-void SetLightView2(int owner, int owner2);                   // 0x50d210
+void SetLightView(DFINT owner, int owner2);                    // 0x50d1f0
+void SetLightView2(DFINT owner, int owner2);                   // 0x50d210
 int LightVisible(int id);                                    // 0x50d230
 int GetLightConsts(int id, float *pos, float *color, float *atten); // 0x50d2a0
 void DisableAllLights(void);                                 // 0x50d3f0
@@ -78,7 +79,7 @@ void DrawLightHalos(int masked);                             // 0x50de30
 
 // Of other packages (P9, P11): the colour of a flickering light, and a
 // position in the coordinates of Direct3D.
-D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
+D3DCOLORVALUE FlickerColor(DFINT flicker);                     // 0x4fc2c0
 void VecToD3D(D3DVECTOR *out, VECTOR *v);                   // 0x55d5d0
 }
 
@@ -220,7 +221,7 @@ public:
     unsigned int flagsand;                      // +0x138, kept of the flags of each surface
     GPMANIM anim[2];                            // +0x13c
     int animarg;                                // +0x16c
-    int animtime;                               // +0x170
+    DFINT animtime;                               // +0x170
     int frame;                                  // +0x174
     int animid[2];                              // +0x178
     int id[4];                                  // +0x180
@@ -233,7 +234,7 @@ public:
     GMaterial *MakeSurfBuffers(struct GPMSURFDESC *s);          // 0x5164b0, the last material
     GMaterial *MakeSurfBuffers2(struct GPMSURFDESC *s);         // 0x516e70, the last material
     void Release();                                             // 0x511de0
-    void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
+    void SetAnim(DFINT a, int b, DFINT c, int d, int e, int arg, int id); // 0x511eb0
     GPMMESH *ReadMesh();                                        // 0x514d70
     struct GPMOCC *ReadOccluders();                             // 0x514fb0
     GPMOBJ *ReadObject();                                       // 0x5157f0
@@ -380,7 +381,7 @@ void ReleaseModels(void);                                    // 0x518980
 void InitModelVB(void);                                      // 0x518a40
 void ClearModelFrames(void);                                 // 0x518a90
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
-void DrawModel(int a, int b, int c, int d, int e, int f, int g); // 0x518b20
+void DrawModel(DFINT a, DFINT b, DFINT c, DFINT d, DFINT e, DFINT f, DFINT g); // 0x518b20
 void SetModelDrawn(CModel *m);                               // 0x518b50
 
 void PrintVBStats(void);                                     // 0x512b00
@@ -407,7 +408,7 @@ CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cp
 void InitScores(void);                                       // 0x519180
 int CountSavedGames(void);                                   // 0x5192f0
 void SlotInfo(int player, int slot, char *out);              // 0x519360
-void ScoreSlot(int a, int b);                                // 0x519460
+void ScoreSlot(int a, DFINT b);                                // 0x519460
 void DrawSlots(struct VIEWPORT *view, int load);             // 0x519480
 void DrawTimeBar(struct VIEWPORT *view, int x, int y);       // 0x519940
 void DrawStatHeader(int y, int color);                       // 0x519ca0
@@ -456,7 +457,7 @@ void DrawObjectLod(OBJECT *obj, int dist, int a);            // 0x5218a0
 float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
 void DrawObject(OBJECT *obj, int a, int b);                  // 0x521d80
 void DrawPlayerIn(OBJECT *obj);                              // 0x5220c0
-void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0
+void DrawViewQuad(DFINT a, int b, int c, DWORD color, int mode); // 0x5240b0
 void SetObjectLights(OBJECT *obj);                           // 0x523b50
 void PrepareRender(void);                                    // 0x523370
 void MarkVehicleParts(void);                                 // 0x523380
@@ -472,8 +473,8 @@ int ObjectMask(OBJECT *obj, int bit);                        // 0x524c10
 void RenderFrame(void);                                      // 0x5253f0
 void SetObjectBounds(OBJECT *obj);                           // 0x525640
 void ClearRenderItems(void);                                 // 0x526060
-int AddRenderItem(int a, int b, int c, int d);               // 0x526070
-void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0
+int AddRenderItem(DFINT a, int b, int c, int d);               // 0x526070
+void MoveRenderItem(int id, DFINT a, MATRIX *m, int radius, int d); // 0x5260f0
 int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550
 void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength); // 0x526d20
 
@@ -487,12 +488,12 @@ void DiscardScorchBuffers(void);                             // 0x5271d0
 float NormalizeVec(D3DXVECTOR3 *out, D3DXVECTOR3 *v);        // 0x5271f0
 int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind); // 0x527240
 void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name); // 0x527850
-void AddScar(OBJECT *obj, int part, int x, int y, int z, int a, int b); // 0x527e10
+void AddScar(OBJECT *obj, DFINT part, int x, int y, int z, int a, int b); // 0x527e10
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind); // 0x5283d0
 void DrawVisibleScars(void);                                 // 0x528660
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0
 void FreeObjectScars(OBJECT *obj);                           // 0x528e50
-int BreakGlass(OBJECT *obj, int part, int x, int y, int z, int kind, int a); // 0x529a00
+int BreakGlass(OBJECT *obj, DFINT part, int x, int y, int z, int kind, int a); // 0x529a00
 void DrawObjectScars(OBJECT *obj, int lod);                  // 0x52a510
 
 // shaders.cpp

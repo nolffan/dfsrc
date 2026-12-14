@@ -5,6 +5,7 @@
 // the file is ours.
 
 #define PARTICLE_API
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,9 +55,9 @@ struct MAPAREA {
 // A sound that a dialog plays (0x20 bytes; dbf.cpp).
 struct DLGSOUND {
     OBJECT *obj;                                // +0x00, that makes it
-    int sound;                                  // +0x04
+    DFINT sound;                                  // +0x04
     VECTOR *pos;                                // +0x08
-    int unknown0c;                              // +0x0c
+    DFINT unknown0c;                              // +0x0c
     int channel;                                // +0x10
     int kind;                                   // +0x14
     int volume;                                 // +0x18, 16.16
@@ -94,7 +95,7 @@ void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void DrawDoor(GMODEL *model, int unused, OBJECT *obj);       // 0x48d7d0 (effects.cpp)
 MATRIX *DoorMatrices(MODEL *model, OBJECT *obj);             // 0x48d920 (effects.cpp)
 
-int NearestMapPoint(int x, int y);
+DFINT NearestMapPoint(int x, int y);
 void MapToWorld(int unused, int *x, int *z);
 void FreeMapTexture(void);
 void PlayAmbientSounds(OBJECT *obj);
@@ -120,7 +121,7 @@ void Unknown46d670(OBJECT *obj);
 void GullFly(OBJECT *obj);
 void PrnhMove(OBJECT *obj);
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
-int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);     // 0x4be5d0 (dbf.cpp)
+int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);     // 0x4be5d0 (dbf.cpp)
 float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x55ced0 (ptlfiles.cpp)
@@ -187,7 +188,7 @@ struct MAPPOINT {
     int x;                                      // +0x00
     int y;                                      // +0x04
     int unknown08;                              // +0x08
-    int id;                                     // +0x0c
+    DFINT id;                                     // +0x0c
 };
 
 int g_WorldX0;                                               // 0x95d5f8
@@ -202,7 +203,7 @@ GMaterial *g_MapMaterial;                                    // 0x95d62c
 GMaterial *g_MapMaterial2;                                   // 0x95d618, the map of the permanent marks
 MAPPOINT g_MapPoints[1024];                                  // 0x95d630
 int g_NumMapPoints;                                          // 0x961630
-int g_TerrainFlag;                                           // 0x961634 (main.cpp SetTerrainFlag)
+DFINT g_TerrainFlag;                                           // 0x961634 (main.cpp SetTerrainFlag)
 int g_SelectedShape;                                         // 0x961638
 int g_MapIconSize;                                           // 0x95d610
 
@@ -548,7 +549,7 @@ void DrawMapLine(MAPVIEW *v, MAPAREA *a, MAPAREA *b, int flags)
 
 // 0x46b950: the id of the point of the map that is nearest to (x, y)
 // (nearer than 1000 squared), or 0.
-int NearestMapPoint(int x, int y)
+DFINT NearestMapPoint(int x, int y)
 {
     int best;
     int id;
@@ -680,7 +681,7 @@ void DrawMapMark(MAPVIEW *v, OBJECT *obj, int shape, unsigned int flags, int col
         g_MapPoints[g_NumMapPoints].x = mx;
         g_MapPoints[g_NumMapPoints].y = my;
         g_MapPoints[g_NumMapPoints].unknown08 = shape;
-        g_MapPoints[g_NumMapPoints].id = (int)obj;
+        g_MapPoints[g_NumMapPoints].id = (DFINT)obj;
         g_NumMapPoints++;
     }
     i = 4;

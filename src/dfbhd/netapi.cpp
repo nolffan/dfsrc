@@ -5,6 +5,7 @@
 // the driver).
 // Reconstructed for dfsrc from dfbhd.exe (0x5baaf0..0x5bb2a0).
 
+#include "dfint.h"
 #include <string.h>
 #include <windows.h>
 #include "netlib.h"
@@ -284,7 +285,7 @@ int NetAPI::Join(NETAPISESSION *s, const char *password)
 }
 
 // 0x5bb010
-int NetAPI::Host(const char *name, int unused, int maxplayers, const char *password,
+int NetAPI::Host(const char *name, DFINT unused, int maxplayers, const char *password,
     int u0, int u1, int u2, int u3)
 {
     if (!g_NetDriver)

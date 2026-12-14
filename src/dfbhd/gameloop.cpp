@@ -9,6 +9,7 @@
 // (0x63fc94..0x63fca8) are used through all of it: the functions that
 // use them inline GameText and MenuText. The name of the file is ours.
 
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,7 +100,7 @@ void UpdateParticles(void);
 void ClearDefModels(void);
 extern "C++" int Ghw_DestroyAllObjects(void);
 void FreeAnimMaps(void);
-extern "C++" void Ghw_SetE9eeb8(int a, int b);               // 0x5ab250 (gversion.cpp)
+extern "C++" void Ghw_SetE9eeb8(DFINT a, DFINT b);               // 0x5ab250 (gversion.cpp)
 int IsThirdPerson(void);
 void UpdateObjectsLate(void);
 int menus_Loaded(void);
@@ -136,7 +137,7 @@ void MakeLoadScreen(void);
 
 int GameLoop(void);
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
-EFFECT *SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
+EFFECT *SpawnNamedEffect(DFINT a, int b, int x, int y, int z, char *name); // 0x55c130
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
@@ -183,13 +184,13 @@ void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int 
 void TriggeredText(int id);
 void Unknown4b5c20(void);
 void GameLoopRestart(void);
-int GImage_New(void);                                        // 0x5acd30
-void GImage_Delete(int texture);                               // 0x5acdc0
+DFINT GImage_New(void);                                        // 0x5acd30
+void GImage_Delete(DFINT texture);                               // 0x5acdc0
 void InitImage(IMAGE *image);                                // 0x4ed560
 void LoadPicture(IMAGE *image, char *name);                    // 0x4ed1c0
 void FreeImage(IMAGE *image);                                // 0x4ec3f0
 int GImage_CreateTexture(GImage *img, void *data, int width, int height, int format, unsigned long flags); // 0x5ace40 (glib.h)
-void GImage_SetName(int texture, char *name);                   // 0x5acda0
+void GImage_SetName(DFINT texture, char *name);                   // 0x5acda0
 void GImage_Draw(GImage *img, int *rect, unsigned long color);    // 0x5ace80 (glib.h)
 void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0
 void DrawTerrainNear(void);
@@ -243,7 +244,7 @@ void WriteServerInfo(DATABLOCK *block);
 void ReadServerInfo(DATABLOCK *block);
 void GetServerInfo(void);
 void SetCmapPage(int a);
-void PlayMenuSound(int a);
+void PlayMenuSound(DFINT a);
 void ToggleMap(void);
 void Unknown4bc790(void);
 IDNAME *FindIdName(IDNAME *list, int id);
@@ -362,8 +363,8 @@ extern DATABLOCK g_ServerLock2;                              // 0x9ea7b8 (server
 #define g_ServerInfo g_ClientLock2
 #define g_ServerData g_ServerLock2
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
-extern int g_Unknowna02210;                                  // 0xa02210
-extern int g_Unknowna0220c;                                  // 0xa0220c
+extern DFINT g_Unknowna02210;                                  // 0xa02210
+extern DFINT g_Unknowna0220c;                                  // 0xa0220c
 #define g_Unknown96d0d4 (*(int *)((char *)&g_PlayerState + 0xe44)) // 0x96d0d4, the last field of g_PlayerState
 extern int g_LoadLines;                                      // 0x9ededc
 extern char g_LoadText[][256];                               // 0x9f52c0
@@ -463,7 +464,7 @@ STATEMSG g_StateMsg;                                        // 0x9f3754, netmsg.
 int g_Unknown9f528c;                                        // 0x9f528c
 int g_ServerGameType;                                       // 0x9f5290
 int g_Unknown9f5294;                                        // 0x9f5294
-int g_9f5298;                                               // 0x9f5298, the material of the screen
+DFINT g_9f5298;                                               // 0x9f5298, the material of the screen
 int g_Sums[6];                                              // 0x9f52a0, the sums that neticon.cpp sends (blk_sums.h)
 int g_9f52b8;                                               // 0x9f52b8, the last view of the weapon (DrawGameFrame)
 int g_MissionsOver;                                         // 0x9f52bc
@@ -477,7 +478,7 @@ char g_StateData1[0x800];                                   // 0x9fa138
 int g_Unknown9fa938;                                        // 0x9fa938
 char g_StateData2[0x800];                                   // 0x9fa93c
 int g_EnvPos[3];                                            // 0x9fb13c
-int g_Unknown9fb148;                                        // 0x9fb148
+DFINT g_Unknown9fb148;                                        // 0x9fb148
 int g_Unknown9fb14c;                                        // 0x9fb14c
 extern "C" { SESSION g_Session; }                            // 0x9fb150, session.h
 int g_LoadLine[32];                                         // 0x9fb200, by the line of g_LoadText
@@ -1054,7 +1055,7 @@ void StartPointEffects(OBJECT *obj)
         point = points;
         for (i = 0; i < model->numpoints; i++, point++) {
             memset(&p, 0, sizeof(p));
-            p.unknown08 = (int)((char *)obj->def + 0x294);
+            p.unknown08 = (DFINT)((char *)obj->def + 0x294);
             if (_stricmp(point->name, name))
                 continue;
             if (!(obj->flags & 0x80000)) {
@@ -1081,7 +1082,7 @@ void StartPointEffects(OBJECT *obj)
         if (count)
             goto done;
     }
-    obj->effect = SpawnNamedEffect((int)obj, 0, obj->pos.x, obj->pos.y, obj->pos.z,
+    obj->effect = SpawnNamedEffect((DFINT)obj, 0, obj->pos.x, obj->pos.y, obj->pos.z,
                                    (char *)obj->def + 0x294);
 done:
     TouchObject(obj);
@@ -1652,7 +1653,7 @@ void ShowReloadScreen(void)
 {
     IMAGE image;
     int rect[4];
-    int texture;
+    DFINT texture;
 
     texture = GImage_New();
     if (!texture)
@@ -1883,7 +1884,7 @@ void ShowPendingRoom(void);                                  // 0x40d430 (aitask
 void DrawSightLines(void);                                   // 0x488e20 (player.cpp)
 void DrawFadeLines(void);                                    // 0x50ace0 (hudmisc.cpp)
 void DrawObjectNames(void);                                  // 0x521760 (render.cpp)
-void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0 (render.cpp)
+void DrawViewQuad(DFINT a, int b, int c, DWORD color, int mode); // 0x5240b0 (render.cpp)
 void DrawSunGlare(void);                                     // 0x50f490 (models.cpp)
 void DrawMapScreen(void);                                    // 0x507d00
 void DrawClientText(void);                                   // 0x427010 (client.cpp)
@@ -2142,11 +2143,11 @@ void DrawGameFrame(void)
         flashes:
             Unknown5382e0();
             if (PS_FADE)
-                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, PS_FADE * 0x1000000 + 0xffffff, 2);
+                DrawViewQuad((DFINT)&g_Viewport, g_9f36dc, g_9f36e0, PS_FADE * 0x1000000 + 0xffffff, 2);
             if (PS_FLASH && g_CamMode != 3)
-                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, -1 - (PS_FLASH >> 1) * 0x101, 0);
+                DrawViewQuad((DFINT)&g_Viewport, g_9f36dc, g_9f36e0, -1 - (PS_FLASH >> 1) * 0x101, 0);
             if (g_PlayerState.unknown19c)
-                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0,
+                DrawViewQuad((DFINT)&g_Viewport, g_9f36dc, g_9f36e0,
                              -1 - (g_PlayerState.unknown19c >> 1) * 0x10100, 0);
             DrawSunGlare();
         }
@@ -2999,7 +3000,7 @@ void SendLoadout(char id, char *list);                       // 0x4262d0
 void SendUnknown30(void);                                    // 0x4279e0
 void ResetClock(void);                                       // 0x428ae0
 void ClearButtons(void);                                     // 0x428d80
-int Unknown43c150(int a, int b);                             // 0x43c150
+int Unknown43c150(DFINT a, DFINT b);                             // 0x43c150
 void ReportLoadError(void);                                  // 0x43c300
 void RequestLoadSlot(int slot);                              // 0x43c4d0
 void ClearTimedMarks(void);                                  // 0x43d150
@@ -3102,7 +3103,7 @@ int PlayMusic(char *name, char *script, char *program);      // 0x560d70
 void SetMusicVolume(int volume);                             // 0x561110
 void SetMusicVar(int var, int val);                          // 0x561140
 SNDSET *FindSoundSet(char *name, SNDBANK *bank);             // 0x562a40
-void PlayMenuSound(int sound);                               // 0x4be3a0
+void PlayMenuSound(DFINT sound);                               // 0x4be3a0
 void fmem_Stats(int *count, unsigned int *used, unsigned int *wasted); // 0x563b40
 TEXTRES *text_Load(char *name, int id);                      // 0x565020
 void mouse_Center(void);                                     // 0x567880
@@ -3326,9 +3327,9 @@ void StartMission(int restart)
     sys_Pump();
     mouse_Center();
     if (full)
-        Ghw_SetE9eeb8((int)Unknown5382e0, (int)Unknown5382e0);
+        Ghw_SetE9eeb8((DFINT)Unknown5382e0, (DFINT)Unknown5382e0);
     else
-        Ghw_SetE9eeb8((int)ReleaseRender, (int)RestoreRender);
+        Ghw_SetE9eeb8((DFINT)ReleaseRender, (DFINT)RestoreRender);
     g_9fb288 = 100;
     g_9fb28c = 150;
     g_LoadLines = 0;
@@ -3420,7 +3421,7 @@ void StartMission(int restart)
     g_9f3710 = 0;
     g_7c729c = 0;
     if (g_9f246e > 0) {
-        Unknown43c150((int)g_9f2470, (int)load);
+        Unknown43c150((DFINT)g_9f2470, (DFINT)load);
         strncpy(g_9f1f62, load + 8, 0x20);
         g_9f246e = -1;
     }
@@ -3703,7 +3704,7 @@ loaded:
         SetModelDetail(0);
     }
     MakeLoadScreen();
-    Ghw_SetE9eeb8((int)ReleaseRender, (int)RestoreRender);
+    Ghw_SetE9eeb8((DFINT)ReleaseRender, (DFINT)RestoreRender);
     LoadMessage(g_NoText, 0xff8040, 70);
     ServerSendAll();
     ClientPoll();
@@ -3759,7 +3760,7 @@ abort:
 #endif
     LoadMessage(g_NoText, 0xff8040, 90);
     LoadBoxImage(NewImage("stdbox"), "border.tga", "boxtile.tga", "monogram.tga");
-    g_9f5298 = (int)Ghw_CreateMaterial(0, 0x600221);
+    g_9f5298 = (DFINT)Ghw_CreateMaterial(0, 0x600221);
     ServerSendAll();
     ClientPoll();
     fmem_Stats(&count, &used, &wasted);
@@ -3875,9 +3876,9 @@ start:
             h = img.height * SYSF(int, 0x44) / 600;
             arrow = (GImage *)GImage_New();
             GImage_CreateFrames(arrow, img.data, img.width, img.height, img.height, 0x431, 0x140000);
-            GImage_SetName((int)arrow, ":newarow1.tga");
+            GImage_SetName((DFINT)arrow, ":newarow1.tga");
             FreeImage(&img);
-            PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
+            PlayMenuSound((DFINT)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
             while (!key_Any()) {
                 x = (int)(g_Mouse.x * sx);
                 z = (int)(g_Mouse.y * sy);
@@ -3936,7 +3937,7 @@ start:
             }
             Ghw_EndScene();
             Ghw_Present();
-            GImage_Delete((int)arrow);
+            GImage_Delete((DFINT)arrow);
         }
         if (g_Unknown9fb148) {
             GImage_Delete(g_Unknown9fb148);
@@ -4186,6 +4187,6 @@ int ByteSum(unsigned char *p, unsigned int size)
 // RunMenus (dbf.cpp) runs: its start, its frame, its end. SetGameMenu
 // takes its name, the first field: the address of the record.
 MENUREC g_GameLoopRec = {                                    // 0x63fc40
-    "Game Loop", (int)GameLoopInit, (int)GameLoop, (int)Unknown4b4960,
-    GameLoopRestart, (int)EndGame, "no menu"
+    "Game Loop", (DFINT)GameLoopInit, (DFINT)GameLoop, (DFINT)Unknown4b4960,
+    GameLoopRestart, (DFINT)EndGame, "no menu"
 };

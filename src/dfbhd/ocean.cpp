@@ -3,6 +3,7 @@
 // its vertex buffer and its draw.
 // Reconstructed for dfsrc from dfbhd.exe (0x51de90..0x521600).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +31,7 @@ int g_OceanSize;                                             // 0xd9684c
 GTexture *g_OceanTex[2];                                     // 0xd96810, 0xd96818
 GMaterial *g_OceanMat[2];                                    // 0xd96814, 0xd9681c
 GTexture *g_OceanWaveTex;                                    // 0xd96824
-int g_OceanWaveOwned;                                        // 0xd96828
+DFINT g_OceanWaveOwned;                                        // 0xd96828
 GMaterial *g_OceanMats[3];                                   // 0xd9682c..0xd96834
 DWORD g_OceanShader;                                         // 0xd96850
 
@@ -425,7 +426,7 @@ void InitOceanMaterials(void)
     }
     InitOceanNoise();
     g_OceanWaveTex = Ghw_CreateTexture("w2a", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
-    g_OceanWaveOwned = (int)Ghw_CreateTexture("w2b", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
+    g_OceanWaveOwned = (DFINT)Ghw_CreateTexture("w2b", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
     g_OceanMats[0] = Ghw_CreateMaterial(g_OceanWaveTex, 0x621);
     g_OceanMats[2] = Ghw_CreateMaterial2(g_OceanWaveTex, g_OceanSkyTex, 0x20651, 0);
     g_OceanMat38 = Ghw_CreateMaterial((GTexture *)g_OceanTarget, 0x600);
@@ -459,13 +460,13 @@ void InitOceanMaterials(void)
         D3DXAssembleShader(ps, sizeof(ps) - 1, 0, 0, &code, 0);
         dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_OceanShader);
         code->Release();
-        g_OceanMat3c = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
-                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+        g_OceanMat3c = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (DFINT)g_OceanTarget,
+                                             (DFDWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
         desc.color[3] = 0;
         desc.color[1] = 2;
         desc.color[2] = 1;
-        g_OceanMat40 = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
-                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+        g_OceanMat40 = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (DFINT)g_OceanTarget,
+                                             (DFDWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
     } else {
         g_OceanMat3c = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x102065b, 7);
         g_OceanMat40 = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x1020600, 7);

@@ -9,6 +9,7 @@
  * (retail has two), so it has a name of its own (docs/PORTING.md). */
 #define g_Marks g_Marks_7f8228
 #endif
+#include "dfint.h"
 #include <math.h>
 #include "hudblock.h"
 #include <stdlib.h>
@@ -130,7 +131,7 @@ void RemoveShadow(OBJECT *obj);                              // 0x534bd0
 void RemoveLight(int id);                                    // 0x50cbb0
 void ClearMark(OBJECT *obj);                                 // 0x4264f0
 void ClearMineField(OBJECT *obj);                            // 0x4d5530
-void ClearDialogSound(int sound);                            // 0x4bdbc0
+void ClearDialogSound(DFINT sound);                            // 0x4bdbc0
 int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force); // 0x4d43f0
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int SaveGunner(OBJECT *obj, char *save, int event);          // 0x441f00
@@ -140,7 +141,7 @@ void ResetSoldier(OBJECT *obj, int kill);                    // 0x4771a0 (bms.cp
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 int RemoveBrain(OBJECT *obj);                                // 0x4096c0
 
-extern "C" int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b); // 0x41a490
+extern "C" int LineOfFire(OBJECT *from, VECTOR *a, DFINT unknown, VECTOR *b); // 0x41a490
 extern int g_Frame;                                          // 0x9f374c
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameState;                                      // 0x9f3704
@@ -367,7 +368,7 @@ int EnemyInView(OBJECT *obj, int range, unsigned int fov)
             continue;
         if ((unsigned int)abs((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - obj->angle.x) > fov)
             continue;
-        r = LineOfFire(obj, &eye, (int)o, &o->pos);
+        r = LineOfFire(obj, &eye, (DFINT)o, &o->pos);
         if (r > 0 && r <= 2)
             return 1;
     }
@@ -387,7 +388,7 @@ int EnemyInView(OBJECT *obj, int range, unsigned int fov)
         p.x = o->pos.x;
         p.y = o->pos.y;
         p.z = o->pos.z + 0x10000;
-        r = LineOfFire(obj, &eye, (int)o, &p);
+        r = LineOfFire(obj, &eye, (DFINT)o, &p);
         if (r > 0 && r <= 2 && o->speed >= 0x1999)
             return 1;
     }
@@ -1311,7 +1312,7 @@ int RayWater(SQUIBRAY *ray);                                      // 0x41a690 (s
 int RayObjectsEx(OBJECT *objs, int n, SQUIBRAY *ray, int flag);  // 0x4c42d0 (scan.cpp)
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 int RoundDamage(OBJECT *r, OBJECT *obj, HITRAY2 *hit);       // 0x4907e0 (rounds.cpp)
-int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 }
 extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
 struct SKYINFO;
@@ -1377,7 +1378,7 @@ void SquibMove(OBJECT *obj)
     int mat;
     int facekind;
     int target;
-    int snd;
+    DFINT snd;
     int dz;
     int dh;
     int rx;
@@ -1480,7 +1481,7 @@ void SquibMove(OBJECT *obj)
                     p.particle = e->sound;
                     SpawnParticle(&p, 0);
                 }
-                snd = (int)ad->effects[mat].particle;
+                snd = (DFINT)ad->effects[mat].particle;
                 if (snd)
                     PlaySound3(snd, &end, 0);
             }
@@ -2085,7 +2086,7 @@ void FreeObject(OBJECT *obj)
     memset(obj, 0, sizeof(OBJECT));
     OBJ_FIELD(obj, char, 0x124) = (char)0xff;
     OBJ_FIELD(obj, int, 0x298) = ObjectNumber(obj);
-    ClearDialogSound((int)obj);
+    ClearDialogSound((DFINT)obj);
     if (g_PlayerState.unknown184 == obj)
         g_PlayerState.unknown184 = 0;
 }
@@ -2153,7 +2154,7 @@ int NumMarks(void)
 }
 
 // 0x441c00
-int GetMark(int n)
+DFINT GetMark(int n)
 {
     if (n < g_NumMarks)
         return g_Marks[n];
@@ -2325,7 +2326,7 @@ int SaveGunner(OBJECT *obj, char *save, int event)
             if (veh == g_PlayerState.player) {
                 n = OBJ_FIELD(save, int, 0x524);
                 EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
-                obj->turning = (int)&g_PlayerState.weapons[n];
+                obj->turning = (DFINT)&g_PlayerState.weapons[n];
                 return 0;
             }
             EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
@@ -2359,10 +2360,10 @@ int SaveEffectObject(OBJECT *obj, char *save, int event)
         if (OBJ_FIELD(save, int, 0x50c)) {
             memset(&p, 0, sizeof(p));
             p.type = 1;
-            p.unknown08 = (int)&obj->doormask;
+            p.unknown08 = (DFINT)&obj->doormask;
             p.pos = obj->pos;
             p.weapon = (struct WEAPON *)obj;
-            p.keep = (int)EffectObjectFn;
+            p.keep = (DFINT)EffectObjectFn;
             SpawnParticle(&p, 0);
         }
     } else if (event == 1 && obj->effect) {

@@ -3,6 +3,7 @@
 // the debris, the objects that carry others.
 // Reconstructed for dfsrc from dfbhd.exe (0x455050..0x45c2b0).
 
+#include "dfint.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,8 +85,8 @@ extern int g_Frame;                                          // 0x9f374c
 struct DEATHFX {
     unsigned int kind;                          // +0x00, OBJDEF+0x166
     unsigned int flags;                         // +0x04, for OBJECT+0x20
-    int arg;                                    // +0x08
-    void (*fn)(OBJECT *obj, int a, int b);      // +0x0c
+    DFINT arg;                                    // +0x08
+    void (*fn)(OBJECT *obj, DFINT a, int b);      // +0x0c
 };
 
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
@@ -103,7 +104,7 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 extern "C" {
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
-void BreakVehicle(OBJECT *obj, int a, int b);                // 0x45b790
+void BreakVehicle(OBJECT *obj, DFINT a, int b);                // 0x45b790
 float NormalizeVec(float *out, float *v);                    // 0x5271f0 (render.cpp)
 int RandomC(void);                                           // 0x55e7d0 (fixmath.cpp)
 struct DEBRISDEF *GetHullType(int i);                        // 0x4f3840 (hull.cpp)
@@ -117,7 +118,7 @@ int GroundHeight(int x, int y);                              // 0x5409a0
 void AddPointHoles(void *list, OBJECT *obj, MODEL *model, char *name, int a, int b, int c, int d); // 0x492ae0 (glass.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max); // 0x55d020 (ptlfiles.cpp)
-void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
+void SetEffectCallback(EFFECT *effect, DFINT fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
 int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 void GroundVehicleUpdate(OBJECT *obj);                       // 0x455050
@@ -147,25 +148,25 @@ void VehSinkObject(OBJECT *obj);                             // 0x459920
 void ShipSinkObject(OBJECT *obj);                            // 0x459b40
 void ShipBurnSink(OBJECT *obj);                              // 0x459f90
 void ShipBurnObject(OBJECT *obj);                            // 0x45a870
-void DeathSink(OBJECT *obj, int fn, int b);                  // 0x45b0c0
+void DeathSink(OBJECT *obj, DFINT fn, int b);                  // 0x45b0c0
 }
 
-void DeathFireball(OBJECT *obj, int fn, int b);              // 0x45acf0
-void DeathFall(OBJECT *obj, int fn, int b);                  // 0x45ae00
-void DeathShipFire(OBJECT *obj, int fn, int b);              // 0x45aed0
-void Explode45b330(OBJECT *obj, int a, int b);               // 0x45b330
-void DeathBridge(OBJECT *obj, int a, int b);                 // 0x45b600
+void DeathFireball(OBJECT *obj, DFINT fn, int b);              // 0x45acf0
+void DeathFall(OBJECT *obj, DFINT fn, int b);                  // 0x45ae00
+void DeathShipFire(OBJECT *obj, DFINT fn, int b);              // 0x45aed0
+void Explode45b330(OBJECT *obj, DFINT a, int b);               // 0x45b330
+void DeathBridge(OBJECT *obj, DFINT a, int b);                 // 0x45b600
 
 DEATHFX g_DeathFx[] = {                                      // 0x626b58
-    { 5, 0x4, (int)VehSinkObject, DeathFireball },
-    { 6, 0xc, (int)ShipSinkObject, DeathFall },
-    { 7, 0xc, (int)ShipBurnSink, DeathShipFire },
-    { 8, 0xc, (int)ShipBurnObject, DeathSink },
-    { 1, 0xc, (int)VehFallObject, Explode45b330 },
-    { 2, 0xc, (int)VehFallObject, Explode45b330 },
-    { 10, 0xc, (int)VehFallObject, Explode45b330 },
+    { 5, 0x4, (DFINT)VehSinkObject, DeathFireball },
+    { 6, 0xc, (DFINT)ShipSinkObject, DeathFall },
+    { 7, 0xc, (DFINT)ShipBurnSink, DeathShipFire },
+    { 8, 0xc, (DFINT)ShipBurnObject, DeathSink },
+    { 1, 0xc, (DFINT)VehFallObject, Explode45b330 },
+    { 2, 0xc, (DFINT)VehFallObject, Explode45b330 },
+    { 10, 0xc, (DFINT)VehFallObject, Explode45b330 },
     { 11, 0xc, 0, DeathBridge },
-    { 3, 0xc, (int)FallMove, Explode45b330 },
+    { 3, 0xc, (DFINT)FallMove, Explode45b330 },
     { 0, 0xc, 0, BreakVehicle },
 };
 // 0x626bf8..0x626c08: 0 (the end of the table or another global), then
@@ -177,8 +178,8 @@ void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmat
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
 void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
 void PointEffects(OBJECT *obj, MODEL *model, char *name, int particle); // 0x454eb0 (rockets.cpp)
-void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
-void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
+void PointAhead(VECTOR *out, PLACE *place, DFINT dist);        // 0x560340 (fixmath.cpp)
+void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
 }
 extern int g_Unknowna0224c;                                  // 0xa0224c
 #ifndef RAD2ANGLE
@@ -188,7 +189,7 @@ extern int g_Unknowna0224c;                                  // 0xa0224c
 extern int g_Effect_snowmobilewake;                          // 0xe91dcc (ptlfiles.cpp)
 extern int g_Effect_DirtWake;                                // 0xe91dd0 (ptlfiles.cpp)
 extern int g_7c72ac;                                         // 0x7c72ac (client.cpp)
-extern int g_Snd_TIRE_SKID;                                  // 0xa0211c (dbf.cpp)
+extern DFINT g_Snd_TIRE_SKID;                                  // 0xa0211c (dbf.cpp)
 extern "C" int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all); // 0x47fd80 (bms.cpp)
 extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);        // 0x55eee0 (fixmath.cpp)
 
@@ -580,7 +581,7 @@ struct BLOCK30 {
 };
 
 extern "C" {
-int ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
+DFINT ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
 void SaveVehicleAI(char *rec, OBJECT *obj);
 }
 
@@ -648,7 +649,7 @@ void SaveVehicleAI(char *rec, OBJECT *obj)
 }
 
 extern "C" {
-int ObjectByNumber(int i);                                   // 0x46e2a0 (mapfile.cpp)
+DFINT ObjectByNumber(DFINT i);                                   // 0x46e2a0 (mapfile.cpp)
 void LoadVehicleAI(OBJECT *obj, char *rec);
 }
 
@@ -783,11 +784,11 @@ void NoTarget(OBJECT *obj, int *out);
 // 0x45aed0: the death of a ship: four effects on the water at its place
 // and one at each side (a quarter of its model's +0x60 out), the sound;
 // it sinks (fn moves it) and turns.
-void DeathShipFire(OBJECT *obj, int fn, int b)
+void DeathShipFire(OBJECT *obj, DFINT fn, int b)
 {
     VECTOR *pl = &obj->pos;
     VECTOR p;
-    int model;
+    DFINT model;
     int r;
 
     GroundHeight(obj->pos.x, pl->y);
@@ -861,7 +862,7 @@ typedef int (*ADDLIGHTFN)(VECTOR *pos, int radius, LIGHTCOLOR color, int mode, i
 // (tried: a local for obj->info). 4: the offset of the part: retail has
 // 0x34(%eax,%ecx,1), add %ecx,%eax, 0x38(%eax); ours reads h->part again
 // (tried: a pointer to the part, a local index, a structure copy).
-void BreakVehicle(OBJECT *obj, int a, int b)
+void BreakVehicle(OBJECT *obj, DFINT a, int b)
 {
     char *m;
     int i, j;
@@ -975,7 +976,7 @@ void BreakVehicle(OBJECT *obj, int a, int b)
         if (!(b & 1) && t->effect)
             h->effect = SpawnEffect(0, 0, &obj->pos, *t->effect);
         if (h->effect)
-            SetEffectCallback(h->effect, (int)NoTarget, (WEAPON *)&h->effect);
+            SetEffectCallback(h->effect, (DFINT)NoTarget, (WEAPON *)&h->effect);
         h->bounces = rand() % t->bounces + 1;
         if (h->bounces < (t->bounces >> 3))
             h->bounces = t->bounces >> 3;
@@ -1036,20 +1037,20 @@ void StartDeathEffects(OBJECT *obj, int b)
             OBJ_FIELD(obj, EFFECT *, 0x1ac) = SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, (char *)obj->def + 0x2c4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1ac); i < 4; i++, e++)
             if (*e)
-                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+                SetEffectCallback(*e, (DFINT)NoTarget, (WEAPON *)e);
         AddPointHoles(g_a0534c, obj, model, "KZ", 0, 0, 0, 0);
     }
     if (*((char *)obj->def + 0x2e4)) {
         SpawnPointEffectsN(obj, model, "Fire", (char *)obj->def + 0x2e4, &OBJ_FIELD(obj, EFFECT *, 0x19c), 4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x19c); i < 4; i++, e++)
             if (*e)
-                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+                SetEffectCallback(*e, (DFINT)NoTarget, (WEAPON *)e);
     }
     if (*((char *)obj->def + 0x304)) {
         SpawnPointEffectsN(obj, model, "Other", (char *)obj->def + 0x304, &OBJ_FIELD(obj, EFFECT *, 0x1bc), 4);
         for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1bc); i < 4; i++, e++)
             if (*e)
-                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+                SetEffectCallback(*e, (DFINT)NoTarget, (WEAPON *)e);
     }
 }
 
@@ -1215,20 +1216,20 @@ void Unknown458090(OBJECT *obj, int fall, int b)
 
 extern int g_Unknowna0224c;                                  // 0xa0224c
 extern "C" {
-int AddRenderItem(int a, int b, int c, int d);               // 0x526070 (render.cpp)
-void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
-void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
+int AddRenderItem(DFINT a, int b, int c, int d);               // 0x526070 (render.cpp)
+void MoveRenderItem(int id, DFINT a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
+void PointAhead(VECTOR *out, PLACE *place, DFINT dist);        // 0x560340 (fixmath.cpp)
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
-int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw);
+DFINT SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw);
 }
-extern "C" void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0 (C++, as objtype.cpp)
+extern "C" void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0 (C++, as objtype.cpp)
 
 // 0x458240: the rotor of a helicopter (+0x18c its speed, +0x190 its
 // angle, +0x1d4 its acceleration, chosen at random once). It slows down
 // while the key of ctl+0x10 is key, else it speeds up to 0xcccccc0; draw:
 // its matrix and the render item of ctl+8 (+0x1c). In a network game it
 // returns 0 while it is not at full speed.
-int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
+DFINT SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
 {
     VECTOR pos;
     int r;
@@ -1266,9 +1267,9 @@ int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
         }
         n = OBJ_FIELD(obj, int, 0x18c) / 0xccc;
         if (!OBJ_FIELD(ctl->pos.x, short, 0x1c))
-            OBJ_FIELD(ctl->pos.x, short, 0x1c) = AddRenderItem((int)obj, 0xc0000, 0xf0000, n);
+            OBJ_FIELD(ctl->pos.x, short, 0x1c) = AddRenderItem((DFINT)obj, 0xc0000, 0xf0000, n);
         if (OBJ_FIELD(ctl->pos.x, short, 0x1c))
-            MoveRenderItem(OBJ_FIELD(ctl->pos.x, unsigned short, 0x1c), (int)obj, &OBJ_FIELD(obj, MATRIX, 0x88), 0x1e0000, n);
+            MoveRenderItem(OBJ_FIELD(ctl->pos.x, unsigned short, 0x1c), (DFINT)obj, &OBJ_FIELD(obj, MATRIX, 0x88), 0x1e0000, n);
     }
     if (g_Unknowna0224c && OBJ_FIELD(obj, unsigned int, 0x18c) > 0x28f5c27) {
         PointAhead(&pos, &obj->place, obj->radius / 2);
@@ -1615,16 +1616,16 @@ void VehSinkObject(OBJECT *obj)
 extern int g_Effect_Type6Bubs;                               // 0xe91e78 (ptlfiles.cpp)
 extern int g_Effect_ShipSmoke;                               // 0xe91e48 (ptlfiles.cpp)
 extern int g_Effect_Boatexp_Lastbubm;                        // 0xe91de8 (ptlfiles.cpp)
-extern int g_Snd_SHIP_FIREALARM;                             // 0xa020b0 (dbf.cpp)
-extern int g_Snd_SHIP_GNRLALARM;                             // 0xa020b4
-extern int g_Snd_SHIP_HORN;                                  // 0xa020b8
-extern int g_Snd_SHSM_GONE;                                  // 0xa020e0 (dbf.cpp)
-extern int g_Snd_SHSM_HEEL;                                  // 0xa020e4
-extern int g_Snd_SHSM_WATERFLOW;                             // 0xa020e8
-extern int g_Snd_SHSM_CREAK;                                 // 0xa020ec
-extern int g_Snd_SHSM_GURGLE;                                // 0xa020f0
-extern int g_Snd_SHSM_CRUSH;                                 // 0xa020f4
-extern int g_Snd_SHSM_WATERSUCK;                             // 0xa020f8
+extern DFINT g_Snd_SHIP_FIREALARM;                             // 0xa020b0 (dbf.cpp)
+extern DFINT g_Snd_SHIP_GNRLALARM;                             // 0xa020b4
+extern DFINT g_Snd_SHIP_HORN;                                  // 0xa020b8
+extern DFINT g_Snd_SHSM_GONE;                                  // 0xa020e0 (dbf.cpp)
+extern DFINT g_Snd_SHSM_HEEL;                                  // 0xa020e4
+extern DFINT g_Snd_SHSM_WATERFLOW;                             // 0xa020e8
+extern DFINT g_Snd_SHSM_CREAK;                                 // 0xa020ec
+extern DFINT g_Snd_SHSM_GURGLE;                                // 0xa020f0
+extern DFINT g_Snd_SHSM_CRUSH;                                 // 0xa020f4
+extern DFINT g_Snd_SHSM_WATERSUCK;                             // 0xa020f8
 extern "C" {
 void AddHullSound(int min, int max, int sound, OBJECT *owner); // 0x4f3860 (hull.cpp)
 void RemoveHullSound(OBJECT *owner, int sound);              // 0x4f3900 (hull.cpp)
@@ -1781,15 +1782,15 @@ void ShipSinkObject(OBJECT *obj)
     }
 }
 
-extern "C++" int g_Snd_SHIP_GONE;                                  // 0xa020bc (dbf.cpp)
-extern "C++" int g_Snd_SHIP_HEEL;                                  // 0xa020c0
-extern "C++" int g_Snd_SHIP_WATERFLOW;                             // 0xa020c4
-extern "C++" int g_Snd_SHIP_CREAK;                                 // 0xa020c8
-extern "C++" int g_Snd_SHIP_GURGLE;                                // 0xa020cc
-extern "C++" int g_Snd_SHIP_CRUSH;                                 // 0xa020d0
-extern "C++" int g_Snd_SHIP_WATERSUCK;                             // 0xa020d4
-extern "C++" int g_Snd_FLAME_ON;                                   // 0xa020d8
-extern "C++" int g_Snd_FLAME_OFF;                                  // 0xa020dc
+extern "C++" DFINT g_Snd_SHIP_GONE;                                  // 0xa020bc (dbf.cpp)
+extern "C++" DFINT g_Snd_SHIP_HEEL;                                  // 0xa020c0
+extern "C++" DFINT g_Snd_SHIP_WATERFLOW;                             // 0xa020c4
+extern "C++" DFINT g_Snd_SHIP_CREAK;                                 // 0xa020c8
+extern "C++" DFINT g_Snd_SHIP_GURGLE;                                // 0xa020cc
+extern "C++" DFINT g_Snd_SHIP_CRUSH;                                 // 0xa020d0
+extern "C++" DFINT g_Snd_SHIP_WATERSUCK;                             // 0xa020d4
+extern "C++" DFINT g_Snd_FLAME_ON;                                   // 0xa020d8
+extern "C++" DFINT g_Snd_FLAME_OFF;                                  // 0xa020dc
 extern "C++" int g_Effect_Boatexp_Bub2m;                           // 0xe91dd8 (ptlfiles.cpp)
 
 // The smoke of point i of a burning ship (OBJECT+0x1e0: of point 1).
@@ -1905,7 +1906,7 @@ void ShipBurnSink(OBJECT *obj)
                 q.z = v.z + obj->pos.z;
                 *e = SpawnEffect(obj, 0, &q, g_Effect_ShipSmoke);
                 if (*e)
-                    SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+                    SetEffectCallback(*e, (DFINT)NoTarget, (WEAPON *)e);
             }
         } else if (*e) {
             PlaySoundDelayed((void *)g_Snd_FLAME_OFF, &obj->pos, obj);
@@ -2196,7 +2197,7 @@ void ShipBurnObject(OBJECT *obj)
 
 // 0x45acf0: the death of a boat: it sinks (fn moves it) with a fireball
 // on the water.
-void DeathFireball(OBJECT *obj, int fn, int b)
+void DeathFireball(OBJECT *obj, DFINT fn, int b)
 {
     VECTOR pos;
     int model;
@@ -2225,17 +2226,17 @@ void DeathFireball(OBJECT *obj, int fn, int b)
     SpawnNamedEffect(0, 0, pos.x, pos.y, pos.z, "Effect_FireballOnly");
 }
 
-extern "C" void DeathSink(OBJECT *obj, int fn, int b);
+extern "C" void DeathSink(OBJECT *obj, DFINT fn, int b);
 
 // 0x45b0c0: the death of a boat: fire and smoke at its place and at both
 // sides (half the width of its model to the left and to the right, on the
 // water), then it sinks and turns (fn moves it; with a carrier AI that has
 // a move function, fn replaces that one).
-void DeathSink(OBJECT *obj, int fn, int b)
+void DeathSink(OBJECT *obj, DFINT fn, int b)
 {
     VECTOR v;
     char *ai;
-    int model;
+    DFINT model;
     int w;
 
     ai = OBJ_FIELD(obj, char *, 0x34);
@@ -2292,7 +2293,7 @@ void DeathSink(OBJECT *obj, int fn, int b)
 }
 
 // 0x45ae00: the death of a vehicle that falls and turns (fn moves it).
-void DeathFall(OBJECT *obj, int fn, int b)
+void DeathFall(OBJECT *obj, DFINT fn, int b)
 {
     if (!OBJ_FIELD(obj, int, 0x30) && !obj->unknown2c)
         return;
@@ -2311,7 +2312,7 @@ void DeathFall(OBJECT *obj, int fn, int b)
 }
 
 // 0x45b330
-void Explode45b330(OBJECT *obj, int a, int b)
+void Explode45b330(OBJECT *obj, DFINT a, int b)
 {
     BreakVehicle(obj, a, b);
     AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
@@ -3540,7 +3541,7 @@ extern int g_IsHost;                                         // 0x9f2190
 // count first, but then the jle comes before the stores. Also tried: i = 0
 // before the stores with for (; ...), a local n of the count with a return
 // before the loop (much worse).
-void DeathBridge(OBJECT *obj, int a, int b)
+void DeathBridge(OBJECT *obj, DFINT a, int b)
 {
     PARTICLE p;
     VECTOR v;

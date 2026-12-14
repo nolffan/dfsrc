@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x559250..0x55d400).
 
 #define PARTICLE_API
+#include "dfint.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -38,7 +39,7 @@ void FindStaticHit(VECTOR *pos, void *out, int *unknown);     // 0x4753a0
 int FreeParticles(void);
 void ResetParticles(void);
 void UpdateParticles(void);
-void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data);
+void SetEffectCallback(EFFECT *effect, DFINT fn, WEAPON *data);
 void MoveObjectEffect(OBJECT *obj);
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name);
 int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, char *name, EFFECT **out, int max);
@@ -180,7 +181,7 @@ int g_ParticlesOn = 1;                                       // 0x654460
 // 0x55b3b0).
 class _PtlEmitterA : public _PtlEmitter {
 public:
-    int unknown14c;                             // +0x14c
+    DFINT unknown14c;                             // +0x14c
     char unknown150[0x15c - 0x150];
     D3DXMATRIX frame;                           // +0x15c
 
@@ -814,7 +815,7 @@ _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a)
 #pragma auto_inline(off)
 void RegisterEmitterB(_ParticleManager *pm)
 {
-    pm->AddHandler((void *)CreateEmitterB, (int)EmitterBFlag, 0x7ffedff, 7, 0);
+    pm->AddHandler((void *)CreateEmitterB, (DFINT)EmitterBFlag, 0x7ffedff, 7, 0);
 }
 #pragma auto_inline(on)
 
@@ -1047,7 +1048,7 @@ EFFECT *SpawnNamedEffect(OBJECT *owner, EFFECTPARAMS *params, int x, int y, int 
 }
 
 // 0x55c180
-void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data)
+void SetEffectCallback(EFFECT *effect, DFINT fn, WEAPON *data)
 {
     if (fn && effect)
         ((_ParticleEffect *)effect)->SetCallback(fn, data);

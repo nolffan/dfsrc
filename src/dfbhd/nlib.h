@@ -8,6 +8,7 @@
 #ifndef NLIB_H
 #define NLIB_H
 
+#include "dfint.h"
 #include <stdio.h>
 #include <windows.h>
 
@@ -345,7 +346,7 @@ int snd_Unknown56bb30(void);                                       /* 0x56bb30 *
 #endif
 void *wav_Data(void *snd);                                         /* 0x56bb50 */
 void *wav_Make(void *data, char *name);                            /* 0x56bb60 */
-int snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */
+DFINT snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */
 int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d); /* 0x56bba0 */
 /* reverb.c: the reverb file and the force feedback of the joystick. */
 extern int g_FFOn;                                                 /* 0x6564a0 */
@@ -479,7 +480,7 @@ int file_CloseEx(void);                                            /* 0x5641e0 *
 int file_ExistsEx(char *name);                                     /* 0x564200 */
 int file_OpenEx(char *name);                                       /* 0x564380 */
 int file_ReadEx(void *buf, int size);                              /* 0x564610 */
-int file_SeekEx(int offset, int whence);                           /* 0x564670 */
+int file_SeekEx(DFINT offset, int whence);                           /* 0x564670 */
 int file_FileSizeEx(char *name);                                   /* 0x5646d0 */
 void *file_LoadFileEx(char *name);                                 /* 0x564890 */
 int file_RawLoaderEx(char *name, void *buf);                       /* 0x564b30 */
@@ -605,7 +606,7 @@ int cfg_Open(char *name);                                          /* 0x5662e0 *
 int CfgClose(CFGFILE *f);                                          /* 0x566300 */
 int cfg_Close(void);                                               /* 0x5663b0 */
 int cfg_CompareName(const void *name, const void *l);              /* 0x5663c0 */
-int CfgFindSection(char *name, CFGFILE *f);                        /* 0x5663e0 */
+DFINT CfgFindSection(char *name, CFGFILE *f);                        /* 0x5663e0 */
 int cfg_FindSection(char *name);                                   /* 0x5664f0 */
 int cfg_ReadParsed(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566510 */
 int CfgReadKey(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566750 */
