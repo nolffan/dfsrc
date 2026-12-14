@@ -34,13 +34,16 @@ On the Quest (developer mode on, USB to the PC):
 
     adb install -r dfprobe-armeabi-v7a.apk
     adb install -r dfprobe-arm64-v8a.apk
-    adb shell monkey -p com.dfsrc.probe32 1; sleep 5
-    adb shell monkey -p com.dfsrc.probe64 1; sleep 5
+    adb shell am start -W -n com.dfsrc.probe32/android.app.NativeActivity; sleep 5
+    adb shell am start -W -n com.dfsrc.probe64/android.app.NativeActivity; sleep 5
     adb pull /sdcard/Android/data/com.dfsrc.probe32/files/probe.txt probe32.txt
     adb pull /sdcard/Android/data/com.dfsrc.probe64/files/probe.txt probe64.txt
 
 They can also be started from the library (Unknown Sources); then pull
-the files as above, or `adb logcat -d -s dfprobe`.
+the files as above, or `adb logcat -d -s dfprobe`. (`monkey -p` does not
+find the activity on the Quest; `am start -n` names it directly.) If a
+report is missing: `adb logcat -d -s dfprobe ActivityManager AndroidRuntime
+DEBUG`.
 
 The APKs are signed with a local debug key, `out/android/debug.keystore`,
 made on the first build and never committed.
