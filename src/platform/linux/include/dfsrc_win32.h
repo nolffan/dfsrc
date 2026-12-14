@@ -684,7 +684,9 @@ BOOL CheckRadioButton(HWND d, int first, int last, int check);
 #define LoadCursor LoadCursorA
 #define LoadIcon LoadIconA
 #define MapVirtualKey MapVirtualKeyA
-#define DialogBoxParam DialogBoxParamA
+/* (the game's dialog procedures return BOOL, VC6's DLGPROC: on 64 bits
+ * DLGPROC returns an INT_PTR, so the procedure is cast) */
+#define DialogBoxParam(inst, tmpl, parent, proc, lp) DialogBoxParamA(inst, tmpl, parent, (DLGPROC)(proc), lp)
 #define SetDlgItemText SetDlgItemTextA
 #define SendDlgItemMessage SendDlgItemMessageA
 #define MAKEINTRESOURCE(i) ((LPSTR)(ULONG_PTR)(WORD)(i))

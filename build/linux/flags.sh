@@ -3,6 +3,9 @@
 #   $DXVK         DXVK Native's include/native
 #   $PROBE_FLAGS  more flags: -DDFSRC_NOASM builds the C versions of the
 #                 inline assembly on 32-bit x86 too (docs/PORTING.md)
+#   $DFSRC_ARCH   x86 (the default: 32-bit, as the game), x86_64 or aarch64
+#                 (64-bit: the C versions of the assembly; sets ARCH_M and
+#                 ARCH_TARGET for the scripts' compiles and links)
 # -gline-tables-only and -funwind-tables: a crash's backtrace with file and
 # line (seh.c; addr2line), through every frame. (No frame pointer: the inline
 # assembly needs ebp.)
@@ -15,7 +18,14 @@
 # (-fasm-blocks): still 32-bit x86. -O2 as the real build: at -O0 clang
 # has too few registers for some of the inline assembly (models.cpp). -fpermissive: errors of old C++ that
 # GCC and clang accept with it.
-FLAGS=(--target=i686-linux-gnu -m32 -fno-pic -O2 -gline-tables-only -gdwarf-4 -funwind-tables -mstackrealign -DDFSRC_STACKREALIGN -fms-extensions -fasm-blocks -fdelayed-template-parsing
+case "${DFSRC_ARCH:-x86}" in
+  x86)     ARCH_TARGET=i686-linux-gnu; ARCH_M=-m32
+           ARCH_FLAGS=(-fno-pic -mstackrealign -DDFSRC_STACKREALIGN -fasm-blocks) ;;
+  x86_64)  ARCH_TARGET=x86_64-linux-gnu; ARCH_M=-m64; ARCH_FLAGS=(-DDFSRC_NOASM) ;;
+  aarch64) ARCH_TARGET=aarch64-linux-gnu; ARCH_M=; ARCH_FLAGS=(-DDFSRC_NOASM) ;;
+  *) echo "flags.sh: DFSRC_ARCH: x86, x86_64 or aarch64" >&2; exit 1 ;;
+esac
+FLAGS=(--target=$ARCH_TARGET $ARCH_M "${ARCH_FLAGS[@]}" -O2 -gline-tables-only -gdwarf-4 -funwind-tables -fms-extensions -fdelayed-template-parsing
   -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wno-everything
   -Werror=implicit-function-declaration -Werror=implicit-int
   -D DFSRC_MODERN -D DFSRC_CLANG -D DFSRC_LINUX -D_GNU_SOURCE -include dfsrc_crt.h

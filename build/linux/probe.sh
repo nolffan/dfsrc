@@ -24,7 +24,7 @@ set -uo pipefail
 LINK=""; [ "${1:-}" = --link ] && { LINK=1; shift; }
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
-OUT=${PROBE_OUT:-$ROOT/out/linux-probe}
+OUT=${PROBE_OUT:-$ROOT/out/linux-probe$([ "${DFSRC_ARCH:-x86}" = x86 ] || echo "-$DFSRC_ARCH")}
 SRC=src/dfbhd
 DXVK=ext/dxvk/include/native
 source "$ROOT/build/linux/deps.sh"
@@ -43,7 +43,11 @@ for d in /usr/include/x86_64-linux-gnu /usr/include/aarch64-linux-gnu; do
   [ -f "$d/SDL2/_real_SDL_config.h" ] && SDL_CFLAGS="$SDL_CFLAGS -idirafter $d"
 done
 SDL_LIB=""
-for l in /usr/lib/i386-linux-gnu/libSDL2-2.0.so.0 /usr/lib32/libSDL2-2.0.so.0 /usr/lib/libSDL2-2.0.so.0; do
+case "${DFSRC_ARCH:-x86}" in
+  x86) libs="/usr/lib/i386-linux-gnu/libSDL2-2.0.so.0 /usr/lib32/libSDL2-2.0.so.0 /usr/lib/libSDL2-2.0.so.0" ;;
+  *)   libs="/usr/lib/$ARCH_TARGET/libSDL2-2.0.so.0 /usr/lib64/libSDL2-2.0.so.0 /usr/lib/libSDL2-2.0.so.0" ;;
+esac
+for l in $libs; do
   [ -f "$l" ] && { SDL_LIB=$l; break; }
 done
 
@@ -99,14 +103,14 @@ if [ -n "$LINK" ]; then
   # the C library's file functions through w32_path (src/platform/linux/path.c)
   WRAP=(-Wl,--wrap=fopen -Wl,--wrap=open -Wl,--wrap=remove -Wl,--wrap=rename
         -Wl,--wrap=unlink -Wl,--wrap=access -Wl,--wrap=mkdir)
-  LDFLAGS=(-m32 -no-pie -fuse-ld=lld -rdynamic -Wl,--error-limit=0 -Wl,--disable-new-dtags,-rpath,'$ORIGIN' "${WRAP[@]}")
+  LDFLAGS=(--target=$ARCH_TARGET $ARCH_M -no-pie -fuse-ld=lld -rdynamic -Wl,--error-limit=0 -Wl,--disable-new-dtags,-rpath,'$ORIGIN' "${WRAP[@]}")
   # the globals that no file of upstream defines yet get space, as in the
   # Windows builds (build/clang/mkstubs.py); then the link again
   clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" > "$OUT/link1.log" 2>&1
   grep -oE "undefined symbol: .*" "$OUT/link1.log" | sed 's/undefined symbol: //' | sort -u \
     | grep '^g_' > "$OUT/datastubs.txt" || true
   python3 build/clang/mkstubs.py --elf "$OUT/datastubs.txt" "$OUT/datastubs.s" > /dev/null
-  clang -m32 -c "$OUT/datastubs.s" -o "$OUT/datastubs.o"
+  clang --target=$ARCH_TARGET $ARCH_M -c "$OUT/datastubs.s" -o "$OUT/datastubs.o"
   clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o "$OUT/datastubs.o" $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" \
     > "$OUT/link.log" 2>&1
   grep -oE "undefined symbol: .*" "$OUT/link.log" | sed 's/undefined symbol: //' | sort -u > "$OUT/undefined.txt"

@@ -40,7 +40,11 @@ _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);
 // The object definitions (0x7b8 bytes each).
 struct OBJDEFREC {
     OBJDEF def;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    char unknown798[0x7b8 - 0x798];     // (retail's 0x20 after an OBJDEF of 0x798)
+#else
     char unknown798[0x7b8 - sizeof(OBJDEF)];
+#endif
 };
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
@@ -1661,5 +1665,9 @@ _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
 // (0x40d700) that CAITeam::Leader calls in _AITeamTaskFollowLeader::Update
 // 0x40b320 and CAITeam::Arrange 0x40dbf0. Our compiler inlines it there; this
 // reference emits it and keeps it in the link.
+#ifdef DFSRC_LINUX
+std::vector<CAIBrain *>::size_type (std::vector<CAIBrain *>::*g_TeamMembersSize)() const =
+#else
 unsigned int (std::vector<CAIBrain *>::*g_TeamMembersSize)() const =
+#endif
     &std::vector<CAIBrain *>::size;

@@ -26,7 +26,18 @@
 
 #define GBLOCK_CAT2(a, b) a##b
 #define GBLOCK_CAT(a, b) GBLOCK_CAT2(a, b)
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* (64-bit: the blocks hold pointers, so retail's offsets do not hold; the
+ * checks are for the 32-bit builds, docs/PORTING.md) */
+#define GBLOCK_AT(type, field, off) \
+    typedef char GBLOCK_CAT(gblock_check_, __LINE__)[1]
+#define GBLOCK_SIZE(type, size) \
+    typedef char GBLOCK_CAT(gblock_size_, __LINE__)[1]
+#else
 #define GBLOCK_AT(type, field, off) \
     typedef char GBLOCK_CAT(gblock_check_, __LINE__)[offsetof(type, field) == (off) ? 1 : -1]
+#define GBLOCK_SIZE(type, size) \
+    typedef char GBLOCK_CAT(gblock_size_, __LINE__)[sizeof(type) == (size) ? 1 : -1]
+#endif
 
 #endif /* GBLOCKS_H */

@@ -122,7 +122,7 @@ GBLOCK_AT(struct CLIENTBLOCK, time0, 0x7c7220 - 0x71f4b8);
 GBLOCK_AT(struct CLIENTBLOCK, s7c7230, 0x7c7230 - 0x71f4b8);
 GBLOCK_AT(struct CLIENTBLOCK, nextlink, 0x7c7238 - 0x71f4b8);
 GBLOCK_AT(struct CLIENTBLOCK, s7c7244, 0x7c7244 - 0x71f4b8);
-typedef char gblock_check_clientblock[sizeof(struct CLIENTBLOCK) == 0xa7d94 ? 1 : -1];
+GBLOCK_SIZE(struct CLIENTBLOCK, 0xa7d94);
 #endif
 
 #endif /* BLK_CLIENT_H */
