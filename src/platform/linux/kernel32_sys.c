@@ -748,8 +748,10 @@ FARPROC GetProcAddress(HMODULE m, LPCSTR name)
 
 BOOL FreeLibrary(HMODULE m)
 {
-    if (!m || m == W32_MAIN_MODULE)
+    if (!m)
         return FALSE;
+    if (m == W32_MAIN_MODULE)       /* (a built-in DLL: nothing to free) */
+        return TRUE;
     return dlclose(m) == 0;
 }
 
