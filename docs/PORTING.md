@@ -223,18 +223,24 @@ How the last files were done:
 
 1. Play it on Linux and fix what is wrong (reports: the terminal's output
    and SYSDUMP.TXT).
-2. 64-bit, which the Quest needs (its OpenXR runtime is 64-bit only); the
-   assembly is done (above). Measured by compiling every file for x86-64:
-   * **About 1,350 casts of a pointer to a 32-bit integer** (handles of
-     objects kept in `int` fields, the relocation of the scripts' programs
-     by `+= (int)prog`, ...): each to `intptr_t`, or a table of handles
-     where the value goes into the network or a file.
-   * **The game's global blocks** (`gblocks.h`, `blk_*.h`) have retail's
-     layout, checked at 120 offsets; with 8-byte pointers they move. The
-     checks hold for the 32-bit builds only; what depends on a layout
-     (copies by size, structures read from files or the network) is found
-     by the casts.
-   * Then x86-64 first (the tests above run there as well), then ARM64.
+2. 64-bit, which the Quest needs (its OpenXR runtime is 64-bit only). The
+   assembly is done (above), and **the game compiles and links for x86-64**
+   (`DFSRC_ARCH=x86_64 build/linux/probe.sh --link`; the layout checks of
+   `gblocks.h` hold for 4-byte pointers only). What is left, the casts
+   between pointers and 32-bit ints, measured by
+   `build/linux/ptrcasts.py` (clang's AST: for each cast, the declaration
+   that must hold a pointer):
+   * 1,217 casts; 298 declarations behind most of them: 83 fields, 155
+     parameters, 47 variables, 13 results of functions (`decls.tsv`). Each
+     becomes a pointer-sized int (int for VC6, the same code; intptr_t on
+     Linux), and its casts with it.
+   * 221 casts only compute with the value (differences, comparisons): most
+     need nothing (a difference of two truncated pointers is right).
+   * About 130 have no one declaration and are read one by one.
+   * Where such a field goes into a file or the network (a message that
+     carries a pointer as an id, for one), the 64-bit build needs another
+     form (an index); those are found by the fields' uses.
+   Then x86-64 runs, then ARM64.
 3. Android and the Quest's OpenXR layer (from `hello_xr`).
 
 ## What Team Beef's Quest ports show
