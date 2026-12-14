@@ -99,7 +99,7 @@ if [ -n "$LINK" ]; then
   # the C library's file functions through w32_path (src/platform/linux/path.c)
   WRAP=(-Wl,--wrap=fopen -Wl,--wrap=open -Wl,--wrap=remove -Wl,--wrap=rename
         -Wl,--wrap=unlink -Wl,--wrap=access -Wl,--wrap=mkdir)
-  LDFLAGS=(-m32 -no-pie -fuse-ld=lld -Wl,--error-limit=0 -Wl,--disable-new-dtags,-rpath,'$ORIGIN' "${WRAP[@]}")
+  LDFLAGS=(-m32 -no-pie -fuse-ld=lld -rdynamic -Wl,--error-limit=0 -Wl,--disable-new-dtags,-rpath,'$ORIGIN' "${WRAP[@]}")
   # the globals that no file of upstream defines yet get space, as in the
   # Windows builds (build/clang/mkstubs.py); then the link again
   clang++ "${LDFLAGS[@]}" "$OUT"/obj/*.o $SDL_LIB -lm -lpthread -ldl -o "$OUT/dfbhd" > "$OUT/link1.log" 2>&1

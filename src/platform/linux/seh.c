@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ucontext.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #define MAX_GUARDS 64
@@ -163,6 +164,50 @@ static void put(const char *s)
     (void)r;
 }
 
+/* The source lines of the backtrace, by addr2line when it is there (the
+ * build has line tables): the program is dying, so a child process is
+ * fine. */
+static void source_lines(void **bt, int n)
+{
+    char addrs[48][20];
+    char *argv[48 + 8];
+    char exe[4096];
+    int i, k = 0;
+    ssize_t len;
+    pid_t pid;
+
+    /* (the program's path now: in the child, /proc/self/exe is addr2line) */
+    len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (len <= 0)
+        return;
+    exe[len] = 0;
+
+    argv[k++] = "addr2line";
+    argv[k++] = "-f";
+    argv[k++] = "-i";
+    argv[k++] = "-p";
+    argv[k++] = "-e";
+    argv[k++] = exe;
+    for (i = 0; i < n && i < 48; i++) {
+        /* (a return address: the call is the byte before it) */
+        snprintf(addrs[i], sizeof(addrs[i]), "%p", (void *)((char *)bt[i] - (i ? 1 : 0)));
+        argv[k++] = addrs[i];
+    }
+    argv[k] = 0;
+    pid = fork();
+    if (pid == 0) {
+        dup2(2, 1);
+        execvp("addr2line", argv);
+        _exit(127);
+    }
+    if (pid > 0) {
+        int st;
+
+        put("dfbhd: the source lines (addr2line):\n");
+        waitpid(pid, &st, 0);
+    }
+}
+
 static void handler(int sig, siginfo_t *si, void *ucv)
 {
     char line[256];
@@ -183,8 +228,9 @@ static void handler(int sig, siginfo_t *si, void *ucv)
         s_Filter(&t_Seh.ptrs);  /* the game's report: its crash file */
     }
     n = backtrace(bt, 48);
-    put("dfbhd: backtrace (addr2line -f -e dfbhd <address> gives the source lines):\n");
+    put("dfbhd: backtrace:\n");
     backtrace_symbols_fd(bt, n, 2);
+    source_lines(bt, n);
     put("dfbhd: please send this output with the game's crash file\n");
     /* die by the signal: the default action, when the fault comes again */
     signal(sig, SIG_DFL);
