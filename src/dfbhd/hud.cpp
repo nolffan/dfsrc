@@ -954,7 +954,7 @@ void DrawHudItems(DFINT a)
         x = g_ReplayTextX;
         a = g_ReplayTextY;
         ViewPoint(&g_Viewport, &x, (int *)&a);   // (a: a DFINT parameter, reused)
-        DrawFontText(&g_SmallFont, x, a, text, g_HudColor, 1);
+        DrawFontText(&g_SmallFont, x, (int)a, text, g_HudColor, 1);
     }
     if (!IsThirdPerson())
         DrawUserPointLabels();

@@ -3103,7 +3103,7 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
 // The description of a material of the vertex shaders (0xb0 bytes): only
 // its first stage goes into the material.
 struct GPMMATDESC {
-    DWORD shader;                               // +0x00
+    DFDWORD shader;                               // +0x00
     char unknown04[3];
     unsigned char b07;                          // +0x07
     DWORD v08;                                  // +0x08

@@ -719,7 +719,7 @@ DFINT CfgFindSection(char *name, CFGFILE *f)
 }
 
 /* 0x5664f0 */
-int cfg_FindSection(char *name)
+DFINT cfg_FindSection(char *name)
 {
     return CfgFindSection(name, &g_Config);
 }

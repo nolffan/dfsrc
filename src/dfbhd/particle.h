@@ -492,7 +492,7 @@ public:
         fn = 0;
     }
     ~_ParticleEffect();                                          // 0x5532d0
-    void SetCallback(int fn, WEAPON *data);                      // 0x553420
+    void SetCallback(DFINT fn, WEAPON *data);                      // 0x553420
     void Free();                                                 // 0x553520
     void SetPos(D3DXVECTOR3 *pos);                               // 0x5535a0
     void SetVel(D3DXVECTOR3 *vel);                               // 0x5536c0

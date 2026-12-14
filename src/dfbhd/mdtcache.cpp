@@ -245,7 +245,7 @@ struct MDTMAT {
 #define MATWAVE2(m, i) ((unsigned char *)(m) + 0xe8 + (i) * 8)
 // A queued draw of a mesh (0x68 bytes).
 struct MDTDRAW {
-    int mesh;                                   // +0x00
+    DFINT mesh;                                   // +0x00
     D3DMATRIX matrix;                           // +0x04
     DFINT unknown44;                              // +0x44
     MDTMAT **pmat;                              // +0x48
@@ -670,7 +670,7 @@ void SetVertexBlend(int mode)
 #pragma auto_inline(off)
 // 0x4ffd60: the draw of a mesh by its type (3: with the mode of the
 // features of the card).
-void Unknown4ffd60(DFINT mesh, int a, int b, int c)
+void Unknown4ffd60(DFINT mesh, DFINT a, int b, int c)
 {
     MDTMESH *m = (MDTMESH *)mesh;
     int flags = GSYSCAP(0x4c);

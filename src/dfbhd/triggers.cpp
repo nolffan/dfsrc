@@ -816,7 +816,7 @@ void CountScore(int unused, int points);                     // 0x4a5ab0 (srvgam
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
 void TriggeredText(int id);                                  // 0x4b5ba0 (gameloop.cpp)
 void PlayDialogNumber(int n);                                // 0x4be1f0 (dbf.cpp)
-void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
+void PlaySound2(DFINT sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
 void SetHudOn(int on);                                       // 0x500f70 (hud.cpp)
 void SetHudValue(int i, int v);                              // 0x50a990 (hudmisc.cpp)
 void SetLightScale(int i, int on);                           // 0x50c010 (lights.cpp)

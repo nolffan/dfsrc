@@ -6,6 +6,7 @@
  * of NovaLogic's C library.
  */
 
+#include "dfint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -198,7 +199,7 @@ int pff_Read(void *buf, int size, PFF *pff)
 }
 
 /* 0x56cd60: moves in the open file; the new position. */
-int pff_Seek(int offset, int whence, PFF *pff)
+int pff_Seek(DFINT offset, int whence, PFF *pff)
 {
     PFFENTRY *e;
 

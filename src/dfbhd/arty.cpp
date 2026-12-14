@@ -39,7 +39,7 @@ struct EWEP {
     unsigned short yaw;                         // +0x78, OBJECT+0x204: the angles of the parts
     unsigned short pitch;                       // +0x7a
     char unknown7c[0x80 - 0x7c];
-    int sound;                                  // +0x80
+    DFINT sound;                                  // +0x80
     char camera;                                // +0x84, the user point "CAMERA" + 1
     char seat;                                  // +0x85
     char usegun;                                // +0x86, the user point "USEGUN" + 1
@@ -70,7 +70,7 @@ void DrawModels(GMODEL *model, FMATRIX *m);              // 0x4ffb20
 void DrawModels2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
 void Nothing2(OBJECT *obj, int a);                           // 0x5382e0 (a folded empty function)
 void RemoveObject(OBJECT *obj);                              // 0x43e2d0
-void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
 EVENT *GetEvent(void);                                       // 0x494110
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0
 void ServerObjectKilled(OBJECT *killer, OBJECT *obj);        // 0x4aa710

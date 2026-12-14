@@ -27,7 +27,7 @@ void DrawModels(GMODEL *model, FMATRIX *m);              // 0x4ffb20
 void DrawModels2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
 FMATRIX *AnimateParts(GMODEL *model, FMATRIX *m, int a);     // 0x4fd850
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
-int BoneAnim(int anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
+int BoneAnim(DFINT anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
 void FIdentity(FMATRIX *m);                                  // 0x55d650
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780
 int BoneAnim2(int anim, FMATRIX *m, MODEL *model);           // 0x413ca0 (animmap.c)

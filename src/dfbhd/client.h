@@ -343,7 +343,7 @@ struct RAY {
     struct OBJECT *from;                        // +0x44, the objects at the two ends: not tested
     union {
         struct OBJECT *to;                      // +0x48
-        int unknown48;
+        DFINT unknown48;
     };
     struct OBJECT *fromholder;                  // +0x4c, from->holder
     struct OBJECT *toholder;                    // +0x50, to->holder
@@ -441,7 +441,7 @@ struct PLAYER {
     char *name;                                 // +0x14
     char *text18;                               // +0x18
     char *text1c;                               // +0x1c, the PCID (the id of the player's computer)
-    int key;                                    // +0x20
+    DFINT key;                                    // +0x20
     int unknown24;                              // +0x24
     char unknown28;                             // +0x28
     char unknown29;                             // +0x29

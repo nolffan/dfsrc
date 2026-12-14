@@ -28,8 +28,8 @@ struct AMMODEF {
     int unknown04;                              // +0x04
     int unknown08;                              // +0x08
     int unknown0c;                              // +0x0c
-    int sound1;                                 // +0x10
-    int sound2;                                 // +0x14
+    DFINT sound1;                                 // +0x10
+    DFINT sound2;                                 // +0x14
     int unknown18;                              // +0x18
     int unknown1c;                              // +0x1c
     DFINT unknown20;                              // +0x20

@@ -390,7 +390,7 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
     } else if (!_stricmp(key, "particleuserpoint")) {
         strcpy(g_CurAction->userpoint, tokens->token[1]);
     } else if (!_stricmp(key, "soundset")) {
-        int soundset = FindSoundSet(tokens->token[1], g_SoundBank);
+        DFINT soundset = FindSoundSet(tokens->token[1], g_SoundBank);
         if (!soundset) {
             sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
             Error(msg);
@@ -398,7 +398,7 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
         }
         g_CurAction->soundset = soundset;
     } else if (!_stricmp(key, "soundsetend")) {
-        int soundset = FindSoundSet(tokens->token[1], g_SoundBank);
+        DFINT soundset = FindSoundSet(tokens->token[1], g_SoundBank);
         if (!soundset) {
             sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
             Error(msg);

@@ -21,8 +21,8 @@ float g_LightColor[3] = { 1.0f, 1.0f, 1.0f };                // 0x64c0c0
 
 int g_NumFound;                                              // 0xbf6f08
 int g_LightScale[4];                                         // 0xbf6f14
-int g_ViewOwner2;                                            // 0xbf6f28
-int g_ViewOwner;                                             // 0xbf6f30
+DFINT g_ViewOwner2;                                            // 0xbf6f28
+DFINT g_ViewOwner;                                             // 0xbf6f30
 int g_LightFrame;                                            // 0xbf6f34
 GUserTexture *g_LightTexture;                                // 0xbf6f38
 int g_ViewOwner2b;                                           // 0xbf6f40

@@ -89,16 +89,16 @@ extern "C" void ServerEffect(VECTOR *pos, int effect, DFINT unknown);    // 0x4a
 extern "C" void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 extern "C" void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, DFINT a, int b);       // 0x4a60a0
 extern "C" void KillInBox(int x0, int y0, int z0, int x1, int y1, int z1); // 0x4a6860
-extern "C" void ServerTextPlace(int a, VECTOR *pos);                         // 0x4a8000
+extern "C" void ServerTextPlace(DFINT a, VECTOR *pos);                         // 0x4a8000
 extern "C" void FinishObject(OBJECT *obj);                              // 0x4a8230
-extern "C" void ServerObjectKilled(int type, OBJECT *obj);                   // 0x4aa710
-extern "C" void ServerSmoke(int type, VECTOR *pos);                         // 0x4aa810
+extern "C" void ServerObjectKilled(DFINT type, OBJECT *obj);                   // 0x4aa710
+extern "C" void ServerSmoke(DFINT type, VECTOR *pos);                         // 0x4aa810
 extern "C" void ServerDoorEvent(OBJECT *obj);                               // 0x4afc90
 extern "C" void ServerDoorState(OBJECT *obj, int door);                  // 0x4afea0
 extern "C" char *MenuText(char *section, char *key);                   // 0x4b4e50
 extern "C" void PlayDialogSound(OBJECT *obj, DFINT sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
 extern "C" int PlaySound3(DFINT soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
-extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
+extern "C" void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
 extern "C" void ObjectAmbient(OBJECT *obj, int channel, int volume); // 0x4beba0 (dbf.cpp)
 extern "C" int RayHit0(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
 extern "C" int GroundHeight(int x, int y);                              // 0x5409a0
@@ -1550,7 +1550,7 @@ void DoorUpdate(OBJECT *obj, int event, int arg)
     int first;
     int count;
     int mask;
-    int sound;
+    DFINT sound;
     int i;
 
     dir = 0;

@@ -289,7 +289,7 @@ void FlyHeli(OBJECT *obj);                             // 0x438150 (helicopter.c
 int AddRenderItem(DFINT a, int b, int c, int d);               // 0x526070 (render.cpp)
 void MoveRenderItem(int id, DFINT a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
 void FixInterp(int *out, int x, int x0, int x1, int y0, int y1); // 0x4be950 (dbf.cpp)
-void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
 void MoveLight(int id, VECTOR *pos);                         // 0x50cd30 (lights.cpp)
 void SetLightIntensity(int id, float v);                     // 0x50cbf0 (lights.cpp)
 extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)

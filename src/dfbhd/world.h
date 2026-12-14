@@ -6,6 +6,7 @@
 #ifndef WORLD_H
 #define WORLD_H
 
+#include "dfint.h"
 #include "object.h"
 
 // A field of an object, of a definition or of a model that object.h and
@@ -144,8 +145,8 @@ struct HOLE {
     VECTOR angle;                               // +0x0c
     int id;                                     // +0x18, OBJECT+0x38 of the object
     OBJECT *obj;                                // +0x1c
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
+    DFINT unknown20;                              // +0x20
+    DFINT unknown24;                              // +0x24
     short unknown28;                            // +0x28
     float unknown2c;                            // +0x2c
     int unknown30;                              // +0x30

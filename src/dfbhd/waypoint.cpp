@@ -55,7 +55,7 @@ void Report(char *text, int color, int time);                // 0x462eb0
 void Unknown487650(void);
 
 void GetTrigValues4458f0(int *a, int *b);                    // 0x4458f0 (trigger.h)
-void PlayRadio(int sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp: a SOUNDFILE *)
+void PlayRadio(DFINT sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp: a SOUNDFILE *)
 }
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910 (items.cpp), 128 waypoints

@@ -8,6 +8,7 @@
  * frame pointer.
  */
 
+#include "dfint.h"
 #include <windows.h>
 #include "nlib.h"
 
@@ -130,7 +131,7 @@ void *fmem_Free(void *p)
 }
 
 /* 0x563a40 */
-void fmem_SetId(void *p, int id)
+void fmem_SetId(void *p, DFINT id)
 {
     mm_SetId(p, id);
 }

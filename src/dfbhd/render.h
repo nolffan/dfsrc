@@ -177,8 +177,8 @@ struct GPMRECLIST {
 
 // An animation of a model (0x18 bytes, two at CModel+0x13c).
 struct GPMANIM {
-    int a;                                      // +0x00
-    int c;                                      // +0x04
+    DFINT a;                                      // +0x00
+    DFINT c;                                      // +0x04
     int b;                                      // +0x08
     int d;                                      // +0x0c
     int e;                                      // +0x10
@@ -489,7 +489,7 @@ float NormalizeVec(D3DXVECTOR3 *out, D3DXVECTOR3 *v);        // 0x5271f0
 int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind); // 0x527240
 void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name); // 0x527850
 void AddScar(OBJECT *obj, DFINT part, int x, int y, int z, int a, int b); // 0x527e10
-void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind); // 0x5283d0
+void ImpactMark(OBJECT *obj, DFINT part, int x, int y, int z, int kind); // 0x5283d0
 void DrawVisibleScars(void);                                 // 0x528660
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0
 void FreeObjectScars(OBJECT *obj);                           // 0x528e50

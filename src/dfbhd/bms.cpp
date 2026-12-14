@@ -58,7 +58,7 @@ void AnimMove(OBJECT *obj);
 
 void FindNearObjects(OBJECT *obj);                             // 0x472440
 void UnuseNode(OBJECT *obj);                                 // 0x407320 (ainode.cpp)
-int BoneAnim(int anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
+int BoneAnim(DFINT anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780
 
 void ResetObjects(void);
@@ -79,7 +79,7 @@ void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0
 void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, DFINT b); // 0x4d3f30
 void FaceTo(OBJECT *obj, VECTOR *p);
 void SoldierInit2(OBJECT *obj);
-int CarriedObject(OBJECT *obj);
+DFINT CarriedObject(OBJECT *obj);
 int DropCarried(OBJECT *obj, int what);
 void Unknown480990(OBJECT *obj, int a, int b);
 void SkipAnimation(OBJECT *obj);
@@ -2740,7 +2740,7 @@ void PathNodeReached(int who, int path, int node);           // 0x444960 (trigge
 void PathNodeScript(unsigned int id, int path, int node);    // 0x444990 (triggers.cpp)
 int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500 (dlgitems.cpp)
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0 (weapon.cpp)
-void ServerTextPlace(int sound, VECTOR *pos);                // 0x4a8000 (srvgame.cpp)
+void ServerTextPlace(DFINT sound, VECTOR *pos);                // 0x4a8000 (srvgame.cpp)
 }
 int ChooseAnim(OBJECT *obj, int kind, int side, int type);   // 0x43dc00 (dlgitems.cpp)
 int RemoveBrain(OBJECT *obj);                                // 0x4096c0 (aibrain.cpp)
@@ -4893,7 +4893,7 @@ ladder:
 }
 
 // 0x47c8b0: the object that obj carries.
-int CarriedObject(OBJECT *obj)
+DFINT CarriedObject(OBJECT *obj)
 {
     return obj->unknown1e0;
 }
@@ -4978,7 +4978,7 @@ int BuildUnknown423710(int *buf, int size);                  // 0x423710 (client
 char *ServerGetPlayer(int i);                                // 0x4b15e0 (units.cpp: a SVRPLAYER)
 short NextSeq(char *pl);                                     // 0x4b1340 (units.cpp)
 short ResetSeq(char *pl);                                    // 0x4b1360 (units.cpp)
-void ServerTextPlace(int rec, VECTOR *pos);                  // 0x4a8000 (srvgame.cpp)
+void ServerTextPlace(DFINT rec, VECTOR *pos);                  // 0x4a8000 (srvgame.cpp)
 void Ele1Update(OBJECT *obj, int event, int arg);            // 0x467470 (itemdefs.cpp)
 }
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)

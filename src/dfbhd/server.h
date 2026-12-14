@@ -682,7 +682,7 @@ extern SVRPLAYER *g_SendPlayer;                              // 0x9e479c
 extern int g_SendTeam;                                       // 0x9e47a0
 extern int g_SendMaskIndex;                                  // 0x9e47a4
 extern int g_SendMask;                                       // 0x9e47a8
-extern int g_SendKey;                                        // 0x9e47ac
+extern DFINT g_SendKey;                                        // 0x9e47ac
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 
 // A text buffer that texts are added to.

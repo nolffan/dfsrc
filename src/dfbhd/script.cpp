@@ -24,7 +24,7 @@ extern "C" {
 int SoundVolume(int dist, int range, int vol, int max);      // 0x563790 (sndtrig.c)
 void *PickSetSound(char *name, int *a, int *b, int *c);     // 0x562a90
 void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
-void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
+void PlayBankSoundEx(DFINT sound, int a, int b);                 // 0x4be350
 int IsAlive(int id);                                   // 0x441360
 int HalfHealth(int id);                                   // 0x4413f0
 extern "C++" int DoorIsOpen(OBJECT *obj);                              // 0x404c70

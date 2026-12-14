@@ -63,7 +63,7 @@ struct REPLAYMARK {
     int x1, x2;                                 // +0x08
     int y1, y2;                                 // +0x10
     int z1, z2;                                 // +0x18
-    int value;                                  // +0x20
+    DFINT value;                                  // +0x20
     int time;                                   // +0x24, the marks with a time
 };
 
@@ -101,8 +101,8 @@ OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 void NewAnimObj(OBJECT *obj);                             // 0x414960
 void CountAliveGroups(void);                                    // 0x416a10
 int ReadSaveGame(char *name);                                // 0x46e4a0
-unsigned char WriteSaveGame(char *name, int unknown);                // 0x470200
-int TestSaveFile(int a, int b);                             // 0x472030
+unsigned char WriteSaveGame(char *name, DFINT unknown);                // 0x470200
+int TestSaveFile(DFINT a, DFINT b);                             // 0x472030
 void SaveFileName(int a, char *player, int slot, char *name); // 0x4721d0
 void ResetObjects(void);                                    // 0x4742a0
 extern "C++" void ChangeTeam(OBJECT *obj, int group, int newgroup);    // 0x40e050
@@ -116,10 +116,10 @@ void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, i
 EVENT *GetEvent(void);                                       // 0x494110
 void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660
-void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
+void PlaySound2(DFINT sound, VECTOR *pos);                     // 0x4be910
 void RemoveObjectScars(OBJECT *obj);                             // 0x528be0
 int GroundHeight(int x, int y);                              // 0x5409a0
-void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(DFINT a, DFINT b, VECTOR *pos, int sound);      // 0x55c0e0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int Random(void);                                            // 0x55e820
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160

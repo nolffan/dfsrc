@@ -153,7 +153,7 @@ int CLINKS::Resize(int n)
 }
 
 // 0x4c56d0: the entry of a and b (a new one with the value c).
-LINK *CLINKS::Add(int a, int b, int c)
+LINK *CLINKS::Add(DFINT a, int b, DFINT c)
 {
     LINK *link;
 

@@ -672,7 +672,7 @@ struct ROUNDREQ {
 
 // A round of a saved map (0x4c bytes).
 struct ROUNDSAVE {
-    int owner;                                  // +0x00, its number
+    DFINT owner;                                  // +0x00, its number
     int side;                                   // +0x04, of the owner
     int kind;                                   // +0x08, OBJDEF+0x30
     int flags;                                  // +0x0c
@@ -1285,7 +1285,7 @@ int ReadPlayerSection(HANDLE f, char *header)
     OBJREC rec;
     WEAPON *next;
     WEAPON *weapons;
-    int unknown0c;
+    DFINT unknown0c;
     WEAPON *w;
     DWORD n;
     int i;

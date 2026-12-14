@@ -604,7 +604,7 @@ void ClearBays(OBJECT *obj);                                 // 0x43ad70 (helico
 int SetWings(OBJECT *obj, int keep);                         // 0x43b030 (helicopter.cpp)
 void ResetCommands(void);                                    // 0x462230 (overlay.cpp)
 void Screenshot(void);                                       // 0x4b8360 (gameloop.cpp)
-void PlaySoundVolume(int sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
+void PlaySoundVolume(DFINT sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
 }
 
 // A change of the FARP menu: its sound, then the end of the key.

@@ -48,7 +48,7 @@ int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, char *buf, int len); // 0x49fcd0
 void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void CloseWingmanMenu(OBJECT *obj);                             // 0x4cebc0
-void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(DFINT a, DFINT b, VECTOR *pos, int sound);      // 0x55c0e0
 }
 
 struct MSGBUF {
@@ -755,7 +755,7 @@ void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n)
 
 void HeliCrash(OBJECT *obj);                                 // 0x43b310
 void QueueRadio(OBJECT *obj, DFINT sound);                     // 0x4be3f0
-void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
 extern "C++" int g_9f3710;                                  // 0x9f3710 (gameloop.cpp)
 extern "C++" DFINT g_Snd_CMNCHE_BAY_OPEN;                            // 0xa01ff0 (dbf.cpp)
 extern "C++" DFINT g_Snd_CMNCHE_BAY_CLOSE;                           // 0xa01ff4
@@ -1230,7 +1230,7 @@ struct DLGSOUND {
 
 extern "C" {
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00 (dbf.cpp)
-void PlaySoundVolume(int sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
+void PlaySoundVolume(DFINT sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
 void AddHull(struct HULLMODEL *model, int kind, VECTOR *vel, PLACE *place); // 0x4f3e60 (hull.cpp)
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)

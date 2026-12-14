@@ -124,13 +124,13 @@ void GMaterial::SetTexture2(GTexture *t)
 }
 
 // 0x5b2550
-void GMaterial::Set14(int v)
+void GMaterial::Set14(DFINT v)
 {
     m_14 = v;
 }
 
 // 0x5b2560
-void GMaterial::SetMode(DWORD mode)
+void GMaterial::SetMode(DFDWORD mode)
 {
     m_Mode = mode;
 }

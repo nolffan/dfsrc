@@ -28,6 +28,8 @@ from clang.cindex import CursorKind as K
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WARN = re.compile(r'^(src/dfbhd/[^:]+):(\d+):(\d+): warning: cast (to smaller integer type|to .* from smaller integer type)')
+# (a DFINT's value put in an int: the int takes a pointer too)
+NARROW = re.compile(r"^(src/dfbhd/[^:]+):(\d+):(\d+): warning: implicit conversion loses integer precision: '(DFINT|DFUINT|DFDWORD)'")
 INTWORDS = {'int', 'unsigned', 'signed', 'long', 'DWORD'}
 FUNCS = (K.FUNCTION_DECL, K.CXX_METHOD, K.CONSTRUCTOR, K.FUNCTION_TEMPLATE)
 
@@ -111,6 +113,15 @@ def type_tokens(cur, name_needed=True):
     return out or None
 
 
+PLAIN = ('int', 'unsigned int', 'DWORD', 'unsigned long', 'long', 'signed int', 'unsigned')
+
+
+def plain_int(cur):
+    """the declaration's own type is a plain int (not a pointer, an array)"""
+    t = cur.result_type.spelling if cur.kind in FUNCS else cur.type.spelling
+    return t in PLAIN
+
+
 def new_type(words):
     w = ' '.join(t.spelling for t in words)
     if w == 'DWORD':
@@ -134,6 +145,9 @@ def main():
                 if m:
                     d = 'p2i' if m.group(4).startswith('to smaller') else 'i2p'
                     sites[name[:-4]].append((m.group(1), int(m.group(2)), int(m.group(3)), d))
+                m = NARROW.match(line)
+                if m:
+                    sites[name[:-4]].append((m.group(1), int(m.group(2)), int(m.group(3)), 'nar'))
     srcs = [l.strip() for l in subprocess.check_output(
         ['bash', '-c', "tr -d '\\r' < src/dfbhd/dfbhd.dsp | sed -n 's/^SOURCE=\\.\\\\//p' | grep -iE '\\.(c|cpp)$' | grep -v '^dplay.cpp$'"],
         text=True).split()]
@@ -159,19 +173,21 @@ def main():
                 loc = (rel(ch.location.file.name), ch.location.line, ch.location.column)
                 if ch.kind == K.CSTYLE_CAST_EXPR and loc in want:
                     found[loc] = ch
+                elif loc in want and want[loc] == 'nar' and loc not in found and ch.kind.is_expression():
+                    found[loc] = ch
                 if ch.kind in (K.VAR_DECL, K.FIELD_DECL) + FUNCS:
                     k = key_of(ch)
                     if k:
                         decls[k].add(loc + (ch.kind.name,))
-                        tokens_at.setdefault(loc, type_tokens(ch) if ch.kind not in FUNCS else
-                                             type_tokens(ch))
+                        tokens_at.setdefault(loc, type_tokens(ch) if plain_int(ch) else None)
                     if ch.kind in FUNCS:
                         for i, p in enumerate(x for x in ch.get_children() if x.kind == K.PARM_DECL):
                             if p.location.file is None:
                                 continue
                             ploc = (rel(p.location.file.name), p.location.line, p.location.column)
                             decls[('param', ch.get_usr(), i)].add(ploc + ('PARM_DECL',))
-                            tokens_at.setdefault(ploc, type_tokens(p, name_needed=bool(p.spelling)))
+                            tokens_at.setdefault(ploc, type_tokens(p, name_needed=bool(p.spelling))
+                                                 if plain_int(p) else None)
                 visit(ch)
         visit(tu.cursor)
         for loc, d in want.items():
@@ -181,6 +197,7 @@ def main():
                 continue
             ch = list(cast.get_children())
             operand = ch[-1] if ch else None
+            narrow = d == 'nar'
             if d == 'i2p':
                 t = decl_of(operand)
                 k = key_of(t)
@@ -235,6 +252,8 @@ def main():
                 manual.append(loc + ('goes to %s %s (%s)' % (t.kind.name, t.spelling, ttype),))
                 continue
             targets.add(k)
+            if narrow:
+                continue
             cw = type_tokens(cast, name_needed=False)
             nt = new_type(cw) if cw else None
             if nt:

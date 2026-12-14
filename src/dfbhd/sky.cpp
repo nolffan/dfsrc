@@ -26,7 +26,7 @@ void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfil
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230 (tokfile.cpp)
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 int ParseSky(TOKENS *tokens, int line);                      // 0x4f4690
-void PlayBankSoundEx(int sound, int distance, int pan);      // 0x4be350 (dbf.cpp)
+void PlayBankSoundEx(DFINT sound, int distance, int pan);      // 0x4be350 (dbf.cpp)
 void SetLightColor(int color);                               // 0x50ddd0 (render.h)
 }
 struct OBJECT;

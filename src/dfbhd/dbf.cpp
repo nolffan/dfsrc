@@ -100,7 +100,7 @@ struct TIMEDSOUND {
 struct DELAYSOUND {
     int flags;                                  // +0x00, 1: used, 2: a sound of the bank
     int delay;                                  // +0x04, in frames
-    int sound;                                  // +0x08
+    DFINT sound;                                  // +0x08
     VECTOR pos;                                 // +0x0c
 };
 
@@ -676,7 +676,7 @@ extern int g_9f2194;                                         // 0x9f2194 (links.
 
 // The dialog channels that play sound on channel stop (inline in
 // PlayDialog).
-static void StopDialogSound(int sound, int channel)
+static void StopDialogSound(DFINT sound, int channel)
 {
     int i;
     DLGCHANNEL *c;
@@ -1058,11 +1058,11 @@ void PrecacheWeaponSounds(void);
 void PrecacheAmmoDefs(void);
 
 void PlayDialogNumber(int n);
-int AddTimedSound(int sound, int time);
+int AddTimedSound(DFINT sound, int time);
 void Unknown4be280(void);
 void UpdateTimedSounds(void);
 void UpdateDelayedSounds(void);
-void PlayBankSoundEx(int sound, int distance, int pan);
+void PlayBankSoundEx(DFINT sound, int distance, int pan);
 void PlayMenuSound(DFINT sound);
 void QueueRadio(OBJECT *obj, DFINT sound);
 void PlayRadio(SOUNDFILE *sound, VECTOR *pos);
@@ -1070,8 +1070,8 @@ void PlaySound3(DFINT sound, VECTOR *pos, OBJECT *src);
 void AddDelayedSound(DFINT sound, VECTOR *pos, int delay, int flags);
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src);
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
-void PlaySound2(int sound, VECTOR *pos);
-void PlaySoundVolume(int sound, VECTOR *pos, int volume);
+void PlaySound2(DFINT sound, VECTOR *pos);
+void PlaySoundVolume(DFINT sound, VECTOR *pos, int volume);
 void ObjectAmbient(OBJECT *obj, int channel, int volume);
 void MuteSounds(void);
 void UnmuteSounds(void);
@@ -1097,7 +1097,7 @@ void PlayDialogNumber(int n)
 
 // 0x4be220: keeps a sound for time frames; 0 when it is already kept or
 // when there is no free entry.
-int AddTimedSound(int sound, int time)
+int AddTimedSound(DFINT sound, int time)
 {
     int i;
     int free;
@@ -1162,7 +1162,7 @@ void UpdateDelayedSounds(void)
 }
 
 // 0x4be350
-void PlayBankSoundEx(int sound, int distance, int pan)
+void PlayBankSoundEx(DFINT sound, int distance, int pan)
 {
     SOUNDPARAMS p;
 
@@ -1370,13 +1370,13 @@ void PlaySoundAt(DFINT sound, VECTOR *pos, OBJECT *src, int volume)
 }
 
 // 0x4be910
-void PlaySound2(int sound, VECTOR *pos)
+void PlaySound2(DFINT sound, VECTOR *pos)
 {
     PlaySoundAt(sound, pos, 0, 0xff);
 }
 
 // 0x4be930
-void PlaySoundVolume(int sound, VECTOR *pos, int volume)
+void PlaySoundVolume(DFINT sound, VECTOR *pos, int volume)
 {
     PlaySoundAt(sound, pos, 0, volume);
 }

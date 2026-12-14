@@ -380,7 +380,7 @@ void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align)
 void *fmem_TempAlloc(int size);                                    /* 0x563980 */
 void fmem_TempFree(void *p);                                       /* 0x5639f0 */
 void *fmem_Free(void *p);                                          /* 0x563a20 */
-void fmem_SetId(void *p, int id);                                  /* 0x563a40 */
+void fmem_SetId(void *p, DFINT id);                                  /* 0x563a40 */
 void *fmem_Realloc(void *p, int size, int unused);                           /* 0x563a60 */
 void *fmem_SysAlloc(int size, char *name);                             /* 0x563a80 */
 void fmem_SysFree(void *p);                                        /* 0x563af0 */
@@ -440,7 +440,7 @@ void pff_Free(PFF *pff);                                           /* 0x56caf0 *
 int pff_Exists(char *name, PFF *pff);                              /* 0x56cb30 */
 int pff_Open(char *name, PFF *pff);                                /* 0x56cbf0 */
 int pff_Read(void *buf, int size, PFF *pff);                       /* 0x56cd30 */
-int pff_Seek(int offset, int whence, PFF *pff);                    /* 0x56cd60 */
+int pff_Seek(DFINT offset, int whence, PFF *pff);                    /* 0x56cd60 */
 void *pff_LoadFile(char *name, PFF *pff);                          /* 0x56cde0 */
 int pff_RawLoader(char *name, void *buf, PFF *pff);                /* 0x56cff0 */
 int pff_RawLoadBlock(char *name, void *buf, int offset, int size, PFF *pff); /* 0x56d190 */
@@ -607,7 +607,7 @@ int CfgClose(CFGFILE *f);                                          /* 0x566300 *
 int cfg_Close(void);                                               /* 0x5663b0 */
 int cfg_CompareName(const void *name, const void *l);              /* 0x5663c0 */
 DFINT CfgFindSection(char *name, CFGFILE *f);                        /* 0x5663e0 */
-int cfg_FindSection(char *name);                                   /* 0x5664f0 */
+DFINT cfg_FindSection(char *name);                                   /* 0x5664f0 */
 int cfg_ReadParsed(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566510 */
 int CfgReadKey(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566750 */
 int cfg_ReadKey(char *label, char *key, char *buf, int size, int *num); /* 0x566990 */

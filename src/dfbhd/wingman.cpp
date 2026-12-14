@@ -18,7 +18,7 @@
 extern "C" {
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void ParseFile(char *file, PARSEFN fn, int magic);           // 0x4c6230
-void PlaySoundVolume(int sound, VECTOR *pos, int volume);    // 0x4be930
+void PlaySoundVolume(DFINT sound, VECTOR *pos, int volume);    // 0x4be930
 int TeamSize(int id);                                        // 0x40e0c0
 int PlayerTeamId(void);                                      // 0x40e0f0
 

@@ -174,7 +174,7 @@ struct OBJECT {
     };
     union {
         int unknown164;                         // +0x164
-        int lasty;
+        DFINT lasty;
     };
     union {
         int anim;                               // +0x168
@@ -198,7 +198,7 @@ struct OBJECT {
         int unknown194;
     };
     DFINT counter;                                // +0x198
-    int state;                                  // +0x19c
+    DFINT state;                                  // +0x19c
     int rank;                                   // +0x1a0
     char unknown1a4[0x1d2 - 0x1a4];
     short firstdoor;                            // +0x1d2

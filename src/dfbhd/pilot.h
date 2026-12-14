@@ -7,6 +7,7 @@
 #ifndef PILOT_H
 #define PILOT_H
 
+#include "dfint.h"
 #include <stdio.h>
 #include "menu.h"
 #include "world.h"

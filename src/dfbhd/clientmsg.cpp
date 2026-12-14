@@ -466,8 +466,8 @@ static inline char *ExpandNames(char *text, char *a, char *b)
 
 extern "C" {
 void MsgCanned(int from, char *msg);
-int AddTimedSound(int sound, int time);                      // 0x4be220 (dbf.cpp)
-void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
+int AddTimedSound(DFINT sound, int time);                      // 0x4be220 (dbf.cpp)
+void PlaySound2(DFINT sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
 void AddDelayedSound(DFINT sound, VECTOR *pos, int delay, int flags); // 0x4be5f0 (dbf.cpp)
 void NearestBase(void);                                      // 0x489200 (player.cpp)
 }
@@ -511,7 +511,7 @@ void MsgCanned(int from, char *msg)
     OBJECT *obj1;
     OBJECT *obj2;
     int color;
-    int snd, vx;
+    DFINT snd, vx;
     int n;
     VECTOR pos;
     char line[100];
@@ -1530,7 +1530,7 @@ void MsgSoundName(int from, char *msg)
     int kind;
     char *name;
     int x, y, z;
-    int sound;
+    DFINT sound;
 
     if (g_9f2194) {
         p = msg;
@@ -2800,7 +2800,7 @@ int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
     char *p;
     char *end;
     unsigned int crc;
-    int a, b, c;
+    DFINT a, b, c;
 
     if (slot < 0 || slot >= g_NumAmmoDefs)
         crc = 0;

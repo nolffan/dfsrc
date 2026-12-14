@@ -50,7 +50,7 @@ void ReportNoStrikes(void);
 void Report(char *text, int a, int b);                  // 0x462eb0
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 void PlayerKilled(OBJECT *obj, OBJECT *killer, float how);   // 0x4a5b10
-void PlayRadio(int sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp)
+void PlayRadio(DFINT sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp)
 void ShowScoreText(char *text, int unused);                  // 0x51c630 (scores.cpp: one argument)
 void SetStatsTitle(char *title, int mode);                   // 0x51c660
 void SetStatsName(char *name);                               // 0x51c6a0
@@ -124,7 +124,7 @@ struct SHOTARGS {
     int unknown20;                              // +0x20
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
-    int unknown2c;                              // +0x2c
+    DFINT unknown2c;                              // +0x2c
 };
 // The shot that rounds.cpp fires (0x2c bytes: client.h's SHOTREQ).
 struct SVRSHOT {
@@ -275,7 +275,7 @@ int ServerFiredRound(SHOTINFO *shot)
     DFINT target;
     int dx, dy, dz;
     int d, d2;
-    int stat;
+    DFINT stat;
     unsigned int low;
     unsigned int ax, ay, az;
     int t;
@@ -1806,7 +1806,7 @@ int RecordShot(SHOTARGS *a)
     int id = a->id;
     int bar = a->bar;
     char c = a->c;
-    int v = a->unknown1c;
+    DFINT v = a->unknown1c;
     OBJECT *rounds = GetRounds();
     int seed = g_Seed;
     WEAPONDEF *def;

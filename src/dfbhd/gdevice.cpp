@@ -3,6 +3,7 @@
 // vertex and index buffers that are filled again from the start.
 // Reconstructed for dfsrc from dfbhd.exe (0x5afcd0..0x5b23c0).
 
+#include "dfint.h"
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -380,7 +381,7 @@ int GHW::GetAdapterInfo(unsigned n, void *guid)
 // takes adapter == m_NumAdapters (see RETAIL_BUGS.md).
 // near: registers (retail keeps the adapter in ebp, the count in ebx and
 // the index on the stack).
-int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
+int GHW::Init(DFINT a, HWND hwnd, int adapter, int width, int height, int depth,
               int windowed, int mode, int aa)
 {
     char line[1024];

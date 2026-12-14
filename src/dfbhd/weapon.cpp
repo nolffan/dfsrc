@@ -172,7 +172,7 @@ WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int CanFire(WEAPON *w, OBJECT *obj);
 int BelowWater(int z);                                       // 0x43c020
 int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d);  // 0x423bf0
-void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
+void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 void MuzzleLight(OBJECT *target, VECTOR *pos, int amount);   // 0x4ec330

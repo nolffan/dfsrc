@@ -1627,8 +1627,8 @@ extern DFINT g_Snd_SHSM_GURGLE;                                // 0xa020f0
 extern DFINT g_Snd_SHSM_CRUSH;                                 // 0xa020f4
 extern DFINT g_Snd_SHSM_WATERSUCK;                             // 0xa020f8
 extern "C" {
-void AddHullSound(int min, int max, int sound, OBJECT *owner); // 0x4f3860 (hull.cpp)
-void RemoveHullSound(OBJECT *owner, int sound);              // 0x4f3900 (hull.cpp)
+void AddHullSound(int min, int max, DFINT sound, OBJECT *owner); // 0x4f3860 (hull.cpp)
+void RemoveHullSound(OBJECT *owner, DFINT sound);              // 0x4f3900 (hull.cpp)
 void FinishObject(OBJECT *obj);                              // 0x4a8230 (server.cpp)
 
 // near: one instruction (3 bytes) is left. Retail chooses the model in ecx
@@ -2200,7 +2200,7 @@ void ShipBurnObject(OBJECT *obj)
 void DeathFireball(OBJECT *obj, DFINT fn, int b)
 {
     VECTOR pos;
-    int model;
+    DFINT model;
 
     model = OBJ_FIELD(obj, int, 0x30);
     if (!model)

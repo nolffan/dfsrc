@@ -17,7 +17,7 @@
 
 // An item of the render (0x88 bytes, at 0xdef320).
 struct RITEM {
-    int a;                                      // +0x00
+    DFINT a;                                      // +0x00
     int time;                                   // +0x04
     VECTOR min;                                 // +0x08
     VECTOR max;                                 // +0x14

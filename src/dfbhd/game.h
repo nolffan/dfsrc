@@ -231,7 +231,7 @@ struct CLINKS {
     ~CLINKS();
     void Free(void);
     int Resize(int n);
-    LINK *Add(int a, int b, int c);
+    LINK *Add(DFINT a, int b, DFINT c);
     int Resize2(int n);
     LINK *Find(DFINT a, int b)
     {

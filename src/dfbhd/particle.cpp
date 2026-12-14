@@ -2296,7 +2296,7 @@ _ParticleEffect::~_ParticleEffect()
 }
 
 // 0x553420
-void _ParticleEffect::SetCallback(int f, WEAPON *d)
+void _ParticleEffect::SetCallback(DFINT f, WEAPON *d)
 {
     fn = f;
     data = d;

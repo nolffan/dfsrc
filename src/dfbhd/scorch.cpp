@@ -753,7 +753,7 @@ void AddScar(OBJECT *obj, DFINT hit, int x, int y, int z, int kind, int rnd)
 }
 
 // 0x5283d0: a hit on the object makes a crack in its glass or a scar.
-void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
+void ImpactMark(OBJECT *obj, DFINT part, int x, int y, int z, int kind)
 {
 #ifdef DFSRC_MODERN
     if (kind && obj && part && obj->def && !(obj->def->flags & 0x10000000) && !(obj->flags & 2)) {

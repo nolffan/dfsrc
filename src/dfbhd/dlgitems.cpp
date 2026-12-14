@@ -40,7 +40,7 @@ struct REPLAYMARK {
     int x1, x2;                                 // +0x08
     int y1, y2;                                 // +0x10
     int z1, z2;                                 // +0x18
-    int value;                                  // +0x20
+    DFINT value;                                  // +0x20
     int time;                                   // +0x24, the marks with a time
 };
 

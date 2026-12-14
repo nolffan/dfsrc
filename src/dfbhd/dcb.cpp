@@ -104,7 +104,7 @@ void Report(char *text, int color, int unknown);             // 0x462eb0
 int FindObjDef(int id);                                      // 0x466cc0
 void InitObject(OBJECT *obj);                                // 0x466ee0
 struct EVENT *GetEvent(void);                                // 0x494110
-void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
+void PlaySound2(DFINT unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
 void ClearMarks(void);                                    // 0x51e070
 extern "C++" void AddMark(int id, unsigned char kind, unsigned char ci, unsigned char flags); // 0x51e0a0 (ocean.cpp)
@@ -171,7 +171,7 @@ extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, V
 // retail's calls below push three arguments: pos is what the stack holds
 // (docs/RETAIL_BUGS.md)
 typedef int (*DEFAULTACTION3)(ACTION *action, WEAPON *weapon, OBJECT *target);
-void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
+void PlaySoundDelayed(DFINT sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void MsgObject(int from, char *msg);
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
@@ -833,7 +833,7 @@ void MsgSound(int from, char *msg)
     char *p;
     VECTOR pos;
     unsigned int sound;
-    int s;
+    DFINT s;
 
     if (!g_IsHost) {
         p = msg;

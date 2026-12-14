@@ -58,9 +58,9 @@ struct WEAPONDEF {
     char unknownd4[0x17c - 0xd4];
     int unknown17c;                             // +0x17c
     char unknown180[0x1b0 - 0x180];
-    int sound1;                                 // +0x1b0
+    DFINT sound1;                                 // +0x1b0
     DFINT sound2;                                 // +0x1b4
-    int soundset;                               // +0x1b8
+    DFINT soundset;                               // +0x1b8
     union {
         ACTION *actions[9];                     // +0x1bc, the action of each mode 0..8
         struct {

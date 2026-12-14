@@ -384,7 +384,7 @@ void AddHull(HULLMODEL *model, int kind, VECTOR *vel, PLACE *place)
 extern "C" {
 void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
 int GroundHeight(int x, int y);                              // 0x5409a0
-void SpawnEffect(DFINT a, int b, VECTOR *pos, int effect);     // 0x55c0e0
+void SpawnEffect(DFINT a, DFINT b, VECTOR *pos, int effect);     // 0x55c0e0
 void MapCrater(int x, int y, int n);                         // 0x5432e0
 }
 extern int g_Frame;                                          // 0x9f374c

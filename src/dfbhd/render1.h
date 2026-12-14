@@ -561,7 +561,7 @@ void SetUnknownb7fefc(int v);                                // 0x4fedb0
 void Toggle64b504(void);                                     // 0x500980
 void Toggle64b508(void);                                     // 0x5009a0
 void Unknown4ff0c0(DFINT a, DFINT b, DFINT c, int d);              // 0x4ff0c0
-void Unknown4ffd60(DFINT a, int b, int c, int d);              // 0x4ffd60
+void Unknown4ffd60(DFINT a, DFINT b, int c, int d);              // 0x4ffd60
 void ShaderSkinPart(struct MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, struct MDTSTREAM *st, DWORD shader); // 0x4ffdf0
 void SkinPart(struct MDTSKIN *s, D3DMATRIX *mats, DFINT a, IDirect3DIndexBuffer8 *ib, DFINT b, struct MDTVERT *verts); // 0x4fff70
 void DrawModels(DFINT a, DFINT b);                               // 0x4ffb20

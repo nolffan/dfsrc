@@ -552,7 +552,7 @@ void DrawMapLine(MAPVIEW *v, MAPAREA *a, MAPAREA *b, int flags)
 DFINT NearestMapPoint(int x, int y)
 {
     int best;
-    int id;
+    DFINT id;
     int d;
     int dx;
     int dy;
@@ -1520,7 +1520,7 @@ void UpdateDoorAnim(DOORANIM *d)
 // 0x46d670
 void Unknown46d670(OBJECT *obj)
 {
-    int t;
+    DFINT t;
     OBJECT *target;
 
     target = obj->info->target;
@@ -1562,7 +1562,7 @@ void Unknown46d670(OBJECT *obj)
 void GullFly(OBJECT *obj)
 {
     int g;
-    int speed;
+    DFINT speed;
     int d;
     int step;
 
@@ -1641,7 +1641,7 @@ void GullFly(OBJECT *obj)
 // in x and y follows its yaw.
 inline void PengSpeed(OBJECT *obj, int want)
 {
-    int cur;
+    DFINT cur;
     int step;
     int d;
     int sn;
@@ -1796,7 +1796,7 @@ void PengMove(OBJECT *obj)
 void PrnhMove(OBJECT *obj)
 {
     int want;
-    int cur;
+    DFINT cur;
     int d;
     int c;
     int s;

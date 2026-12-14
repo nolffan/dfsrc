@@ -141,7 +141,7 @@ SVRPLAYER *g_SendPlayer;                                     // 0x9e479c
 int g_SendTeam;                                              // 0x9e47a0
 int g_SendMaskIndex;                                         // 0x9e47a4
 int g_SendMask;                                              // 0x9e47a8
-int g_SendKey;                                               // 0x9e47ac
+DFINT g_SendKey;                                               // 0x9e47ac
 MSGBUF g_ServerMsg;                                          // 0x9e47b0
 
 // Sends the message of the server to the player pl only.
@@ -2920,7 +2920,7 @@ void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg)
     char *p = msg;
     int i;
     unsigned int crc;
-    int a, b, c;
+    DFINT a, b, c;
     unsigned int want;
     char text[0x200];
 

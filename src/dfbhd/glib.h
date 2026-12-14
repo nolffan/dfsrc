@@ -276,8 +276,8 @@ public:
     void SetColors(int a, int b, int c, int d);                 // 0x5b2500
     void SetTexture(GTexture *t);                               // 0x5b2530
     void SetTexture2(GTexture *t);                              // 0x5b2540
-    void Set14(int v);                                          // 0x5b2550
-    void SetMode(DWORD mode);                                   // 0x5b2560
+    void Set14(DFINT v);                                          // 0x5b2550
+    void SetMode(DFDWORD mode);                                   // 0x5b2560
     void SetBlend(DWORD blend);                                 // 0x5b2570
     void SetAlpha(int a, int b);                                // 0x5b2630
     void SetPermutation(GPERM *perm, int pass);                // 0x5b2660
@@ -393,7 +393,7 @@ public:
     unsigned GetAdapterCount();                                 // 0x5aff80
     const char *GetAdapterName(unsigned n);                     // 0x5aff90
     int GetAdapterInfo(unsigned n, void *guid);                 // 0x5affe0
-    int Init(int a, HWND hwnd, int b, int width, int height, int c,
+    int Init(DFINT a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5b0050
     void Restore();                                             // 0x5b06b0
     int Reset();                                                // 0x5b06d0

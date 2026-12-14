@@ -154,7 +154,7 @@ void ClearCamera(void);                                      // 0x43b5c0 (rotor.
 void SetVehicleCamera(OBJECT *obj, int mode);                       // 0x43bec0
 void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfile.cpp)
 void Unknown480990(OBJECT *obj, int a, int b);               // 0x480990 (bms.cpp)
-void Unknown480460(int a, int b);                            // 0x480460
+void Unknown480460(DFINT a, DFINT b);                            // 0x480460
 void Nothing2(int a, int b);                                 // 0x5382e0 (folded empty function)
 void Nothing(void);                                          // 0x5382e0
 int FarpMenuKey(int key, int b, int c, int d, int e);       // 0x448130 (farp.cpp)

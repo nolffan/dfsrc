@@ -21,8 +21,8 @@ WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from); // 0x4c90e0
 void TakeWeapon(OBJECT *obj, OBJECT *owner);           // 0x4a6c00
 void PlayerAmmoPowerup(OBJECT *obj);                         // 0x488150
 void HealObject(OBJECT *obj);                             // 0x441b30
-int AddTimedSound(int sound, int time);                      // 0x4be220
-void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
+int AddTimedSound(DFINT sound, int time);                      // 0x4be220
+void PlaySound2(DFINT sound, VECTOR *pos);                     // 0x4be910
 int AddAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd6e0
 EFFECT *SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 void FreeEffect(EFFECT *effect);                             // 0x55d1a0

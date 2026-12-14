@@ -24,8 +24,8 @@ void *fmem_Free(void *p);                                     // 0x563a20
 void LoadItem(int id);                                       // 0x43d6a0 (dlgitems.cpp)
 void PrecacheSoundSet(PARTDEF *p, void *cache);              // 0x563140
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
-void SpawnEffect(DFINT a, int b, VECTOR *pos, int sound);      // 0x55c0e0
-void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
+void SpawnEffect(DFINT a, DFINT b, VECTOR *pos, int sound);      // 0x55c0e0
+void ImpactMark(DFINT a, DFINT b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
 void SetLightFlags(int light, int a, int b);                     // 0x50cc40
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, DFINT c, int d); // 0x43d290

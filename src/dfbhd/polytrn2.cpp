@@ -2853,7 +2853,7 @@ void SetTerrainParams(int a, int b, int c, int d, int e, int f, int g, int h); /
 void SetTerrainScale(int scale);                             // 0x538a30
 int file_SetDiskFirst(int on);                               // 0x563fa0
 void *file_LoadFileEx(char *name);                           // 0x564890
-void fmem_SetId(void *p, int id);                            // 0x563a40
+void fmem_SetId(void *p, DFINT id);                            // 0x563a40
 }
 
 // The sectors of a multiplayer map from the file name: 0 when the file is

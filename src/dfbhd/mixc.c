@@ -678,7 +678,7 @@ int mixc_PlayAny(void *snd, long pitch, int pan, int vol, int word)
 int mixc_Check(DFINT handle, int *ch)
 {
     int c = handle & 0x3f;
-    int r = 0;
+    DFINT r = 0;
 
     *ch = 0;
     if (!handle || c >= NCHAN)

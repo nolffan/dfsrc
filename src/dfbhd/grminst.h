@@ -5,6 +5,7 @@
 #ifndef GRMINST_H
 #define GRMINST_H
 
+#include "dfint.h"
 #include <string.h>
 
 struct GRMMESH;
@@ -20,7 +21,7 @@ struct GRMINST {
     int target;                                 // +0x04, 0..2: g_TargetA/B
     int unknown08;                              // +0x08
     union {
-        int unknown0c;                          // +0x0c
+        DFINT unknown0c;                          // +0x0c
         struct OBJECT *obj;                     // the object of the model
     };
     GRMXY pos;                                  // +0x10
