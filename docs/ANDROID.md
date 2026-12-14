@@ -47,3 +47,37 @@ DEBUG`.
 
 The APKs are signed with a local debug key, `out/android/debug.keystore`,
 made on the first build and never committed.
+
+## dxtest: Direct3D 8 on the Quest
+
+`build/android/dxtest.sh` makes `out/android/dxtest-armeabi-v7a.apk`
+(package `com.dfsrc.dxtest`). It proves the whole chain before the game goes
+in: SDL2 (`ext/sdl2`, release-2.32.10) gives the window, DXVK's d3d8 draws a
+test scene, and `src/android/xr` (dfxr, the port's OpenXR layer) shows the
+back buffer on a floating screen 2 m ahead. The scene: a background whose
+colour slowly cycles, and a spinning triangle with red, green and blue
+corners.
+
+What it builds first, each once:
+
+* `build/android/sdl2.sh`: SDL2 into `out/android/sdl2/<abi>/`.
+* `build/android/dxvk.sh`: DXVK's d3d8 and d3d9 into
+  `out/android/dxvk/<abi>/`, after applying
+  `build/android/patches/dxvk-android.patch` to `ext/dxvk` (see the
+  script for what it changes: the Quest 3's two missing extensions,
+  library names, the OpenXR extension hook, d3d8's Vulkan interop, a
+  calling convention of 32-bit ARM).
+
+How dfxr meets DXVK: before `Direct3DCreate8`, it starts OpenXR and sets
+`DXVK_OPENXR_LIBRARY=libmain.so`; DXVK's OpenXR provider then asks
+`libmain.so` (its `__wineopenxr_GetVulkan*Extensions`) which Vulkan
+extensions the runtime needs. After `CreateDevice`, dfxr takes DXVK's
+Vulkan device through the interop interface and opens the OpenXR session
+on it. Each frame it copies the back buffer to the screen on DXVK's queue.
+
+On the Quest:
+
+    adb install -r dxtest-armeabi-v7a.apk
+    adb shell am start -n com.dfsrc.dxtest/com.dfsrc.dxtest.DxTestActivity
+    adb logcat -d -s dfxr DXVK SDL AndroidRuntime DEBUG > dxtest-logcat.txt
+    adb pull /sdcard/Android/data/com.dfsrc.dxtest/files/dfxr.log

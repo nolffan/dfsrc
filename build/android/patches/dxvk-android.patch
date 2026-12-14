@@ -1,0 +1,155 @@
+diff --git a/meson.build b/meson.build
+index 27e7098..637b370 100644
+--- a/meson.build
++++ b/meson.build
+@@ -144,7 +144,12 @@ else
+     endif
+     dxvk_version += [ padded ]
+   endforeach
+-  dxvk_so_version = {'version': dxvk_abi_version + '.' + dxvk_version[0] + dxvk_version[1] + dxvk_version[2]}
++  if platform == 'android'
++    # An APK holds only lib*.so: no versioned names
++    dxvk_so_version = {}
++  else
++    dxvk_so_version = {'version': dxvk_abi_version + '.' + dxvk_version[0] + dxvk_version[1] + dxvk_version[2]}
++  endif
+ 
+   wrc           = find_program('touch')
+   wrc_generator = generator(wrc, output : [ '@BASENAME@_ignored.h' ], arguments : [ '@OUTPUT@' ] )
+diff --git a/src/d3d8/d3d8_wrapped_object.h b/src/d3d8/d3d8_wrapped_object.h
+index f445ca7..632880d 100644
+--- a/src/d3d8/d3d8_wrapped_object.h
++++ b/src/d3d8/d3d8_wrapped_object.h
+@@ -2,6 +2,15 @@
+ 
+ #include "d3d8_include.h"
+ 
++namespace dxvk {
++  // IIDs of d3d9's Vulkan interop interfaces (d3d9_interfaces.h, which
++  // cannot be included next to d3d8's own headers)
++  static const GUID IID_D3D8_ID3D9VkInteropDevice  =
++    { 0x2eaa4b89, 0x0107, 0x4bdb, { 0x87, 0xf7, 0x0f, 0x54, 0x1c, 0x49, 0x3c, 0xe0 } };
++  static const GUID IID_D3D8_ID3D9VkInteropTexture =
++    { 0xd56344f5, 0x8d35, 0x46fd, { 0x80, 0x6d, 0x94, 0xc3, 0x51, 0xb4, 0x72, 0xc1 } };
++}
++
+ namespace dxvk {
+ 
+   template <typename D3D9Type, typename D3D8Type>
+@@ -48,6 +57,12 @@ namespace dxvk {
+ 
+       *ppvObject = nullptr;
+ 
++      // Vulkan interop is the D3D9 object's: hand it out, so that a D3D8
++      // application can reach the Vulkan device and its images (OpenXR).
++      if (riid == IID_D3D8_ID3D9VkInteropDevice
++       || riid == IID_D3D8_ID3D9VkInteropTexture)
++        return m_d3d9->QueryInterface(riid, ppvObject);
++
+       try {
+         *ppvObject = ref(this->GetInterface(riid));
+         return S_OK;
+diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
+index 0720e78..863d38d 100644
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -361,6 +361,21 @@ namespace dxvk {
+         extensions.erase(bIter);
+     }
+ 
++    // Some drivers (Adreno 740 on the Quest 3) have VK_EXT_load_store_op_none
++    // but not the KHR extension it became; the ops have the same values, so
++    // ask for the EXT one there.
++    auto hasExtension = [&extensions] (const char* name) {
++      auto e = vk::makeExtension(name);
++      auto i = std::lower_bound(extensions.begin(), extensions.end(), e, vk::SortExtension());
++      return i != extensions.end() && !vk::SortExtension()(e, *i);
++    };
++
++    if (!hasExtension(VK_KHR_LOAD_STORE_OP_NONE_EXTENSION_NAME)
++     && hasExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME)) {
++      m_extensionsSupported.khrLoadStoreOpNone = vk::makeExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
++      m_extensionsEnabled.khrLoadStoreOpNone = vk::makeExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
++    }
++
+     for (const auto& ext : extensions) {
+       // HACK: Use mesh shader extension support to determine whether we're
+       // running on older (pre-Turing) Nvidia GPUs.
+@@ -1083,7 +1098,8 @@ namespace dxvk {
+ 
+       /* Maintenance features, relied on in various parts of the code */
+       ENABLE_EXT_FEATURE(khrMaintenance5, maintenance5, true),
+-      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, true),
++      // Optional: only one copy path uses it, and has a fallback (Quest 3 lacks it)
++      ENABLE_EXT_FEATURE(khrMaintenance6, maintenance6, false),
+       ENABLE_EXT_FEATURE(khrMaintenance7, maintenance7, false),
+       ENABLE_EXT_FEATURE(khrMaintenance8, maintenance8, false),
+       ENABLE_EXT_FEATURE(khrMaintenance9, maintenance9, false),
+diff --git a/src/dxvk/dxvk_instance.cpp b/src/dxvk/dxvk_instance.cpp
+index fc646eb..7e20ee0 100644
+--- a/src/dxvk/dxvk_instance.cpp
++++ b/src/dxvk/dxvk_instance.cpp
+@@ -380,7 +380,7 @@ namespace dxvk {
+   }
+ 
+ 
+-  VkBool32 VKAPI_CALL DxvkInstance::debugCallback(
++  VKAPI_ATTR VkBool32 VKAPI_CALL DxvkInstance::debugCallback(
+           VkDebugUtilsMessageSeverityFlagBitsEXT  messageSeverity,
+           VkDebugUtilsMessageTypeFlagsEXT         messageTypes,
+     const VkDebugUtilsMessengerCallbackDataEXT*   pCallbackData,
+diff --git a/src/dxvk/dxvk_instance.h b/src/dxvk/dxvk_instance.h
+index 37d7d2d..2d6be19 100644
+--- a/src/dxvk/dxvk_instance.h
++++ b/src/dxvk/dxvk_instance.h
+@@ -222,7 +222,7 @@ namespace dxvk {
+     static std::vector<VkExtensionProperties*> getExtensionList(
+             DxvkInstanceExtensionInfo& extensions);
+ 
+-    static VkBool32 VKAPI_CALL debugCallback(
++    static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
+             VkDebugUtilsMessageSeverityFlagBitsEXT  messageSeverity,
+             VkDebugUtilsMessageTypeFlagsEXT         messageTypes,
+       const VkDebugUtilsMessengerCallbackDataEXT*   pCallbackData,
+diff --git a/src/dxvk/dxvk_openxr.cpp b/src/dxvk/dxvk_openxr.cpp
+index 19cd727..1f7ca1a 100644
+--- a/src/dxvk/dxvk_openxr.cpp
++++ b/src/dxvk/dxvk_openxr.cpp
+@@ -1,6 +1,8 @@
+ #include "dxvk_instance.h"
+ #include "dxvk_openxr.h"
+ 
++#include <cstdlib>
++
+ #ifdef __GNUC__
+ #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
+ #endif
+@@ -147,7 +149,15 @@ namespace dxvk {
+ 
+ 
+   HMODULE DxvkXrProvider::loadLibrary() {
++#ifdef _WIN32
+     HMODULE handle = ::LoadLibrary("wineopenxr.dll");
++#else
++    // Native: the application names a library of its own that exports the
++    // two __wineopenxr_GetVulkan*Extensions functions, so that the devices
++    // DXVK creates have the extensions its OpenXR runtime needs.
++    const char* name = std::getenv("DXVK_OPENXR_LIBRARY");
++    HMODULE handle = name && *name ? ::LoadLibraryA(name) : nullptr;
++#endif
+ 
+     m_loadedOxrApi = handle != nullptr;
+     return handle;
+diff --git a/src/wsi/sdl2/wsi_platform_sdl2.cpp b/src/wsi/sdl2/wsi_platform_sdl2.cpp
+index 203cb6d..d8c0255 100644
+--- a/src/wsi/sdl2/wsi_platform_sdl2.cpp
++++ b/src/wsi/sdl2/wsi_platform_sdl2.cpp
+@@ -15,6 +15,8 @@ namespace dxvk::wsi {
+         "SDL2.dll"
+ #elif defined(__APPLE__)
+         "libSDL2-2.0.0.dylib"
++#elif defined(__ANDROID__)
++        "libSDL2.so"
+ #else
+         "libSDL2-2.0.so.0"
+ #endif
