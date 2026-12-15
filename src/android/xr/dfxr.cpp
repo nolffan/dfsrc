@@ -184,10 +184,18 @@ extern "C" int dfxr_attach(void *device, int width, int height)
 
     XrGraphicsRequirementsVulkanKHR req = { XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR };
     XR_CHECK(p_GfxReq(s_Inst, s_Sys, &req));
+    dfxr_log("OpenXR's Vulkan: min %u.%u, max tested %u.%u",
+             XR_VERSION_MAJOR(req.minApiVersionSupported), XR_VERSION_MINOR(req.minApiVersionSupported),
+             XR_VERSION_MAJOR(req.maxApiVersionSupported), XR_VERSION_MINOR(req.maxApiVersionSupported));
+    /* The spec wants this asked before the session; a failure here is
+       logged, and the session is tried on DXVK's GPU (the Quest has one) */
     VkPhysicalDevice want = VK_NULL_HANDLE;
-    XR_CHECK(p_GfxDev(s_Inst, s_Sys, s_VkInst, &want));
-    dfxr_log("OpenXR wants physical device %p%s", (void *)want,
-             want == s_VkPhys ? " (DXVK's)" : " (NOT DXVK's)");
+    XrResult gr = p_GfxDev(s_Inst, s_Sys, s_VkInst, &want);
+    if (XR_FAILED(gr))
+        dfxr_log("xrGetVulkanGraphicsDeviceKHR: %d; trying DXVK's GPU", (int)gr);
+    else
+        dfxr_log("OpenXR wants physical device %p%s", (void *)want,
+                 want == s_VkPhys ? " (DXVK's)" : " (NOT DXVK's)");
 
     XrGraphicsBindingVulkanKHR gb = { XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR };
     gb.instance = s_VkInst;

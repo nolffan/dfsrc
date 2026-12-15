@@ -12,7 +12,8 @@
 #   - natively, $DXVK_OPENXR_LIBRARY names a library exporting
 #     __wineopenxr_GetVulkan{Instance,Device}Extensions, so DXVK's devices
 #     carry what the OpenXR runtime needs;
-#   - d3d8 objects hand out d3d9's Vulkan interop interfaces.
+#   - d3d8 objects hand out d3d9's Vulkan interop interfaces;
+#   - the OpenXR provider is registered natively too (it was Windows-only).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/env.sh"
