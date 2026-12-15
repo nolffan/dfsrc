@@ -11,11 +11,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <d3d8.h>
 
 #include "dfxr.h"
 
 enum { W = 1024, H = 768 };
+
+/* This process's logcat (the Adreno driver logs from inside it, with the
+   reason a pipeline fails) to <files>/logcat.txt: an app may read its own
+   lines without any permission. */
+static void save_logcat(const char *files)
+{
+    if (!files) return;
+    char cmd[640];
+    snprintf(cmd, sizeof cmd, "logcat -d --pid=%d > '%s/logcat.txt' 2>&1", (int)getpid(), files);
+    int rc = system(cmd);
+    dfxr_log("logcat saved to %s/logcat.txt (%d)", files, rc);
+}
 
 struct Vertex { float x, y, z, rhw; DWORD color; };
 #define FVF (D3DFVF_XYZRHW | D3DFVF_DIFFUSE)
@@ -143,6 +156,8 @@ extern "C" int SDL_main(int argc, char **argv)
             if (dfxr_frame(bb)) quit = true;
             bb->Release();
         }
+        /* after the first draws have failed or worked, and again later */
+        if (frame == 120 || frame == 1200) save_logcat(files);
         frame++;
     }
 
