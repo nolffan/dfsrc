@@ -68,6 +68,24 @@ extern "C" int SDL_main(int argc, char **argv)
     dev->SetVertexShader(FVF);
     dev->SetRenderState(D3DRS_LIGHTING, FALSE);
     dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+    dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    dev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    /* the vertex colour alone: no texture is bound, and what an empty
+       stage samples differs between drivers */
+    dev->SetTexture(0, NULL);
+    dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+    dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+    dev->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    dev->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+
+    /* a lockable copy of the back buffer, to read pixels back */
+    IDirect3DSurface8 *probe = NULL;
+    hr = dev->CreateImageSurface(W, H, D3DFMT_X8R8G8B8, &probe);
+    dfxr_log("CreateImageSurface: 0x%08x", (unsigned)hr);
+    unsigned frame = 0;
 
     bool quit = false;
     Uint32 t0 = SDL_GetTicks();
@@ -91,17 +109,38 @@ extern "C" int SDL_main(int argc, char **argv)
             v[i].rhw = 1.0f;
             v[i].color = colors[i];
         }
-        dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, v, sizeof(Vertex));
+        HRESULT dr = dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, v, sizeof(Vertex));
         dev->EndScene();
 
         IDirect3DSurface8 *bb = NULL;
         if (SUCCEEDED(dev->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &bb))) {
+            /* every 120 frames: the pixel at the triangle's centre (the
+               screen's centre) against a corner, which only the clear
+               touches; equal means the triangle was not drawn */
+            if (probe && frame % 120 == 0) {
+                HRESULT cr = dev->CopyRects(bb, NULL, 0, probe, NULL);
+                D3DLOCKED_RECT lr;
+                if (SUCCEEDED(cr) && SUCCEEDED(probe->LockRect(&lr, NULL, D3DLOCK_READONLY))) {
+                    const DWORD *row = (const DWORD *)((const char *)lr.pBits + (H / 2) * lr.Pitch);
+                    DWORD centre = row[W / 2];
+                    DWORD corner = ((const DWORD *)lr.pBits)[0];
+                    probe->UnlockRect();
+                    dfxr_log("frame %u: draw 0x%08x, centre %06x, corner %06x, clear %06x%s", frame,
+                             (unsigned)dr, (unsigned)(centre & 0xffffff), (unsigned)(corner & 0xffffff),
+                             (unsigned)(clear & 0xffffff),
+                             (centre & 0xffffff) != (corner & 0xffffff) ? " (triangle drawn)" : " (NO triangle)");
+                } else {
+                    dfxr_log("frame %u: draw 0x%08x, CopyRects 0x%08x", frame, (unsigned)dr, (unsigned)cr);
+                }
+            }
             if (dfxr_frame(bb)) quit = true;
             bb->Release();
         }
+        frame++;
     }
 
     dfxr_shutdown();
+    if (probe) probe->Release();
     dev->Release();
     d3d->Release();
     SDL_DestroyWindow(win);
