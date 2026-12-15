@@ -388,6 +388,16 @@ Sources: `src/dfbhd/`.
   getting NULL.
   Fixed in the modern build (`gtarget.cpp`): the target is tested before
   the call.
+* `GEnvCube::GEnvCube` (`gtarget.cpp`, 0x5b5a80), GLib2: the constructor
+  does not set `m_30`, the next face that `GEnvCube::Render` (0x5865a0)
+  draws. `Render` uses `m_30 % 6` as the face. When the memory of `new`
+  holds a negative value, the face is not valid: `GetCubeMapSurface`
+  fails, and the release of the surface (NULL) stops the game with an
+  access violation at the start of a mission that has an environment map
+  (GitHub issue 7: the host of a multiplayer game). The bug depends on the
+  contents of the heap.
+  Fixed in the modern build (`gtarget.cpp`): the constructor sets
+  `m_30` to 0.
 * `GHW::GetCaps` (`gdevice.cpp`, 0x5b13e0), GLib2: the test of the
   adapter is `adapter > m_NumAdapters`, not `>=`. For the adapter number
   that is equal to the count, `GetDeviceCaps` fails and the function gives

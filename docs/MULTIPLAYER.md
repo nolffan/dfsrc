@@ -190,6 +190,13 @@ examine the tools.
   address 0.
 * The server does not keep a slot for 65.211.238.x:0xdead.
 
+* The menus have only "LAN IP" (as `dfbhdlc.exe`): the NovaWorld lobby
+  is gone, and its join showed "Connecting to NovaWorld..." for ever
+  (GitHub issue 7). A `dfv.cfg` with `mp_service = 1` gets "LAN IP".
+  The games of the Internet come from a master server (below).
+* `GEnvCube` sets its next face (`RETAIL_BUGS.md`): a host stopped with
+  an access violation in `GEnvCube::Render` (GitHub issue 7).
+
 ### network.cfg
 
 The modern build reads `network.cfg` in the game directory
@@ -270,8 +277,8 @@ The results (modern build, December 2026):
 ### What is not done
 
 * The NovaWorld lobby (the web pages and the `NK=` login of the in-game
-  browser). The menu "NovaWorld" still opens the in-game browser on
-  novaworld.net. Use "LAN IP" with a master.
+  browser). The modern menus do not show "NovaWorld". Use "LAN IP" with a
+  master.
 * A screen to type an address in the game. Use `host` in `network.cfg`.
 * The statistics (the MET address, the cookies `NW*` and `PUB*`).
 * A server behind a symmetric NAT, or two players behind one NAT on the

@@ -775,8 +775,11 @@ void eula_accept(BUTTONPRIM *b, int state)
 }
 
 // The first network of the multiplayer menus (1 the Internet, 2 the local
-// network): dfbhdlc.exe has only the local network.
-#ifdef DFSRC_LC
+// network): dfbhdlc.exe has only the local network. The modern build also
+// has only "LAN IP": the NovaWorld lobby is gone (its join waits for ever,
+// GitHub issue 7); a master server of network.cfg gives the games of the
+// Internet in the list of "LAN IP" (docs/MULTIPLAYER.md).
+#if defined(DFSRC_LC) || defined(DFSRC_MODERN)
 #define MP_SERVICE_FIRST 2
 #else
 #define MP_SERVICE_FIRST 1

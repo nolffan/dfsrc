@@ -410,6 +410,9 @@ GEnvCube::GEnvCube(int size, int unused, int bits) : GObject(4)
     if (bits == 16 || bits == 32)
         m_Bits = bits;
     m_34 = 0;
+#ifdef DFSRC_MODERN
+    m_30 = 0;   // retail does not set the next face (RETAIL_BUGS.md, issue 7)
+#endif
     m_Mem = size * size * 26;
     Ghw_StatAdd(4, m_Mem);
     m_pNext = g_CubeList;
