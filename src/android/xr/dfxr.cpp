@@ -214,16 +214,27 @@ extern "C" int dfxr_attach(void *device, int width, int height)
     XR_CHECK(xrCreateReferenceSpace(s_Session, &rs, &s_Space));
 
     /* the screen's swapchain: an sRGB RGBA8 format */
+    /* (the whole list: a short buffer gets XR_ERROR_SIZE_INSUFFICIENT and
+       nothing in it; the Quest 3 offers 70) */
     uint32_t n = 0;
-    xrEnumerateSwapchainFormats(s_Session, 0, &n, NULL);
-    int64_t fmts[64];
-    if (n > 64) n = 64;
-    xrEnumerateSwapchainFormats(s_Session, n, &n, fmts);
+    XR_CHECK(xrEnumerateSwapchainFormats(s_Session, 0, &n, NULL));
+    int64_t *fmts = (int64_t *)calloc(n ? n : 1, sizeof *fmts);
+    XR_CHECK(xrEnumerateSwapchainFormats(s_Session, n, &n, fmts));
+    char list[1024] = "";
+    for (uint32_t i = 0; i < n; i++) {
+        size_t l = strlen(list);
+        snprintf(list + l, sizeof list - l, "%s%lld", i ? " " : "", (long long)fmts[i]);
+    }
+    dfxr_log("%u swapchain formats: %s", n, list);
+    /* sRGB first (the game's pixels are sRGB-encoded), then plain RGBA8 */
+    static const VkFormat pref[] = { VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_B8G8R8A8_SRGB,
+                                     VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM };
     s_ChainFormat = VK_FORMAT_UNDEFINED;
-    for (uint32_t i = 0; i < n && !s_ChainFormat; i++)
-        if (fmts[i] == VK_FORMAT_R8G8B8A8_SRGB || fmts[i] == VK_FORMAT_B8G8R8A8_SRGB)
-            s_ChainFormat = (VkFormat)fmts[i];
-    dfxr_log("%u swapchain formats; the screen's: %d", n, (int)s_ChainFormat);
+    for (size_t p = 0; p < sizeof pref / sizeof pref[0] && !s_ChainFormat; p++)
+        for (uint32_t i = 0; i < n; i++)
+            if (fmts[i] == pref[p]) { s_ChainFormat = pref[p]; break; }
+    free(fmts);
+    dfxr_log("the screen's format: %d", (int)s_ChainFormat);
     if (!s_ChainFormat) return -1;
 
     s_W = width;
