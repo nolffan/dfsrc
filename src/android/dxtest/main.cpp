@@ -21,13 +21,42 @@ enum { W = 1024, H = 768 };
 /* This process's logcat (the Adreno driver logs from inside it, with the
    reason a pipeline fails) to <files>/logcat.txt: an app may read its own
    lines without any permission. */
-static void save_logcat(const char *files)
+static void save_logcat(const char *files, const char *name)
 {
     if (!files) return;
     char cmd[640];
-    snprintf(cmd, sizeof cmd, "logcat -d --pid=%d > '%s/logcat.txt' 2>&1", (int)getpid(), files);
+    snprintf(cmd, sizeof cmd, "logcat -d -b main,system,crash --pid=%d > '%s/%s' 2>&1",
+             (int)getpid(), files, name);
     int rc = system(cmd);
-    dfxr_log("logcat saved to %s/logcat.txt (%d)", files, rc);
+    dfxr_log("logcat saved to %s/%s (%d)", files, name, rc);
+}
+
+/* The shader triangle's vertex and pixel shaders, vs.1.1 and ps.1.1 tokens
+   (d3d8's bytecode, written out by hand):
+     vs.1.1: mov oPos, v0 / mov oD0, v1      ps.1.1: mov r0, v0 */
+static const DWORD s_VsDecl[] = {
+    D3DVSD_STREAM(0),
+    D3DVSD_REG(0, D3DVSDT_FLOAT4),          /* v0: clip-space position */
+    D3DVSD_REG(1, D3DVSDT_D3DCOLOR),        /* v1: colour */
+    D3DVSD_END()
+};
+static const DWORD s_VsCode[] = {
+    D3DVS_VERSION(1, 1),
+    0x00000001, 0xC00F0000, 0x90E40000,     /* mov oPos, v0 */
+    0x00000001, 0xD00F0000, 0x90E40001,     /* mov oD0, v1 */
+    0x0000FFFF
+};
+static const DWORD s_PsCode[] = {
+    D3DPS_VERSION(1, 1),
+    0x00000001, 0x800F0000, 0x90E40000,     /* mov r0, v0 */
+    0x0000FFFF
+};
+struct ShaderVertex { float x, y, z, w; DWORD color; };
+
+/* the pixel at (x, y) of a locked X8R8G8B8 surface */
+static DWORD pixel_at(const D3DLOCKED_RECT &lr, int x, int y)
+{
+    return ((const DWORD *)((const char *)lr.pBits + y * lr.Pitch))[x] & 0xffffff;
 }
 
 struct Vertex { float x, y, z, rhw; DWORD color; };
@@ -107,6 +136,12 @@ extern "C" int SDL_main(int argc, char **argv)
     dfxr_log("CreateImageSurface: 0x%08x", (unsigned)hr);
     unsigned frame = 0;
 
+    DWORD vs = 0, ps = 0;
+    hr = dev->CreateVertexShader(s_VsDecl, s_VsCode, &vs, 0);
+    dfxr_log("CreateVertexShader: 0x%08x (handle 0x%x)", (unsigned)hr, (unsigned)vs);
+    hr = dev->CreatePixelShader(s_PsCode, &ps);
+    dfxr_log("CreatePixelShader: 0x%08x (handle 0x%x)", (unsigned)hr, (unsigned)ps);
+
     bool quit = false;
     Uint32 t0 = SDL_GetTicks();
     while (!quit) {
@@ -119,12 +154,34 @@ extern "C" int SDL_main(int argc, char **argv)
                                        (int)(60 + 50 * sinf(t + 4.2f)));
         dev->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear, 1.0f, 0);
         dev->BeginScene();
-        Vertex v[3];
         static const DWORD colors[3] = { 0xffff0000, 0xff00ff00, 0xff0000ff };
+
+        /* left: through vs.1.1 / ps.1.1 (DXVK translates these on the
+           device); clip space, centred at x = -0.5 */
+        HRESULT sr = E_FAIL;
+        if (vs && ps) {
+            ShaderVertex sv[3];
+            for (int i = 0; i < 3; i++) {
+                float a = t + i * 2.0944f;
+                sv[i].x = -0.5f + 0.4f * cosf(a) * H / W;
+                sv[i].y = 0.4f * sinf(a);
+                sv[i].z = 0.5f;
+                sv[i].w = 1.0f;
+                sv[i].color = colors[i];
+            }
+            dev->SetVertexShader(vs);
+            dev->SetPixelShader(ps);
+            sr = dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, sv, sizeof(ShaderVertex));
+            dev->SetPixelShader(0);
+            dev->SetVertexShader(FVF);
+        }
+
+        /* right: fixed function, pre-transformed, centred at 3/4 width */
+        Vertex v[3];
         for (int i = 0; i < 3; i++) {
             float a = t + i * 2.0944f;
-            v[i].x = W / 2 + 300 * cosf(a);
-            v[i].y = H / 2 + 300 * sinf(a);
+            v[i].x = 3 * W / 4 + 150 * cosf(a);
+            v[i].y = H / 2 + 150 * sinf(a);
             v[i].z = 0.5f;
             v[i].rhw = 1.0f;
             v[i].color = colors[i];
@@ -141,28 +198,33 @@ extern "C" int SDL_main(int argc, char **argv)
                 HRESULT cr = dev->CopyRects(bb, NULL, 0, probe, NULL);
                 D3DLOCKED_RECT lr;
                 if (SUCCEEDED(cr) && SUCCEEDED(probe->LockRect(&lr, NULL, D3DLOCK_READONLY))) {
-                    const DWORD *row = (const DWORD *)((const char *)lr.pBits + (H / 2) * lr.Pitch);
-                    DWORD centre = row[W / 2];
-                    DWORD corner = ((const DWORD *)lr.pBits)[0];
+                    DWORD left = pixel_at(lr, W / 4, H / 2);
+                    DWORD right = pixel_at(lr, 3 * W / 4, H / 2);
+                    DWORD corner = pixel_at(lr, 0, 0);
                     probe->UnlockRect();
-                    dfxr_log("frame %u: draw 0x%08x, centre %06x, corner %06x, clear %06x%s", frame,
-                             (unsigned)dr, (unsigned)(centre & 0xffffff), (unsigned)(corner & 0xffffff),
-                             (unsigned)(clear & 0xffffff),
-                             (centre & 0xffffff) != (corner & 0xffffff) ? " (triangle drawn)" : " (NO triangle)");
+                    dfxr_log("frame %u: corner %06x | shader triangle: draw 0x%08x, centre %06x %s"
+                             " | fixed-function triangle: draw 0x%08x, centre %06x %s", frame,
+                             (unsigned)corner, (unsigned)sr, (unsigned)left,
+                             left != corner ? "(drawn)" : "(NOT drawn)",
+                             (unsigned)dr, (unsigned)right,
+                             right != corner ? "(drawn)" : "(NOT drawn)");
                 } else {
-                    dfxr_log("frame %u: draw 0x%08x, CopyRects 0x%08x", frame, (unsigned)dr, (unsigned)cr);
+                    dfxr_log("frame %u: CopyRects 0x%08x", frame, (unsigned)cr);
                 }
             }
             if (dfxr_frame(bb)) quit = true;
             bb->Release();
         }
         /* after the first draws have failed or worked, and again later */
-        if (frame == 120 || frame == 1200) save_logcat(files);
+        if (frame == 5) save_logcat(files, "logcat-start.txt");
+        if (frame == 1200) save_logcat(files, "logcat.txt");
         frame++;
     }
 
     dfxr_shutdown();
     if (probe) probe->Release();
+    if (vs) dev->DeleteVertexShader(vs);
+    if (ps) dev->DeletePixelShader(ps);
     dev->Release();
     d3d->Release();
     SDL_DestroyWindow(win);
