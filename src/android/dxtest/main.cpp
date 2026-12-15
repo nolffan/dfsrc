@@ -8,7 +8,9 @@
 #include <SDL.h>
 #include <jni.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <d3d8.h>
 
 #include "dfxr.h"
@@ -25,6 +27,11 @@ extern "C" int SDL_main(int argc, char **argv)
     if (files) {
         setenv("DXVK_LOG_PATH", files, 1);
         setenv("DXVK_LOG_LEVEL", "info", 1);
+        /* every shader DXVK makes, to check here what the driver refuses */
+        static char dump[512];
+        snprintf(dump, sizeof dump, "%s/shaders", files);
+        mkdir(dump, 0755);
+        setenv("DXVK_SHADER_DUMP_PATH", dump, 1);
     }
     setenv("DXVK_WSI_DRIVER", "SDL2", 1);
 

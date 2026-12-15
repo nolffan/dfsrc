@@ -182,6 +182,24 @@ extern "C" int dfxr_attach(void *device, int width, int height)
     dfxr_log("DXVK: instance %p, physical device %p, device %p, queue family %u index %u",
              (void *)s_VkInst, (void *)s_VkPhys, (void *)s_VkDev, s_QueueFamily, s_QueueIndex);
 
+    {
+        /* the limits DXVK's fixed-function shaders and their vertex
+           input lean on */
+        VkPhysicalDeviceProperties pp;
+        vkGetPhysicalDeviceProperties(s_VkPhys, &pp);
+        const VkPhysicalDeviceLimits &l = pp.limits;
+        dfxr_log("limits: vertex input attributes %u, bindings %u, attribute offset %u, "
+                 "binding stride %u, vertex output components %u, fragment input components %u",
+                 l.maxVertexInputAttributes, l.maxVertexInputBindings,
+                 l.maxVertexInputAttributeOffset, l.maxVertexInputBindingStride,
+                 l.maxVertexOutputComponents, l.maxFragmentInputComponents);
+        dfxr_log("limits: clip distances %u, cull distances %u, combined %u, push constants %u, "
+                 "bound descriptor sets %u, per-stage samplers %u, uniform buffers %u",
+                 l.maxClipDistances, l.maxCullDistances, l.maxCombinedClipAndCullDistances,
+                 l.maxPushConstantsSize, l.maxBoundDescriptorSets,
+                 l.maxPerStageDescriptorSamplers, l.maxPerStageDescriptorUniformBuffers);
+    }
+
     XrGraphicsRequirementsVulkanKHR req = { XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR };
     XR_CHECK(p_GfxReq(s_Inst, s_Sys, &req));
     dfxr_log("OpenXR's Vulkan: min %u.%u, max tested %u.%u",
