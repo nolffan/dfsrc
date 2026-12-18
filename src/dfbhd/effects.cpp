@@ -450,6 +450,12 @@ void DrawTree(GMODEL *model, int unused, OBJECT *obj)
         SinCos2(phase * 0x2000000, &sn, &cs);
         e = FixedMul(sn >> 12, strength);
         save = g_DrawMatrices[1];
+        // retail turns about the pivot with the rotation of the object
+        // only; without these the place of the tree was added two times
+        // and the top of a tree near a rotor flew away (GitHub issue 4)
+        save.m[14] = 0.0f;
+        save.m[13] = 0.0f;
+        save.m[12] = 0.0f;
         FTranslation(&t, -FIELD(FIELD(model, 0x14, char *), 0x64, float), -FIELD(FIELD(model, 0x14, char *), 0x68, float),
                      -FIELD(FIELD(model, 0x14, char *), 0x6c, float));
         t.m[0] = 1.0f;

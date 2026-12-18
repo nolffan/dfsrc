@@ -93,7 +93,6 @@ dfbhdlc.exe	ours	Post Menu
 dfbhdlc.exe	ours	aB3G(\na
 dfbhdlc.exe	ours	import DSOUND.dll #1
 dfbhdlc.exe	ours	import WSOCK32.dll #15
-dfbhdlc.exe	ours	pewe`%M
 dfbhdlc.exe	retail	Attached
 dfbhdlc.exe	retail	CMAP_WEAPON_AUX1
 dfbhdlc.exe	retail	CMAP_WEAPON_AUX2
